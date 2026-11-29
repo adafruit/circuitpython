@@ -20,6 +20,9 @@
 //|     def __init__(self) -> None:
 //|         """Create a Resampler that wraps ``source``.
 //|
+//|         The frames at the new sample rate are taken from the line between two frames of
+//|         the source (linear interpolation), and are one frame of the source late.
+//|
 //|         :param audiosample source: The audio source to resample.
 //|
 //|         Playing a wave file through a mixer with half the sample rate::
