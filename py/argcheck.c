@@ -225,8 +225,12 @@ mp_float_t mp_arg_validate_obj_float_range(mp_obj_t float_in, mp_float_t min, mp
 
 mp_float_t mp_arg_validate_float_range(mp_float_t f, mp_float_t min, mp_float_t max, qstr arg_name) {
     if (f < min || f > max) {
-        // The limits are printed as integers, because not every build can format a float.
-        mp_raise_ValueError_varg(MP_ERROR_TEXT("%q must be %d-%d"), arg_name, (int)min, (int)max);
+        #if MICROPY_PRINTF_FLOAT
+        mp_raise_ValueError_varg(MP_ERROR_TEXT("%q must be %g-%g"), arg_name, min, max);
+        #else
+        // Not every build can format a float, so print the limits as integers.
+        mp_raise_ValueError_varg(MP_ERROR_TEXT("%q must be %d-%d"), arg_name, (mp_int_t)min, (mp_int_t)max);
+        #endif
     }
     return f;
 }
