@@ -316,7 +316,7 @@ audioio_get_buffer_result_t audiofreeverb_freeverb_get_buffer(audiofreeverb_free
             int16_t input, bufout, output;
 
             // Apply filters as Pre-EQ
-            input = (int16_t)audiofilters_process_filter_chain(&self->pre_filter, self->base.channel_count, n % self->base.channel_count, sample_word);
+            input = (int16_t)audiofilters_process_filter_chain(&self->pre_filter, self->base.channel_count, i % self->base.channel_count, sample_word);
 
             input = synthio_sat16((int32_t)input * 8738, 17); // Initial input scaled down so we can add reverb
             sum = 0;
@@ -345,7 +345,7 @@ audioio_get_buffer_result_t audiofreeverb_freeverb_get_buffer(audiofreeverb_free
             }
 
             // Apply filters as Post-EQ
-            output = (int16_t)audiofilters_process_filter_chain(&self->post_filter, self->base.channel_count, n % self->base.channel_count, (int32_t)output);
+            output = (int16_t)audiofilters_process_filter_chain(&self->post_filter, self->base.channel_count, i % self->base.channel_count, (int32_t)output);
 
             word = output * 30; // Add some volume back don't have to saturate as next step will
 
