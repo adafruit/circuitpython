@@ -97,8 +97,8 @@ void common_hal_audiodelays_pitch_shift_construct(audiodelays_pitch_shift_obj_t 
     recalculate_rate(self, f_semitones);
 }
 
-// The output at a whole number of frames ahead of the write position in the window buffer. Over the
-// first overlap_size frames, the window buffer is faded into the newer samples of the overlap buffer.
+// Reads a sample from the window buffer, crossfading it with the overlap buffer near the
+// write position to avoid a click.
 static inline int32_t pitch_shift_frame(audiodelays_pitch_shift_obj_t *self,
     const int16_t *window_buffer, uint32_t window_size,
     const int16_t *overlap_buffer, uint32_t overlap_size, uint32_t offset) {
