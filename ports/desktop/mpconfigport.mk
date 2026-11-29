@@ -31,10 +31,6 @@ CIRCUITPY_BLE_FILE_SERVICE = 1
 CIRCUITPY_BLE_SERIAL_SERVICE = 1
 CIRCUITPY_BLE_DISCOVERY_WAIT = 0
 
-# Objects free their pins themselves (their finalizers), as on the boards' ports; a pin left
-# claimed after a run stays claimed, and host/after_run.c says so.
-CIRCUITPY_BULK_RESET = 0
-
 # A desktop has no reset button to hold for safe mode.
 CIRCUITPY_SKIP_SAFE_MODE_WAIT = 1
 

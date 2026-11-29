@@ -34,6 +34,11 @@ IDF_TARGET_ARCH = xtensa
 CROSS_COMPILE = xtensa-$(IDF_TARGET)-elf-
 endif
 
+# Fast e-paper doesn't fit in flash on the C3, C5 and C6.
+ifneq ($(filter $(IDF_TARGET),esp32c3 esp32c5 esp32c6),)
+CIRCUITPY_EPAPERDISPLAY_FAST ?= 0
+endif
+
 # Use "internal flash" for CIRCUITPY drive.
 # Even thought it's an external flash chip, it appears as internal.
 INTERNAL_FLASH_FILESYSTEM = 1
@@ -91,6 +96,7 @@ CIRCUITPY_ESPULP ?= 1
 CIRCUITPY_FRAMEBUFFERIO ?= 1
 CIRCUITPY_FREQUENCYIO ?= 1
 CIRCUITPY_HARDWAREKEY ?= 1
+CIRCUITPY_CRYPTOGRAPHY ?= 1
 CIRCUITPY_HASHLIB ?= 1
 CIRCUITPY_I2CTARGET = 0
 CIRCUITPY_MAX3421E ?= 1
@@ -119,6 +125,7 @@ CIRCUITPY_RGBMATRIX = 0
 
 # No HMAC peripheral (introduced starting with ESP32-S2)
 CIRCUITPY_HARDWAREKEY = 0
+CIRCUITPY_CRYPTOGRAPHY = 0
 
 # Has no USB
 CIRCUITPY_USB_DEVICE = 0
@@ -138,6 +145,7 @@ CIRCUITPY_MEMORYMAP = 0
 
 # No HMAC peripheral (SOC_HMAC_SUPPORTED is not defined for this target)
 CIRCUITPY_HARDWAREKEY = 0
+CIRCUITPY_CRYPTOGRAPHY = 0
 
 # No capacitive touch peripheral
 CIRCUITPY_ALARM_TOUCH = 0
@@ -295,6 +303,7 @@ CIRCUITPY_RGBMATRIX = 0
 
 # No HMAC peripheral (SOC_HMAC_SUPPORTED is not defined for this target)
 CIRCUITPY_HARDWAREKEY = 0
+CIRCUITPY_CRYPTOGRAPHY = 0
 
 # No capacitive touch peripheral
 CIRCUITPY_ALARM_TOUCH = 0
@@ -367,6 +376,9 @@ else ifeq ($(IDF_TARGET),esp32p4)
 
 # No DAC
 CIRCUITPY_AUDIOIO = 0
+CIRCUITPY_AUDIOFILTERS ?= 1
+CIRCUITPY_AUDIOTAP ?= 1
+CIRCUITPY_USB_HOST_AUDIO ?= $(CIRCUITPY_USB_HOST)
 
 # MII is available on these targets with EMAC hardware.
 CIRCUITPY_MII ?= 1
@@ -378,11 +390,42 @@ CIRCUITPY_BLEIO_NATIVE = 0
 CIRCUITPY_WIFI = $(CIRCUITPY_ESP_HOSTED)
 CIRCUITPY_SSL = $(CIRCUITPY_ESP_HOSTED)
 
-# Second stage bootloader doesn't work when the factory partition is empty due to
-# UF2 missing.
-UF2_BOOTLOADER = 0
+# The P4 has two USB device controllers. Controller 0 is the full-speed one with
+# 7 endpoints, only 5 of which can be IN. Controller 1 is the high-speed one with
+# 16 endpoints, 8 of which can be IN. Boards name the controller they use with
+# CIRCUITPY_USB_DEVICE_INSTANCE in their mpconfigboard.mk so they don't have to
+# know which number is which. Map the name to the number the C code needs.
+ifneq ($(filter 1 HIGH_SPEED_INSTANCE,$(CIRCUITPY_USB_DEVICE_INSTANCE)),)
+USB_DEVICE_INSTANCE_NUM := 1
+else
+USB_DEVICE_INSTANCE_NUM := 0
+endif
+CFLAGS += -DCIRCUITPY_USB_DEVICE_INSTANCE=$(USB_DEVICE_INSTANCE_NUM)
+
+# The high-speed controller is the second instance.
+CIRCUITPY_USB_DEVICE_HIGH_SPEED := $(USB_DEVICE_INSTANCE_NUM)
+CFLAGS += -DCIRCUITPY_USB_DEVICE_HIGH_SPEED=$(CIRCUITPY_USB_DEVICE_HIGH_SPEED)
+
+ifeq ($(USB_DEVICE_INSTANCE_NUM),1)
+USB_NUM_ENDPOINT_PAIRS = 16
+USB_NUM_IN_ENDPOINTS = 8
+else
+USB_NUM_ENDPOINT_PAIRS = 7
+USB_NUM_IN_ENDPOINTS = 5
+endif
+
+# The full-speed controller's IN endpoints are already mostly spoken for, so HID,
+# MIDI and UVC stay compiled out. The high-speed controller has room for all three,
+# so turn them on there.
+ifeq ($(CIRCUITPY_USB_DEVICE_HIGH_SPEED),1)
+CIRCUITPY_USB_HID ?= 1
+CIRCUITPY_USB_MIDI ?= 1
+CIRCUITPY_USB_VIDEO ?= 1
+else
 CIRCUITPY_USB_HID = 0
 CIRCUITPY_USB_MIDI = 0
+endif
+
 CIRCUITPY_TUSB_MEM_ALIGN = 64
 CIRCUITPY_ALL_MEMORY_DMA_CAPABLE = 0
 
@@ -405,6 +448,8 @@ CIRCUITPY_ESPCAMERA = 0
 
 # P4 has MIPI-DSI
 CIRCUITPY_MIPIDSI = 1
+CIRCUITPY_DISPLAYIO_LVGL = 1
+CFLAGS += -DLV_CONF_INCLUDE_SIMPLE
 
 # P4 has MIPI-CSI
 CIRCUITPY_MIPICSI = 1
@@ -426,9 +471,6 @@ CIRCUITPY_BLEIO_NATIVE = 0
 CIRCUITPY_WIFI = 0
 CIRCUITPY_SSL = 0
 
-# Second stage bootloader doesn't work when the factory partition is empty due to
-# UF2 missing.
-UF2_BOOTLOADER = 0
 CIRCUITPY_TUSB_MEM_ALIGN = 64
 CIRCUITPY_ALL_MEMORY_DMA_CAPABLE = 0
 CIRCUITPY_MAX3421E = 0
@@ -448,6 +490,8 @@ CIRCUITPY_ESPULP = 0
 
 # The S31 has five eFuse key blocks, not six.
 CIRCUITPY_HARDWAREKEY = 0
+# DigitalSignatureKey takes a HardwareKey, so it's meaningless without one.
+CIRCUITPY_CRYPTOGRAPHY = 0
 
 # Hardware JPEG decoder
 CIRCUITPY_JPEGIO_HW ?= $(CIRCUITPY_JPEGIO)
@@ -462,6 +506,8 @@ CIRCUITPY_RGBMATRIX = 0
 CIRCUITPY_ALARM_TOUCH = 0
 CIRCUITPY_TOUCHIO = 0
 CIRCUITPY_TOUCHIO_USE_NATIVE = 0
+CIRCUITPY_DISPLAYIO_LVGL = 1
+CFLAGS += -DLV_CONF_INCLUDE_SIMPLE
 
 #### esp32s2 ##########################################################
 else ifeq ($(IDF_TARGET),esp32s2)
@@ -498,6 +544,9 @@ CIRCUITPY_AUDIOIO = 0
 
 # LEDC + GPTimer PWM audio, the only analog audio output without I2S hardware.
 CIRCUITPY_AUDIOPWMIO ?= 1
+
+# PIE vector instructions for audiomixer.
+CIRCUITPY_AUDIOMIXER_USE_PORT_MIX ?= 1
 
 endif
 #### end chip-specific choices ########################################
@@ -537,7 +586,16 @@ endif
 CIRCUITPY_ESPNOW ?= $(CIRCUITPY_WIFI)
 CIRCUITPY_GIFIO ?= $(CIRCUITPY_DISPLAYIO)
 CIRCUITPY_JPEGIO ?= $(CIRCUITPY_DISPLAYIO)
+CIRCUITPY_BITMAPTOOLS_FAST_ROTOZOOM ?= $(CIRCUITPY_BITMAPTOOLS)
 CIRCUITPY_QRIO ?= $(CIRCUITPY_ESPCAMERA)
+
+# The ESP32-S3 decodes JPEGs faster with esp_new_jpeg. It needs PSRAM for its
+# buffers. It adds about 75 KB, so a board short on flash can turn it off.
+ifeq ($(IDF_TARGET),esp32s3)
+ifneq ($(CIRCUITPY_ESP_PSRAM_SIZE),0)
+CIRCUITPY_JPEGIO_FAST ?= $(CIRCUITPY_JPEGIO)
+endif
+endif
 
 CIRCUITPY_BLE_FILE_SERVICE ?= $(CIRCUITPY_BLEIO_NATIVE)
 CIRCUITPY_BLE_SERIAL_SERVICE ?= $(CIRCUITPY_BLEIO_NATIVE)
@@ -558,8 +616,10 @@ endif
 # Due to the limited number of endpoints, some USB devices will be off by default.
 # For instance MIDI is available, but the device is turned off. It can be turned on
 # only if something else is turned off, such as HID.
-USB_NUM_ENDPOINT_PAIRS = 7
-USB_NUM_IN_ENDPOINTS = 5
+#
+# Targets and boards with different USB controllers override these.
+USB_NUM_ENDPOINT_PAIRS ?= 7
+USB_NUM_IN_ENDPOINTS ?= 5
 
 # usb_audio is compiled in on the S3 but claims no endpoints until
 # usb_audio.enable() is called from boot.py, so enabling it by default does not

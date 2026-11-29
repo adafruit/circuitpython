@@ -23,6 +23,10 @@
 #include "shared-module/displayio/__init__.h"
 #endif
 
+#if CIRCUITPY_DISPLAYIO && CIRCUITPY_DISPLAYIO_LVGL && CIRCUITPY_VIDEOCORE
+#include "shared-module/videocore/VideoBuffer.h"
+#endif
+
 #if CIRCUITPY_KEYPAD
 #include "shared-module/keypad/__init__.h"
 #endif
@@ -33,6 +37,14 @@
 
 #if CIRCUITPY_AIRLIFT && CIRCUITPY_SOCKETPOOL
 #include "shared-module/_airlift/socketpool.h"
+#endif
+
+#if CIRCUITPY_VIDEOGIF
+#include "shared-module/videogif/GifDecoder.h"
+#endif
+
+#if CIRCUITPY_WEB_WORKFLOW
+#include "supervisor/shared/web_workflow/display_stream.h"
 #endif
 
 #include "shared-bindings/microcontroller/__init__.h"
@@ -61,14 +73,23 @@ static void supervisor_background_tick(void *unused) {
     bleio_hci_background();
     #endif
 
-    #if CIRCUITPY_DISPLAYIO
+    #if CIRCUITPY_DISPLAYIO && !CIRCUITPY_DISPLAYIO_LVGL
+    // The LVGL compositor renders on an RTOS thread of its own; nothing to pump here.
     displayio_background();
+    #elif CIRCUITPY_DISPLAYIO && CIRCUITPY_DISPLAYIO_LVGL && CIRCUITPY_VIDEOCORE
+    // Video frames land in interrupt context, so repaint them here, from a
+    // normal background context, for the next LVGL render.
+    displayio_lvgl_video_background();
     #endif
 
     filesystem_background();
 
     #if CIRCUITPY_AUDIOFILEWRITER
     audiofilewriter_background();
+    #endif
+
+    #if CIRCUITPY_VIDEOGIF
+    videogif_background();
     #endif
 
     port_background_tick();
@@ -96,6 +117,10 @@ void supervisor_tick(void) {
 
     #if CIRCUITPY_AIRLIFT && CIRCUITPY_SOCKETPOOL
     airlift_socketpool_tick();
+    #endif
+
+    #if CIRCUITPY_WEB_WORKFLOW
+    display_stream_tick();
     #endif
 
     background_callback_add(&tick_callback, supervisor_background_tick, NULL);

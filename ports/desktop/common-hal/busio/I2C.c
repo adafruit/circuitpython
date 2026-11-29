@@ -93,16 +93,6 @@ void common_hal_busio_i2c_mark_deinit(busio_i2c_obj_t *self) {
     self->scl = NULL;
 }
 
-#if CIRCUITPY_BULK_RESET
-void common_hal_busio_i2c_never_reset(busio_i2c_obj_t *self) {
-    common_hal_never_reset_pin(self->scl);
-    common_hal_never_reset_pin(self->sda);
-    if (_with_d2()) {
-        common_hal_never_reset_pin(&pin_GPIO2);
-    }
-}
-#endif
-
 bool common_hal_busio_i2c_try_lock(busio_i2c_obj_t *self) {
     if (self->has_lock) {
         return false;

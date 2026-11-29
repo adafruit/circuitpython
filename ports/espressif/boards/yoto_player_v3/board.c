@@ -17,6 +17,7 @@
 #include "shared-bindings/i2cioexpander/IOExpander.h"
 #include "shared-bindings/i2cioexpander/IOPin.h"
 #include "shared-bindings/sdioio/SDCard.h"
+#include "shared-module/board/__init__.h"
 
 #include "supervisor/filesystem.h"
 
@@ -30,8 +31,10 @@ void board_init(void) {
     // Wait for everything to start
     mp_hal_delay_ms(300);
 
-    // Initialize the board's peripherals here.
+    // Initialize the board's peripherals here. 0 means instance 0 of the boards I2C buses.
     busio_i2c_obj_t *i2c = MP_OBJ_TO_PTR(common_hal_board_create_i2c(0));
+    // The IO expanders use this bus after code.py ends.
+    board_i2c_retain(0);
 
     // Initialize the IOExpanders
     // V3/V3-E uses two PI4IOE5V6416 chips (16 pins each)
@@ -134,7 +137,6 @@ void board_init(void) {
         common_hal_sdioio_sdcard_deinit(&sdmmc);
         return;
     }
-    common_hal_sdioio_sdcard_never_reset(&sdmmc);
 
     filesystem_set_concurrent_write_protection((supervisor_vfs_t *)vfs, true);
     filesystem_set_writable_by_usb((supervisor_vfs_t *)vfs, false);

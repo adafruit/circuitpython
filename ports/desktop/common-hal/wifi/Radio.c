@@ -59,6 +59,12 @@ void common_hal_wifi_radio_set_enabled(wifi_radio_obj_t *self, bool enabled) {
     }
 }
 
+// The host's network has no radio firmware of its own.
+mp_obj_t common_hal_wifi_radio_get_version(wifi_radio_obj_t *self) {
+    (void)self;
+    return mp_const_none;
+}
+
 mp_obj_t common_hal_wifi_radio_get_hostname(wifi_radio_obj_t *self) {
     const char *name = wifi_get_hostname_raw();
     (void)self;

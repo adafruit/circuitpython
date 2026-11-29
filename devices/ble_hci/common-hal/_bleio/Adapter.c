@@ -1211,10 +1211,7 @@ void bleio_adapter_background(bleio_adapter_obj_t *adapter) {
         }
     }
 
-    hci_result_t result = hci_poll_for_incoming_pkt();
-    if (result != HCI_OK) {
-        mp_printf(&mp_plat_print, "bad hci_poll_for_incoming_pkt() result in background: %d\n", result);
-    }
+    hci_poll_for_incoming_pkt();
     // What the packets left for the Security Manager: its answers and commands, sent from here.
     smp_background();
 }

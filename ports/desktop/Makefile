@@ -77,6 +77,7 @@ SRC_C += \
 	host/panel_control.c \
 	host/playbook.c \
 	host/png_write.c \
+	host/strlcpy.c \
 	virtual/airlift.c \
 	virtual/airlift_net.c \
 	virtual/ble_controller.c \
@@ -180,7 +181,7 @@ CFLAGS := $(filter-out -fsingle-precision-constant --param max-inline-insns-sing
 # Warning classes clang reads more widely than GCC, which the GCC builds keep checking.
 # Older clang (Xcode 15 and older) does not know every one of these, so unknown ones are let pass.
 CFLAGS += -Wno-unknown-warning-option -Wno-expansion-to-defined -Wno-unreachable-code -Wno-double-promotion -Wno-literal-conversion \
-	-Wno-c23-extensions -Wno-unused-variable -Wno-unused-but-set-variable
+	-Wno-c23-extensions -Wno-unused-variable -Wno-unused-but-set-variable -Wno-string-plus-int
 endif
 # devices/ble_hci's headers use __packed, which newlib and macOS define and glibc and MinGW do not;
 # spelled as macOS's sys/cdefs.h spells it, so that its definition is the same one again.

@@ -33,7 +33,8 @@ os.remove(image)
 check("read fails with OSError 22", "read OSError 22" in on_dir, on_dir)
 check("a directory drive answers as a FAT drive", on_dir == on_fat, on_dir + on_fat)
 
-# More bitmaps than the 32 mappings, so the last one reads its closed file in the refresh.
+# More bitmaps than the 32 mappings, so the last one reads its file in the refresh. Since
+# CircuitPython 11 OnDiskBitmap opens the file itself, so a program can no longer close it first.
 BMP = (
     b"BM"
     + struct.pack("<IHHI", 54 + 16, 0, 0, 54)
@@ -47,8 +48,7 @@ CODE = """
 import board, displayio
 d = board.DISPLAY
 d.auto_refresh = False
-with open("/w.bmp", "rb") as f:
-    bitmaps = [displayio.OnDiskBitmap(f) for _ in range(33)]
+bitmaps = [displayio.OnDiskBitmap("/w.bmp") for _ in range(33)]
 last = bitmaps[-1]
 g = displayio.Group()
 g.append(displayio.TileGrid(last, pixel_shader=last.pixel_shader))
@@ -74,6 +74,6 @@ with launch(CODE, files={"w.bmp": BMP}) as b:
     seen(b, "drawn")
     out = b.console(since=0)["data"]
     w, h, px = picture(b)
-check("a closed file in a refresh does not raise", "refresh True" in out, out)
+check("a bitmap past the mappings refreshes without raising", "refresh True" in out, out)
 check("the display still draws after it", px(w // 2, h // 2) == (255, 0, 0), px(w // 2, h // 2))
 print("DONE")

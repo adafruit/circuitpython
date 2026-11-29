@@ -610,7 +610,6 @@ void att_add_connection(uint16_t handle, uint8_t role, bt_addr_le_t *peer_addr, 
 
 
 void att_remove_connection(uint16_t conn_handle, uint8_t reason) {
-    (void)reason;
     // adapter.connections is built again from what is left.
     common_hal_bleio_adapter_obj.connection_objs = NULL;
     int peer_index = -1;
@@ -669,6 +668,14 @@ void att_remove_connection(uint16_t conn_handle, uint8_t reason) {
         long_write_value_length = 0;
     }
 
+    // The program's Connection is detached, so it doesn't see the next link in this slot.
+    mp_obj_t connection_obj = bleio_connections[peer_index].connection_obj;
+    if (connection_obj != NULL && connection_obj != mp_const_none) {
+        bleio_connection_obj_t *connection = MP_OBJ_TO_PTR(connection_obj);
+        connection->connection = NULL;
+        connection->disconnect_reason = reason;
+    }
+    bleio_connections[peer_index].connection_obj = mp_const_none;
     bleio_connections[peer_index].conn_handle = 0xffff;
     bleio_connections[peer_index].role = 0x00;
     bleio_connections[peer_index].is_central = false;
@@ -896,6 +903,10 @@ static void process_find_info_req(uint16_t conn_handle, uint16_t mtu, uint8_t dl
 
     if (dlen != sizeof(struct bt_att_find_info_req)) {
         send_error(conn_handle, BT_ATT_OP_FIND_INFO_REQ, req->start_handle, BT_ATT_ERR_INVALID_PDU);
+        return;
+    }
+    if (req->start_handle == 0 || req->start_handle > req->end_handle) {
+        send_error(conn_handle, BT_ATT_OP_FIND_INFO_REQ, req->start_handle, BT_ATT_ERR_INVALID_HANDLE);
         return;
     }
 
@@ -1240,7 +1251,7 @@ static void process_read_or_read_blob_req(uint16_t conn_handle, uint16_t mtu, ui
     mp_obj_t *attribute_obj = bleio_adapter_get_attribute(&common_hal_bleio_adapter_obj, handle);
     if (mp_obj_is_type(attribute_obj, &bleio_service_type)) {
         if (offset) {
-            send_error(conn_handle, BT_ATT_ERR_ATTRIBUTE_NOT_LONG, handle, BT_ATT_ERR_INVALID_PDU);
+            send_error(conn_handle, opcode, handle, BT_ATT_ERR_ATTRIBUTE_NOT_LONG);
             return;
         }
 
@@ -1286,7 +1297,7 @@ static void process_read_or_read_blob_req(uint16_t conn_handle, uint16_t mtu, ui
             mp_buffer_info_t bufinfo;
             mp_get_buffer(characteristic->value, &bufinfo, MP_BUFFER_READ);
 
-            if (offset >= bufinfo.len) {
+            if (offset > bufinfo.len) {
                 send_error(conn_handle, opcode, handle, BT_ATT_ERR_INVALID_OFFSET);
                 return;
             }
@@ -1306,7 +1317,7 @@ static void process_read_or_read_blob_req(uint16_t conn_handle, uint16_t mtu, ui
         mp_buffer_info_t bufinfo;
         mp_get_buffer(descriptor->value, &bufinfo, MP_BUFFER_READ);
 
-        if (offset >= bufinfo.len) {
+        if (offset > bufinfo.len) {
             send_error(conn_handle, opcode, handle, BT_ATT_ERR_INVALID_OFFSET);
             return;
         }
@@ -1873,6 +1884,9 @@ static bool att_opcode_needs_no_answer(uint8_t opcode) {
 }
 
 void att_process_data(uint16_t conn_handle, uint8_t dlen, uint8_t data[]) {
+    if (dlen == 0) {
+        return;
+    }
     // Opcode is a single byte at the front of the data.
     uint8_t opcode = data[0];
 

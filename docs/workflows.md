@@ -73,6 +73,9 @@ To prevent malicious access, even if `CIRCUITPY_BLE_WORKFLOW=true`,
 the user must initiate a bonded connection with the host.
 To bond, press the reset button when the status led blinks blue quickly after reset,
 after the safe mode blinks.
+Entering discovery mode erases all bonds stored on the board.
+A host that bonded earlier with the board still has the old pairing, and it may fail to connect.
+On that host, remove the board from the Bluetooth settings, then pair again.
 The board will restart and advertise the file transfer service UUID (`0xfebb`)
 along with the board's [Creation ID](https://github.com/creationid/creators).
 This public advertisement is done at a lower transmit level so the devices must be closer.
@@ -286,7 +289,7 @@ Deletes the directory and all of its contents.
 * `401 Unauthorized` - Incorrect password
 * `403 Forbidden` - No `CIRCUITPY_WEB_API_PASSWORD` set
 * `404 Not Found` - No directory
-* `409 Conflict` - USB is active and preventing file system modification
+* `409 Conflict` - USB is active and preventing file system modification, or a file in it is mapped in the REPL
 
 Example:
 
@@ -311,7 +314,7 @@ Returns:
 * `401 Unauthorized` - Incorrect password
 * `403 Forbidden` - No `CIRCUITPY_WEB_API_PASSWORD` set
 * `404 Not Found` - Missing parent directory
-* `409 Conflict` - USB is active and preventing file system modification
+* `409 Conflict` - USB is active and preventing file system modification, or the file is mapped in the REPL
 * `413 Payload Too Large` - `Expect` header not sent and file is too large
 * `417 Expectation Failed` - `Expect` header sent and file is too large
 * `500 Server Error` - Other, unhandled error
@@ -374,7 +377,7 @@ Deletes the file.
 * `401 Unauthorized` - Incorrect password
 * `403 Forbidden` - No `CIRCUITPY_WEB_API_PASSWORD` set
 * `404 Not Found` - File not found
-* `409 Conflict` - USB is active and preventing file system modification
+* `409 Conflict` - USB is active and preventing file system modification, or the file is mapped in the REPL
 
 Example:
 

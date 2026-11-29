@@ -68,10 +68,6 @@
 #include "shared-module/board/__init__.h"
 #endif
 
-#if CIRCUITPY_CANIO
-#include "common-hal/canio/CAN.h"
-#endif
-
 #if CIRCUITPY_DISPLAYIO
 #include "shared-module/displayio/__init__.h"
 #include "shared-bindings/displayio/__init__.h"
@@ -85,10 +81,6 @@
 #include "shared-module/picogame/__init__.h"
 #endif
 
-#if CIRCUITPY_KEYPAD
-#include "shared-module/keypad/__init__.h"
-#endif
-
 #if CIRCUITPY_STORAGE_MAP_FILE
 #include "shared-bindings/storage/__init__.h"
 #endif
@@ -99,6 +91,10 @@
 
 #if CIRCUITPY_USB_HOST_AUDIO
 #include "shared-module/usb_host_audio/USBIn.h"
+#endif
+
+#if CIRCUITPY_VIDEOGIF
+#include "shared-module/videogif/GifDecoder.h"
 #endif
 
 #if CIRCUITPY_MEMORYMONITOR
@@ -211,6 +207,7 @@ static void start_mp(safe_mode_t safe_mode) {
     _heap = _allocate_memory(safe_mode, "CIRCUITPY_HEAP_START_SIZE", CIRCUITPY_HEAP_START_SIZE, &heap_size);
     gc_init(_heap, _heap + heap_size);
     #endif
+    background_callback_heap_ready();
     mp_init();
     mp_obj_list_init((mp_obj_list_t *)mp_sys_path, 0);
     mp_obj_list_append(mp_sys_path, MP_OBJ_NEW_QSTR(MP_QSTR_)); // current dir (or base dir of the script)
@@ -289,7 +286,7 @@ void supervisor_execution_status(void) {
         (_exec_result.return_code == PYEXEC_UNHANDLED_EXCEPTION) &&
         (_exec_result.exception_line > 0) &&
         exception != NULL) {
-        mp_printf(&mp_plat_print, "%d@%s %q", _exec_result.exception_line, _exec_result.exception_filename, exception->base.type->name);
+        mp_printf(&mp_plat_print, "%d@%s %q", _exec_result.exception_line, _exec_result.exception_filename, (qstr)exception->base.type->name);
     } else {
         serial_write_compressed(MP_ERROR_TEXT("Done"));
     }
@@ -396,6 +393,11 @@ static void cleanup_after_vm(mp_obj_t exception) {
     picogame_reset();
     #endif
 
+    // Stop GIF playback before the displays and their framebuffers go away.
+    #if CIRCUITPY_VIDEOGIF
+    videogif_reset();
+    #endif
+
     // Turn off the display and flush the filesystem before the heap disappears.
     #if CIRCUITPY_DISPLAYIO
     reset_displays();
@@ -408,16 +410,6 @@ static void cleanup_after_vm(mp_obj_t exception) {
     // Disable user related BLE state that uses the VM heap. Leave BLE workflow running if it's in use.
     #if CIRCUITPY_BLEIO
     bleio_user_reset();
-    #endif
-
-    #if CIRCUITPY_CANIO && CIRCUITPY_BULK_RESET
-    // Bulk-reset ports reset CAN controllers here. Finalizer ports rely on
-    // GC finalizers calling deinit on the CAN objects.
-    common_hal_canio_reset();
-    #endif
-
-    #if CIRCUITPY_KEYPAD
-    keypad_reset();
     #endif
 
     #if CIRCUITPY_STORAGE_MAP_FILE
@@ -447,8 +439,6 @@ static void cleanup_after_vm(mp_obj_t exception) {
     wifi_user_reset();
     #endif
 
-    // reset_board_buses() first because it may release pins from the never_reset state, so that
-    // reset_port() can reset them.
     #if CIRCUITPY_BOARD
     reset_board_buses();
     #endif
@@ -460,11 +450,6 @@ static void cleanup_after_vm(mp_obj_t exception) {
 
     // Runs finalisers while shutting down the heap.
     stop_mp();
-
-    // Don't reset pins until finalisers have run.
-    #if CIRCUITPY_BULK_RESET
-    reset_all_pins();
-    #endif
 
     // Let the workflows know we've reset in case they want to restart.
     supervisor_workflow_reset();
@@ -643,6 +628,7 @@ static bool __attribute__((noinline)) run_code_py(safe_mode_t safe_mode, bool *s
     // finish, waits for user input, or waits for an autoreload.
     #if CIRCUITPY_ALARM
     bool fake_sleeping = false;
+    bool keep_display_in_fake_sleep = false;
     #endif
     while (!skip_wait) {
         RUN_BACKGROUND_TASKS;
@@ -724,15 +710,24 @@ static bool __attribute__((noinline)) run_code_py(safe_mode_t safe_mode, bool *s
             else if (awoke_from_true_deep_sleep ||
                      port_get_raw_ticks(NULL) > CIRCUITPY_WORKFLOW_CONNECTION_SLEEP_DELAY * 1024) {
                 // OK to start sleeping, real or fake.
+                const bool true_deep_sleep = awoke_from_true_deep_sleep || !supervisor_workflow_active();
                 #if CIRCUITPY_DISPLAYIO
-                common_hal_displayio_release_displays();
+                // A fake sleep doesn't run boot.py again, so keep a display set as
+                // supervisor.runtime.display. Also leave the board as a reload does, because
+                // board_init() can't make its own display if the kept one fills the slots.
+                keep_display_in_fake_sleep = !true_deep_sleep && common_hal_displayio_primary_display_set_by_user();
+                if (!keep_display_in_fake_sleep) {
+                    common_hal_displayio_release_displays();
+                }
                 #endif
                 status_led_deinit();
                 deinit_rxtx_leds();
-                board_deinit();
+                if (!keep_display_in_fake_sleep) {
+                    board_deinit();
+                }
 
                 // Continue with true deep sleep even if workflow is available.
-                if (awoke_from_true_deep_sleep || !supervisor_workflow_active()) {
+                if (true_deep_sleep) {
                     // Enter true deep sleep. When we wake up we'll be back at the
                     // top of main(), not in this loop.
                     common_hal_alarm_enter_deep_sleep();
@@ -839,17 +834,15 @@ static bool __attribute__((noinline)) run_code_py(safe_mode_t safe_mode, bool *s
 
     #if CIRCUITPY_ALARM
     if (fake_sleeping) {
-        board_init();
-        #if CIRCUITPY_DISPLAYIO
-        common_hal_displayio_auto_primary_display();
-        #endif
+        if (!keep_display_in_fake_sleep) {
+            board_init();
+            #if CIRCUITPY_DISPLAYIO
+            common_hal_displayio_auto_primary_display();
+            #endif
+        }
         // Undo any preserve_dios.
         #if CIRCUITPY_ALARM_PRESERVE_DIOS
         common_hal_alarm_clear_pin_preservations();
-        #endif
-        // Reset pins, as if there was a hard reset.
-        #if CIRCUITPY_BULK_RESET
-        reset_all_pins();
         #endif
         // Pretend that the next run is the first run, as if we were reset.
         *simulate_reset = true;
@@ -1073,11 +1066,6 @@ int __attribute__((used)) main(void) {
     // initialise the cpu and peripherals
     set_safe_mode(port_init());
 
-    // All ports need pins reset, after never-reset pins are marked in port_init();
-    #if CIRCUITPY_BULK_RESET
-    reset_all_pins();
-    #endif
-
     port_heap_init();
 
 
@@ -1117,6 +1105,10 @@ int __attribute__((used)) main(void) {
         set_safe_mode(SAFE_MODE_NO_CIRCUITPY);
     }
 
+    #if CIRCUITPY_STORAGE_MAP_FILE
+    storage_map_file_init();
+    #endif
+
     // Wait briefly to give a reset window where we'll enter safe mode after the reset.
     // Do this after mounting the filesystem because settings.toml can contain
     // CIRCUITPY_SAFE_MODE_DELAY to change the default delay.
@@ -1142,6 +1134,12 @@ int __attribute__((used)) main(void) {
     // Reset everything and prep MicroPython to run boot.py.
     reset_port();
     reset_board();
+
+    #if CIRCUITPY_USB_KEYBOARD_WORKFLOW
+    // board_init() or boot.py may start a USB host port, and from then on
+    // TinyUSB's callbacks use the keyboard's lock and buffer.
+    usb_keyboard_init();
+    #endif
 
     // displays init after filesystem, since they could share the flash SPI
     board_init();

@@ -250,6 +250,15 @@ static void process_num_comp_pkts(uint16_t handle, uint16_t num_pkts) {
     }
 }
 
+static void remove_link(uint16_t handle, uint8_t reason) {
+    smp_on_disconnect(handle);
+    att_remove_connection(handle, reason);
+    // The controller frees a link's buffers without Number of Completed Packets.
+    if (!att_is_connected()) {
+        pending_pkt = 0;
+    }
+}
+
 // One advertising report, as a scanner gets it: into the scan's results.
 static void process_advertising_report(uint8_t evt_type, const bt_addr_le_t *addr,
     const uint8_t *data, uint8_t data_len, int8_t rssi) {
@@ -323,8 +332,7 @@ static void process_evt_pkt(size_t pkt_len, uint8_t pkt_data[]) {
                 (struct bt_hci_evt_disconn_complete *)pkt->params;
             (void)disconn_complete;
 
-            smp_on_disconnect(disconn_complete->handle);
-            att_remove_connection(disconn_complete->handle, disconn_complete->reason);
+            remove_link(disconn_complete->handle, disconn_complete->reason);
             // FIX L2CAPSignaling.removeConnection(disconn_complete->handle, disconn_complete->reason);
             break;
         }
@@ -1154,7 +1162,12 @@ hci_result_t hci_disconnect(uint16_t handle) {
         .reason = BT_HCI_ERR_REMOTE_USER_TERM_CONN,
     };
 
-    return send_command(BT_HCI_OP_DISCONNECT, sizeof(params), &params);
+    hci_result_t result = send_command(BT_HCI_OP_DISCONNECT, sizeof(params), &params);
+    // The controller no longer knows the link: its Disconnection Complete was lost.
+    if (result == BT_HCI_ERR_UNKNOWN_CONN_ID) {
+        remove_link(handle, result);
+    }
+    return result;
 }
 
 void hci_check_error(hci_result_t result) {

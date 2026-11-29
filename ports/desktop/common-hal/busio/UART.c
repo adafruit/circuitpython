@@ -106,17 +106,6 @@ void common_hal_busio_uart_deinit(busio_uart_obj_t *self) {
     self->open = false;
 }
 
-#if CIRCUITPY_BULK_RESET
-void common_hal_busio_uart_never_reset(busio_uart_obj_t *self) {
-    if (self->tx != NULL) {
-        common_hal_never_reset_pin(self->tx);
-    }
-    if (self->rx != NULL) {
-        common_hal_never_reset_pin(self->rx);
-    }
-}
-#endif
-
 // Up to len bytes: until they are all there, or timeout passes with no new byte.
 size_t common_hal_busio_uart_read(busio_uart_obj_t *self, uint8_t *data, size_t len, int *errcode) {
     if (self->rx == NULL) {

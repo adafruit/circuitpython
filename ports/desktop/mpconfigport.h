@@ -104,3 +104,18 @@ void desktop_fast_wait_ms(int timeout_ms);
 // The board file's names become qstrs in each VM (board_file.c), so Tab in the REPL offers them.
 void board_file_intern_names(void);
 #define MICROPY_PORT_INIT_FUNC board_file_intern_names()
+
+// strlcpy, which the shared code uses: glibc has it from 2.38, MinGW not at all (host/strlcpy.c).
+#if !defined(__APPLE__)
+#include <string.h>
+#if defined(__GLIBC__) && defined(__GLIBC_PREREQ)
+#if !__GLIBC_PREREQ(2, 38)
+#define DESKTOP_STRLCPY (1)
+#endif
+#elif defined(_WIN32)
+#define DESKTOP_STRLCPY (1)
+#endif
+#endif
+#ifdef DESKTOP_STRLCPY
+size_t strlcpy(char *dst, const char *src, size_t size);
+#endif

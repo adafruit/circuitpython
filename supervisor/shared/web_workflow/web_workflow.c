@@ -21,6 +21,7 @@
 #include "supervisor/shared/reload.h"
 #include "supervisor/shared/web_workflow/web_workflow.h"
 #include "supervisor/shared/web_workflow/websocket.h"
+#include "supervisor/shared/web_workflow/display_stream.h"
 #include "supervisor/shared/workflow.h"
 
 #include "shared-bindings/hashlib/__init__.h"
@@ -97,6 +98,7 @@ typedef struct {
     bool json;
     bool websocket;
     bool new_socket;
+    bool held;              // a file the running program uses: replied to once the VM stops
     // RFC6455 for websockets says this header should be 24 base64 characters long.
     char websocket_key[24 + 1];
 } _request;
@@ -356,6 +358,21 @@ void supervisor_web_workflow_status(void) {
 #endif
 
 #if CIRCUITPY_WEB_WORKFLOW && CIRCUITPY_SETTINGS_TOML && (CIRCUITPY_WIFI || CIRCUITPY_HOSTNETWORK || CIRCUITPY_MII || CIRCUITPY_AIRLIFT)
+// Reads CIRCUITPY_WEB_API_PASSWORD into _api_password, encoded for HTTP basic
+// auth. Returns false if it isn't set.
+static bool _get_api_password(void) {
+    const size_t api_password_len = sizeof(_api_password) - 1;
+    settings_err_t result = settings_get_str("CIRCUITPY_WEB_API_PASSWORD", _api_password + 1, api_password_len);
+    if (result != SETTINGS_OK) {
+        return false;
+    }
+    _api_password[0] = ':';
+    _base64_in_place(_api_password, strlen(_api_password), sizeof(_api_password) - 1);
+    return true;
+}
+#endif
+
+#if CIRCUITPY_WEB_WORKFLOW && CIRCUITPY_SETTINGS_TOML && (CIRCUITPY_WIFI || CIRCUITPY_HOSTNETWORK || CIRCUITPY_MII || CIRCUITPY_AIRLIFT)
 static bool _open_listening(void) {
     #if CIRCUITPY_SOCKETPOOL_IPV6
     bool opened = socketpool_socket(&pool, SOCKETPOOL_AF_INET6, SOCKETPOOL_SOCK_STREAM, 0, &listening);
@@ -386,6 +403,9 @@ static bool _open_listening(void) {
         common_hal_socketpool_socket_close(&listening);
         return false;
     }
+    #if CIRCUITPY_DISPLAYIO
+    display_stream_listen(&pool);
+    #endif
     return true;
 }
 #endif
@@ -409,21 +429,6 @@ static void _airlift_retry_listening(void) {
     last_try_ms = now;
     last_try_generation = airlift_transport_generation();
     _open_listening();
-}
-#endif
-
-#if CIRCUITPY_WEB_WORKFLOW && CIRCUITPY_SETTINGS_TOML && (CIRCUITPY_WIFI || CIRCUITPY_HOSTNETWORK || CIRCUITPY_MII || CIRCUITPY_AIRLIFT)
-// Reads CIRCUITPY_WEB_API_PASSWORD into _api_password, encoded for HTTP basic
-// auth. Returns false if it isn't set.
-static bool _get_api_password(void) {
-    const size_t api_password_len = sizeof(_api_password) - 1;
-    settings_err_t result = settings_get_str("CIRCUITPY_WEB_API_PASSWORD", _api_password + 1, api_password_len);
-    if (result != SETTINGS_OK) {
-        return false;
-    }
-    _api_password[0] = ':';
-    _base64_in_place(_api_password, strlen(_api_password), sizeof(_api_password) - 1);
-    return true;
 }
 #endif
 
@@ -468,6 +473,11 @@ bool supervisor_start_web_workflow(void) {
     if (!common_hal_wifi_radio_get_enabled(&common_hal_wifi_radio_obj)) {
         common_hal_wifi_init(false);
         common_hal_wifi_radio_set_enabled(&common_hal_wifi_radio_obj, true);
+        // The radio stays off if Wi-Fi couldn't start, for example with no Wi-Fi firmware on a
+        // co-processor. connect() raises in that case, and there is no VM to catch it here.
+        if (!common_hal_wifi_radio_get_enabled(&common_hal_wifi_radio_obj)) {
+            return false;
+        }
     }
 
     // TODO: Do our own scan so that we can find the channel we want before calling connect.
@@ -547,12 +557,24 @@ bool supervisor_start_web_workflow(void) {
         socketpool_socket_reset(&active);
 
         websocket_init();
+        #if CIRCUITPY_DISPLAYIO
+        display_stream_init();
+        mp_int_t vnc_port = 0;
+        (void)settings_get_int("CIRCUITPY_WEB_VNC_PORT", &vnc_port);
+        bool vnc_keys = false;
+        (void)settings_get_bool("CIRCUITPY_WEB_VNC_KEYS", &vnc_keys);
+        display_stream_set_vnc(vnc_port, vnc_keys);
+        mp_int_t display_rate_limit = 0;
+        (void)settings_get_int("CIRCUITPY_WEB_DISPLAY_RATE_LIMIT", &display_rate_limit);
+        display_stream_set_rate_limit(display_rate_limit);
+        #endif
     }
 
     initialized = pool.base.type == &socketpool_socketpool_type;
 
     if (initialized) {
-        if (!common_hal_socketpool_socket_get_closed(&active)) {
+        // A held request waits for exactly this reset, so keep its socket.
+        if (!active_request.held && !common_hal_socketpool_socket_get_closed(&active)) {
             common_hal_socketpool_socket_close(&active);
         }
 
@@ -1191,6 +1213,11 @@ static void _write_file_and_reply(socketpool_socket_obj_t *socket, _request *req
         old_length = supervisor_vfs_file_size(&active_file);
     }
 
+    if (result == SUPERVISOR_FS_BUSY) {
+        filesystem_unlock(fs_mount);
+        request->held = true;                   // the body stays unread until we try again
+        return;
+    }
     if (result == SUPERVISOR_FS_NO_PATH) {
         filesystem_unlock(fs_mount);
         _discard_incoming(socket, request->content_length);
@@ -1292,6 +1319,10 @@ STATIC_FILE(edit_js);
 STATIC_FILE(style_css);
 STATIC_FILE(serial_html);
 STATIC_FILE(serial_js);
+#if CIRCUITPY_DISPLAYIO
+STATIC_FILE(display_html);
+STATIC_FILE(display_js);
+#endif
 STATIC_FILE(blinka_32x32_ico);
 
 static void _reply_static(socketpool_socket_obj_t *socket, _request *request, const uint8_t *response, size_t response_len, const char *content_type) {
@@ -1333,6 +1364,12 @@ static void _reply_websocket_upgrade(socketpool_socket_obj_t *socket, _request *
         "Connection: Upgrade\r\n",
         "Sec-WebSocket-Accept: ", encoded_accept, "\r\n",
         "\r\n", NULL);
+    #if CIRCUITPY_DISPLAYIO
+    if (strcmp(request->path, "/cp/display/") == 0) {
+        display_stream_handoff(socket, true);
+        return;
+    }
+    #endif
     websocket_handoff(socket);
     // socket is now closed and "disconnected".
 }
@@ -1381,6 +1418,7 @@ static uint64_t _parse_decimal(const char *str) {
 }
 
 static bool _reply(socketpool_socket_obj_t *socket, _request *request) {
+    request->held = false;
     if (request->redirect) {
         #if CIRCUITPY_MDNS
         if (!common_hal_mdns_server_deinited(&mdns)) {
@@ -1427,7 +1465,9 @@ static bool _reply(socketpool_socket_obj_t *socket, _request *request) {
             // implementation.
             if (strcasecmp(request->method, "DELETE") == 0) {
                 supervisor_fs_err_t result = supervisor_workflow_delete_recursive(path);
-                if (result == SUPERVISOR_FS_WRITE_PROTECTED) {
+                if (result == SUPERVISOR_FS_BUSY) {
+                    request->held = true;
+                } else if (result == SUPERVISOR_FS_WRITE_PROTECTED) {
                     _reply_conflict(socket, request);
                 } else if (result == SUPERVISOR_FS_NO_PATH || result == SUPERVISOR_FS_NO_FILE) {
                     _reply_missing(socket, request);
@@ -1569,6 +1609,20 @@ static bool _reply(socketpool_socket_obj_t *socket, _request *request) {
             } else {
                 _REPLY_STATIC(socket, request, serial_html);
             }
+        #if CIRCUITPY_DISPLAYIO
+        } else if (strcmp(path, "/display/") == 0) {
+            if (!request->authenticated) {
+                if (_api_password[0] != '\0') {
+                    _reply_unauthorized(socket, request);
+                } else {
+                    _reply_forbidden(socket, request);
+                }
+            } else if (request->websocket) {
+                _reply_websocket_upgrade(socket, request);
+            } else {
+                _REPLY_STATIC(socket, request, display_html);
+            }
+        #endif
         } else {
             _reply_missing(socket, request);
         }
@@ -1585,6 +1639,10 @@ static bool _reply(socketpool_socket_obj_t *socket, _request *request) {
             _REPLY_STATIC(socket, request, welcome_js);
         } else if (strcmp(request->path, "/serial.js") == 0) {
             _REPLY_STATIC(socket, request, serial_js);
+        #if CIRCUITPY_DISPLAYIO
+        } else if (strcmp(request->path, "/display.js") == 0) {
+            _REPLY_STATIC(socket, request, display_js);
+        #endif
         } else if (strcmp(request->path, "/edit.js") == 0) {
             _REPLY_STATIC(socket, request, edit_js);
         } else if (strcmp(request->path, "/style.css") == 0) {
@@ -1615,6 +1673,7 @@ static void _reset_request(_request *request) {
     request->expect = false;
     request->json = false;
     request->websocket = false;
+    request->held = false;
 }
 
 static void _process_request(socketpool_socket_obj_t *socket, _request *request) {
@@ -1622,7 +1681,7 @@ static void _process_request(socketpool_socket_obj_t *socket, _request *request)
     bool error = false;
     uint8_t c = 0;      // recv_into takes a const pointer, so clang cannot see the write
     // This code assumes header lines are terminated with \r\n
-    while (more && !error) {
+    while (more && !error && !request->done) {
 
         int len = socketpool_socket_recv_into(socket, &c, 1);
         if (len != 1) {
@@ -1759,6 +1818,9 @@ static void _process_request(socketpool_socket_obj_t *socket, _request *request)
         return;
     }
     bool reload = _reply(socket, request);
+    if (request->held) {
+        return;                                 // the VM is stopping; try again then
+    }
     _reset_request(request);
     common_hal_socketpool_socket_close(socket);
     autoreload_resume(AUTORELOAD_SUSPEND_WEB);
@@ -1845,6 +1907,9 @@ void supervisor_web_workflow_background(void *data) {
 
     // Let the websocket code run.
     websocket_background();
+    #if CIRCUITPY_DISPLAYIO
+    display_stream_background();
+    #endif
 
     #if CIRCUITPY_AIRLIFT
     airlift_socketpool_background_done();

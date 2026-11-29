@@ -108,18 +108,6 @@ void common_hal_busio_spi_mark_deinit(busio_spi_obj_t *self) {
     self->clock = NULL;
 }
 
-#if CIRCUITPY_BULK_RESET
-void common_hal_busio_spi_never_reset(busio_spi_obj_t *self) {
-    common_hal_never_reset_pin(self->clock);
-    if (self->mosi != NULL) {
-        common_hal_never_reset_pin(self->mosi);
-    }
-    if (self->miso != NULL) {
-        common_hal_never_reset_pin(self->miso);
-    }
-}
-#endif
-
 bool common_hal_busio_spi_configure(busio_spi_obj_t *self, uint32_t baudrate, uint8_t polarity, uint8_t phase, uint8_t bits) {
     desktop_pin_backend_raise_if_lost();
     uint32_t actual = baudrate;

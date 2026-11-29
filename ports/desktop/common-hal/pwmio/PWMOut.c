@@ -76,8 +76,3 @@ const mcu_pin_obj_t *common_hal_pwmio_pwmout_get_pin(pwmio_pwmout_obj_t *self) {
     return self->pin;
 }
 
-#if CIRCUITPY_BULK_RESET
-void common_hal_pwmio_pwmout_never_reset(pwmio_pwmout_obj_t *self) {
-    common_hal_never_reset_pin(self->pin);
-}
-#endif

@@ -99,8 +99,8 @@ static uint64_t _display_pins(void) {
     // An e-paper display's busy pin is its own, inside the display.
     for (size_t i = 0; i < CIRCUITPY_DISPLAY_LIMIT; i++) {
         if (displays[i].display_base.type == &epaperdisplay_epaperdisplay_type &&
-            displays[i].epaper_display.busy.base.type == &digitalio_digitalinout_type) {
-            pins |= _bit(displays[i].epaper_display.busy.pin);
+            displays[i].epaper_display.epaper.busy.base.type == &digitalio_digitalinout_type) {
+            pins |= _bit(displays[i].epaper_display.epaper.busy.pin);
         }
     }
     #endif

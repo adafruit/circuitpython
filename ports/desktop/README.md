@@ -1081,7 +1081,7 @@ as it does without a playbook: not in time.
 ### What a run leaves behind
 
 The objects free their pins themselves when a run ends (their finalizers), as on the boards'
-ports since they stopped resetting every pin (`CIRCUITPY_BULK_RESET = 0`). A pin that no object
+ports, which no longer reset every pin. A pin that no object
 released stays claimed into the next run, which gets `ValueError: GPIO5 in use` as a board would,
 and the program says so on stderr: `still claimed after the run: GPIO5`. `GET /api/after-run`
 (`after_run()` in `cpapi`, `after_run` in MCP) has it after each VM: the pins (a display kept

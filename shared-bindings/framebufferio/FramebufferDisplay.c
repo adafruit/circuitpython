@@ -13,7 +13,9 @@
 #include "py/binary.h"
 #include "py/objproperty.h"
 #include "py/objtype.h"
+#include "py/proto.h"
 #include "py/runtime.h"
+#include "shared-bindings/displayio/__init__.h"
 #include "shared-bindings/displayio/Group.h"
 #include "shared-bindings/microcontroller/Pin.h"
 #include "shared-bindings/util.h"
@@ -26,8 +28,9 @@
 //|     """Manage updating a display with framebuffer in RAM
 //|
 //|     This initializes a display and connects it into CircuitPython. Unlike other
-//|     objects in CircuitPython, Display objects live until `displayio.release_displays()`
-//|     is called. This is done so that CircuitPython can use the display itself."""
+//|     objects in CircuitPython, a FramebufferDisplay stays active after your code finishes if it is
+//|     `supervisor.runtime.display <supervisor.Runtime.display>`, so that CircuitPython can use it. Otherwise, it is released
+//|     when your code finishes."""
 //|
 //|     def __init__(
 //|         self,
@@ -38,7 +41,9 @@
 //|     ) -> None:
 //|         """Create a Display object with the given framebuffer (a buffer, array, ulab.array, etc)
 //|
-//|         :param ~circuitpython_typing.FrameBuffer framebuffer: The framebuffer that the display is connected to
+//|         :param ~circuitpython_typing.FrameBuffer framebuffer: The framebuffer that the display is connected to.
+//|             If it is an instance of a Python subclass of a native framebuffer type, the
+//|             display uses the native object and does not keep the subclass instance.
 //|         :param bool auto_refresh: Automatically refresh the screen
 //|         :param int rotation: The rotation of the display in degrees clockwise. Must be in 90 degree increments (0, 90, 180, 270)
 //|         """
@@ -56,11 +61,26 @@ static mp_obj_t framebufferio_framebufferdisplay_make_new(const mp_obj_type_t *t
     mp_arg_parse_all_kw_array(n_args, n_kw, all_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
 
     mp_obj_t framebuffer = args[ARG_framebuffer].u_obj;
+    // Use the native object behind a Python subclass. The framebuffer protocol
+    // functions expect it, and the native object (not the heap instance) is
+    // what stays alive with the display after the VM ends.
+    // Instances only inherit the protocol from a native base, so subobj[0]
+    // exists when the protocol does.
+    if (mp_obj_is_instance_type(mp_obj_get_type(framebuffer)) &&
+        mp_proto_get(MP_QSTR_protocol_framebuffer, framebuffer) != NULL) {
+        mp_obj_instance_t *instance = MP_OBJ_TO_PTR(framebuffer);
+        framebuffer = instance->subobj[0];
+        mp_obj_assert_native_inited(framebuffer);
+    }
 
     mp_int_t rotation = args[ARG_rotation].u_int;
     if (rotation % 90 != 0) {
         mp_raise_ValueError(MP_ERROR_TEXT("Display rotation must be in 90 degree increments"));
     }
+
+    // Check the framebuffer before taking a display slot: construct would raise after the slot
+    // is in use.
+    mp_proto_get_or_throw(MP_QSTR_protocol_framebuffer, framebuffer);
 
     primary_display_t *disp = allocate_display_or_raise();
     framebufferio_framebufferdisplay_obj_t *self = &disp->framebuffer_display;
@@ -76,11 +96,37 @@ static mp_obj_t framebufferio_framebufferdisplay_make_new(const mp_obj_type_t *t
 }
 
 // Helper to ensure we have the native super class instead of a subclass.
+// Raises if the display has been released.
 static framebufferio_framebufferdisplay_obj_t *native_display(mp_obj_t display_obj) {
     mp_obj_t native_display = mp_obj_cast_to_native_base(display_obj, &framebufferio_framebufferdisplay_type);
+    if (native_display == MP_OBJ_NULL) {
+        raise_deinited_error();
+    }
     mp_obj_assert_native_inited(native_display);
-    return MP_OBJ_TO_PTR(native_display);
+    framebufferio_framebufferdisplay_obj_t *self = MP_OBJ_TO_PTR(native_display);
+    if (self->base.type != &framebufferio_framebufferdisplay_type) {
+        raise_deinited_error();
+    }
+    return self;
 }
+
+//|     def deinit(self) -> None:
+//|         """Release the display and deinitialize its framebuffer, so their pins can be used again.
+//|
+//|         To release a built-in display, or a display kept from an earlier run,
+//|         use ``supervisor.runtime.display.deinit()``.
+//|         As of CircuitPython 11.0.0, this replaces `displayio.release_displays()`, which is deprecated.
+//|         """
+//|         ...
+//|
+static mp_obj_t framebufferio_framebufferdisplay_obj_deinit(mp_obj_t self_in) {
+    mp_obj_t native_display = mp_obj_cast_to_native_base(self_in, &framebufferio_framebufferdisplay_type);
+    if (native_display != MP_OBJ_NULL) {
+        common_hal_displayio_deinit_display(native_display);
+    }
+    return mp_const_none;
+}
+MP_DEFINE_CONST_FUN_OBJ_1(framebufferio_framebufferdisplay_deinit_obj, framebufferio_framebufferdisplay_obj_deinit);
 
 // Undocumented show() implementation with a friendly error message.
 static mp_obj_t framebufferio_framebufferdisplay_obj_show(mp_obj_t self_in, mp_obj_t group_in) {
@@ -268,6 +314,15 @@ static mp_obj_t framebufferio_framebufferdisplay_obj_fill_row(size_t n_args, con
     mp_int_t y = args[ARG_y].u_int;
     mp_obj_t *result = args[ARG_buffer].u_obj;
 
+    #if CIRCUITPY_DISPLAYIO_LVGL
+    // LVGL renders into its own draw buffers, so there is no CPU-readable row to
+    // return. Keep the API available and report that this backend can't do it.
+    (void)self;
+    (void)y;
+    (void)result;
+    mp_raise_NotImplementedError(MP_ERROR_TEXT("Operation or feature not supported"));
+    #else
+
     mp_buffer_info_t bufinfo;
     mp_get_buffer_raise(result, &bufinfo, MP_BUFFER_WRITE);
 
@@ -307,6 +362,7 @@ static mp_obj_t framebufferio_framebufferdisplay_obj_fill_row(size_t n_args, con
     } else {
         mp_raise_ValueError(MP_ERROR_TEXT("Buffer too small"));
     }
+    #endif
 }
 MP_DEFINE_CONST_FUN_OBJ_KW(framebufferio_framebufferdisplay_fill_row_obj, 1, framebufferio_framebufferdisplay_obj_fill_row);
 
@@ -331,7 +387,8 @@ static mp_obj_t framebufferio_framebufferdisplay_obj_set_root_group(mp_obj_t sel
         #if CIRCUITPY_VIDEOCORE
         // Validate that draw protocol layers (e.g. a VideoBuffer) fit the
         // display they will render on.
-        videocore_validate_root_group(group_in, self_in);
+        videocore_validate_root_group(group_in, self_in,
+            common_hal_framebufferio_framebufferdisplay_get_rotation(self));
         #endif
     }
 
@@ -348,6 +405,7 @@ MP_PROPERTY_GETSET(framebufferio_framebufferdisplay_root_group_obj,
     (mp_obj_t)&framebufferio_framebufferdisplay_set_root_group_obj);
 
 static const mp_rom_map_elem_t framebufferio_framebufferdisplay_locals_dict_table[] = {
+    { MP_ROM_QSTR(MP_QSTR_deinit), MP_ROM_PTR(&framebufferio_framebufferdisplay_deinit_obj) },
     { MP_ROM_QSTR(MP_QSTR_show), MP_ROM_PTR(&framebufferio_framebufferdisplay_show_obj) },
     { MP_ROM_QSTR(MP_QSTR_refresh), MP_ROM_PTR(&framebufferio_framebufferdisplay_refresh_obj) },
     { MP_ROM_QSTR(MP_QSTR_fill_row), MP_ROM_PTR(&framebufferio_framebufferdisplay_fill_row_obj) },

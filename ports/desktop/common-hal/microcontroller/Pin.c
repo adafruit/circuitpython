@@ -39,12 +39,6 @@ void common_hal_mcu_pin_reset_number(uint8_t pin_no) {
     }
 }
 
-#if CIRCUITPY_BULK_RESET
-void common_hal_never_reset_pin(const mcu_pin_obj_t *pin) {
-    _never_reset |= 1ull << pin->number;
-}
-#endif
-
 bool common_hal_mcu_pin_is_free(const mcu_pin_obj_t *pin) {
     return !(_claimed & (1ull << pin->number));
 }

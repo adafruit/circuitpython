@@ -7,7 +7,7 @@ CPAPI = os.path.join(os.path.dirname(os.path.abspath(cpapi.__file__)), "cpapi.py
 W = tempfile.mkdtemp()
 
 
-def run(code, *args, timeout=90):
+def run(code, *args, timeout=90, env=None):
     """cpapi.py run on code.py: (exit status, what it printed)."""
     path = os.path.join(W, "code.py")
     open(path, "w").write(code)
@@ -15,7 +15,7 @@ def run(code, *args, timeout=90):
         [sys.executable, CPAPI, "run", BIN, path] + list(args),
         capture_output=True,
         timeout=timeout,
-        env=HEADLESS,
+        env=dict(HEADLESS, **(env or {})),
     )
     return p.returncode, (p.stdout + p.stderr).decode(errors="replace")
 
@@ -69,14 +69,8 @@ check(
 )
 check("the window's title escapes are left out", "\x1b]0;" not in out, repr(out[:300]))
 
-CRASH = """import displayio, terminalio
-font = terminalio.FONT
-w, h = font.get_bounding_box()
-grid = displayio.TileGrid(font.bitmap, pixel_shader=displayio.ColorConverter(),
-                          width=20, height=5, tile_width=w, tile_height=h)
-terminalio.Terminal(grid, font).write("\\x1b[31mred")
-"""
-rc, out = run(CRASH)
+# The port's test switch makes a real fault before code.py runs: no Python program should crash it.
+rc, out = run('print("never")\n', env={"CIRCUITPY_TEST_HARD_FAULT": "1"})
 check(
     "a hard fault: status 2, the backtrace for the symbolizer",
     rc == 2 and "hard fault" in out and "backtrace for " in out and "\n  0x" in out,

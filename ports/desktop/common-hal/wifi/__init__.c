@@ -41,3 +41,12 @@ const char *wifi_get_hostname_raw(void) {
     }
     return self->hostname;
 }
+
+// The computer's network is up before any program: the radio is never off its hostname.
+bool wifi_is_initialized(void) {
+    return true;
+}
+
+void wifi_get_default_hostname(char *buf, size_t buf_size) {
+    host_hostname(buf, buf_size);
+}

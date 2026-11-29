@@ -53,6 +53,11 @@ void port_before_user_code(void) {
     // What was played while no program ran (after "Code done running") is not this run's.
     midi_in_reset();
     playbook_start();
+    // For the tests of the fault report: a real fault, which no Python program should be able to cause.
+    if (getenv("CIRCUITPY_TEST_HARD_FAULT") != NULL) {
+        volatile int *volatile nowhere = NULL;
+        *nowhere = 1;
+    }
     if (desktop_options.debug_port <= 0) {
         return;
     }

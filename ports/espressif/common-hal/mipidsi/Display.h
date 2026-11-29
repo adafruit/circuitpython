@@ -7,6 +7,7 @@
 #pragma once
 
 #include "py/obj.h"
+#include "shared-module/framebufferio/__init__.h"
 #include "shared-bindings/mipidsi/Bus.h"
 #include "common-hal/microcontroller/Pin.h"
 #include "common-hal/digitalio/DigitalInOut.h"
@@ -23,6 +24,7 @@ typedef struct {
     mp_int_t rotation;
     mp_uint_t color_depth;
     mp_uint_t native_frames_per_second;
+    mp_uint_t pixel_clock_frequency;
     uint8_t *framebuffer;
     esp_lcd_panel_io_handle_t dbi_io_handle;
     esp_lcd_panel_handle_t dpi_panel_handle;
@@ -35,4 +37,6 @@ typedef struct {
     };
     bool backlight_on_high;
     mp_float_t current_brightness;
+    framebuffer_frame_callback_t frame_cb;
+    void *frame_cb_data;
 } mipidsi_display_obj_t;
