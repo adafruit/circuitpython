@@ -25,8 +25,7 @@ mp_obj_t audiospeed_fp_to_rate(uint32_t rate_fp) {
     return mp_obj_new_float((mp_float_t)rate_fp / (1 << SPEED_SHIFT));
 }
 
-// Read one sample from the source buffer. Unsigned samples are not converted, since their
-// offset cancels out when interpolating.
+// Read one sample from the source buffer.
 static inline int32_t audiospeed_sample(audiospeed_base_t *self, uint32_t frame, uint8_t channel) {
     uint32_t i = frame * self->base.channel_count + channel;
     if (self->base.bits_per_sample == 8) {
@@ -126,8 +125,7 @@ void audiospeed_reset_buffer(audiospeed_base_t *self, bool single_channel_output
     audiospeed_reset_previous_frame(self);
 }
 
-// Interpolate between the previous and current source frames. This delays the output by one
-// frame, but means we never need data beyond the end of the buffer.
+// Interpolate between the previous and current source frames.
 static inline int32_t audiospeed_interpolate(audiospeed_base_t *self, uint32_t src_index, uint8_t channel) {
     int32_t prev = src_index ? audiospeed_sample(self, src_index - 1, channel) : self->previous_frame[channel];
     int32_t curr = audiospeed_sample(self, src_index, channel);
