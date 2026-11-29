@@ -25,9 +25,9 @@ mp_obj_t audiospeed_fp_to_rate(uint32_t rate_fp) {
     return mp_obj_new_float((mp_float_t)rate_fp / (1 << SPEED_SHIFT));
 }
 
-// A sample of the source buffer. Unsigned samples are interpolated as they are, because their
-// offset cancels out.
-static int32_t audiospeed_sample(audiospeed_base_t *self, uint32_t frame, uint8_t channel) {
+// Read one sample from the source buffer. Unsigned samples are not converted, since their
+// offset cancels out when interpolating.
+static inline int32_t audiospeed_sample(audiospeed_base_t *self, uint32_t frame, uint8_t channel) {
     uint32_t i = frame * self->base.channel_count + channel;
     if (self->base.bits_per_sample == 8) {
         return self->base.samples_signed ? ((int8_t *)self->src_buffer)[i] : self->src_buffer[i];
@@ -126,14 +126,14 @@ void audiospeed_reset_buffer(audiospeed_base_t *self, bool single_channel_output
     audiospeed_reset_previous_frame(self);
 }
 
-// A sample at the phase, on the line from the frame before src_index to the frame at src_index.
-// The output is one source frame late that way, and nothing after the source buffer is needed.
-static int32_t audiospeed_interpolate(audiospeed_base_t *self, uint32_t src_index, uint8_t channel) {
-    int32_t before = src_index ? audiospeed_sample(self, src_index - 1, channel) : self->previous_frame[channel];
-    int32_t after = audiospeed_sample(self, src_index, channel);
+// Interpolate between the previous and current source frames. This delays the output by one
+// frame, but means we never need data beyond the end of the buffer.
+static inline int32_t audiospeed_interpolate(audiospeed_base_t *self, uint32_t src_index, uint8_t channel) {
+    int32_t prev = src_index ? audiospeed_sample(self, src_index - 1, channel) : self->previous_frame[channel];
+    int32_t curr = audiospeed_sample(self, src_index, channel);
     // Fraction of the way between the two frames in 15 bits, so that the product fits in 32 bits
     int32_t fraction = (self->speed.phase & ((1 << SPEED_SHIFT) - 1)) >> 1;
-    return before + (((after - before) * fraction) >> (SPEED_SHIFT - 1));
+    return prev + (((curr - prev) * fraction) >> (SPEED_SHIFT - 1));
 }
 
 audioio_get_buffer_result_t audiospeed_get_buffer(audiospeed_base_t *self, bool single_channel_output, uint8_t channel,

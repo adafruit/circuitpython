@@ -18,8 +18,7 @@
 //| class SpeedChanger:
 //|     """Wraps an audio sample to play it back at a different speed.
 //|
-//|     The frames at the new speed are taken from the line between two frames of the
-//|     source (linear interpolation), and are one frame of the source late."""
+//|     The value of each frame is computed using linear interpolation."""
 //|
 //|     def __init__(self, source: circuitpython_typing.AudioSample, rate: float = 1.0) -> None:
 //|         """Create a SpeedChanger that wraps ``source``.
