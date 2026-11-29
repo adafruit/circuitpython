@@ -383,7 +383,8 @@ audioio_get_buffer_result_t audiofreeverb_freeverb_get_buffer(audiofreeverb_free
             // Apply filters as Post-EQ
             word = audiofilters_process_filter_chain(&self->post_filter, self->base.channel_count, n % self->base.channel_count, word);
 
-            word = synthio_sat16(sample_word * mix_sample, 15) + synthio_sat16(word * mix_effect, 15);
+            // word can exceed 16 bits here, so use the overflow-safe multiply for the effect mix
+            word = synthio_sat16(sample_word * mix_sample, 15) + synthio_sat16(freeverb_mul_q15(word, mix_effect), 0);
             word = synthio_mix_down_sample(word, SYNTHIO_MIX_DOWN_SCALE(2));
             word_buffer[i] = (int16_t)word;
 
