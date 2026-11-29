@@ -41,6 +41,11 @@ typedef struct {
     const char *api_host;       // --api-host: the address it listens on, NULL = 127.0.0.1
     bool fast_time;             // --fast-time: sleeps return at once and move the program's clock on
     bool audio_capture;         // --audio-capture: record what the audio outputs play from the start
+    const char *record;         // --record: the video file, or NULL
+    const char *record_display; // --record-display: the display recorded, NULL = DISPLAY
+    int record_fps;             // --record-fps, 0 = 30
+    int record_scale;           // --record-scale, 0 = whole pixels to about 480 high
+    const char *ffmpeg;         // --ffmpeg: the ffmpeg program, NULL = CIRCUITPY_FFMPEG, else PATH's
     char **argv;                // reset re-executes the process with these
 } desktop_options_t;
 
@@ -69,6 +74,9 @@ const char *desktop_uart_path(void);
 // The VM's part of the main thread's stack, set up in desktop_main.c.
 extern uint8_t *desktop_stack_bottom;
 extern uint8_t *desktop_stack_top;
+
+// The process generations since the fresh start ride along a reset in this variable.
+#define DESKTOP_RESTARTS_ENV "CIRCUITPY_DESKTOP_RESTARTS"
 
 // The process was restarted by reset_cpu() rather than started fresh.
 extern bool desktop_was_reset;

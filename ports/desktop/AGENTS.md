@@ -84,6 +84,9 @@ with Board.launch("ports/desktop/build-linux/circuitpython", "/tmp/repro/CIRCUIT
 - `audio_capture=True`, then `b.audio()`: a `Recording` per audio output with `peak()`, `rms()`,
   `frequency()`, `silences()`, `underruns` and `save("x.wav")`; `audiocore.get_buffer()` is there
   as in the unix coverage build. `cpapi.py run ... --wav x.wav` does it from the command line.
+- `record="run.mp4"` (`cpapi.py run ... --record run.mp4`): a video of the display with the
+  sound, on the program's clock (fast time too), for a bug that is seen rather than read; needs
+  ffmpeg. `record_display=` for a board file's display; `.gif` for one without sound.
 - `code_file="games/snake.py"`: a file of the drive run in place of `code.py`, every run.
 - `b.ble`: the phone of a Bluetooth LE program (`BLERadio()`, `_bleio`). `scan()` is what it
   advertises (`name`, `services`); `p = b.ble.connect()`, then `p.services()`, `p.read(uuid)`,

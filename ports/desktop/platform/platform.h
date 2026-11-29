@@ -9,6 +9,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 
 // What the supervisor and the process entry need from the system, implemented once per system
 // in platform/posix/ and platform/windows/.
@@ -38,6 +39,14 @@ void platform_exe_dir(char *dir, size_t len);
 bool platform_is_absolute(const char *path);
 // The thread that runs the VM: marked once, from it.
 void platform_mark_vm_thread(void);
+// Another program (ffmpeg), argv[0] looked up in PATH unless it is a path, in a process group of
+// its own so the console's Ctrl-C stays this one's. Its stdin is a pipe from *in when in is given,
+// else empty; its stdout and stderr are this program's, or nothing when quiet. NULL when it
+// cannot be started.
+typedef struct platform_child platform_child_t;
+platform_child_t *platform_spawn(const char *const *argv, FILE **in, bool quiet);
+// Waits for it to end and frees it: its exit status, -1 when it could not be waited for.
+int platform_child_wait(platform_child_t *child);
 
 // The drive image (drive.c): opened or created at new_size, mapped whole, trimmed to a multiple
 // of block bytes; the program ends with a message when it cannot be.

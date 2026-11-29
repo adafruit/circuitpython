@@ -78,6 +78,7 @@ SRC_C += \
 	host/panel_control.c \
 	host/playbook.c \
 	host/png_write.c \
+	host/record.c \
 	host/strlcpy.c \
 	virtual/airlift.c \
 	virtual/airlift_net.c \

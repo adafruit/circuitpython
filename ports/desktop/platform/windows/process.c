@@ -175,3 +175,123 @@ void platform_mark_vm_thread(void) {
 bool desktop_on_vm_thread(void) {
     return GetCurrentThreadId() == _vm_thread;
 }
+
+struct platform_child {
+    HANDLE process;
+};
+
+// One argument as the C runtime's parser reads it back: quoted when it has a space, a tab or a
+// quote, with the backslashes before a quote doubled.
+static char *_quote(char *out, const char *arg) {
+    if (*arg != '\0' && strpbrk(arg, " \t\"") == NULL) {
+        return out + sprintf(out, "%s", arg);
+    }
+    *out++ = '"';
+    for (const char *c = arg;; c++) {
+        size_t slashes = 0;
+        while (*c == '\\') {
+            slashes++;
+            c++;
+        }
+        size_t times = *c == '\0' || *c == '"' ? 2 * slashes : slashes;
+        for (size_t i = 0; i < times; i++) {
+            *out++ = '\\';
+        }
+        if (*c == '\0') {
+            break;
+        }
+        if (*c == '"') {
+            *out++ = '\\';
+        }
+        *out++ = *c;
+    }
+    *out++ = '"';
+    *out = '\0';
+    return out;
+}
+
+// A copy of h the child inherits, or NULL.
+static HANDLE _inheritable(HANDLE h) {
+    HANDLE copy = NULL;
+    if (h == NULL || h == INVALID_HANDLE_VALUE
+        || !DuplicateHandle(GetCurrentProcess(), h, GetCurrentProcess(), &copy, 0, TRUE, DUPLICATE_SAME_ACCESS)) {
+        return NULL;
+    }
+    return copy;
+}
+
+platform_child_t *platform_spawn(const char *const *argv, FILE **in, bool quiet) {
+    size_t len = 1;
+    for (const char *const *a = argv; *a != NULL; a++) {
+        len += 2 * strlen(*a) + 3;
+    }
+    char *command = malloc(len);
+    platform_child_t *child = malloc(sizeof(*child));
+    if (command == NULL || child == NULL) {
+        free(command);
+        free(child);
+        return NULL;
+    }
+    char *end = command;
+    *end = '\0';
+    for (const char *const *a = argv; *a != NULL; a++) {
+        if (a != argv) {
+            *end++ = ' ';
+        }
+        end = _quote(end, *a);
+    }
+    SECURITY_ATTRIBUTES inherit = { .nLength = sizeof(inherit), .bInheritHandle = TRUE };
+    HANDLE nul = CreateFileA("NUL", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+        &inherit, OPEN_EXISTING, 0, NULL);
+    HANDLE read_end = NULL, write_end = NULL;
+    if (in != NULL && CreatePipe(&read_end, &write_end, &inherit, 0)) {
+        // The write end stays out of the child, or it would never see the end of its input.
+        SetHandleInformation(write_end, HANDLE_FLAG_INHERIT, 0);
+    }
+    STARTUPINFOA startup = { .cb = sizeof(startup), .dwFlags = STARTF_USESTDHANDLES };
+    startup.hStdInput = in != NULL ? read_end : nul;
+    startup.hStdOutput = quiet ? nul : _inheritable(GetStdHandle(STD_OUTPUT_HANDLE));
+    startup.hStdError = quiet ? nul : _inheritable(GetStdHandle(STD_ERROR_HANDLE));
+    PROCESS_INFORMATION process;
+    // A process group of its own: the console's Ctrl-C and Ctrl-Break are not its.
+    bool started = (in == NULL || write_end != NULL)
+        && CreateProcessA(NULL, command, NULL, NULL, TRUE, CREATE_NEW_PROCESS_GROUP, NULL, NULL, &startup, &process);
+    if (!quiet) {
+        if (startup.hStdOutput != NULL) {
+            CloseHandle(startup.hStdOutput);
+        }
+        if (startup.hStdError != NULL) {
+            CloseHandle(startup.hStdError);
+        }
+    }
+    CloseHandle(nul);
+    if (read_end != NULL) {
+        CloseHandle(read_end);
+    }
+    free(command);
+    if (!started) {
+        if (write_end != NULL) {
+            CloseHandle(write_end);
+        }
+        free(child);
+        return NULL;
+    }
+    CloseHandle(process.hThread);
+    child->process = process.hProcess;
+    if (in != NULL) {
+        int fd = _open_osfhandle((intptr_t)write_end, _O_WRONLY | _O_BINARY);
+        *in = fd >= 0 ? _fdopen(fd, "wb") : NULL;
+    }
+    return child;
+}
+
+int platform_child_wait(platform_child_t *child) {
+    DWORD status = (DWORD)-1;
+    if (WaitForSingleObject(child->process, INFINITE) != WAIT_OBJECT_0
+        || !GetExitCodeProcess(child->process, &status)) {
+        status = (DWORD)-1;
+    }
+    CloseHandle(child->process);
+    free(child);
+    return (int)status;
+}

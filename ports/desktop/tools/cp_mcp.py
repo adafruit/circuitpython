@@ -84,6 +84,15 @@ TOOLS = [
                     "'expect \"TEXT\"' and 'expect-not \"TEXT\"', played at each code.py run on the "
                     "program's clock; its outcome is the run's result in after_run",
                 },
+                "record": {
+                    "type": "string",
+                    "description": "a video file (.mp4, .webm, .gif) of the display from the "
+                    "start, on the program's clock, with the sound; written when the board stops "
+                    "(stop waits for it); needs ffmpeg",
+                },
+                "record_display": dict(
+                    STRING, description="the display recorded: DISPLAY (default) or a board file's"
+                ),
                 "args": {
                     "type": "array",
                     "items": STRING,
@@ -414,6 +423,8 @@ class Server:
         code_file=None,
         audio_capture=False,
         playbook=None,
+        record=None,
+        record_display=None,
     ):
         if self.board is not None:
             if not self._ended():
@@ -432,6 +443,8 @@ class Server:
                 code_file=code_file,
                 audio_capture=bool(audio_capture),
                 playbook=os.path.abspath(playbook) if playbook else None,
+                record=os.path.abspath(record) if record else None,
+                record_display=record_display,
             )
         except (OSError, RuntimeError) as e:
             raise ToolError("the program did not start: %s" % e)

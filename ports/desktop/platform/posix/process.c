@@ -9,14 +9,18 @@
 // _NSGetExecutablePath macOS's.
 
 #include <dlfcn.h>
+#include <errno.h>
 #include <execinfo.h>
+#include <fcntl.h>
 #include <limits.h>
 #include <pthread.h>
 #include <signal.h>
+#include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/resource.h>
+#include <sys/wait.h>
 #include <unistd.h>
 #ifdef __APPLE__
 #include <mach-o/dyld.h>
@@ -229,4 +233,71 @@ void platform_mark_vm_thread(void) {
 
 bool desktop_on_vm_thread(void) {
     return pthread_equal(pthread_self(), _vm_thread);
+}
+
+extern char **environ;
+
+struct platform_child {
+    pid_t pid;
+};
+
+platform_child_t *platform_spawn(const char *const *argv, FILE **in, bool quiet) {
+    platform_child_t *child = malloc(sizeof(*child));
+    int fds[2] = { -1, -1 };
+    if (child == NULL || (in != NULL && pipe(fds) != 0)) {
+        free(child);
+        return NULL;
+    }
+    posix_spawn_file_actions_t actions;
+    posix_spawn_file_actions_init(&actions);
+    if (in != NULL) {
+        // The write end stays out of every other child (the next ffmpeg, a reset).
+        fcntl(fds[1], F_SETFD, FD_CLOEXEC);
+        posix_spawn_file_actions_adddup2(&actions, fds[0], STDIN_FILENO);
+        posix_spawn_file_actions_addclose(&actions, fds[0]);
+    } else {
+        posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
+    }
+    if (quiet) {
+        posix_spawn_file_actions_addopen(&actions, STDOUT_FILENO, "/dev/null", O_WRONLY, 0);
+        posix_spawn_file_actions_adddup2(&actions, STDOUT_FILENO, STDERR_FILENO);
+    }
+    // This program blocks every signal on every thread; the child gets them back, in a group of
+    // its own.
+    posix_spawnattr_t attr;
+    posix_spawnattr_init(&attr);
+    sigset_t none;
+    sigemptyset(&none);
+    posix_spawnattr_setsigmask(&attr, &none);
+    posix_spawnattr_setpgroup(&attr, 0);
+    posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETPGROUP);
+    int err = posix_spawnp(&child->pid, argv[0], &actions, &attr, (char *const *)argv, environ);
+    posix_spawn_file_actions_destroy(&actions);
+    posix_spawnattr_destroy(&attr);
+    if (in != NULL) {
+        close(fds[0]);
+    }
+    if (err != 0) {
+        if (in != NULL) {
+            close(fds[1]);
+        }
+        free(child);
+        return NULL;
+    }
+    if (in != NULL) {
+        *in = fdopen(fds[1], "wb");
+    }
+    return child;
+}
+
+int platform_child_wait(platform_child_t *child) {
+    int status = 0;
+    pid_t got;
+    while ((got = waitpid(child->pid, &status, 0)) < 0 && errno == EINTR) {
+    }
+    free(child);
+    if (got < 0) {
+        return -1;
+    }
+    return WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
 }

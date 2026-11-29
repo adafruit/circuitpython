@@ -17,6 +17,7 @@
 
 #include "audio_capture.h"
 #include "desktop_port.h"
+#include "record.h"
 #include "sdl_host.h"
 
 #define QUEUE_MS 40
@@ -63,6 +64,24 @@ void common_hal_audioio_audioout_deinit(audioio_audioout_obj_t *self) {
     self->left_channel = NULL;
 }
 
+// The program time the samples queued next play at.
+static uint64_t _record_at(audioio_audioout_obj_t *self) {
+    return self->record_start_ns + self->record_frames * 1000000000ULL / self->sample_rate;
+}
+
+// --record: count samples, put at the time they play. In real time a queue that ran dry plays
+// them now, late; in fast time the program's clock says when, however late they were made.
+static void _record(audioio_audioout_obj_t *self, const int16_t *samples, uint32_t count) {
+    uint64_t at = _record_at(self);
+    uint64_t now = desktop_program_ns();
+    if (!desktop_options.fast_time && at < now) {
+        self->record_start_ns = at = now;
+        self->record_frames = 0;
+    }
+    record_audio(self, at, self->sample_rate, self->channel_count, samples, count);
+    self->record_frames += count / self->channel_count;
+}
+
 // Convert one buffer to signed 16-bit and queue it; returns the bytes queued.
 static uint32_t _queue(audioio_audioout_obj_t *self, const uint8_t *data, uint32_t length) {
     int16_t out[1024];
@@ -88,6 +107,9 @@ static uint32_t _queue(audioio_audioout_obj_t *self, const uint8_t *data, uint32
             SDL_QueueAudio(self->device, out, n * sizeof(int16_t));
         }
         audio_capture_add(self->left_channel->number, self->sample_rate, self->channel_count, out, n);
+        if (record_on()) {
+            _record(self, out, n);
+        }
         queued += n * sizeof(int16_t);
         done += n;
     }
@@ -109,7 +131,7 @@ static void _fill(audioio_audioout_obj_t *self) {
         // loop drops its skipped turns, which would only be made to be thrown away (unless they
         // are recorded).
         uint64_t due = _fast_due(self);
-        if (self->loop && self->fast_frames < due && !audio_capture_on()) {
+        if (self->loop && self->fast_frames < due && !audio_capture_on() && !record_on()) {
             self->fast_frames = due;
         }
         queued = ((int64_t)self->fast_frames - (int64_t)due) * frame;
@@ -167,6 +189,8 @@ void common_hal_audioio_audioout_play(audioio_audioout_obj_t *self, mp_obj_t sam
     }
     self->fast_start_ms = supervisor_ticks_ms64();
     self->fast_frames = 0;
+    self->record_start_ns = desktop_program_ns();
+    self->record_frames = 0;
     audiosample_reset_buffer(sample, false, 0);
     self->sample = sample;
     self->loop = loop;
@@ -207,6 +231,7 @@ void common_hal_audioio_audioout_pause(audioio_audioout_obj_t *self) {
     } else {
         self->fast_start_ms = supervisor_ticks_ms64() - self->fast_start_ms;
     }
+    self->record_paused_ns = desktop_program_ns();
     self->paused = true;
 }
 
@@ -219,6 +244,7 @@ void common_hal_audioio_audioout_resume(audioio_audioout_obj_t *self) {
     } else {
         self->fast_start_ms = supervisor_ticks_ms64() - self->fast_start_ms;
     }
+    self->record_start_ns += desktop_program_ns() - self->record_paused_ns;
     self->paused = false;
 }
 
@@ -227,6 +253,8 @@ bool common_hal_audioio_audioout_get_paused(audioio_audioout_obj_t *self) {
 }
 
 void audioout_background(void) {
+    // --record: no output adds sound before the earliest place one of them plays on from.
+    uint64_t settled = desktop_program_ns();
     for (int i = 0; i < MAX_OUTS; i++) {
         audioio_audioout_obj_t *self = _outs[i];
         if (self == NULL || !self->playing || self->paused) {
@@ -237,7 +265,12 @@ void audioout_background(void) {
             : SDL_GetQueuedAudioSize(self->device) == 0;
         if (self->sample_done && drained) {
             common_hal_audioio_audioout_stop(self);
+        } else if (!self->sample_done && _record_at(self) < settled) {
+            settled = _record_at(self);
         }
+    }
+    if (record_on()) {
+        record_audio_settled(settled);
     }
 }
 

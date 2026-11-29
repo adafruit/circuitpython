@@ -911,7 +911,7 @@ Python of one's own: CODE (a `.py` file as `code.py`, or a directory as the driv
 `code.py` ends or `--wait TEXT` comes, its console printed without the terminal's escapes.
 `--colors` adds the display's pixels per colour, `--png PATH` saves it, `--runs N` runs `code.py`
 N times in one process (Ctrl-D between), `--code FILE` runs a file of a drive directory in
-place of `code.py`, and `--board-file`, `--board`, `--display`, `--fast-time` and `--timeout` are
+place of `code.py`, `--record FILE` makes a video of the run (Recording a video, below), and `--board-file`, `--board`, `--display`, `--fast-time` and `--timeout` are
 as above. The exit status is 0; 1 when it did not end in time
 or the program ended; 2 after a hard fault, whose backtrace comes last; 3 when `code.py` ended in
 an exception; 4 when it reported a fail with `lab.result`; 64 for wrong arguments.
@@ -1102,6 +1102,30 @@ ran dry with more to play, in real time) and `save(path)` as WAV; each takes a `
 as fast as the computer allows: a looped sample is kept whole, not skipped as when silent.
 `audiocore.get_buffer()` and `reset_buffer()` are there too, as in the unix coverage build.
 `tests/test_audio_capture.py` checks a tone's frequency, length and level and a gap.
+
+### Recording a video
+
+`--record FILE` makes a video of what the display shows, with the sound of the audio outputs:
+`.mp4` (and `.mkv`, `.mov`: H.264 and AAC), `.webm` (VP9 and Opus) or `.gif` (no sound). It is
+`record=` in `cpapi`'s `launch` and in the MCP `launch`, and `--record` for `cpapi.py run`, whose
+`--display` is then the display recorded. ffmpeg encodes it and is needed: the program looks for
+it at the start (`--ffmpeg PATH`, else `CIRCUITPY_FFMPEG`, else `ffmpeg` in `PATH`) and ends
+with status 2 when there is none.
+
+The video runs on the program's clock, from the program's start to its end, 30 frames a second
+(`--record-fps N`): each frame is the display as it was at its time, and the sound is put at the
+time it plays. With `--fast-time` a ten-minute wait is ten minutes of video, made in seconds,
+and the program's clock is not slowed by the encoding. `--record-display NAME` records a board
+file's display (`TFT`, `OLED`) instead of `board.DISPLAY`; the video keeps the size the display
+had when it first showed, each pixel `--record-scale N` times larger (default: whole pixels to
+about 480 high, 240x240 becomes 480x480). An off display is black, and `board.DISPLAY` dims with
+its `brightness`. The frames go to ffmpeg as they come; at the end ffmpeg adds the sound, so the
+file is there once the program has ended (`close()` in `cpapi` waits for it). Beside it while
+recording are `FILE.part.mkv` and `FILE.part.pcm`. After `microcontroller.reset()` the next
+process records into `FILE-2.mp4`, and after a hard fault the video up to it stays in
+`FILE.part.mkv`. Only the display is recorded, not the board panel (its NeoPixels and parts).
+`tests/test_record.py` reads a video back with ffmpeg: its colours at their times, the tone where
+it played, and a long sleep in fast time.
 
 ### Fast time
 

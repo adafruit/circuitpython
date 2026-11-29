@@ -25,9 +25,12 @@
 #include "supervisor/workflow.h"
 
 #include "desktop_port.h"
+#include "record.h"
 
 #define NS_PER_S 1000000000ULL
 #define TICK_NS (NS_PER_S / 1024)
+// Fast time while recording: the first part of a long jump, a display frame and a bit.
+#define RECORD_STEP_NS (20 * 1000000ULL)
 
 // Held while interrupts are disabled, and by the timer thread around each interrupt.
 static pthread_mutex_t _irq_lock;
@@ -81,6 +84,8 @@ static void _tick(void) {
 
 // On the VM thread. The background tasks run once for the time skipped, as its ticks would.
 void desktop_skip_ns(uint64_t ns) {
+    // What the display shows now is what it showed all through the time skipped.
+    record_task(true);
     __atomic_add_fetch(&_skipped_ns, ns, __ATOMIC_RELAXED);
     _tick();
 }
@@ -170,10 +175,18 @@ void port_idle_until_interrupt(void) {
     if (deadline != 0) {
         uint64_t now = desktop_program_ns();
         if (deadline > now) {
-            desktop_skip_ns(deadline - now);
+            // While recording, a long jump goes a frame's time first and returns: the background
+            // tasks run, so what the program drew just before a sleep is refreshed onto the display
+            // (as a board's would be within a frame) and goes into the video from the sleep's start,
+            // not its end. The caller's loop idles again for the rest.
+            static bool stepped;
+            uint64_t ns = deadline - now;
+            stepped = !stepped && record_on() && ns > RECORD_STEP_NS;
+            desktop_skip_ns(stepped ? RECORD_STEP_NS : ns);
         }
         return;
     }
+    record_task(true);
     desktop_wait_for_interrupt(-1);
 }
 

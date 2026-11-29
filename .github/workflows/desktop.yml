@@ -61,7 +61,7 @@ jobs:
       - name: Packages (macOS)
         if: matrix.target == 'macos'
         run: |
-          brew install libusb coreutils socat
+          brew install libusb coreutils socat ffmpeg
           pip install -q -r requirements-dev.txt
       - name: Version
         # adafruit/circuitpython's tags, from which the port's Makefile takes the version (never
@@ -98,7 +98,7 @@ jobs:
       - name: Tests (Linux)
         if: startsWith(matrix.target, 'linux')
         run: |
-          sudo apt-get install -yq socat
+          sudo apt-get install -yq socat ffmpeg
           sh ports/desktop/tools/ci-test.sh ports/desktop/build-${{ matrix.target }}/circuitpython
       - name: Tests (macOS)
         if: matrix.target == 'macos'
@@ -120,6 +120,8 @@ jobs:
           name: windows-X64
       - name: The BLE library for the tests
         run: git submodule update --init --depth 1 frozen/Adafruit_CircuitPython_BLE
+      - name: ffmpeg for test_record
+        run: choco install ffmpeg -y --no-progress
       - name: Tests
         shell: bash
         run: |

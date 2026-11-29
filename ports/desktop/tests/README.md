@@ -36,6 +36,10 @@ Each script takes the program and works in its own directory, so run them from a
   RPA, new centrals refused outside discovery, the subscriptions back).
 - `test_code.py`: `--code FILE` runs a file of the drive in place of `code.py`, from its own
   directory, every run; `cpapi run --code`.
+- `test_record.py`: `--record`, a video of the display with the sound, read back with ffmpeg:
+  the colours at their times and the tone where it played, in fast and real time, a long sleep in
+  fast time, a board file's display as a GIF, `cpapi run --record`; without ffmpeg only the
+  refusal to start (status 2).
 - `test_closed_file.py`: a closed file on a directory drive fails as on FAT, and a refresh survives it.
 - `test_dap.py`: the debugger over the Debug Adapter Protocol, like an editor: breakpoints,
   stack, scopes, locals, evaluate, step into a library file, step out, step over, Stop, the

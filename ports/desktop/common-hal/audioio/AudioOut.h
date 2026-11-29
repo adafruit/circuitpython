@@ -29,6 +29,11 @@ typedef struct {
     // moved out of it; while paused, the ms played)
     uint64_t fast_start_ms;
     uint64_t fast_frames;
+    // --record: where the samples queued so far end, in the program's ns: the start of play
+    // (moved on by the time paused) plus the frames queued since; when_paused, while paused.
+    uint64_t record_start_ns;
+    uint64_t record_frames;
+    uint64_t record_paused_ns;
 } audioio_audioout_obj_t;
 
 void audioout_background(void);

@@ -33,6 +33,7 @@
 #include "desktop_port.h"
 #include "parts.h"
 #include "platform.h"
+#include "record.h"
 #include "sdl_host.h"
 
 int circuitpython_main(void);
@@ -92,6 +93,12 @@ static void usage(const char *prog) {
         "  --fast-time       sleeps return at once and move the program's clock on (virtual board)\n"
         "  --audio-capture   record what the audio outputs play, for the API's /api/audio\n"
         "  --playbook FILE   play FILE's panel lines, waits and checks at each code.py run\n"
+        "  --record FILE     a video of the display on the program's clock, with the sound: .mp4,\n"
+        "                    .mkv, .mov, .webm or .gif (no sound); needs ffmpeg\n"
+        "  --record-display NAME  the display recorded: DISPLAY (default) or a board file's\n"
+        "  --record-fps N    frames a second (default 30)\n"
+        "  --record-scale N  each pixel N x N (default: whole pixels to about 480 high)\n"
+        "  --ffmpeg PATH     the ffmpeg program (default CIRCUITPY_FFMPEG, else ffmpeg in PATH)\n"
         "Ctrl-\\ on the console powers off.\n", prog);
 }
 
@@ -266,6 +273,21 @@ int main(int argc, char **argv) {
             desktop_options.fast_time = true;
         } else if (strcmp(argv[i], "--audio-capture") == 0) {
             desktop_options.audio_capture = true;
+        } else if (strcmp(argv[i], "--record") == 0 && i + 1 < argc) {
+            desktop_options.record = argv[++i];
+        } else if (strcmp(argv[i], "--record-display") == 0 && i + 1 < argc) {
+            desktop_options.record_display = argv[++i];
+        } else if ((strcmp(argv[i], "--record-fps") == 0 || strcmp(argv[i], "--record-scale") == 0) && i + 1 < argc) {
+            char *end;
+            long n = strtol(argv[i + 1], &end, 10);
+            if (*end != '\0' || n < 1 || n > 120) {
+                fprintf(stderr, "circuitpython: %s takes a number from 1 to 120\n", argv[i]);
+                return 2;
+            }
+            *(strcmp(argv[i], "--record-fps") == 0 ? &desktop_options.record_fps : &desktop_options.record_scale) = (int)n;
+            i++;
+        } else if (strcmp(argv[i], "--ffmpeg") == 0 && i + 1 < argc) {
+            desktop_options.ffmpeg = argv[++i];
         } else if (strcmp(argv[i], "--playbook") == 0 && i + 1 < argc) {
             if (!playbook_load(argv[++i])) {
                 return 2;
@@ -305,6 +327,11 @@ int main(int argc, char **argv) {
     static char exe_dir[PATH_MAX];
     platform_exe_dir(exe_dir, sizeof(exe_dir));
     desktop_options.exe_dir = exe_dir;
+
+    // The video's path is taken from the start directory too; no ffmpeg ends the program here.
+    if (!record_start()) {
+        return 2;
+    }
 
     // Opened before the drive's directory becomes the working directory.
     if (desktop_options.trace_bus != NULL && !bus_trace_open(desktop_options.trace_bus)) {

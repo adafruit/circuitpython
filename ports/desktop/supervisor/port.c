@@ -55,9 +55,9 @@
 #include "common-hal/countio/Counter.h"
 #endif
 #include "platform.h"
+#include "record.h"
 
 #define SAVED_WORD_ENV "CIRCUITPY_DESKTOP_SAVED_WORD"
-#define RESTARTS_ENV "CIRCUITPY_DESKTOP_RESTARTS"
 #define FAULTED_ENV "CIRCUITPY_DESKTOP_FAULTED"
 
 bool desktop_was_reset;
@@ -89,10 +89,10 @@ safe_mode_t port_init(void) {
         desktop_was_reset = true;
         platform_set_env(SAVED_WORD_ENV, NULL);
     }
-    const char *restarts = getenv(RESTARTS_ENV);
+    const char *restarts = getenv(DESKTOP_RESTARTS_ENV);
     if (restarts != NULL) {
         _restarts = atoi(restarts);
-        platform_set_env(RESTARTS_ENV, NULL);
+        platform_set_env(DESKTOP_RESTARTS_ENV, NULL);
     }
     if (getenv(FAULTED_ENV) != NULL) {
         _restarted_after_fault = true;
@@ -108,7 +108,14 @@ safe_mode_t port_init(void) {
     // A crash is the host's hard fault: a backtrace on stderr, then a restart into safe mode.
     platform_catch_faults(_fault_restart);
 
-    return desktop_interrupts_init() ? SAFE_MODE_NONE : SAFE_MODE_PROGRAMMATIC;
+    if (!desktop_interrupts_init()) {
+        return SAFE_MODE_PROGRAMMATIC;
+    }
+    // The recording looks at the display once a tick, whatever else keeps the tick on.
+    if (record_on()) {
+        supervisor_enable_tick();
+    }
+    return SAFE_MODE_NONE;
 }
 
 void reset_port(void) {
@@ -138,6 +145,8 @@ void reset_port(void) {
 }
 
 void reset_cpu(void) {
+    // The video so far is finished: the next process records into a file of its own.
+    record_finish(getenv(FAULTED_ENV) != NULL);
     // The next process listens on the API's port, with its token.
     control_api_stop();
     // The next process needs the pins' USB device; not from a fault handler, where libusb's locks
@@ -151,7 +160,7 @@ void reset_cpu(void) {
     platform_set_env(SAVED_WORD_ENV, word);
     char count[16];
     snprintf(count, sizeof(count), "%d", _restarts + 1);
-    platform_set_env(RESTARTS_ENV, count);
+    platform_set_env(DESKTOP_RESTARTS_ENV, count);
     // The relative paths of the command line are relative to where the process started.
     if (chdir(desktop_options.start_dir) != 0) {
         perror("circuitpython: reset");
@@ -259,6 +268,7 @@ bool port_boot_button_pressed(void) {
 }
 
 void desktop_power_off(int status) {
+    record_finish(false);
     // Release the pins on a clean end (the window closed, code.py over). Not from the signal
     // thread or the console handler: the VM thread may be inside a transfer.
     if (desktop_on_vm_thread()) {

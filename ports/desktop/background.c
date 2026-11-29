@@ -12,6 +12,7 @@
 #include "control_api.h"
 #include "epaper_virtual.h"
 #include "playbook.h"
+#include "record.h"
 
 #if CIRCUITPY_SDL
 #include "sdl_host.h"
@@ -32,6 +33,7 @@ void port_background_tick(void) {
     #if CIRCUITPY_AUDIOIO
     audioout_background();
     #endif
+    record_task(false);
 }
 
 void port_background_task(void) {

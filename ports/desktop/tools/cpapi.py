@@ -333,6 +333,7 @@ class Board:
         self.trace_offset = 0  # and the trace
         self.boot = None  # the process they belong to; a reset starts them over
         self.retry = 10  # seconds a refused connection is tried again
+        self.recording = False  # --record: ffmpeg finishes the video as the program ends
         hostport = url.split("//", 1)[1].rstrip("/")
         self._host, port = hostport.rsplit(":", 1)
         self._port = int(port)
@@ -352,13 +353,17 @@ class Board:
         code_file=None,
         audio_capture=False,
         playbook=None,
+        record=None,
+        record_display=None,
     ):
         """Start program on drive with --api 0 and a token of its own; stderr is read for the port.
         fast_time: its sleeps return at once and move its clock on (--fast-time). code_file: a
         file on the drive run in place of code.py (--code). audio_capture: record what the audio
         outputs play from the start, for audio() (--audio-capture). playbook: a file of panel
         lines, waits and checks played at each code.py run (--playbook); its outcome joins the
-        run's result()."""
+        run's result(). record: a video file (.mp4, .webm, .gif ...) of the display, record_display
+        (default DISPLAY), on the program's clock with the sound (--record, needs ffmpeg); written
+        when the program ends, close() waits for it."""
         token = secrets.token_hex(16)
         e = dict(os.environ if env is None else env, CIRCUITPY_API_TOKEN=token)
         if headless:
@@ -381,6 +386,10 @@ class Board:
             command += ["--audio-capture"]
         if playbook:
             command += ["--playbook", os.path.abspath(playbook)]
+        if record:
+            command += ["--record", os.path.abspath(record)]
+        if record_display:
+            command += ["--record-display", record_display]
         command += list(args)
         p = subprocess.Popen(
             command,
@@ -416,6 +425,7 @@ class Board:
             raise RuntimeError("no api announcement from %s: %s" % (program, "".join(lines)))
         b = cls(found[0].group(1).decode(), found[0].group(2).decode(), p)
         b.stderr = lines
+        b.recording = bool(record)
         return b
 
     @classmethod
@@ -696,12 +706,13 @@ class Board:
         return Ble(self)
 
     def close(self):
-        """Quit; a program that does not end in 5 s is killed."""
+        """Quit; a program that does not end in 5 s is killed (in 5 minutes while ffmpeg makes
+        its video)."""
         if self.process is None or self.process.poll() is not None:
             return
         self.quit()
         try:
-            self.process.wait(timeout=5)
+            self.process.wait(timeout=300 if self.recording else 5)
         except subprocess.TimeoutExpired:
             self.process.kill()
             self.process.wait()
@@ -2269,6 +2280,11 @@ def run(argv):
     ap.add_argument(
         "--wav", help="record the audio outputs; save the first as this WAV after the last run"
     )
+    ap.add_argument(
+        "--record",
+        help="a video of --display (.mp4, .webm, .gif ...) with the sound, on the program's "
+        "clock, from the start to the end of the last run; needs ffmpeg",
+    )
     try:
         a = ap.parse_args(argv)
     except SystemExit as e:
@@ -2286,16 +2302,24 @@ def run(argv):
     texts = [a.wait] if a.wait else ["Code done running."]
     texts.append("You are in safe mode")
     status = 0
-    with Board.launch(
-        a.program,
-        drive,
-        board_file=a.board_file,
-        board=a.board,
-        fast_time=a.fast_time,
-        code_file=a.code_file,
-        audio_capture=bool(a.wav),
-        playbook=a.playbook,
-    ) as b:
+    try:
+        board = Board.launch(
+            a.program,
+            drive,
+            board_file=a.board_file,
+            board=a.board,
+            fast_time=a.fast_time,
+            code_file=a.code_file,
+            audio_capture=bool(a.wav),
+            playbook=a.playbook,
+            record=a.record,
+            record_display=a.display if a.record else None,
+        )
+    except RuntimeError as e:
+        # Its arguments refused (no ffmpeg for --record, a board file's error): it said why.
+        print("--- " + str(e).strip())
+        return 64
+    with board as b:
         for i in range(a.runs):
             if i:
                 b.reload()
@@ -2360,6 +2384,14 @@ def run(argv):
         if fault:
             print("--- " + "".join(fault).strip())
             status = 2
+    if a.record:
+        # The program made it as it ended; what it said of it, if it did not.
+        if os.path.exists(a.record):
+            print("--- video saved:", a.record)
+        else:
+            said = [x.strip() for x in b.stderr if "record" in x or "ffmpeg" in x]
+            print("--- no video" + (": " + said[-1] if said else ""))
+            status = status or 1
     return status
 
 
