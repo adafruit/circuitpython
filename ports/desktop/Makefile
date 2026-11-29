@@ -20,9 +20,10 @@ BUILD ?= build-linux
 endif
 
 # The version comes from CircuitPython's own tags (numbers), never from the port's release tags
-# (desktop-v*), which git describe would otherwise find first.
+# (desktop-v*), which git describe would otherwise find first. Not --first-parent: upstream comes
+# into the lab by merges, and its newer tags are on their second parents.
 ifeq ($(CP_VERSION),)
-CP_VERSION := $(shell git describe --dirty --tags --first-parent --match "[0-9]*" 2>/dev/null)
+CP_VERSION := $(shell git describe --dirty --tags --match "[0-9]*" 2>/dev/null)
 endif
 ifneq ($(CP_VERSION),)
 export CP_VERSION
