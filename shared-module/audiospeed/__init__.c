@@ -50,7 +50,6 @@ void audiospeed_construct(audiospeed_base_t *self, mp_obj_t source, mp_obj_t rat
     self->src_sample_count = 0;
     self->source_done = false;
     self->source_exhausted = false;
-    self->interpolate = false;
 
     // Copy format from source
     self->base.sample_rate = src_base->sample_rate;
@@ -86,7 +85,7 @@ bool audiospeed_fetch_source_buffer(audiospeed_base_t *self) {
     }
 
     // Keep the last frame of the buffer that is being left
-    if (self->interpolate && self->src_sample_count) {
+    if (self->src_sample_count) {
         for (uint8_t c = 0; c < self->base.channel_count; c++) {
             self->previous_frame[c] = audiospeed_sample(self, self->src_sample_count - 1, c);
         }
@@ -170,23 +169,13 @@ audioio_get_buffer_result_t audiospeed_get_buffer(audiospeed_base_t *self, bool 
                 if (!audiospeed_fetch_source_buffer(self)) {
                     break;
                 }
-                if (self->interpolate) {
-                    // Carry on from where the phase is in the new buffer
-                    self->speed.phase = phase;
-                    continue;
-                }
-                src_index = 0; // phase was reset by fetch
+                // Carry on from where the phase is in the new buffer
+                self->speed.phase = phase;
+                continue;
             }
 
-            if (self->interpolate) {
-                for (uint8_t c = 0; c < channels; c++) {
-                    *out++ = (uint8_t)audiospeed_interpolate(self, src_index, c);
-                }
-            } else {
-                uint8_t *src = self->src_buffer + src_index * bytes_per_frame;
-                for (uint8_t c = 0; c < channels; c++) {
-                    *out++ = src[c];
-                }
+            for (uint8_t c = 0; c < channels; c++) {
+                *out++ = (uint8_t)audiospeed_interpolate(self, src_index, c);
             }
             out_frames++;
             audiospeed_increment_phase(&self->speed);
@@ -205,23 +194,13 @@ audioio_get_buffer_result_t audiospeed_get_buffer(audiospeed_base_t *self, bool 
                 if (!audiospeed_fetch_source_buffer(self)) {
                     break;
                 }
-                if (self->interpolate) {
-                    // Carry on from where the phase is in the new buffer
-                    self->speed.phase = phase;
-                    continue;
-                }
-                src_index = 0;
+                // Carry on from where the phase is in the new buffer
+                self->speed.phase = phase;
+                continue;
             }
 
-            if (self->interpolate) {
-                for (uint8_t c = 0; c < channels; c++) {
-                    *out++ = (int16_t)audiospeed_interpolate(self, src_index, c);
-                }
-            } else {
-                int16_t *src = (int16_t *)(self->src_buffer + src_index * bytes_per_frame);
-                for (uint8_t c = 0; c < channels; c++) {
-                    *out++ = src[c];
-                }
+            for (uint8_t c = 0; c < channels; c++) {
+                *out++ = (int16_t)audiospeed_interpolate(self, src_index, c);
             }
             out_frames++;
             audiospeed_increment_phase(&self->speed);

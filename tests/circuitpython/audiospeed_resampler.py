@@ -1,6 +1,6 @@
-# A Resampler changes the sample rate of a sample to the rate of what plays it. It draws a line
-# between the frames of the sample and takes the new frames from that line. A SpeedChanger
-# repeats or skips frames instead, and is used here to compare with.
+# A Resampler changes the sample rate of a sample to the rate of what plays it, and a
+# SpeedChanger changes its speed. Both draw a line between the frames of the sample and take the
+# new frames from that line.
 import array
 from math import sin, pi, log
 from ulab import numpy as np
@@ -36,7 +36,7 @@ def play(sample, count, sample_rate, **kwargs):
 ramp = RawSample(array.array("h", [0, 1000, 2000, -3000, 4000, 4000, 0, 0]), sample_rate=4000)
 resampler = Resampler(ramp)
 print("double rate", play(resampler, 18, 8000), resampler.rate)
-print("repeated   ", play(SpeedChanger(ramp, rate=0.5), 18, 4000))
+print("speed 0.5  ", play(SpeedChanger(ramp, rate=0.5), 18, 4000))
 
 # The same rate changes nothing but the delay, and half the rate takes every second frame
 print("same rate  ", play(Resampler(ramp), 10, 4000))
@@ -84,7 +84,7 @@ def tone(frames):
     return array.array("h", data)
 
 
-print("added by the change of rate in dB, repeated frames and Resampler")
+print("added by the change of rate in dB, SpeedChanger and Resampler")
 for name, frames, rate in (("2 times the rate", 512, 22050), ("4/3 of the rate", 768, 33075)):
     sample = RawSample(tone(frames), sample_rate=rate)
     print(
@@ -101,3 +101,12 @@ whole = RawSample(data, sample_rate=33075)
 pieces = Filter(sample_rate=33075, buffer_size=34)
 pieces.play(RawSample(data, sample_rate=33075))
 print("small buffers", play(Resampler(pieces), 3000, 44100) == play(Resampler(whole), 3000, 44100))
+
+# The same for a SpeedChanger at a speed that is not a whole number
+pieces = Filter(sample_rate=33075, buffer_size=34)
+pieces.play(RawSample(data, sample_rate=33075))
+print(
+    "small buffers, speed 1.5",
+    play(SpeedChanger(pieces, rate=1.5), 2000, 33075)
+    == play(SpeedChanger(whole, rate=1.5), 2000, 33075),
+)

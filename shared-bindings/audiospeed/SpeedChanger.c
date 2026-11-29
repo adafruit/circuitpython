@@ -18,8 +18,8 @@
 //| class SpeedChanger:
 //|     """Wraps an audio sample to play it back at a different speed.
 //|
-//|     Uses nearest-neighbor resampling with a fixed-point phase accumulator
-//|     for CPU-efficient variable-speed playback."""
+//|     The frames at the new speed are taken from the line between two frames of the
+//|     source (linear interpolation), and are one frame of the source late."""
 //|
 //|     def __init__(self, source: circuitpython_typing.AudioSample, rate: float = 1.0) -> None:
 //|         """Create a SpeedChanger that wraps ``source``.

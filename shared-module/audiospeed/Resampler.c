@@ -16,7 +16,6 @@ static void calculate_rate(audiospeed_base_t *self, uint32_t sample_rate) {
 
 void common_hal_audiospeed_resampler_construct(audiospeed_resampler_obj_t *self, mp_obj_t source) {
     audiospeed_construct(&self->base, source, mp_const_none); // default rate 1.0
-    self->base.interpolate = true;
     self->sample_rate = 0;
 }
 
