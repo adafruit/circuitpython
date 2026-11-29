@@ -434,9 +434,18 @@ void board_init(void) {
     common_hal_busio_i2c_write(i2c, I2C_DEV_ADDR_PI4IOE1, write_buf, 2);
     mp_hal_delay_ms(50);
 
-    // Probe I2C bus to detect which display is present
-    bool has_goodix = common_hal_busio_i2c_probe(i2c, GOODIX_TOUCH_ADDRESS);
-    bool has_st7123 = common_hal_busio_i2c_probe(i2c, ST7123_ADDRESS);
+    // Probe I2C bus to detect which display is present. The touch controller can take a while
+    // to answer after reset and power-up, so keep probing for up to 500 ms, as esp-bsp waits.
+    bool has_goodix = false;
+    bool has_st7123 = false;
+    for (int waited_ms = 0; waited_ms < 500; waited_ms += 10) {
+        has_goodix = common_hal_busio_i2c_probe(i2c, GOODIX_TOUCH_ADDRESS);
+        has_st7123 = common_hal_busio_i2c_probe(i2c, ST7123_ADDRESS);
+        if (has_goodix || has_st7123) {
+            break;
+        }
+        mp_hal_delay_ms(10);
+    }
 
     // ST7121 and ST7123 both answer at 0x55. The touch firmware version in 16-bit register
     // 0x0000 tells them apart: 1 is ST7121, 3 is ST7123.
