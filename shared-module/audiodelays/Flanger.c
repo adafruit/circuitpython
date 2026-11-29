@@ -359,10 +359,11 @@ audioio_get_buffer_result_t audiodelays_flanger_get_buffer(audiodelays_flanger_o
                 }
                 uint32_t r1 = r0 ? r0 - 1 : frames - 1;
 
-                // Linear interpolation between them
+                // Linear interpolation between them, with the fraction in 15 bits so that its product
+                // with a difference of two samples fits in 32 bits
                 int32_t s0 = line[r0];
                 int32_t s1 = line[r1];
-                int32_t wet = s0 + (((s1 - s0) * (int32_t)delay_frac) >> 16);
+                int32_t wet = s0 + (((s1 - s0) * (int32_t)(delay_frac >> 1)) >> 15);
 
                 // Write the input plus the regenerated signal back into the line
                 line[w] = synthio_sat16(sample_word + synthio_sat16(wet * feedback, 15), 0);

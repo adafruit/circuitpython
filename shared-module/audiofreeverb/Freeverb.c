@@ -201,7 +201,7 @@ void audiofreeverb_freeverb_get_damp_fixedpoint(mp_float_t n, int16_t *damp1, in
     }
 
     *damp1 = (int16_t)(n * (mp_float_t)MICROPY_FLOAT_CONST(13107.2)); // 13107.2 = 0.4f scaling factor
-    *damp2 = (int16_t)(32768 - *damp1); // inverse of x1 damp2 = 1.0 - damp1
+    *damp2 = (int16_t)(32767 - *damp1); // inverse of x1 damp2 = 1.0 - damp1
 }
 
 mp_obj_t common_hal_audiofreeverb_freeverb_get_pre_filter(audiofreeverb_freeverb_obj_t *self) {
@@ -347,7 +347,7 @@ audioio_get_buffer_result_t audiofreeverb_freeverb_get_buffer(audiofreeverb_free
             int32_t word, sum, input, bufout, output;
 
             // Apply filters as Pre-EQ
-            input = audiofilters_process_filter_chain(&self->pre_filter, self->base.channel_count, n % self->base.channel_count, sample_word);
+            input = audiofilters_process_filter_chain(&self->pre_filter, self->base.channel_count, i % self->base.channel_count, sample_word);
 
             // Initial input scaled down by 8738 / 2^17 (~1/15) so we can add reverb, keeping FREEVERB_FRAC_BITS of fraction
             input = freeverb_sat((input * 8738 + (1 << (16 - FREEVERB_FRAC_BITS))) >> (17 - FREEVERB_FRAC_BITS));
@@ -381,7 +381,7 @@ audioio_get_buffer_result_t audiofreeverb_freeverb_get_buffer(audiofreeverb_free
             word = (output * 30 + (1 << (FREEVERB_FRAC_BITS - 1))) >> FREEVERB_FRAC_BITS;
 
             // Apply filters as Post-EQ
-            word = audiofilters_process_filter_chain(&self->post_filter, self->base.channel_count, n % self->base.channel_count, word);
+            word = audiofilters_process_filter_chain(&self->post_filter, self->base.channel_count, i % self->base.channel_count, word);
 
             // word can exceed 16 bits here, so use the overflow-safe multiply for the effect mix
             word = synthio_sat16(sample_word * mix_sample, 15) + synthio_sat16(freeverb_mul_q15(word, mix_effect), 0);
