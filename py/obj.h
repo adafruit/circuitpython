@@ -1109,9 +1109,18 @@ mp_obj_t mp_obj_new_complex(mp_float_t real, mp_float_t imag);
 extern mp_float_t uint64_to_float(uint64_t ui64);
 extern uint64_t float_to_uint64(float f);
 // CIRCUITPY-CHANGE: float<->double conversion without libgcc's double routines
+// Convert between mp_float_t and double. Neither function can fail.
+//
+// On single-precision builds, a plain C cast links in libgcc's software
+// double routines, about 1 kB. These do the conversion on the bits instead.
+// Pass float_to_double(f), not (double)f, to a %g format.
 #if MICROPY_FLOAT_IMPL == MICROPY_FLOAT_IMPL_FLOAT
 double float_to_double(mp_float_t f);
 mp_float_t double_to_float(double d);
+#else
+static inline double float_to_double(mp_float_t f) {
+    return f;
+}
 #endif
 #endif
 mp_obj_t mp_obj_new_exception(const mp_obj_type_t *exc_type);
