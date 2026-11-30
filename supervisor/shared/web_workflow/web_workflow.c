@@ -1355,6 +1355,7 @@ static void _reply_websocket_upgrade(socketpool_socket_obj_t *socket, _request *
     size_t encoded_size = (digest_size + 1) * 4 / 3 + 1;
     uint8_t encoded_accept[encoded_size];
     common_hal_hashlib_hash_digest(&hash, encoded_accept, sizeof(encoded_accept));
+    common_hal_hashlib_hash_deinit(&hash);
     _base64_in_place((char *)encoded_accept, digest_size, encoded_size);
 
     // Reply with upgrade

@@ -10,12 +10,14 @@
 #include "psa/crypto.h"
 
 bool common_hal_hashlib_new(hashlib_hash_obj_t *self, const char *algorithm) {
+    self->hash_alg = 0;
+    psa_algorithm_t hash_alg;
     if (strcmp(algorithm, "md5") == 0) {
-        self->hash_alg = PSA_ALG_MD5;
+        hash_alg = PSA_ALG_MD5;
     } else if (strcmp(algorithm, "sha1") == 0) {
-        self->hash_alg = PSA_ALG_SHA_1;
+        hash_alg = PSA_ALG_SHA_1;
     } else if (strcmp(algorithm, "sha256") == 0) {
-        self->hash_alg = PSA_ALG_SHA_256;
+        hash_alg = PSA_ALG_SHA_256;
     } else {
         return false;
     }
@@ -26,5 +28,9 @@ bool common_hal_hashlib_new(hashlib_hash_obj_t *self, const char *algorithm) {
         return false;
     }
     self->hash_op = psa_hash_operation_init();
-    return psa_hash_setup(&self->hash_op, self->hash_alg) == PSA_SUCCESS;
+    if (psa_hash_setup(&self->hash_op, hash_alg) != PSA_SUCCESS) {
+        return false;
+    }
+    self->hash_alg = hash_alg;
+    return true;
 }
