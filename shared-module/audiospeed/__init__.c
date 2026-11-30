@@ -16,7 +16,8 @@
 
 // Convert a Python float to 16.16 fixed-point rate
 uint32_t audiospeed_rate_to_fp(mp_obj_t rate_obj) {
-    mp_float_t rate = mp_arg_validate_obj_float_range(rate_obj, 0.001, 1000.0, MP_QSTR_rate);
+    // A rate of 0 would never advance through the sample.
+    mp_float_t rate = mp_arg_validate_obj_float_range(rate_obj, MICROPY_FLOAT_CONST(0.001), MICROPY_FLOAT_CONST(1000.0), MP_QSTR_rate);
     return (uint32_t)(rate * (1 << SPEED_SHIFT));
 }
 
