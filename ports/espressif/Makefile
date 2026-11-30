@@ -555,6 +555,10 @@ CFLAGS += -DMICROPY_BYTES_PER_GC_BLOCK=64
 
 IDF_TARGET_ROM_FLOAT_LD = esp32s31.rom.rvfp.ld
 LDFLAGS += \
+	-Tesp32s31.rom.phy.ld \
+	-Tesp32s31.rom.pp.ld \
+	-Tesp32s31.rom.net80211.ld \
+	-Tesp32s31.rom.coexist.ld \
 	-Tesp32s31.rom.heap.ld \
 	-Trom.systimer.ld \
 	-Tesp32s31.rom.libc.ld \
