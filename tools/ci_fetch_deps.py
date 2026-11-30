@@ -55,6 +55,21 @@ PORT_DEPS = {
         "data/nvm.toml/",
     ],
     "cxd56": ["extmod/ulab/", "lib/tlsf", "lib/tinyusb/"],
+    # The same as ports/desktop/tools/bootstrap.sh --submodules.
+    "desktop": [
+        "extmod/ulab/",
+        "lib/adafruit_floppy/",
+        "lib/certificates/",
+        "lib/mbedtls/",
+        "lib/micropython-lib/",
+        "lib/mp3/",
+        "lib/protomatter/",
+        "lib/quirc/",
+        "lib/tinyusb/",
+        "lib/tlsf",
+        "tools/bitmap_font/",
+        "tools/huffman/",
+    ],
     "espressif": [
         "extmod/ulab/",
         "lib/certificates/",

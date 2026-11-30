@@ -7,10 +7,14 @@ CircuitPython code on a desktop, Linux, Windows or macOS. This port is experimen
 
 ## Build
 
-Needs GCC 10 or newer, the SDL2 development files (`libsdl2-dev` on Debian and Ubuntu) and
-CircuitPython's Python packages.
+Needs GCC 10 or newer, the SDL2 development files (`libsdl2-dev` on Debian and Ubuntu),
+CircuitPython's Python packages, the submodules the port uses (not all of the repository's) and
+CircuitPython's tags, from which the build takes its version (a clone of this repository has
+none of them).
 
 ```
+tools/bootstrap.sh --submodules     # or: make fetch-port-submodules (more of them, slower)
+make -C ../.. fetch-tags            # the tags of adafruit/circuitpython
 pip install -r ../../requirements-dev.txt
 make                        # build-linux/circuitpython
 make CC="gcc -m32" BUILD=build-linux-i386     # a 32-bit build on a 64-bit PC
