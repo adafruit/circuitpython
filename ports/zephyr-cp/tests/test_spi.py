@@ -52,3 +52,23 @@ def test_spi_loopback(circuitpython):
     assert "differs" not in output
     assert "bad 0" in output
     assert "done" in output
+
+
+LOCK_LEFT_CODE = """\
+import board
+import supervisor
+
+print("locked", board.SPI().try_lock())
+supervisor.reload()
+"""
+
+
+@pytest.mark.circuitpy_drive({"code.py": LOCK_LEFT_CODE})
+@pytest.mark.port_resets(3)
+def test_spi_lock_released_on_reload(circuitpython):
+    """A lock the program left on board.SPI() doesn't outlive the program."""
+    circuitpython.wait_until_done()
+
+    output = circuitpython.serial.all_output
+    assert output.count("locked True") >= 2
+    assert "locked False" not in output
