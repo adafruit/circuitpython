@@ -82,6 +82,8 @@ typedef struct {
     bool needs_start; // update_refresh_mode() changed the start sequence.
     #endif
     display_chip_select_behavior_t chip_select;
+    // The sequences of a display kept after the VM, copied off its heap (NULL when not copied).
+    uint8_t *kept_sequences;
 
     #if CIRCUITPY_EPAPERDISPLAY_FAST
     const uint8_t *clean_sequence;
@@ -105,6 +107,10 @@ void epaperdisplay_epaper_core_background(epaperdisplay_epaper_core_t *self);
 void epaperdisplay_epaper_core_change_refresh_mode_parameters(epaperdisplay_epaper_core_t *self,
     mp_buffer_info_t *start_sequence, mp_buffer_info_t *refresh_sequence, float seconds_per_frame);
 void epaperdisplay_epaper_core_collect_ptrs(epaperdisplay_epaper_core_t *self);
+// A display kept after the VM still sends its sequences: copies those on the VM's heap, which goes
+// away, to the port heap. False when there was no room.
+bool epaperdisplay_epaper_core_keep_sequences(epaperdisplay_epaper_core_t *self);
+void epaperdisplay_epaper_core_free_kept_sequences(epaperdisplay_epaper_core_t *self);
 
 // Waits for BUSY to clear or an interrupt. On a lag display the wait is bounded.
 void epaperdisplay_epaper_core_wait_for_busy(epaperdisplay_epaper_core_t *self);

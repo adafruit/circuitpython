@@ -20,9 +20,11 @@
 #include "shared-bindings/time/__init__.h"
 #include "shared-module/epaperdisplay/lag_drive.h"
 #include "supervisor/port.h"
+#include "supervisor/port_heap.h"
 #include "supervisor/shared/tick.h"
 
 #include <stdint.h>
+#include <string.h>
 
 #define DELAY 0x80
 
@@ -98,6 +100,7 @@ void epaperdisplay_epaper_core_construct(epaperdisplay_epaper_core_t *self,
     self->stop_sequence_len = args->stop_sequence_len;
     self->refresh_sequence = args->refresh_sequence;
     self->refresh_sequence_len = args->refresh_sequence_len;
+    self->kept_sequences = NULL;
     #if CIRCUITPY_EPAPERDISPLAY_FAST
     self->fast = args->fast;
     self->awake = false;
@@ -475,4 +478,55 @@ void epaperdisplay_epaper_core_collect_ptrs(epaperdisplay_epaper_core_t *self) {
     gc_collect_ptr((void *)self->clean_sequence);
     gc_collect_ptr(self->lag.held_exception);
     #endif // CIRCUITPY_EPAPERDISPLAY_FAST
+}
+
+bool epaperdisplay_epaper_core_keep_sequences(epaperdisplay_epaper_core_t *self) {
+    const uint8_t **sequences[] = {
+        &self->start_sequence, &self->stop_sequence, &self->refresh_sequence,
+        #if CIRCUITPY_EPAPERDISPLAY_FAST
+        &self->clean_sequence,
+        #endif
+    };
+    const uint32_t lengths[] = {
+        self->start_sequence_len, self->stop_sequence_len, self->refresh_sequence_len,
+        #if CIRCUITPY_EPAPERDISPLAY_FAST
+        self->clean_sequence_len,
+        #endif
+    };
+    const size_t count = MP_ARRAY_SIZE(lengths);
+    bool on_heap = false;
+    size_t total = 0;
+    for (size_t i = 0; i < count; i++) {
+        if (*sequences[i] != NULL) {
+            on_heap |= gc_ptr_on_heap((void *)*sequences[i]);
+            total += lengths[i];
+        }
+    }
+    if (!on_heap) {
+        return true;
+    }
+    // All of them in one block, also those already off the heap (in flash, or an earlier copy),
+    // so the earlier copy can go.
+    uint8_t *copy = port_malloc(total, false);
+    if (copy == NULL) {
+        return false;
+    }
+    uint8_t *p = copy;
+    for (size_t i = 0; i < count; i++) {
+        if (*sequences[i] != NULL) {
+            memcpy(p, *sequences[i], lengths[i]);
+            *sequences[i] = p;
+            p += lengths[i];
+        }
+    }
+    epaperdisplay_epaper_core_free_kept_sequences(self);
+    self->kept_sequences = copy;
+    return true;
+}
+
+void epaperdisplay_epaper_core_free_kept_sequences(epaperdisplay_epaper_core_t *self) {
+    if (self->kept_sequences != NULL) {
+        port_free(self->kept_sequences);
+        self->kept_sequences = NULL;
+    }
 }

@@ -874,6 +874,7 @@ void release_epaperdisplay(epaperdisplay_epaperdisplay_obj_t *self) {
     if (self->epaper.busy.base.type == &digitalio_digitalinout_type) {
         common_hal_digitalio_digitalinout_deinit(&self->epaper.busy);
     }
+    epaperdisplay_epaper_core_free_kept_sequences(&self->epaper);
 }
 
 void epaperdisplay_epaperdisplay_reset(epaperdisplay_epaperdisplay_obj_t *self) {
@@ -889,6 +890,12 @@ void epaperdisplay_epaperdisplay_reset(epaperdisplay_epaperdisplay_obj_t *self) 
         return;
     }
     #endif // CIRCUITPY_EPAPERDISPLAY_FAST
+    // The refresh under way and the splash's send the sequences after the VM's heap is gone.
+    if (!epaperdisplay_epaper_core_keep_sequences(&self->epaper)) {
+        release_epaperdisplay(self);
+        self->base.type = &mp_type_NoneType;
+        return;
+    }
     displayio_display_core_set_root_group(&self->epaper.core, &circuitpython_splash);
     if (self->lv_display != NULL) {
         nlr_jump_callback_node_t cleanup;
