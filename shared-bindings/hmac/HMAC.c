@@ -24,7 +24,6 @@
 //|         CPython's ``hmac``, this cannot be resumed once a digest has been taken."""
 //|         ...
 mp_obj_t hmac_hmac_update(mp_obj_t self_in, mp_obj_t buf_in) {
-    mp_check_self(mp_obj_is_type(self_in, &hmac_hmac_type));
     hmac_hmac_obj_t *self = MP_OBJ_TO_PTR(self_in);
 
     mp_buffer_info_t bufinfo;
@@ -43,7 +42,6 @@ static MP_DEFINE_CONST_FUN_OBJ_2(hmac_hmac_update_obj, hmac_hmac_update);
 //|         longer be called after this, unlike CPython's ``hmac``."""
 //|         ...
 static mp_obj_t hmac_hmac_digest(mp_obj_t self_in) {
-    mp_check_self(mp_obj_is_type(self_in, &hmac_hmac_type));
     hmac_hmac_obj_t *self = MP_OBJ_TO_PTR(self_in);
 
     size_t size = common_hal_hmac_get_digest_size(self);
@@ -59,7 +57,6 @@ static MP_DEFINE_CONST_FUN_OBJ_1(hmac_hmac_digest_obj, hmac_hmac_digest);
 //|         """Like `digest()` but returns the MAC as a string of hexadecimal digits."""
 //|         ...
 static mp_obj_t hmac_hmac_hexdigest(mp_obj_t self_in) {
-    mp_check_self(mp_obj_is_type(self_in, &hmac_hmac_type));
     hmac_hmac_obj_t *self = MP_OBJ_TO_PTR(self_in);
 
     size_t size = common_hal_hmac_get_digest_size(self);
@@ -84,7 +81,6 @@ static MP_DEFINE_CONST_FUN_OBJ_1(hmac_hmac_hexdigest_obj, hmac_hmac_hexdigest);
 //|         cannot be copied."""
 //|         ...
 static mp_obj_t hmac_hmac_copy(mp_obj_t self_in) {
-    mp_check_self(mp_obj_is_type(self_in, &hmac_hmac_type));
     mp_raise_NotImplementedError(NULL);
 }
 static MP_DEFINE_CONST_FUN_OBJ_1(hmac_hmac_copy_obj, hmac_hmac_copy);
@@ -92,7 +88,6 @@ static MP_DEFINE_CONST_FUN_OBJ_1(hmac_hmac_copy_obj, hmac_hmac_copy);
 //|     digest_size: int
 //|     """The size of the MAC in bytes (32 for sha256, 20 for sha1). (read-only)"""
 static mp_obj_t hmac_hmac_get_digest_size(mp_obj_t self_in) {
-    mp_check_self(mp_obj_is_type(self_in, &hmac_hmac_type));
     hmac_hmac_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return MP_OBJ_NEW_SMALL_INT(common_hal_hmac_get_digest_size(self));
 }
@@ -102,7 +97,6 @@ MP_PROPERTY_GETTER(hmac_hmac_digest_size_obj, (mp_obj_t)&hmac_hmac_get_digest_si
 //|     block_size: int
 //|     """The internal block size of the hash algorithm in bytes. (read-only)"""
 static mp_obj_t hmac_hmac_get_block_size(mp_obj_t self_in) {
-    mp_check_self(mp_obj_is_type(self_in, &hmac_hmac_type));
     hmac_hmac_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return MP_OBJ_NEW_SMALL_INT(common_hal_hmac_get_block_size(self));
 }
@@ -113,7 +107,6 @@ MP_PROPERTY_GETTER(hmac_hmac_block_size_obj, (mp_obj_t)&hmac_hmac_get_block_size
 //|     """The canonical name of this HMAC, e.g. ``"hmac-sha256"``. (read-only)"""
 //|
 static mp_obj_t hmac_hmac_get_name(mp_obj_t self_in) {
-    mp_check_self(mp_obj_is_type(self_in, &hmac_hmac_type));
     hmac_hmac_obj_t *self = MP_OBJ_TO_PTR(self_in);
     const char *name = common_hal_hmac_get_name(self);
     return mp_obj_new_str(name, strlen(name));
