@@ -17,7 +17,11 @@
 //|     user-visible constructor."""
 //|
 
-static MP_DEFINE_CONST_FUN_OBJ_1(hashlib_hash_deinit_obj, common_hal_hashlib_hash_deinit);
+static mp_obj_t hashlib_hash_deinit(mp_obj_t self_in) {
+    common_hal_hashlib_hash_deinit(MP_OBJ_TO_PTR(self_in));
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(hashlib_hash_deinit_obj, hashlib_hash_deinit);
 
 static void check_for_deinit(hashlib_hash_obj_t *self) {
     if (common_hal_hashlib_hash_deinited(self)) {

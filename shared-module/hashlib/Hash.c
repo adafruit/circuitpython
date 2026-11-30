@@ -13,13 +13,11 @@ bool common_hal_hashlib_hash_deinited(hashlib_hash_obj_t *self) {
     return self->hash_alg == 0;
 }
 
-mp_obj_t common_hal_hashlib_hash_deinit(mp_obj_t self_in) {
-    hashlib_hash_obj_t *self = MP_OBJ_TO_PTR(self_in);
+void common_hal_hashlib_hash_deinit(hashlib_hash_obj_t *self) {
     if (!common_hal_hashlib_hash_deinited(self)) {
         psa_hash_abort(&self->hash_op);
         self->hash_alg = 0;
     }
-    return mp_const_none;
 }
 
 void common_hal_hashlib_hash_update(hashlib_hash_obj_t *self, const uint8_t *data, size_t datalen) {
