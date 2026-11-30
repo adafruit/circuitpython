@@ -10,7 +10,7 @@ Skips when no MCP2222 is found. Tiers by what is wired, through the environment:
 import os
 from harness import Chip, check, fetch_libs
 
-chip = Chip("mcp2222", ("no MCP2222 found",))
+chip = Chip("mcp2222", ("no MCP2222 found", "libusb-1.0 not found"))
 run, D = chip.run, chip.D
 
 # tier 1: the board, GPIO, the buses, reloads
