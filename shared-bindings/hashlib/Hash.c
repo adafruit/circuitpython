@@ -33,7 +33,6 @@ static void check_for_deinit(hashlib_hash_obj_t *self) {
 //|     """Digest size in bytes"""
 //|
 static mp_obj_t hashlib_hash_digest_size_get(mp_obj_t self_in) {
-    mp_check_self(mp_obj_is_type(self_in, &hashlib_hash_type));
     hashlib_hash_obj_t *self = MP_OBJ_TO_PTR(self_in);
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_hashlib_hash_get_digest_size(self));
@@ -49,7 +48,6 @@ MP_PROPERTY_GETTER(hashlib_hash_digest_size_obj, (mp_obj_t)&hashlib_hash_digest_
 //|         ...
 //|
 mp_obj_t hashlib_hash_update(mp_obj_t self_in, mp_obj_t buf_in) {
-    mp_check_self(mp_obj_is_type(self_in, &hashlib_hash_type));
     hashlib_hash_obj_t *self = MP_OBJ_TO_PTR(self_in);
     check_for_deinit(self);
 
@@ -67,7 +65,6 @@ static MP_DEFINE_CONST_FUN_OBJ_2(hashlib_hash_update_obj, hashlib_hash_update);
 //|
 //|
 static mp_obj_t hashlib_hash_digest(mp_obj_t self_in) {
-    mp_check_self(mp_obj_is_type(self_in, &hashlib_hash_type));
     hashlib_hash_obj_t *self = MP_OBJ_TO_PTR(self_in);
     check_for_deinit(self);
 
