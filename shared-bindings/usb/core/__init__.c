@@ -102,7 +102,6 @@ static mp_obj_t _next_device(usb_core_devices_obj_t *iter) {
 }
 
 static mp_obj_t usb_core_devices_iternext(mp_obj_t self_in) {
-    mp_check_self(mp_obj_is_type(self_in, &usb_core_devices_type));
     usb_core_devices_obj_t *self = MP_OBJ_TO_PTR(self_in);
     mp_obj_t device = _next_device(self);
     if (device != mp_const_none) {

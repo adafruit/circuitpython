@@ -59,7 +59,6 @@ static mp_obj_t spitarget_spi_target_make_new(const mp_obj_type_t *type, size_t 
 //|         ...
 //|
 static mp_obj_t spitarget_spi_target_obj_deinit(mp_obj_t self_in) {
-    mp_check_self(mp_obj_is_type(self_in, &spitarget_spi_target_type));
     spitarget_spi_target_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_spitarget_spi_target_deinit(self);
     return mp_const_none;
@@ -78,7 +77,6 @@ MP_DEFINE_CONST_FUN_OBJ_1(spitarget_spi_target_deinit_obj, spitarget_spi_target_
 //|         ...
 //|
 static mp_obj_t spitarget_spi_target_obj___exit__(size_t n_args, const mp_obj_t *args) {
-    mp_check_self(mp_obj_is_type(args[0], &spitarget_spi_target_target_type));
     spitarget_spi_target_obj_t *self = MP_OBJ_TO_PTR(args[0]);
     common_hal_spitarget_spi_target_deinit(self);
     return mp_const_none;
@@ -94,7 +92,6 @@ static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(spitarget_spi_target___exit___obj, 4,
 //|         """
 //|
 static mp_obj_t spitarget_spi_target_load_packet(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
-    mp_check_self(mp_obj_is_type(pos_args[0], &spitarget_spi_target_type));
     spitarget_spi_target_obj_t *self = MP_OBJ_TO_PTR(pos_args[0]);
     if (common_hal_spitarget_spi_target_deinited(self)) {
         raise_deinited_error();
@@ -131,7 +128,6 @@ static MP_DEFINE_CONST_FUN_OBJ_KW(spitarget_spi_target_load_packet_obj, 1, spita
 //|
 //|
 static mp_obj_t spitarget_spi_target_wait_transfer(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
-    mp_check_self(mp_obj_is_type(pos_args[0], &spitarget_spi_target_type));
     spitarget_spi_target_obj_t *self = MP_OBJ_TO_PTR(pos_args[0]);
     if (common_hal_spitarget_spi_target_deinited(self)) {
         raise_deinited_error();
