@@ -47,7 +47,7 @@ first. `"code": "games/snake.py"` in the configuration does the same for F5.
 |---|---|
 | `ask` (default) | the board chosen in the status bar; asked on the first launch |
 | `auto` | the one adapter that is plugged in; asked when none or several are |
-| `virtual`, `ft232h`, `mcp2221`, `gpiochip` | that board, always |
+| `virtual`, `ft232h`, `mcp2221`, `mcp2222`, `gpiochip` | that board, always |
 
 The status bar shows the chosen board; clicking it, or **CircuitPython: Select board** in the
 command palette, opens the list with each adapter marked as connected or not (the program's

@@ -5,7 +5,8 @@ from harness import BIN, HEADLESS, Run, T, board_file, check, drive, launch, ref
 status, out = refused(["--board", "nope"])
 check(
     "unknown board message",
-    status == 2 and "unknown board nope; known: virtual, ft232h, mcp2221, gpiochip" in out,
+    status == 2
+    and "unknown board nope; known: virtual, ft232h, mcp2221, mcp2222, gpiochip" in out,
     "status %r %s" % (status, out),
 )
 
@@ -25,7 +26,7 @@ states = [l.split("\t")[1] for l in lines if "\t" in l]
 check(
     "list boards",
     lb.returncode == 0
-    and names == ["virtual", "ft232h", "mcp2221", "gpiochip"]
+    and names == ["virtual", "ft232h", "mcp2221", "mcp2222", "gpiochip"]
     and lines[0] == "virtual\talways"
     and all(s in ("connected", "not connected") for s in states[1:]),
     repr(lb.stdout),

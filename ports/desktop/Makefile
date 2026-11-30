@@ -56,6 +56,7 @@ SRC_C += \
 	mphalport.c \
 	hardware/gpiochip.c \
 	hardware/mcp2221.c \
+	hardware/mcp2222.c \
 	hardware/mpsse.c \
 	hardware/mpsse_i2c.c \
 	hardware/mpsse_spi.c \
@@ -99,6 +100,7 @@ SRC_C += \
 	boards/$(BOARD)/pins.c \
 	boards/$(BOARD)/ft232h_pins.c \
 	boards/$(BOARD)/mcp2221_pins.c \
+	boards/$(BOARD)/mcp2222_pins.c \
 	boards/$(BOARD)/gpiochip_pins.c \
 	shared/runtime/gchelper_generic.c
 

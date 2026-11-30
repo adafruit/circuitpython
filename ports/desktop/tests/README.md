@@ -14,6 +14,7 @@ Each script takes the program and works in its own directory, so run them from a
     for t in test_*.py; do python3 $t $B; done
     FT232H_LOOP=D4,D5 FT232H_SPI_LOOP=1 FT232H_BME280=0x76 python3 test_ft232h.py $B   # with an FT232H
     MCP2221_LOOP=G2,G3 MCP2221_UART_LOOP=1 MCP2221_PCF8523=0x68 python3 test_mcp2221.py $B   # with an MCP2221A
+    MCP2222_LOOP=G0,G1 MCP2222_UART_LOOP=1 MCP2222_SPI_LOOP=1 MCP2222_PCF8523=0x68 python3 test_mcp2222.py $B   # with an MCP2222
 
 - `test_folder.py`: the directory drive (defaults, auto-reload on host edits, read-only Python
   and `storage.remount`, `os` functions and their errors, imports, `storage.map_file`,
@@ -58,6 +59,10 @@ Each script takes the program and works in its own directory, so run them from a
   back); `MCP2221_UART_LOOP=1` (TX wired to RX: `busio.UART` and `board.UART()` on the chip's own
   serial port); `MCP2221_PCF8523=0x68` (a PCF8523 clock on the chip's bus, e.g. on STEMMA QT:
   registers, long reads and writes, `adafruit_pcf8523`). Both chip tests check `--trace-bus` too.
+- `test_mcp2222.py`: real pins through an MCP2222; skips without one. Always: the board's names,
+  `digitalio` (refusals, pull-up, read back, IO3 and IO5), a reload and a reset, SPI with `G4` as
+  the chip select, I2C to an absent address and its trace. With wires: two GPIO and open drain,
+  the UART, SPI loopback; with a PCF8523, write-read, a long read and write and its library.
 - `test_uart.py`: `busio.UART` on `--uart` with a socat pseudo-terminal pair (Linux; skips
   without socat): both directions and their trace, a timeout, `in_waiting`, the baud rate, the
   refusals.

@@ -62,7 +62,7 @@ TOOLS = [
         "launch",
         "Start the CircuitPython program on a CIRCUITPY drive (a directory; code.py runs at once). "
         "board_file is a TOML file of parts (LEDs, buttons, sensors, displays) for the virtual board; board "
-        "is virtual (default), ft232h, mcp2221 or gpiochip. Headless unless window is true. One board at a time.",
+        "is virtual (default), ft232h, mcp2221, mcp2222 or gpiochip. Headless unless window is true. One board at a time.",
         _schema(
             {
                 "drive": dict(STRING, description="the drive's directory; default CIRCUITPY here"),

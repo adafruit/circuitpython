@@ -11,15 +11,16 @@
 #include <stdint.h>
 
 // A USB device through libusb-1.0, loaded at run time so the program runs without it. One device
-// at a time, interface 0. Every call runs on the VM thread.
+// and one of its interfaces at a time. Every call runs on the VM thread.
 
 #define USB_HOST_ERROR_TIMEOUT (-7)
 
 // Load libusb; err gets "libusb-1.0 not found: <detail>" on failure.
 bool usb_host_load(char *err, size_t err_len);
 
-// Open the first device with this VID and PID and claim interface 0. err gets the cause.
-bool usb_host_open(uint16_t vid, uint16_t pid, char *err, size_t err_len);
+// Open the first device with this VID and PID and claim the interface; what names the chip in
+// err, which gets the cause.
+bool usb_host_open(uint16_t vid, uint16_t pid, int iface, const char *what, char *err, size_t err_len);
 void usb_host_close(void);
 
 // Whether such a device is plugged in, without opening it (false when libusb is missing).

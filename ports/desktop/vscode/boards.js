@@ -1,12 +1,13 @@
 // The parts of the extension that do not need VS Code: the boards, the program's command line,
 // and when to reconnect. Tested with node (test/boards.test.js).
 
-const BOARDS = ['virtual', 'ft232h', 'mcp2221', 'gpiochip'];
+const BOARDS = ['virtual', 'ft232h', 'mcp2221', 'mcp2222', 'gpiochip'];
 
 const DESCRIPTIONS = {
     virtual: 'the window, the keyboard and game controllers as buttons',
     ft232h: 'real pins through an FT232H: digitalio, busio.SPI, busio.I2C',
     mcp2221: 'real pins through an MCP2221A: digitalio, busio.I2C, busio.UART, analogio',
+    mcp2222: 'real pins through an MCP2222: digitalio, busio.I2C, busio.SPI, busio.UART',
     gpiochip: "this computer's own GPIO, I2C, SPI and UART (a Raspberry Pi and the like)",
 };
 

@@ -71,6 +71,7 @@ static struct {
 static libusb_context *_ctx;
 static libusb_device_handle *_handle;
 static bool _claimed;
+static int _iface;
 
 #ifdef _WIN32
 static HMODULE _module;
@@ -169,7 +170,7 @@ bool usb_host_present(uint16_t vid, uint16_t pid) {
     return found;
 }
 
-bool usb_host_open(uint16_t vid, uint16_t pid, char *err, size_t err_len) {
+bool usb_host_open(uint16_t vid, uint16_t pid, int iface, const char *what, char *err, size_t err_len) {
     if (_handle != NULL) {
         return true;
     }
@@ -189,12 +190,12 @@ bool usb_host_open(uint16_t vid, uint16_t pid, char *err, size_t err_len) {
         }
     }
     if (found == NULL) {
-        snprintf(err, err_len, "no FT232H found (VID %04x PID %04x)", vid, pid);
+        snprintf(err, err_len, "no %s found (VID %04x PID %04x)", what, vid, pid);
     } else {
         status = _lib.open(found, &_handle);
         if (status < 0) {
             _handle = NULL;
-            snprintf(err, err_len, "cannot open FT232H: %s", usb_host_strerror(status));
+            snprintf(err, err_len, "cannot open %s: %s", what, usb_host_strerror(status));
         }
     }
     if (count >= 0) {
@@ -210,20 +211,21 @@ bool usb_host_open(uint16_t vid, uint16_t pid, char *err, size_t err_len) {
     if (_lib.get_configuration(_handle, &config) == 0 && config == 0) {
         _lib.set_configuration(_handle, 1);
     }
-    status = _lib.claim_interface(_handle, 0);
+    status = _lib.claim_interface(_handle, iface);
     if (status < 0) {
-        snprintf(err, err_len, "cannot open FT232H: %s", usb_host_strerror(status));
+        snprintf(err, err_len, "cannot open %s: %s", what, usb_host_strerror(status));
         usb_host_close();
         return false;
     }
     _claimed = true;
+    _iface = iface;
     return true;
 }
 
 void usb_host_close(void) {
     if (_handle != NULL) {
         if (_claimed) {
-            _lib.release_interface(_handle, 0);
+            _lib.release_interface(_handle, _iface);
             _claimed = false;
         }
         _lib.close(_handle);

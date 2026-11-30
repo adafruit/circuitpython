@@ -22,7 +22,7 @@ typedef struct {
     size_t sockets;             // --sockets, --profile: how many the program may open, 0 = no limit
     int debug_port;             // --debug: the debug adapter's TCP port, 0 = none
     const char *exe_dir;        // the program's own directory, where debugadapter.py lives
-    const char *board_name;     // --board: "virtual" (default), "ft232h", "mcp2221" or "gpiochip"
+    const char *board_name;     // --board: "virtual" (default), "ft232h", "mcp2221", "mcp2222" or "gpiochip"
     const char *trace_bus;      // --trace-bus: the file busio transfers are written to, or NULL
     const char *uart_path;      // --uart: the host serial port behind board.TX and board.RX, or NULL
     const char *ble;            // --ble: a serial port with a Bluetooth controller, "off", or NULL (virtual)
@@ -68,7 +68,8 @@ const char *desktop_board_names(void);
 bool board_file_apply(void);
 // --list-boards: every board and whether its adapter is plugged in, one per line, tab-separated.
 void desktop_board_list(void);
-// The serial port busio.UART opens: --uart, else on --board mcp2221 the chip's own; NULL = none.
+// The serial port busio.UART opens: --uart, else on --board mcp2221 or mcp2222 the chip's own;
+// NULL = none.
 const char *desktop_uart_path(void);
 
 // The VM's part of the main thread's stack, set up in desktop_main.c.

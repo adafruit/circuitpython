@@ -267,7 +267,7 @@ bool mpsse_open(void) {
         return true;
     }
     char err[256];
-    if (!usb_host_load(err, sizeof(err)) || !usb_host_open(FTDI_VID, FT232H_PID, err, sizeof(err))) {
+    if (!usb_host_load(err, sizeof(err)) || !usb_host_open(FTDI_VID, FT232H_PID, 0, "FT232H", err, sizeof(err))) {
         fprintf(stderr, "circuitpython: %s\n", err);
         #ifdef _WIN32
         fprintf(stderr, "  switch the driver to WinUSB with Zadig (Options > List All Devices > \"USB Serial Converter\" 0403 6014)\n");

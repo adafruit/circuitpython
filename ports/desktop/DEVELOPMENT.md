@@ -29,6 +29,7 @@ functions of `platform/platform.h` are each system's own.
 | `common-hal/busio`, `host/bus_trace.c` | `busio` dispatching to the backend's I2C and SPI ops (board.I2C()/SPI() pass placeholder pins it turns into the board's), `--trace-bus` |
 | `hardware/usb_host.c`, `hardware/mpsse*.c` | the FT232H: libusb-1.0 loaded at run time, the MPSSE engine and the GPIO shadow, SPI and the bit-banged I2C behind the backend's ops |
 | `platform/*/hid_host.c`, `hardware/mcp2221.c`, `common-hal/analogio` | the MCP2221A: the system's HID (hid.dll, hidraw), GPIO, the chip's I2C engine behind the same ops, ADC and DAC |
+| `hardware/mcp2222.c` | the MCP2222: its vendor interface through `usb_host`, GPIO, the chip's I2C and SPI engines behind the same ops |
 | `hardware/gpiochip.c`, `boards/desktop/gpiochip_pins.c` | `--board gpiochip`: the kernel's GPIO character device, i2c-dev and spidev (run on a Raspberry Pi 4: GPIO, I2C with a BME688 and an SSD1306, SPI opened) |
 | `host/panel.c`, `virtual/parts.c`, `virtual/neopixel_emu.c`, `common-hal/{neopixel_write,pwmio,touchio,analogio}` | the board panel: virtual parts on the virtual board's pins (buttons, switches, LEDs, sliders, PWM, touch, NeoPixels) in one SDL window, the terminal font for text |
 | `virtual/i2c_virtual.c`, `virtual/i2c/`, `virtual/spi_virtual.c`, `virtual/vdisplay.c`, `virtual/display_auto.c` | the virtual buses and their device models, one file each in `virtual/i2c/` (`[i2c]`, `[spi]` in a board file); `make CIRCUITPY_VIRTUAL_DEVICES=0` leaves the models out (build it in its own `BUILD=` directory: make does not notice a changed setting and would keep the old objects) |
@@ -145,7 +146,7 @@ signal and the tests' `/proc` checks are Linux-only too.
 
 ## The FT232H and the next transports
 
-`--board ft232h`, `--board mcp2221` and `--board gpiochip` are done (designs and plans in
+`--board ft232h`, `--board mcp2221`, `--board mcp2222` and `--board gpiochip` are done (designs and plans in
 `docs/superpowers/`): `desktop_pin_backend_t` is the seam. A backend owns open/close, a bank-wide
 reset, per-pin configure/write/read, a lost flag, which pins `digitalio` may take, and optional
 I2C and SPI ops tables (`desktop_i2c_ops_t`, `desktop_spi_ops_t`, each naming its pins) that

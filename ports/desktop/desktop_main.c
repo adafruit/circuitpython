@@ -60,7 +60,8 @@ uint8_t *desktop_stack_top;
 static void usage(const char *prog) {
     fprintf(stderr,
         "usage: %s [--board NAME] [--drive PATH] [--drive-size MB] [--nvm PATH] [--ram MB]\n"
-        "  --board NAME      virtual (default), ft232h or mcp2221 (real pins through that chip on USB),\n"
+        "  --board NAME      virtual (default), ft232h, mcp2221 or mcp2222 (real pins through that chip\n"
+        "                    on USB),\n"
         "                    gpiochip (this computer's own GPIO, I2C and SPI, as on a Raspberry Pi)\n"
         "  --list-boards     the boards, and whether each one's adapter is plugged in\n"
         "  --board-file FILE more pin names ([pins]), NeoPixel layouts and parts, TOML; more than\n"

@@ -28,6 +28,9 @@ extern mp_map_elem_t mcp2221_board_table[];
 extern const size_t mcp2221_board_table_count;
 extern const desktop_pin_backend_t desktop_ft232h_backend;
 extern const desktop_pin_backend_t desktop_mcp2221_backend;
+extern mp_map_elem_t mcp2222_board_table[];
+extern const size_t mcp2222_board_table_count;
+extern const desktop_pin_backend_t desktop_mcp2222_backend;
 extern mp_map_elem_t gpiochip_board_table[];
 extern const size_t gpiochip_board_table_count;
 extern const desktop_pin_backend_t gpiochip_backend;
@@ -43,6 +46,7 @@ static const desktop_board_t _boards[] = {
     { "virtual", virtual_board_table, &virtual_board_table_count, &desktop_virtual_backend },
     { "ft232h", ft232h_board_table, &ft232h_board_table_count, &desktop_ft232h_backend },
     { "mcp2221", mcp2221_board_table, &mcp2221_board_table_count, &desktop_mcp2221_backend },
+    { "mcp2222", mcp2222_board_table, &mcp2222_board_table_count, &desktop_mcp2222_backend },
     { "gpiochip", gpiochip_board_table, &gpiochip_board_table_count, &gpiochip_backend },
 };
 
@@ -132,6 +136,9 @@ const char *desktop_uart_path(void) {
     }
     static char path[64];
     if (desktop_pin_backend == &desktop_mcp2221_backend && serial_host_find_usb(0x04D8, 0x00DD, path, sizeof(path))) {
+        return path;
+    }
+    if (desktop_pin_backend == &desktop_mcp2222_backend && serial_host_find_usb(0x04D8, 0x0B15, path, sizeof(path))) {
         return path;
     }
     return NULL;

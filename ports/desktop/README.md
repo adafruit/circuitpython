@@ -220,6 +220,30 @@ Linux needs permission to the hidraw device, with a udev rule such as
 macOS need nothing. The chip's UART is a serial port of its own (a COM port, `/dev/ttyACM*`,
 `/dev/cu.usbmodem*`): `busio.UART` on `board.TX`/`board.RX` uses it, found by the chip's USB IDs.
 
+## Real pins with an MCP2222
+
+`--board mcp2222` takes an MCP2222 breakout (Adafruit 6559), the MCP2221A's successor, through
+its vendor interface with libusb-1.0. Six pins `G0`-`G5` (IO0-IO5) for `digitalio`, with an input
+pull-up (`Pull.UP`) and open drain; `SCL`/`SDA` on the chip's I2C engine (`busio.I2C`,
+`board.I2C()`: 100 kHz, 400 kHz or 1 MHz, the fastest not above the one asked for, clock
+stretching up to 25 ms); `SCK`/`MOSI`/`MISO` on its SPI engine (`busio.SPI`, `board.SPI()`: modes
+0-3, 187.5 kHz to 12 MHz in seven steps, 8-bit words). The names are Blinka's. `SCL`, `SDA`,
+`SCK`, `MOSI` and `MISO` are bus pins only. No analog and no pull-down.
+
+A chip select is a `digitalio` pin, as the bundle's drivers expect. The chip's SPI engine still
+wants a pin of its own as a hardware chip select, toggled with every transfer: it takes the first
+of `G4`, `G2`, `G1` and `G0` that `digitalio` does not have, and moves when `digitalio` takes it.
+The chip has no I2C write without a stop: `writeto_then_readfrom()` goes out as its write-read
+command, with a repeated start; a scan reads a byte from each address, as it cannot send an
+address alone. Pins are set in the chip's RAM only; a pin given up goes back to its setting at
+start (by default IO3 is a clock output, IO4 a chip select and IO5 an alert input).
+
+Linux needs `libusb-1.0.so.0` and permission to the device, with a udev rule such as
+`SUBSYSTEM=="usb", ATTR{idVendor}=="04d8", ATTR{idProduct}=="0b15", MODE="0666"`; Windows binds
+the vendor interface to WinUSB by itself; macOS needs nothing. The chip's UART is its own serial
+port, as on the MCP2221A. Not yet checked on a chip: written from the datasheet (DS40002695A) and
+Microchip's `pymcp2222`; `tests/test_mcp2222.py` checks it on one.
+
 ## Real pins on a Raspberry Pi: --board gpiochip
 
 `--board gpiochip` runs on a Linux computer that has pins of its own, through the kernel's
@@ -251,7 +275,7 @@ board's UART code real wires. Baud rate, 5-8 bits, parity, 1 or 2 stop bits, `ti
 raise. On Linux only the standard baud rates. On the virtual board a UART takes any two free
 pins, and without `--uart` its port is virtual: what the program writes goes to the bus trace
 (`UART TX 4: 41 54 0d 0a  AT..`), a read waits its timeout and gets nothing. On other boards
-without `--uart`, and not on an MCP2221, the class raises `RuntimeError`.
+without `--uart`, and not on an MCP2221 or MCP2222, the class raises `RuntimeError`.
 
 The virtual board's `TX`, `RX`, `SCL`, `SDA`, `SCK`, `MOSI` and `MISO` are plain pins too
 (`digitalio`, `touchio` and the like take them), as on a microcontroller, while no bus holds them.
