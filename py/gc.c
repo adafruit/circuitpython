@@ -881,7 +881,8 @@ static void gc_sweep_free_blocks(void) {
 
     for (mp_state_mem_area_t *area = &MP_STATE_MEM(area); area != NULL; area = NEXT_AREA(area)) {
         size_t last_used_block = 0;
-        // CIRCUITPY-CHANGE: last_used_block is also 0 when only the first block is in use
+        // CIRCUITPY-CHANGE: last_used_block is also 0 when only the first block is in use.
+        // micropython/micropython#20010 fixes this upstream; take its version when merged.
         bool any_used = false;
         assert(area->gc_last_used_block < area->gc_alloc_table_byte_len * BLOCKS_PER_ATB);
 
