@@ -67,7 +67,7 @@ Details of the TOML language subset
 CircuitPython behavior
 ----------------------
 
-On startup, CircuitPython looks for for certain key/value pairs to use as configuration values.
+On startup, CircuitPython looks for certain key/value pairs to use as configuration values.
 Some values are read only once, after a hard reset, and others are read on each reload (ctrl-D in the REPL).
 If you edit ``settings.toml`` and a reload doesn't read your changes,
 then try a hard reset (a power cycle or pressing the reset button).

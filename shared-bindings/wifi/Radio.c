@@ -795,7 +795,7 @@ MP_PROPERTY_GETTER(wifi_radio_stations_ap_obj,
 //|         """Starts the station DHCP client.
 //|
 //|         By default, calling this function starts DHCP for IPv4 networks but not
-//|         IPv6 networks. When the the ``ipv4`` and ``ipv6`` arguments are `False`
+//|         IPv6 networks. When the ``ipv4`` and ``ipv6`` arguments are `False`
 //|         then the corresponding DHCP client is stopped if it was active.
 //|         """
 //|         ...

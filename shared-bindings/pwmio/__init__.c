@@ -32,7 +32,7 @@
 //|   pwm.duty_cycle = 2 ** 15
 //|   time.sleep(0.1)
 //|
-//| This example will initialize the the device, set
+//| This example will initialize the device, set
 //| :py:data:`~pwmio.PWMOut.duty_cycle`, and then sleep 0.1 seconds.
 //| CircuitPython will automatically turn off the PWM when it resets all
 //| hardware after program completion. Use ``deinit()`` or a ``with`` statement

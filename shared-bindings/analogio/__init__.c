@@ -34,7 +34,7 @@
 //|   print(pin.value)
 //|   pin.deinit()
 //|
-//| This example will initialize the the device, read
+//| This example will initialize the device, read
 //| :py:data:`~analogio.AnalogIn.value` and then
 //| :py:meth:`~analogio.AnalogIn.deinit` the hardware. The last step is optional
 //| because CircuitPython will do it automatically after the program finishes.
