@@ -48,6 +48,11 @@ ifeq ($(MCU_SERIES),F4)
         UF2_FAMILY_ID ?= 0x57755a57
 endif
 
+# The USB OTG FS of these F4 variants has six endpoint pairs, counting EP0.
+ifeq ($(MCU_VARIANT),$(filter $(MCU_VARIANT),STM32F412Rx STM32F412Zx STM32F446xx))
+        USB_NUM_ENDPOINT_PAIRS = 6
+endif
+
 ifeq ($(MCU_SERIES),H7)
         # Not yet implemented common-hal modules:
         CIRCUITPY_ANALOGIO ?= 0
