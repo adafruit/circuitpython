@@ -1,0 +1,10 @@
+unchanged at 0 semitones True
+1000 Hz -0.1 semitones noise below -50 dB True
+1000 Hz -1.0 semitones noise below -50 dB True
+1000 Hz 2.0 semitones noise below -50 dB True
+3000 Hz -0.1 semitones noise below -35 dB True
+3000 Hz -1.0 semitones noise below -35 dB True
+3000 Hz 2.0 semitones noise below -35 dB True
+no overlap noise below -50 dB True
+stereo channel 0 noise below -50 dB True
+stereo channel 1 noise below -50 dB True
