@@ -2628,6 +2628,10 @@ msgid "%q must be of type %q, not %q"
 msgstr "%q должно быть типа %q, а не %q"
 
 #: py/argcheck.c
+msgid "%q must be %g-%g"
+msgstr ""
+
+#: py/argcheck.c
 msgid "%q length must be %d-%d"
 msgstr "Длинна %q должна быть %d-%d"
 
