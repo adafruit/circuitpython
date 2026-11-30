@@ -10,6 +10,9 @@
 
 #include "common-hal/digitalio/DigitalInOut.h"
 
+// The data pins must be a contiguous group selected by data0.
+#define PARALLELDISPLAYBUS_REQUIRES_DATA0
+
 typedef struct {
     mp_obj_base_t base;
     displayio_bus_lifetime_t bus_lifetime;

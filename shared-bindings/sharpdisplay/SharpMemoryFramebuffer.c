@@ -63,15 +63,8 @@ static mp_obj_t sharpdisplay_framebuffer_make_new(const mp_obj_type_t *type, siz
     sharpdisplay_framebuffer_obj_t *self = displayio_native_init(NULL, &sharpdisplay_framebuffer_protocol,
         &sharpdisplay_framebuffer_type, sizeof(*self), MP_OBJ_NULL, false);
 
-    nlr_buf_t nlr;
-    if (nlr_push(&nlr) == 0) {
-        common_hal_sharpdisplay_framebuffer_construct(self, spi, chip_select, args[ARG_baudrate].u_int, args[ARG_width].u_int, args[ARG_height].u_int, args[ARG_jdi_display].u_bool);
-        mp_obj_t proxy = displayio_register(MP_OBJ_FROM_PTR(self));
-        nlr_pop();
-        return proxy;
-    }
-    displayio_construct_failed(MP_OBJ_FROM_PTR(self));
-    nlr_jump(nlr.ret_val);
+    common_hal_sharpdisplay_framebuffer_construct(self, spi, chip_select, args[ARG_baudrate].u_int, args[ARG_width].u_int, args[ARG_height].u_int, args[ARG_jdi_display].u_bool);
+    return displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 

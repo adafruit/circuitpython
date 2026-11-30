@@ -62,16 +62,9 @@ static mp_obj_t i2cdisplaybus_i2cdisplaybus_make_new(const mp_obj_type_t *type, 
     i2cdisplaybus_i2cdisplaybus_obj_t *self = displayio_native_init(NULL, &i2cdisplaybus_i2cdisplaybus_protocol,
         &i2cdisplaybus_i2cdisplaybus_type, sizeof(*self), MP_OBJ_NULL, false);
 
-    nlr_buf_t nlr;
-    if (nlr_push(&nlr) == 0) {
-        common_hal_i2cdisplaybus_i2cdisplaybus_construct(self,
-            MP_OBJ_TO_PTR(i2c), args[ARG_device_address].u_int, reset);
-        mp_obj_t proxy = displayio_register(MP_OBJ_FROM_PTR(self));
-        nlr_pop();
-        return proxy;
-    }
-    displayio_construct_failed(MP_OBJ_FROM_PTR(self));
-    nlr_jump(nlr.ret_val);
+    common_hal_i2cdisplaybus_i2cdisplaybus_construct(self,
+        MP_OBJ_TO_PTR(i2c), args[ARG_device_address].u_int, reset);
+    return displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 //|     def reset(self) -> None:

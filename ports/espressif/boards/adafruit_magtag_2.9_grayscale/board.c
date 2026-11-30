@@ -315,10 +315,10 @@ void board_init(void) {
     if (display_type == DISPLAY_IL0373) {
         epaperdisplay_construct_args_t args = EPAPERDISPLAY_CONSTRUCT_ARGS_DEFAULTS;
         args.bus = bus;
-        static MP_DEFINE_BYTES_OBJ(il0373_display_start_sequence_obj, il0373_display_start_sequence, sizeof(il0373_display_start_sequence));
-        args.start_sequence_obj = MP_OBJ_FROM_PTR(&il0373_display_start_sequence_obj);
-        static MP_DEFINE_BYTES_OBJ(il0373_display_stop_sequence_obj, il0373_display_stop_sequence, sizeof(il0373_display_stop_sequence));
-        args.stop_sequence_obj = MP_OBJ_FROM_PTR(&il0373_display_stop_sequence_obj);
+        args.start_sequence = il0373_display_start_sequence;
+        args.start_sequence_len = sizeof(il0373_display_start_sequence);
+        args.stop_sequence = il0373_display_stop_sequence;
+        args.stop_sequence_len = sizeof(il0373_display_stop_sequence);
         args.width = 296;
         args.height = 128;
         args.ram_width = 160;
@@ -326,8 +326,8 @@ void board_init(void) {
         args.rotation = 270;
         args.write_black_ram_command = 0x10;
         args.write_color_ram_command = 0x13;
-        static MP_DEFINE_BYTES_OBJ(il0373_display_refresh_sequence_obj, il0373_display_refresh_sequence, sizeof(il0373_display_refresh_sequence));
-        args.refresh_sequence_obj = MP_OBJ_FROM_PTR(&il0373_display_refresh_sequence_obj);
+        args.refresh_sequence = il0373_display_refresh_sequence;
+        args.refresh_sequence_len = sizeof(il0373_display_refresh_sequence);
         args.refresh_time = 1.0;
         args.busy_pin = &pin_GPIO5;
         args.seconds_per_frame = 5.0;
@@ -338,14 +338,14 @@ void board_init(void) {
         args.bus = bus;
         if (display_type == DISPLAY_SSD1680_COLSTART_8) {
             args.colstart = 8;
-            static MP_DEFINE_BYTES_OBJ(ssd1680_fpc7519_display_start_sequence_obj, ssd1680_fpc7519_display_start_sequence, sizeof(ssd1680_fpc7519_display_start_sequence));
-            args.start_sequence_obj = MP_OBJ_FROM_PTR(&ssd1680_fpc7519_display_start_sequence_obj);
+            args.start_sequence = ssd1680_fpc7519_display_start_sequence;
+            args.start_sequence_len = sizeof(ssd1680_fpc7519_display_start_sequence);
         } else {
-            static MP_DEFINE_BYTES_OBJ(ssd1680_display_start_sequence_obj, ssd1680_display_start_sequence, sizeof(ssd1680_display_start_sequence));
-            args.start_sequence_obj = MP_OBJ_FROM_PTR(&ssd1680_display_start_sequence_obj);
+            args.start_sequence = ssd1680_display_start_sequence;
+            args.start_sequence_len = sizeof(ssd1680_display_start_sequence);
         }
-        static MP_DEFINE_BYTES_OBJ(ssd1680_display_stop_sequence_obj, ssd1680_display_stop_sequence, sizeof(ssd1680_display_stop_sequence));
-        args.stop_sequence_obj = MP_OBJ_FROM_PTR(&ssd1680_display_stop_sequence_obj);
+        args.stop_sequence = ssd1680_display_stop_sequence;
+        args.stop_sequence_len = sizeof(ssd1680_display_stop_sequence);
         args.width = 296;
         args.height = 128;
         args.ram_width = 250;
@@ -357,8 +357,8 @@ void board_init(void) {
         args.set_current_row_command = 0x4f;
         args.write_black_ram_command = 0x24;
         args.write_color_ram_command = 0x26;
-        static MP_DEFINE_BYTES_OBJ(ssd1680_display_refresh_sequence_obj, ssd1680_display_refresh_sequence, sizeof(ssd1680_display_refresh_sequence));
-        args.refresh_sequence_obj = MP_OBJ_FROM_PTR(&ssd1680_display_refresh_sequence_obj);
+        args.refresh_sequence = ssd1680_display_refresh_sequence;
+        args.refresh_sequence_len = sizeof(ssd1680_display_refresh_sequence);
         args.refresh_time = 1.0;
         args.busy_pin = &pin_GPIO5;
         args.busy_state = true;

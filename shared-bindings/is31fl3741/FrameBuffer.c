@@ -114,21 +114,14 @@ static mp_obj_t is31fl3741_framebuffer_make_new(const mp_obj_type_t *type, size_
         framebuffer = mp_obj_new_bytearray_of_zeros(bufsize);
     }
 
-    nlr_buf_t nlr;
-    if (nlr_push(&nlr) == 0) {
-        common_hal_is31fl3741_framebuffer_construct(self,
-            args[ARG_width].u_int,
-            args[ARG_height].u_int,
-            framebuffer,
-            args[ARG_is31].u_obj,
-            args[ARG_mapping].u_obj
-            );
-        mp_obj_t proxy = displayio_register(MP_OBJ_FROM_PTR(self));
-        nlr_pop();
-        return proxy;
-    }
-    displayio_construct_failed(MP_OBJ_FROM_PTR(self));
-    nlr_jump(nlr.ret_val);
+    common_hal_is31fl3741_framebuffer_construct(self,
+        args[ARG_width].u_int,
+        args[ARG_height].u_int,
+        framebuffer,
+        args[ARG_is31].u_obj,
+        args[ARG_mapping].u_obj
+        );
+    return displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 //|     def deinit(self) -> None:

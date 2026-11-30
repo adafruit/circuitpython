@@ -27,7 +27,7 @@ void common_hal_picogame_display_construct(picogame_display_obj_t *self,
     // while this one is on the wire; without one they go out one after another.
     self->async_send = false;
     #if CIRCUITPY_BUSIO_SPI_ASYNC
-    self->async_send = display->bus.send_async != NULL;
+    self->async_send = display->bus.ops->send_async != NULL;
     #endif
 
     #if CIRCUITPY_PICOGAME_RGB444
@@ -94,12 +94,12 @@ void common_hal_picogame_display_render(picogame_display_obj_t *self,
         #if CIRCUITPY_BUSIO_SPI_ASYNC
         if (self->async_send) {
             // The bus ends the previous strip's send first, so its buffer is free for the next blit.
-            display->bus.send_async(display->bus.bus, DISPLAY_DATA,
+            display->bus.ops->send_async(display->bus.bus, DISPLAY_DATA,
                 CHIP_SELECT_UNTOUCHED, (uint8_t *)buf, nbytes);
         } else
         #endif
         {
-            display->bus.send(display->bus.bus, DISPLAY_DATA,
+            display->bus.ops->send(display->bus.bus, DISPLAY_DATA,
                 CHIP_SELECT_UNTOUCHED, (uint8_t *)buf, nbytes);
         }
         cur ^= 1;

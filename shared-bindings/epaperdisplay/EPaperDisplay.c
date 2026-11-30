@@ -84,6 +84,9 @@
 //|         the parameters specifies the delay duration in milliseconds. The value 0xff will lead to an
 //|         extra long 500 ms delay instead of 255 ms. The next byte will begin a new command definition.
 //|
+//|         Command sequence buffers may be used directly. Do not modify or resize them
+//|         while the display is using them.
+//|
 //|         To drive the display fast, set ``lag_frames`` to at least 1. Each frame is then compared
 //|         against a reference frame ``lag_frames`` refreshes back, kept in the RAM that
 //|         ``write_previous_ram_command`` writes, and only pixels that differ are driven. The
@@ -297,65 +300,68 @@ static mp_obj_t epaperdisplay_epaperdisplay_make_new(const mp_obj_type_t *type, 
         mp_raise_ValueError_varg(MP_ERROR_TEXT("Invalid %q"), MP_QSTR_refresh_display_command);
     }
 
-    epaperdisplay_construct_args_t construct_args = EPAPERDISPLAY_CONSTRUCT_ARGS_DEFAULTS;
-    construct_args.bus = native_bus;
-    construct_args.start_sequence_obj = args[ARG_start_sequence].u_obj;
-    construct_args.start_up_time = start_up_time;
-    construct_args.stop_sequence_obj = args[ARG_stop_sequence].u_obj;
-    construct_args.width = args[ARG_width].u_int;
-    construct_args.height = args[ARG_height].u_int;
-    construct_args.ram_width = args[ARG_ram_width].u_int;
-    construct_args.ram_height = args[ARG_ram_height].u_int;
-    construct_args.colstart = args[ARG_colstart].u_int;
-    construct_args.rowstart = args[ARG_rowstart].u_int;
-    construct_args.rotation = rotation;
-    construct_args.set_column_window_command = args[ARG_set_column_window_command].u_int;
-    construct_args.set_row_window_command = args[ARG_set_row_window_command].u_int;
-    construct_args.set_current_column_command = args[ARG_set_current_column_command].u_int;
-    construct_args.set_current_row_command = args[ARG_set_current_row_command].u_int;
-    construct_args.write_black_ram_command = args[ARG_write_black_ram_command].u_int;
-    construct_args.black_bits_inverted = args[ARG_black_bits_inverted].u_bool;
-    construct_args.write_color_ram_command = write_color_ram_command;
-    construct_args.color_bits_inverted = args[ARG_color_bits_inverted].u_bool;
+    epaperdisplay_construct_args_t construct_args = {
+        .bus = native_bus,
+        .start_sequence = start_bufinfo.buf,
+        .start_sequence_len = start_bufinfo.len,
+        .start_up_time = start_up_time,
+        .stop_sequence = stop_bufinfo.buf,
+        .stop_sequence_len = stop_bufinfo.len,
+        .width = args[ARG_width].u_int,
+        .height = args[ARG_height].u_int,
+        .ram_width = args[ARG_ram_width].u_int,
+        .ram_height = args[ARG_ram_height].u_int,
+        .colstart = args[ARG_colstart].u_int,
+        .rowstart = args[ARG_rowstart].u_int,
+        .rotation = rotation,
+        .set_column_window_command = args[ARG_set_column_window_command].u_int,
+        .set_row_window_command = args[ARG_set_row_window_command].u_int,
+        .set_current_column_command = args[ARG_set_current_column_command].u_int,
+        .set_current_row_command = args[ARG_set_current_row_command].u_int,
+        .write_black_ram_command = args[ARG_write_black_ram_command].u_int,
+        .black_bits_inverted = args[ARG_black_bits_inverted].u_bool,
+        .write_color_ram_command = write_color_ram_command,
+        .color_bits_inverted = args[ARG_color_bits_inverted].u_bool,
+        .highlight_color = highlight_color,
+        .highlight_color2 = highlight_color2,
+        .refresh_time = refresh_time,
+        .busy_pin = busy_pin,
+        .busy_state = args[ARG_busy_state].u_bool,
+        .seconds_per_frame = seconds_per_frame,
+        .always_toggle_chip_select = args[ARG_always_toggle_chip_select].u_bool,
+        .grayscale = args[ARG_grayscale].u_bool,
+        .acep = args[ARG_advanced_color_epaper].u_bool,
+        .spectra6 = args[ARG_spectra6].u_bool,
+        .two_byte_sequence_length = two_byte_sequence_length,
+        .address_little_endian = args[ARG_address_little_endian].u_bool,
+        #if CIRCUITPY_EPAPERDISPLAY_FAST
+        .write_previous_ram_command = write_previous_ram_command,
+        .fast = fast,
+        .lag_frames = lag_frames,
+        #endif
+    };
     #if CIRCUITPY_EPAPERDISPLAY_FAST
-    construct_args.write_previous_ram_command = write_previous_ram_command;
-    #endif
-    construct_args.highlight_color = highlight_color;
-    construct_args.highlight_color2 = highlight_color2;
-    construct_args.refresh_sequence_obj = refresh_is_int ? mp_const_none : refresh_obj;
-    construct_args.refresh_time = refresh_time;
-    construct_args.busy_pin = busy_pin;
-    construct_args.busy_state = args[ARG_busy_state].u_bool;
-    construct_args.seconds_per_frame = seconds_per_frame;
-    construct_args.always_toggle_chip_select = args[ARG_always_toggle_chip_select].u_bool;
-    construct_args.grayscale = args[ARG_grayscale].u_bool;
-    construct_args.acep = args[ARG_advanced_color_epaper].u_bool;
-    construct_args.spectra6 = args[ARG_spectra6].u_bool;
-    construct_args.two_byte_sequence_length = two_byte_sequence_length;
-    construct_args.address_little_endian = args[ARG_address_little_endian].u_bool;
-    #if CIRCUITPY_EPAPERDISPLAY_FAST
-    construct_args.fast = fast;
-    construct_args.lag_frames = lag_frames;
-    if (args[ARG_clean_sequence].u_obj != mp_const_none) {
+    mp_obj_t clean_obj = args[ARG_clean_sequence].u_obj;
+    if (clean_obj != mp_const_none) {
         mp_buffer_info_t clean_bufinfo;
-        mp_get_buffer_raise(args[ARG_clean_sequence].u_obj, &clean_bufinfo, MP_BUFFER_READ);
-        construct_args.clean_sequence_obj = args[ARG_clean_sequence].u_obj;
+        mp_get_buffer_raise(clean_obj, &clean_bufinfo, MP_BUFFER_READ);
+        construct_args.clean_sequence = clean_bufinfo.buf;
+        construct_args.clean_sequence_len = clean_bufinfo.len;
     }
     #endif
+
     epaperdisplay_epaperdisplay_obj_t *self = displayio_native_init(NULL, &epaperdisplay_epaperdisplay_protocol,
         &epaperdisplay_epaperdisplay_type, sizeof(*self), native_bus, false);
     if (refresh_is_int) {
         self->epaper.refresh_command[0] = refresh_command;
+        construct_args.refresh_sequence = self->epaper.refresh_command;
+        construct_args.refresh_sequence_len = two_byte_sequence_length ? 3 : 2;
+    } else {
+        construct_args.refresh_sequence = refresh_bufinfo.buf;
+        construct_args.refresh_sequence_len = refresh_bufinfo.len;
     }
-    nlr_buf_t nlr;
-    if (nlr_push(&nlr) == 0) {
-        common_hal_epaperdisplay_epaperdisplay_construct(self, &construct_args);
-        mp_obj_t proxy = displayio_register(MP_OBJ_FROM_PTR(self));
-        nlr_pop();
-        return proxy;
-    }
-    displayio_construct_failed(MP_OBJ_FROM_PTR(self));
-    nlr_jump(nlr.ret_val);
+    common_hal_epaperdisplay_epaperdisplay_construct(self, &construct_args);
+    return displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 // Helper to ensure we have the native super class instead of a subclass.
@@ -410,6 +416,7 @@ MP_DEFINE_CONST_FUN_OBJ_2(epaperdisplay_epaperdisplay_show_obj, epaperdisplay_ep
 //|         """Updates the ``start_sequence`` and ``seconds_per_frame`` parameters to enable
 //|         varying the refresh mode of the display. With fast updates (``lag_frames`` > 0), the display is
 //|         reset and sent the new ``start_sequence`` before the next refresh.
+//|         Do not modify or resize the buffers while the display is using them.
 //|
 //|         :param ReadableBuffer start_sequence: Byte sequence sent to initialize the display before each refresh.
 //|         :param float seconds_per_frame: Minimum number of seconds between refreshes.

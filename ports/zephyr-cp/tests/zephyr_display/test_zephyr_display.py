@@ -83,10 +83,23 @@ print('done')
 """
 
 
-@pytest.mark.circuitpy_drive({"code.py": CONSOLE_TERMINAL_PRESENT_CODE})
+CONSOLE_TERMINAL_PRIMARY_BOOT_CODE = """\
+import board
+import supervisor
+
+supervisor.runtime.display = board.DISPLAY
+"""
+
+
+@pytest.mark.circuitpy_drive(
+    {
+        "boot.py": CONSOLE_TERMINAL_PRIMARY_BOOT_CODE,
+        "code.py": CONSOLE_TERMINAL_PRESENT_CODE,
+    }
+)
 @pytest.mark.display
 @pytest.mark.duration(8)
-def test_console_terminal_present_by_default(circuitpython):
+def test_console_terminal_after_primary_assignment(circuitpython):
     circuitpython.wait_until_done()
 
     output = circuitpython.serial.all_output

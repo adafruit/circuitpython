@@ -94,7 +94,7 @@ LAG_SHARED void epaperdisplay_epaper_core_start_refresh(epaperdisplay_epaper_cor
     #endif
 
     // run start sequence
-    self->bus.bus_reset(self->bus.bus);
+    self->bus.ops->bus_reset(self->bus.bus);
 
     epaperdisplay_epaper_core_delay_ms(self, self->start_up_time_ms);
 
@@ -303,7 +303,7 @@ static bool epaperdisplay_epaperdisplay_refresh_area(epaperdisplay_epaperdisplay
             // Display bus not available now.
             return false;
         }
-        self->epaper.bus.send(self->epaper.bus.bus, DISPLAY_COMMAND, self->epaper.chip_select, &write_command, 1);
+        self->epaper.bus.ops->send(self->epaper.bus.bus, DISPLAY_COMMAND, self->epaper.chip_select, &write_command, 1);
         displayio_display_bus_end_transaction(&self->epaper.bus);
 
         for (uint16_t j = 0; j < subrectangles; j++) {
@@ -354,7 +354,7 @@ static bool epaperdisplay_epaperdisplay_refresh_area(epaperdisplay_epaperdisplay
                 // Can't acquire display bus; skip the rest of the data. Try next display.
                 return false;
             }
-            self->epaper.bus.send(self->epaper.bus.bus, DISPLAY_DATA, self->epaper.chip_select, (uint8_t *)buffer, subrectangle_size_bytes);
+            self->epaper.bus.ops->send(self->epaper.bus.bus, DISPLAY_DATA, self->epaper.chip_select, (uint8_t *)buffer, subrectangle_size_bytes);
             displayio_display_bus_end_transaction(&self->epaper.bus);
 
             // Run background tasks so they can run during an explicit refresh.
@@ -382,7 +382,7 @@ static bool _clean_area(epaperdisplay_epaperdisplay_obj_t *self) {
     if (!displayio_display_bus_begin_transaction(&self->epaper.bus)) {
         return false;
     }
-    self->epaper.bus.send(self->epaper.bus.bus, DISPLAY_COMMAND, self->epaper.chip_select, &write_command, 1);
+    self->epaper.bus.ops->send(self->epaper.bus.bus, DISPLAY_COMMAND, self->epaper.chip_select, &write_command, 1);
     displayio_display_bus_end_transaction(&self->epaper.bus);
 
     for (uint16_t j = 0; j < height; j++) {
@@ -390,7 +390,7 @@ static bool _clean_area(epaperdisplay_epaperdisplay_obj_t *self) {
             // Can't acquire display bus; skip the rest of the data. Try next display.
             return false;
         }
-        self->epaper.bus.send(self->epaper.bus.bus, DISPLAY_DATA, self->epaper.chip_select, buffer, width / 2);
+        self->epaper.bus.ops->send(self->epaper.bus.bus, DISPLAY_DATA, self->epaper.chip_select, buffer, width / 2);
         displayio_display_bus_end_transaction(&self->epaper.bus);
 
         // TODO(tannewt): Make refresh displays faster so we don't starve other

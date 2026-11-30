@@ -183,23 +183,16 @@ static mp_obj_t rgbmatrix_rgbmatrix_make_new(const mp_obj_type_t *type, size_t n
     self = displayio_native_init(NULL, &rgbmatrix_RGBMatrix_protocol,
         &rgbmatrix_RGBMatrix_type, sizeof(*self), MP_OBJ_NULL, false);
 
-    nlr_buf_t nlr;
-    if (nlr_push(&nlr) == 0) {
-        common_hal_rgbmatrix_rgbmatrix_construct(self,
-            width,
-            bit_depth,
-            rgb_count, rgb_pins,
-            addr_count, addr_pins,
-            clock_pin, latch_pin, output_enable_pin,
-            args[ARG_doublebuffer].u_bool,
-            args[ARG_framebuffer].u_obj, tile, args[ARG_serpentine].u_bool, NULL,
-            row_addr_count, row_address_mode);
-        mp_obj_t proxy = displayio_register(MP_OBJ_FROM_PTR(self));
-        nlr_pop();
-        return proxy;
-    }
-    displayio_construct_failed(MP_OBJ_FROM_PTR(self));
-    nlr_jump(nlr.ret_val);
+    common_hal_rgbmatrix_rgbmatrix_construct(self,
+        width,
+        bit_depth,
+        rgb_count, rgb_pins,
+        addr_count, addr_pins,
+        clock_pin, latch_pin, output_enable_pin,
+        args[ARG_doublebuffer].u_bool,
+        args[ARG_framebuffer].u_obj, tile, args[ARG_serpentine].u_bool, NULL,
+        row_addr_count, row_address_mode);
+    return displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 //|     def deinit(self) -> None:

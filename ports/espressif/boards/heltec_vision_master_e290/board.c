@@ -74,10 +74,10 @@ void board_init(void) {
 
     epaperdisplay_construct_args_t args = EPAPERDISPLAY_CONSTRUCT_ARGS_DEFAULTS;
     args.bus = bus;
-    static MP_DEFINE_BYTES_OBJ(display_start_sequence_obj, display_start_sequence, sizeof(display_start_sequence));
-    args.start_sequence_obj = MP_OBJ_FROM_PTR(&display_start_sequence_obj);
-    static MP_DEFINE_BYTES_OBJ(display_stop_sequence_obj, display_stop_sequence, sizeof(display_stop_sequence));
-    args.stop_sequence_obj = MP_OBJ_FROM_PTR(&display_stop_sequence_obj);
+    args.start_sequence = display_start_sequence;
+    args.start_sequence_len = sizeof(display_start_sequence);
+    args.stop_sequence = display_stop_sequence;
+    args.stop_sequence_len = sizeof(display_stop_sequence);
     args.width = 296;
     args.height = 128;
     args.ram_width = 250;
@@ -91,8 +91,8 @@ void board_init(void) {
     args.write_black_ram_command = 0x24;
     args.write_color_ram_command = 0x26;
     args.highlight_color = 0xFF0000;
-    static MP_DEFINE_BYTES_OBJ(refresh_sequence_obj, refresh_sequence, sizeof(refresh_sequence));
-    args.refresh_sequence_obj = MP_OBJ_FROM_PTR(&refresh_sequence_obj);
+    args.refresh_sequence = refresh_sequence;
+    args.refresh_sequence_len = sizeof(refresh_sequence);
     args.refresh_time = 1.0;
     args.busy_pin = &pin_GPIO6;
     args.busy_state = true;

@@ -222,36 +222,29 @@ static mp_obj_t busdisplay_busdisplay_make_new(const mp_obj_type_t *type, size_t
     busdisplay_busdisplay_obj_t *self = displayio_native_init(NULL, &busdisplay_busdisplay_protocol,
         &busdisplay_busdisplay_type, sizeof(*self), native_bus, false);
 
-    nlr_buf_t nlr;
-    if (nlr_push(&nlr) == 0) {
-        common_hal_busdisplay_busdisplay_construct(
-            self,
-            native_bus, args[ARG_width].u_int, args[ARG_height].u_int, args[ARG_colstart].u_int, args[ARG_rowstart].u_int, rotation,
-            color_depth, args[ARG_grayscale].u_bool,
-            args[ARG_pixels_in_byte_share_row].u_bool,
-            args[ARG_bytes_per_cell].u_bool,
-            args[ARG_reverse_pixels_in_byte].u_bool,
-            args[ARG_reverse_bytes_in_word].u_bool,
-            args[ARG_set_column_command].u_int, args[ARG_set_row_command].u_int,
-            args[ARG_write_ram_command].u_int,
-            bufinfo.buf, bufinfo.len,
-            backlight,
-            args[ARG_brightness_command].u_int,
-            brightness,
-            args[ARG_single_byte_bounds].u_bool,
-            args[ARG_data_as_commands].u_bool,
-            args[ARG_auto_refresh].u_bool,
-            args[ARG_native_frames_per_second].u_int,
-            args[ARG_backlight_on_high].u_bool,
-            sh1107_addressing,
-            args[ARG_backlight_pwm_frequency].u_int
-            );
-        mp_obj_t proxy = displayio_register(MP_OBJ_FROM_PTR(self));
-        nlr_pop();
-        return proxy;
-    }
-    displayio_construct_failed(MP_OBJ_FROM_PTR(self));
-    nlr_jump(nlr.ret_val);
+    common_hal_busdisplay_busdisplay_construct(
+        self,
+        native_bus, args[ARG_width].u_int, args[ARG_height].u_int, args[ARG_colstart].u_int, args[ARG_rowstart].u_int, rotation,
+        color_depth, args[ARG_grayscale].u_bool,
+        args[ARG_pixels_in_byte_share_row].u_bool,
+        args[ARG_bytes_per_cell].u_bool,
+        args[ARG_reverse_pixels_in_byte].u_bool,
+        args[ARG_reverse_bytes_in_word].u_bool,
+        args[ARG_set_column_command].u_int, args[ARG_set_row_command].u_int,
+        args[ARG_write_ram_command].u_int,
+        bufinfo.buf, bufinfo.len,
+        backlight,
+        args[ARG_brightness_command].u_int,
+        brightness,
+        args[ARG_single_byte_bounds].u_bool,
+        args[ARG_data_as_commands].u_bool,
+        args[ARG_auto_refresh].u_bool,
+        args[ARG_native_frames_per_second].u_int,
+        args[ARG_backlight_on_high].u_bool,
+        sh1107_addressing,
+        args[ARG_backlight_pwm_frequency].u_int
+        );
+    return displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 // Helper to ensure we have the native super class instead of a subclass.
@@ -298,7 +291,9 @@ static bool busdisplay_protocol_is_moveable(void *self_in) {
     busdisplay_busdisplay_obj_t *self = self_in;
     return busdisplay_backlight_is_moveable(&self->backlight);
 }
+#endif
 
+#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
 static bool busdisplay_protocol_stop_vm(void *self_in) {
     busdisplay_busdisplay_obj_t *self = self_in;
     if (displayio_is_primary_display(self)) {
@@ -321,6 +316,8 @@ const displayio_protocol_t busdisplay_busdisplay_protocol = {
     #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
     .is_moveable = busdisplay_protocol_is_moveable,
     .start_vm = busdisplay_protocol_start_vm,
+    #endif
+    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
     .stop_vm = busdisplay_protocol_stop_vm,
     #endif
     #if !CIRCUITPY_DISPLAYIO_LVGL

@@ -16,7 +16,6 @@
 #define NO_COMMAND 0x100
 
 typedef struct {
-    mp_obj_t bus;
     display_bus_bus_reset bus_reset;
     display_bus_bus_free bus_free;
     display_bus_begin_transaction begin_transaction;
@@ -27,6 +26,11 @@ typedef struct {
     display_bus_send send_async;
     display_bus_end_transaction end_transaction;
     display_bus_flush flush;
+} displayio_bus_ops_t;
+
+typedef struct {
+    mp_obj_t bus;
+    const displayio_bus_ops_t *ops;
     uint16_t ram_width;
     uint16_t ram_height;
     int16_t colstart;

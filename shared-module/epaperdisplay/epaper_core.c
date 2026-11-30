@@ -32,7 +32,8 @@
 // The proxy's VM state holds the held exception so the GC keeps it alive.
 static epaperdisplay_epaperdisplay_vm_t *vm_state(epaperdisplay_epaper_core_t *self) {
     #if CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    // The display is itself a GC object; lag.held_exception is already scanned.
+    // VM displays are scanned directly; displayio roots static board displays'
+    // held exceptions explicitly.
     (void)self;
     return NULL;
     #else
@@ -55,7 +56,7 @@ void epaperdisplay_epaper_core_set_held_exception(epaperdisplay_epaper_core_t *s
 #endif
 
 // Move VM-owned sequence bytes to native storage as soon as they are set.
-// Board-provided static bytes objects can be referenced directly instead.
+// Board-provided static sequences can be referenced directly instead.
 static void epaperdisplay_store_sequences(epaperdisplay_epaper_core_t *self,
     const uint8_t *start, size_t start_len, const uint8_t *stop, size_t stop_len,
     const uint8_t *refresh, size_t refresh_len,
@@ -75,14 +76,23 @@ static void epaperdisplay_store_sequences(epaperdisplay_epaper_core_t *self,
         }
     }
     size_t offset = 0;
-    #define STORE_SEQUENCE(field, data, len) \
+    #define COPY_SEQUENCE(data, len) \
     if (copy && (len) != 0) { \
         memcpy(storage + offset, (data), (len)); \
-        self->field = storage + offset; \
+        (data) = storage + offset; \
         offset += (len); \
-    } else { \
-        self->field = (data); \
-    } \
+    }
+    COPY_SEQUENCE(start, start_len);
+    COPY_SEQUENCE(stop, stop_len);
+    COPY_SEQUENCE(refresh, refresh_len);
+    #if CIRCUITPY_EPAPERDISPLAY_FAST
+    COPY_SEQUENCE(clean, clean_len);
+    #endif
+#undef COPY_SEQUENCE
+    port_free(self->sequence_storage);
+    self->sequence_storage = storage;
+    #define STORE_SEQUENCE(field, data, len) \
+    self->field = (data); \
     self->field##_len = (len)
     STORE_SEQUENCE(start_sequence, start, start_len);
     STORE_SEQUENCE(stop_sequence, stop, stop_len);
@@ -91,8 +101,6 @@ static void epaperdisplay_store_sequences(epaperdisplay_epaper_core_t *self,
     STORE_SEQUENCE(clean_sequence, clean, clean_len);
     #endif
 #undef STORE_SEQUENCE
-    port_free(self->sequence_storage);
-    self->sequence_storage = storage;
 }
 
 void epaperdisplay_epaper_core_release_sequences(epaperdisplay_epaper_core_t *self) {
@@ -150,11 +158,6 @@ void epaperdisplay_epaper_core_construct(epaperdisplay_epaper_core_t *self,
     self->lag.commit = LAG_COMMIT_NONE;
     self->lag.holding_interrupts = false;
     self->lag.held_exception = MP_OBJ_NULL;
-    self->sequence_storage = NULL;
-    mp_buffer_info_t clean_bufinfo = {0};
-    if (args->clean_sequence_obj != mp_const_none) {
-        mp_get_buffer_raise(args->clean_sequence_obj, &clean_bufinfo, MP_BUFFER_READ);
-    }
     self->write_previous_ram_command = args->write_previous_ram_command;
     #endif // CIRCUITPY_EPAPERDISPLAY_FAST
 
@@ -168,29 +171,21 @@ void epaperdisplay_epaper_core_construct(epaperdisplay_epaper_core_t *self,
     self->milliseconds_per_frame = args->seconds_per_frame * 1000;
     self->chip_select = args->always_toggle_chip_select ? CHIP_SELECT_TOGGLE_EVERY_BYTE : CHIP_SELECT_UNTOUCHED;
     self->grayscale = grayscale;
-    mp_buffer_info_t start_bufinfo;
-    mp_get_buffer_raise(args->start_sequence_obj, &start_bufinfo, MP_BUFFER_READ);
     self->start_up_time_ms = args->start_up_time * 1000;
-    mp_buffer_info_t stop_bufinfo;
-    mp_get_buffer_raise(args->stop_sequence_obj, &stop_bufinfo, MP_BUFFER_READ);
-    mp_buffer_info_t refresh_bufinfo;
-    if (args->refresh_sequence_obj == mp_const_none) {
-        refresh_bufinfo.buf = self->refresh_command;
-        refresh_bufinfo.len = args->two_byte_sequence_length ? 3 : 2;
-    } else {
-        mp_get_buffer_raise(args->refresh_sequence_obj, &refresh_bufinfo, MP_BUFFER_READ);
-    }
-    bool copy_sequences = gc_ptr_on_heap(MP_OBJ_TO_PTR(args->start_sequence_obj)) ||
-        gc_ptr_on_heap(MP_OBJ_TO_PTR(args->stop_sequence_obj)) ||
-        gc_ptr_on_heap(MP_OBJ_TO_PTR(args->refresh_sequence_obj));
+    bool copy_sequences =
+        (args->start_sequence != NULL && gc_ptr_on_heap(args->start_sequence)) ||
+        (args->stop_sequence != NULL && gc_ptr_on_heap(args->stop_sequence)) ||
+        (args->refresh_sequence != NULL && gc_ptr_on_heap(args->refresh_sequence));
     #if CIRCUITPY_EPAPERDISPLAY_FAST
-    copy_sequences = copy_sequences || gc_ptr_on_heap(MP_OBJ_TO_PTR(args->clean_sequence_obj));
+    copy_sequences = copy_sequences ||
+        (args->clean_sequence != NULL && gc_ptr_on_heap(args->clean_sequence));
     #endif
     epaperdisplay_store_sequences(self,
-        start_bufinfo.buf, start_bufinfo.len, stop_bufinfo.buf, stop_bufinfo.len,
-        refresh_bufinfo.buf, refresh_bufinfo.len,
+        args->start_sequence, args->start_sequence_len,
+        args->stop_sequence, args->stop_sequence_len,
+        args->refresh_sequence, args->refresh_sequence_len,
         #if CIRCUITPY_EPAPERDISPLAY_FAST
-        clean_bufinfo.buf, clean_bufinfo.len,
+        args->clean_sequence, args->clean_sequence_len,
         #endif
         copy_sequences);
     #if CIRCUITPY_EPAPERDISPLAY_FAST
@@ -292,8 +287,8 @@ static bool display_send_command(epaperdisplay_epaper_core_t *self, const uint8_
 #define display_wait_deadline(self) ((uint64_t)0)
 #define epaperdisplay_epaper_core_interrupted(self) mp_hal_is_interrupted()
 #define display_send_command(self, command, data, length) ( \
-    (self)->bus.send((self)->bus.bus, DISPLAY_COMMAND, (self)->chip_select, command, 1), \
-    (self)->bus.send((self)->bus.bus, DISPLAY_DATA, (self)->chip_select, data, length), \
+    (self)->bus.ops->send((self)->bus.bus, DISPLAY_COMMAND, (self)->chip_select, command, 1), \
+    (self)->bus.ops->send((self)->bus.bus, DISPLAY_DATA, (self)->chip_select, data, length), \
     true)
 #endif // CIRCUITPY_EPAPERDISPLAY_FAST
 

@@ -107,15 +107,8 @@ static mp_obj_t aurora_epaper_framebuffer_make_new(const mp_obj_type_t *type, si
     aurora_epaper_framebuffer_obj_t *self = displayio_native_init(NULL, &aurora_framebuffer_protocol,
         &aurora_framebuffer_type, sizeof(*self), MP_OBJ_NULL, false);
 
-    nlr_buf_t nlr;
-    if (nlr_push(&nlr) == 0) {
-        common_hal_aurora_epaper_framebuffer_construct(self, spi, chip_select, reset, busy, discharge, power, args[ARG_width].u_int, args[ARG_height].u_int, args[ARG_free_bus].u_bool);
-        mp_obj_t proxy = displayio_register(MP_OBJ_FROM_PTR(self));
-        nlr_pop();
-        return proxy;
-    }
-    displayio_construct_failed(MP_OBJ_FROM_PTR(self));
-    nlr_jump(nlr.ret_val);
+    common_hal_aurora_epaper_framebuffer_construct(self, spi, chip_select, reset, busy, discharge, power, args[ARG_width].u_int, args[ARG_height].u_int, args[ARG_free_bus].u_bool);
+    return displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 static mp_int_t aurora_epaper_framebuffer_get_buffer(mp_obj_t self_in, mp_buffer_info_t *bufinfo, mp_uint_t flags) {

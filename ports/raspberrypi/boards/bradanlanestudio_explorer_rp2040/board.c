@@ -262,11 +262,11 @@ void board_init(void) {
         (vid_setting == 4)) {   // Explorer  SSD1681 BWR rotated 0
         epaperdisplay_construct_args_t args = EPAPERDISPLAY_CONSTRUCT_ARGS_DEFAULTS;
         args.bus = bus;
-        static MP_DEFINE_BYTES_OBJ(_start_sequence_ssd1681_obj, _start_sequence_ssd1681, sizeof(_start_sequence_ssd1681));
-        args.start_sequence_obj = MP_OBJ_FROM_PTR(&_start_sequence_ssd1681_obj);
+        args.start_sequence = _start_sequence_ssd1681;
+        args.start_sequence_len = sizeof(_start_sequence_ssd1681);
         args.start_up_time = 1.0;
-        static MP_DEFINE_BYTES_OBJ(_stop_sequence_ssd1681_obj, _stop_sequence_ssd1681, sizeof(_stop_sequence_ssd1681));
-        args.stop_sequence_obj = MP_OBJ_FROM_PTR(&_stop_sequence_ssd1681_obj);
+        args.stop_sequence = _stop_sequence_ssd1681;
+        args.stop_sequence_len = sizeof(_stop_sequence_ssd1681);
         args.width = WIDTH;
         args.height = HEIGHT;
         args.ram_width = WIDTH;
@@ -279,8 +279,8 @@ void board_init(void) {
         args.write_black_ram_command = SSD_WRITE_RAM_BLK;
         args.write_color_ram_command = SSD_WRITE_RAM_RED;
         args.highlight_color = 0xFF0000;
-        static MP_DEFINE_BYTES_OBJ(_refresh_sequence_ssd1681_obj, _refresh_sequence_ssd1681, sizeof(_refresh_sequence_ssd1681));
-        args.refresh_sequence_obj = MP_OBJ_FROM_PTR(&_refresh_sequence_ssd1681_obj);
+        args.refresh_sequence = _refresh_sequence_ssd1681;
+        args.refresh_sequence_len = sizeof(_refresh_sequence_ssd1681);
         args.refresh_time = refresh_time;
         args.busy_pin = &pin_GPIO9;
         args.busy_state = true;
@@ -291,11 +291,11 @@ void board_init(void) {
     } else if (vid_setting == 2) {  // Explorer SSD1608 BW
         epaperdisplay_construct_args_t args = EPAPERDISPLAY_CONSTRUCT_ARGS_DEFAULTS;
         args.bus = bus;
-        static MP_DEFINE_BYTES_OBJ(_start_sequence_ssd1608_obj, _start_sequence_ssd1608, sizeof(_start_sequence_ssd1608));
-        args.start_sequence_obj = MP_OBJ_FROM_PTR(&_start_sequence_ssd1608_obj);
+        args.start_sequence = _start_sequence_ssd1608;
+        args.start_sequence_len = sizeof(_start_sequence_ssd1608);
         args.start_up_time = 1.0;
-        static MP_DEFINE_BYTES_OBJ(_stop_sequence_ssd1608_obj, _stop_sequence_ssd1608, sizeof(_stop_sequence_ssd1608));
-        args.stop_sequence_obj = MP_OBJ_FROM_PTR(&_stop_sequence_ssd1608_obj);
+        args.stop_sequence = _stop_sequence_ssd1608;
+        args.stop_sequence_len = sizeof(_stop_sequence_ssd1608);
         args.width = WIDTH;
         args.height = HEIGHT;
         args.ram_width = WIDTH;
@@ -307,8 +307,8 @@ void board_init(void) {
         args.set_current_row_command = SSD_SET_RAMYCOUNT;
         args.write_black_ram_command = SSD_WRITE_RAM_BLK;
         args.write_color_ram_command = NO_COMMAND;
-        static MP_DEFINE_BYTES_OBJ(_refresh_sequence_ssd1608_obj, _refresh_sequence_ssd1608, sizeof(_refresh_sequence_ssd1608));
-        args.refresh_sequence_obj = MP_OBJ_FROM_PTR(&_refresh_sequence_ssd1608_obj);
+        args.refresh_sequence = _refresh_sequence_ssd1608;
+        args.refresh_sequence_len = sizeof(_refresh_sequence_ssd1608);
         args.refresh_time = refresh_time;
         args.busy_pin = &pin_GPIO9;
         args.busy_state = true;

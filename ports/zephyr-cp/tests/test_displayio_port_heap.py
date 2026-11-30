@@ -247,12 +247,54 @@ time.sleep(1)
 """
 
 
+BOARD_GROUP_LIFETIME_CODE = """\
+import board
+import displayio
+import gc
+import supervisor
+import time
+
+builtin = board.DISPLAY
+try:
+    with open('display-run.txt', 'r') as f:
+        reloaded = f.read() == '1'
+except OSError:
+    reloaded = False
+
+if not reloaded:
+    # A built-in display must keep its group alive even when it's not primary
+    # and no Python variable refers to the group.
+    supervisor.runtime.display = None
+    def attach_group():
+        builtin.root_group = displayio.Group(x=37)
+
+    attach_group()
+    gc.collect()
+    groups = [displayio.Group(x=i) for i in range(32)]
+    assert builtin.root_group not in groups
+    assert builtin.root_group.x == 37
+    with open('display-run.txt', 'w') as f:
+        f.write('1')
+    print('built-in kept its group through GC')
+else:
+    # The display survives, but the VM that owned the group did not.
+    assert supervisor.runtime.display is None
+    assert builtin.root_group is None
+    builtin.root_group = displayio.Group()
+    builtin.auto_refresh = False
+    builtin.refresh()
+    print('built-in detached the old group on reload')
+time.sleep(1)
+"""
+
+
 EPAPER_SHARED_BUS_CODE = """\
 import board
 import busdisplay
 import displayio
 import epaperdisplay
 import fourwire
+import gc
 import supervisor
 import time
 from microcontroller import pin
@@ -260,13 +302,32 @@ from microcontroller import pin
 displayio.release_displays()
 bus = fourwire.FourWire(board.SPI(), command=pin.P_10, chip_select=pin.P_11)
 primary = busdisplay.BusDisplay(bus, b'', width=64, height=64, auto_refresh=False)
-secondary = epaperdisplay.EPaperDisplay(bus, b'', b'', width=16, height=16,
+# The start sequence must survive GC without a Python reference. The stop
+# sequence exercises a buffer slice that does not start at the base allocation.
+secondary = epaperdisplay.EPaperDisplay(bus, bytes([0, 0x80, 80]),
+    memoryview(bytes([0xff, 2, 0]))[1:], width=16, height=16,
     ram_width=16, ram_height=16, write_black_ram_command=0x24,
     refresh_display_command=0x20, refresh_time=0.01, seconds_per_frame=0)
 supervisor.runtime.display = primary
 assert secondary.bus is bus
-secondary.root_group = displayio.Group()
-secondary.refresh()
+
+def check_refresh_delay():
+    # A new group forces a refresh even if there are no dirty pixels.
+    secondary.root_group = displayio.Group()
+    gc.collect()
+    # Give GC a chance to reuse an unrooted backing allocation.
+    junk = [bytes([0, 0x80, 0]) for _ in range(32)]
+    junk.extend(bytearray([0xff, 0, 0x80, 0]) for _ in range(32))
+    started = time.monotonic()
+    secondary.refresh()
+    assert time.monotonic() - started >= 0.07
+    time.sleep(0.02)
+
+check_refresh_delay()
+# The replacement is a slice of a writable buffer, but stays fixed while in use.
+secondary.update_refresh_mode(memoryview(bytearray([0xff, 0, 0x80, 80]))[1:],
+    seconds_per_frame=0)
+check_refresh_delay()
 displayio.release_displays()
 for display in (primary, secondary):
     try:
@@ -456,6 +517,20 @@ def test_builtin_survives_with_different_or_no_primary(circuitpython):
     circuitpython.serial.wait_for("primary cleared before reload")
     circuitpython.serial.write("\x04")
     circuitpython.serial.wait_for("built-in survived both reloads")
+    circuitpython.wait_until_done()
+    assert "Traceback" not in circuitpython.serial.all_output
+
+
+@pytest.mark.parametrize(
+    "board", ["native_native_sim_asan", "native_native_sim_lvgl_asan"], indirect=True
+)
+@pytest.mark.circuitpy_drive({"code.py": BOARD_GROUP_LIFETIME_CODE})
+@pytest.mark.port_resets(3)
+@pytest.mark.duration(15)
+def test_builtin_group_lifetime(circuitpython):
+    circuitpython.serial.wait_for("built-in kept its group through GC")
+    circuitpython.serial.write("\x04")
+    circuitpython.serial.wait_for("built-in detached the old group on reload")
     circuitpython.wait_until_done()
     assert "Traceback" not in circuitpython.serial.all_output
 

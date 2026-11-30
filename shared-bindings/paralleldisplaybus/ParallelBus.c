@@ -99,19 +99,12 @@ static mp_obj_t paralleldisplaybus_parallelbus_make_new(const mp_obj_type_t *typ
     paralleldisplaybus_parallelbus_obj_t *self = displayio_native_init(NULL, &paralleldisplaybus_parallelbus_protocol,
         &paralleldisplaybus_parallelbus_type, sizeof(*self), MP_OBJ_NULL, false);
 
-    nlr_buf_t nlr;
-    if (nlr_push(&nlr) == 0) {
-        if (specified_data0) {
-            common_hal_paralleldisplaybus_parallelbus_construct(self, data0, command, chip_select, write, read, reset, frequency);
-        } else {
-            common_hal_paralleldisplaybus_parallelbus_construct_nonsequential(self, num_pins, data_pins, command, chip_select, write, read, reset, frequency);
-        }
-        mp_obj_t proxy = displayio_register(MP_OBJ_FROM_PTR(self));
-        nlr_pop();
-        return proxy;
+    if (specified_data0) {
+        common_hal_paralleldisplaybus_parallelbus_construct(self, data0, command, chip_select, write, read, reset, frequency);
+    } else {
+        common_hal_paralleldisplaybus_parallelbus_construct_nonsequential(self, num_pins, data_pins, command, chip_select, write, read, reset, frequency);
     }
-    displayio_construct_failed(MP_OBJ_FROM_PTR(self));
-    nlr_jump(nlr.ret_val);
+    return displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 //|     def reset(self) -> None:

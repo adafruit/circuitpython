@@ -456,7 +456,7 @@ static void epaperdisplay_lvgl_start_refresh(epaperdisplay_epaperdisplay_obj_t *
     #endif
 
     // run start sequence
-    core->bus.bus_reset(core->bus.bus);
+    core->bus.ops->bus_reset(core->bus.bus);
 
     epaperdisplay_epaper_core_delay_ms(core, core->start_up_time_ms);
 
@@ -601,7 +601,7 @@ static bool epaperdisplay_lvgl_send_plane(epaperdisplay_epaperdisplay_obj_t *sel
     if (!displayio_display_bus_begin_transaction(&self->epaper.bus)) {
         return false;
     }
-    self->epaper.bus.send(self->epaper.bus.bus, DISPLAY_COMMAND, self->epaper.chip_select, &command, 1);
+    self->epaper.bus.ops->send(self->epaper.bus.bus, DISPLAY_COMMAND, self->epaper.chip_select, &command, 1);
     displayio_display_bus_end_transaction(&self->epaper.bus);
 
     uint16_t bytes_per_row = displayio_area_width(area) * self->canvas_depth / 8;
@@ -614,14 +614,14 @@ static bool epaperdisplay_lvgl_send_plane(epaperdisplay_epaperdisplay_obj_t *sel
             if (!displayio_display_bus_begin_transaction(&self->epaper.bus)) {
                 return false;
             }
-            self->epaper.bus.send(self->epaper.bus.bus, DISPLAY_DATA, self->epaper.chip_select, row, bytes_per_row);
+            self->epaper.bus.ops->send(self->epaper.bus.bus, DISPLAY_DATA, self->epaper.chip_select, row, bytes_per_row);
             displayio_display_bus_end_transaction(&self->epaper.bus);
         } else {
             if (used + bytes_per_row > sizeof(chunk)) {
                 if (!displayio_display_bus_begin_transaction(&self->epaper.bus)) {
                     return false;
                 }
-                self->epaper.bus.send(self->epaper.bus.bus, DISPLAY_DATA, self->epaper.chip_select, chunk, used);
+                self->epaper.bus.ops->send(self->epaper.bus.bus, DISPLAY_DATA, self->epaper.chip_select, chunk, used);
                 displayio_display_bus_end_transaction(&self->epaper.bus);
                 used = 0;
             }
@@ -641,7 +641,7 @@ static bool epaperdisplay_lvgl_send_plane(epaperdisplay_epaperdisplay_obj_t *sel
         if (!displayio_display_bus_begin_transaction(&self->epaper.bus)) {
             return false;
         }
-        self->epaper.bus.send(self->epaper.bus.bus, DISPLAY_DATA, self->epaper.chip_select, chunk, used);
+        self->epaper.bus.ops->send(self->epaper.bus.bus, DISPLAY_DATA, self->epaper.chip_select, chunk, used);
         displayio_display_bus_end_transaction(&self->epaper.bus);
     }
     return true;
@@ -685,7 +685,7 @@ static bool _clean_area(epaperdisplay_epaperdisplay_obj_t *self) {
     if (!displayio_display_bus_begin_transaction(&self->epaper.bus)) {
         return false;
     }
-    self->epaper.bus.send(self->epaper.bus.bus, DISPLAY_COMMAND, self->epaper.chip_select, &write_command, 1);
+    self->epaper.bus.ops->send(self->epaper.bus.bus, DISPLAY_COMMAND, self->epaper.chip_select, &write_command, 1);
     displayio_display_bus_end_transaction(&self->epaper.bus);
 
     for (uint16_t j = 0; j < height; j++) {
@@ -693,7 +693,7 @@ static bool _clean_area(epaperdisplay_epaperdisplay_obj_t *self) {
             // Can't acquire display bus; skip the rest of the data. Try next display.
             return false;
         }
-        self->epaper.bus.send(self->epaper.bus.bus, DISPLAY_DATA, self->epaper.chip_select, buffer, width / 2);
+        self->epaper.bus.ops->send(self->epaper.bus.bus, DISPLAY_DATA, self->epaper.chip_select, buffer, width / 2);
         displayio_display_bus_end_transaction(&self->epaper.bus);
 
         // TODO(tannewt): Make refresh displays faster so we don't starve other

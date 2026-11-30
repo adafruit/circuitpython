@@ -100,9 +100,9 @@ static void busdisplay_lvgl_flush_cb(lv_display_t *disp, const lv_area_t *area, 
     }
     if (!self->bus.data_as_commands) {
         uint8_t command = self->write_ram_command;
-        self->bus.send(self->bus.bus, DISPLAY_COMMAND, CHIP_SELECT_TOGGLE_EVERY_BYTE, &command, 1);
+        self->bus.ops->send(self->bus.bus, DISPLAY_COMMAND, CHIP_SELECT_TOGGLE_EVERY_BYTE, &command, 1);
     }
-    self->bus.send(self->bus.bus, DISPLAY_DATA, CHIP_SELECT_UNTOUCHED, px_map, len);
+    self->bus.ops->send(self->bus.bus, DISPLAY_DATA, CHIP_SELECT_UNTOUCHED, px_map, len);
     displayio_display_bus_end_transaction(&self->bus);
 
     lv_display_flush_ready(disp);

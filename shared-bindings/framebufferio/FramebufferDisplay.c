@@ -85,20 +85,13 @@ static mp_obj_t framebufferio_framebufferdisplay_make_new(const mp_obj_type_t *t
     framebufferio_framebufferdisplay_obj_t *self = displayio_native_init(NULL, &framebufferio_framebufferdisplay_protocol,
         &framebufferio_framebufferdisplay_type, sizeof(*self), native_bus, false);
 
-    nlr_buf_t nlr;
-    if (nlr_push(&nlr) == 0) {
-        common_hal_framebufferio_framebufferdisplay_construct(
-            self,
-            construct_framebuffer,
-            rotation,
-            args[ARG_auto_refresh].u_bool
-            );
-        mp_obj_t proxy = displayio_register(MP_OBJ_FROM_PTR(self));
-        nlr_pop();
-        return proxy;
-    }
-    displayio_construct_failed(MP_OBJ_FROM_PTR(self));
-    nlr_jump(nlr.ret_val);
+    common_hal_framebufferio_framebufferdisplay_construct(
+        self,
+        construct_framebuffer,
+        rotation,
+        args[ARG_auto_refresh].u_bool
+        );
+    return displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 // Helper to ensure we have the native super class instead of a subclass.

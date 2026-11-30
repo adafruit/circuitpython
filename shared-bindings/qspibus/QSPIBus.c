@@ -84,15 +84,8 @@ static mp_obj_t qspibus_qspibus_make_new(const mp_obj_type_t *type, size_t n_arg
 
     qspibus_qspibus_obj_t *self = displayio_native_init(NULL, &qspibus_qspibus_protocol,
         &qspibus_qspibus_type, sizeof(*self), MP_OBJ_NULL, false);
-    nlr_buf_t nlr;
-    if (nlr_push(&nlr) == 0) {
-        common_hal_qspibus_qspibus_construct(self, clock, data0, data1, data2, data3, cs, dcx, reset, frequency);
-        mp_obj_t proxy = displayio_register(MP_OBJ_FROM_PTR(self));
-        nlr_pop();
-        return proxy;
-    }
-    displayio_construct_failed(MP_OBJ_FROM_PTR(self));
-    nlr_jump(nlr.ret_val);
+    common_hal_qspibus_qspibus_construct(self, clock, data0, data1, data2, data3, cs, dcx, reset, frequency);
+    return displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 //|     def reset(self) -> None:

@@ -99,10 +99,10 @@ void board_init(void) {
 
     epaperdisplay_construct_args_t args = EPAPERDISPLAY_CONSTRUCT_ARGS_DEFAULTS;
     args.bus = bus;
-    static MP_DEFINE_BYTES_OBJ(ssd1677_display_start_sequence_obj, ssd1677_display_start_sequence, sizeof(ssd1677_display_start_sequence));
-    args.start_sequence_obj = MP_OBJ_FROM_PTR(&ssd1677_display_start_sequence_obj);
-    static MP_DEFINE_BYTES_OBJ(ssd1677_display_stop_sequence_obj, ssd1677_display_stop_sequence, sizeof(ssd1677_display_stop_sequence));
-    args.stop_sequence_obj = MP_OBJ_FROM_PTR(&ssd1677_display_stop_sequence_obj);
+    args.start_sequence = ssd1677_display_start_sequence;
+    args.start_sequence_len = sizeof(ssd1677_display_start_sequence);
+    args.stop_sequence = ssd1677_display_stop_sequence;
+    args.stop_sequence_len = sizeof(ssd1677_display_stop_sequence);
     args.width = 800;
     args.height = 480;
     args.ram_width = 800;
@@ -110,8 +110,8 @@ void board_init(void) {
     args.rotation = 0;
     args.write_black_ram_command = 0x24;
     args.black_bits_inverted = false;
-    static MP_DEFINE_BYTES_OBJ(ssd1677_display_refresh_sequence_obj, ssd1677_display_refresh_sequence, sizeof(ssd1677_display_refresh_sequence));
-    args.refresh_sequence_obj = MP_OBJ_FROM_PTR(&ssd1677_display_refresh_sequence_obj);
+    args.refresh_sequence = ssd1677_display_refresh_sequence;
+    args.refresh_sequence_len = sizeof(ssd1677_display_refresh_sequence);
     args.refresh_time = 1.6;
     args.busy_pin = &pin_GPIO6;
     args.busy_state = true;

@@ -80,12 +80,12 @@ void epaperdisplay_lag_release_interrupts(epaperdisplay_epaper_core_t *self) {
 bool epaperdisplay_lag_send(epaperdisplay_epaper_core_t *self, display_byte_type_t type,
     const uint8_t *data, uint32_t length) {
     if (!self->lag.holding_interrupts) {
-        self->bus.send(self->bus.bus, type, self->chip_select, data, length);
+        self->bus.ops->send(self->bus.bus, type, self->chip_select, data, length);
         return true;
     }
     nlr_buf_t nlr;
     if (nlr_push(&nlr) == 0) {
-        self->bus.send(self->bus.bus, type, self->chip_select, data, length);
+        self->bus.ops->send(self->bus.bus, type, self->chip_select, data, length);
         nlr_pop();
         return true;
     }
@@ -627,7 +627,7 @@ MP_NORETURN void epaperdisplay_lag_raise(epaperdisplay_epaper_core_t *self, mp_o
 
 static bool lag_wake(epaperdisplay_epaper_core_t *self) {
     self->awake = false;
-    self->bus.bus_reset(self->bus.bus);
+    self->bus.ops->bus_reset(self->bus.bus);
     epaperdisplay_epaper_core_delay_ms(self, self->start_up_time_ms);
     if (!epaperdisplay_epaper_core_send_command_sequence(self, true, self->start_sequence, self->start_sequence_len)) {
         return false;
@@ -754,7 +754,7 @@ void epaperdisplay_lag_shutdown(epaperdisplay_epaper_core_t *self) {
         self->awake = false;
         nlr_buf_t nlr;
         if (nlr_push(&nlr) == 0) {
-            self->bus.bus_reset(self->bus.bus);
+            self->bus.ops->bus_reset(self->bus.bus);
             epaperdisplay_epaper_core_delay_ms(self, self->start_up_time_ms);
             if (lag_wait_idle(self)) {
                 lag_recover(self);

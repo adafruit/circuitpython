@@ -137,26 +137,19 @@ static mp_obj_t mipidsi_display_make_new(const mp_obj_type_t *type, size_t n_arg
     mipidsi_display_obj_t *self = displayio_native_init(NULL, &mipidsi_display_protocol,
         &mipidsi_display_type, sizeof(*self), MP_OBJ_NULL, false);
 
-    nlr_buf_t nlr;
-    if (nlr_push(&nlr) == 0) {
-        common_hal_mipidsi_display_construct(self, bus, bufinfo.buf, bufinfo.len, virtual_channel, width, height,
-            rotation, color_depth, MP_OBJ_TO_PTR(backlight_pin), brightness,
-            args[ARG_native_frames_per_second].u_int,
-            args[ARG_backlight_on_high].u_bool,
-            args[ARG_hsync_pulse_width].u_int,
-            args[ARG_hsync_back_porch].u_int,
-            args[ARG_hsync_front_porch].u_int,
-            args[ARG_vsync_pulse_width].u_int,
-            args[ARG_vsync_back_porch].u_int,
-            args[ARG_vsync_front_porch].u_int,
-            args[ARG_pixel_clock_frequency].u_int,
-            args[ARG_low_power_blanking].u_bool);
-        mp_obj_t proxy = displayio_register(MP_OBJ_FROM_PTR(self));
-        nlr_pop();
-        return proxy;
-    }
-    displayio_construct_failed(MP_OBJ_FROM_PTR(self));
-    nlr_jump(nlr.ret_val);
+    common_hal_mipidsi_display_construct(self, bus, bufinfo.buf, bufinfo.len, virtual_channel, width, height,
+        rotation, color_depth, MP_OBJ_TO_PTR(backlight_pin), brightness,
+        args[ARG_native_frames_per_second].u_int,
+        args[ARG_backlight_on_high].u_bool,
+        args[ARG_hsync_pulse_width].u_int,
+        args[ARG_hsync_back_porch].u_int,
+        args[ARG_hsync_front_porch].u_int,
+        args[ARG_vsync_pulse_width].u_int,
+        args[ARG_vsync_back_porch].u_int,
+        args[ARG_vsync_front_porch].u_int,
+        args[ARG_pixel_clock_frequency].u_int,
+        args[ARG_low_power_blanking].u_bool);
+    return displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 // Helper to ensure we have the native super class instead of a subclass.

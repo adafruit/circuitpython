@@ -7,7 +7,6 @@
 #pragma once
 
 #include "common-hal/microcontroller/Pin.h"
-#include "py/objstr.h"
 
 #include "shared-module/epaperdisplay/EPaperDisplay.h"
 #include "shared-module/displayio/Group.h"
@@ -19,9 +18,11 @@ extern const displayio_protocol_t epaperdisplay_epaperdisplay_protocol;
 
 typedef struct epaperdisplay_construct_args_t {
     mp_obj_t bus;
-    mp_obj_t start_sequence_obj;
+    const uint8_t *start_sequence;
+    uint16_t start_sequence_len;
     mp_float_t start_up_time;
-    mp_obj_t stop_sequence_obj;
+    const uint8_t *stop_sequence;
+    uint16_t stop_sequence_len;
     uint16_t width;
     uint16_t height;
     uint16_t ram_width;
@@ -40,7 +41,8 @@ typedef struct epaperdisplay_construct_args_t {
     uint16_t write_previous_ram_command;
     uint32_t highlight_color;
     uint32_t highlight_color2;
-    mp_obj_t refresh_sequence_obj;
+    const uint8_t *refresh_sequence;
+    uint16_t refresh_sequence_len;
     mp_float_t refresh_time;
     const mcu_pin_obj_t *busy_pin;
     bool busy_state;
@@ -53,14 +55,17 @@ typedef struct epaperdisplay_construct_args_t {
     bool address_little_endian;
     bool fast;
     uint8_t lag_frames;
-    mp_obj_t clean_sequence_obj;
+    const uint8_t *clean_sequence;
+    uint32_t clean_sequence_len;
 } epaperdisplay_construct_args_t;
 
 #define EPAPERDISPLAY_CONSTRUCT_ARGS_DEFAULTS { \
         .bus = mp_const_none, \
-        .start_sequence_obj = mp_const_none, \
+        .start_sequence = NULL, \
+        .start_sequence_len = 0, \
         .start_up_time = 0.0, \
-        .stop_sequence_obj = mp_const_none, \
+        .stop_sequence = NULL, \
+        .stop_sequence_len = 0, \
         .width = 0, \
         .height = 0, \
         .ram_width = 0, \
@@ -79,7 +84,8 @@ typedef struct epaperdisplay_construct_args_t {
         .write_previous_ram_command = NO_COMMAND, \
         .highlight_color = 0x000000, \
         .highlight_color2 = 0x000000, \
-        .refresh_sequence_obj = mp_const_none, \
+        .refresh_sequence = NULL, \
+        .refresh_sequence_len = 0, \
         .refresh_time = 0.0, \
         .busy_pin = NULL, \
         .busy_state = false, \
@@ -92,7 +98,8 @@ typedef struct epaperdisplay_construct_args_t {
         .address_little_endian = false, \
         .fast = false, \
         .lag_frames = 0, \
-        .clean_sequence_obj = mp_const_none \
+        .clean_sequence = NULL, \
+        .clean_sequence_len = 0 \
 }
 
 void common_hal_epaperdisplay_epaperdisplay_construct(epaperdisplay_epaperdisplay_obj_t *self,
