@@ -576,13 +576,11 @@ void release_framebufferdisplay(framebufferio_framebufferdisplay_obj_t *self) {
     // The central bus release operation deinitializes and frees the framebuffer.
 }
 
-mp_obj_t framebufferio_framebufferdisplay_start_vm(framebufferio_framebufferdisplay_obj_t *self) {
-    mp_obj_t refs = mp_obj_new_list(2, NULL);
-    mp_obj_t framebuffer = self->link.bus == MP_OBJ_NULL ? self->framebuffer : mp_const_none;
-    mp_obj_list_store(refs, MP_OBJ_NEW_SMALL_INT(0), framebuffer);
-    mp_obj_t root_group = self->core.current_group == NULL ? mp_const_none : MP_OBJ_FROM_PTR(self->core.current_group);
-    mp_obj_list_store(refs, MP_OBJ_NEW_SMALL_INT(1), root_group);
-    return refs;
+framebufferio_framebufferdisplay_vm_t *framebufferio_framebufferdisplay_start_vm(framebufferio_framebufferdisplay_obj_t *self) {
+    framebufferio_framebufferdisplay_vm_t *vm = m_new_obj(framebufferio_framebufferdisplay_vm_t);
+    vm->framebuffer = self->link.bus == MP_OBJ_NULL ? self->framebuffer : mp_const_none;
+    vm->root_group = self->core.current_group == NULL ? mp_const_none : MP_OBJ_FROM_PTR(self->core.current_group);
+    return vm;
 }
 
 

@@ -254,17 +254,19 @@ void common_hal_sharpdisplay_framebuffer_collect_ptrs(sharpdisplay_framebuffer_o
     gc_collect_ptr(self->bus);
 }
 
-mp_obj_t sharpdisplay_framebuffer_start_vm(sharpdisplay_framebuffer_obj_t *self) {
+sharpdisplay_framebuffer_vm_t *sharpdisplay_framebuffer_start_vm(sharpdisplay_framebuffer_obj_t *self) {
     if (self->bus == &self->inline_bus) {
         busio_spi_obj_t *heap_bus = mp_obj_malloc_with_finaliser(busio_spi_obj_t, &busio_spi_type);
         if (!common_hal_busio_spi_move(self->bus, heap_bus)) {
-            common_hal_busio_spi_deinit(self->bus);
             m_free(heap_bus);
-            mp_raise_ValueError(MP_ERROR_TEXT("Display resources cannot move between VMs"));
+            common_hal_sharpdisplay_framebuffer_deinit(self);
+            return NULL;
         }
         self->bus = heap_bus;
     }
-    return mp_obj_new_list(1, (mp_obj_t[]) {MP_OBJ_FROM_PTR(self->bus)});
+    sharpdisplay_framebuffer_vm_t *vm = m_new_obj(sharpdisplay_framebuffer_vm_t);
+    vm->bus = MP_OBJ_FROM_PTR(self->bus);
+    return vm;
 }
 
 static void sharpdisplay_protocol_deinit(void *self) {

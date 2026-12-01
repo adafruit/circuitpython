@@ -166,7 +166,9 @@ import zephyr_display
 
 display = board.DISPLAY
 for i in range(1200):
-    displayio.release_displays()
+    # New displays are secondary until assigned as primary, so release_displays()
+    # would leave them alone. Deinit the previous display explicitly instead.
+    display.deinit()
     display = zephyr_display.Display(auto_refresh=False)
     if i % 50 == 0:
         gc.collect()
@@ -299,7 +301,8 @@ backlight.deinit()
 # Both the slot and the bus must still be usable after failed construction.
 display = busdisplay.BusDisplay(bus, b'', width=32, height=32,
     backlight_pin=pin.P_12, auto_refresh=False)
-displayio.release_displays()
+# This is a secondary display, so release_displays() would not touch it.
+display.deinit()
 backlight = digitalio.DigitalInOut(pin.P_12)
 backlight.deinit()
 print('busdisplay cleanup survived')

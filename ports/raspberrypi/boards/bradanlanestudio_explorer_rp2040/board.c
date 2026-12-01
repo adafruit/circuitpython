@@ -326,7 +326,7 @@ void board_init(void) {
 void board_deinit(void) {
     if ((vid_setting == 1) || (vid_setting == 2)) {
         // we initialized an ePaper display so we can de-init it
-        epaperdisplay_epaperdisplay_obj_t *display = MP_OBJ_TO_PTR(displayio_board_display_native());
+        epaperdisplay_epaperdisplay_obj_t *display = &board_display;
         if (display != NULL && display->base.type == &epaperdisplay_epaperdisplay_type) {
             while (common_hal_epaperdisplay_epaperdisplay_get_busy(display)) {
                 // RUN_BACKGROUND_TASKS;

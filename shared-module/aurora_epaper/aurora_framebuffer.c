@@ -549,9 +549,9 @@ mp_obj_t aurora_epaper_framebuffer_start_vm(aurora_epaper_framebuffer_obj_t *sel
     if (self->bus == &self->inline_bus) {
         busio_spi_obj_t *heap_bus = mp_obj_malloc_with_finaliser(busio_spi_obj_t, &busio_spi_type);
         if (!common_hal_busio_spi_move(self->bus, heap_bus)) {
-            common_hal_busio_spi_deinit(self->bus);
             m_free(heap_bus);
-            mp_raise_ValueError(MP_ERROR_TEXT("Display resources cannot move between VMs"));
+            common_hal_aurora_epaper_framebuffer_deinit(self);
+            return NULL;
         }
         self->bus = heap_bus;
     }

@@ -109,7 +109,6 @@ mp_obj_t displayio_primary_display_native(void);
 mp_obj_t displayio_display_bus_native(mp_obj_t native);
 // Iterate registered bus/framebuffer objects. Pass MP_OBJ_NULL to start.
 mp_obj_t displayio_bus_next(mp_obj_t bus);
-mp_obj_t displayio_board_display_native(void);
 
 void displayio_background(void);
 void displayio_gc_collect(void);

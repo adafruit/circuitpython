@@ -4411,13 +4411,6 @@ msgstr ""
 msgid "Specify exactly one of data0 or data_pins"
 msgstr ""
 
-#: shared-bindings/paralleldisplaybus/ParallelBus.c
-#: shared-module/paralleldisplaybus/ParallelBus.c
-msgid ""
-"This microcontroller only supports data0=, not data_pins=, because it "
-"requires contiguous pins."
-msgstr ""
-
 #: shared-bindings/picogame/Bitmap.c shared-module/msgpack/__init__.c
 #: supervisor/shared/settings.c
 msgid "Invalid format"
@@ -4595,14 +4588,6 @@ msgstr ""
 msgid "Failed to parse MP3 file"
 msgstr ""
 
-#: shared-module/aurora_epaper/aurora_framebuffer.c
-#: shared-module/displayio/lifetime.c shared-module/fourwire/FourWire.c
-#: shared-module/i2cdisplaybus/I2CDisplayBus.c
-#: shared-module/is31fl3741/FrameBuffer.c
-#: shared-module/sharpdisplay/SharpMemoryFramebuffer.c
-msgid "Display resources cannot move between VMs"
-msgstr ""
-
 #: shared-module/bitbangio/I2C.c shared-module/msgpack/__init__.c
 msgid "%q too long"
 msgstr ""
@@ -4778,6 +4763,12 @@ msgstr ""
 
 #: shared-module/msgpack/__init__.c
 msgid "no default packer"
+msgstr ""
+
+#: shared-module/paralleldisplaybus/ParallelBus.c
+msgid ""
+"This microcontroller only supports data0=, not data_pins=, because it "
+"requires contiguous pins."
 msgstr ""
 
 #: shared-module/rgbmatrix/RGBMatrix.c

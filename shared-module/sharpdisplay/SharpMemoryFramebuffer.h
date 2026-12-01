@@ -28,9 +28,13 @@ typedef struct {
     bool jdi_display;
 } sharpdisplay_framebuffer_obj_t;
 
+typedef struct {
+    mp_obj_t bus;
+} sharpdisplay_framebuffer_vm_t;
+
 extern const framebuffer_p_t sharpdisplay_framebuffer_proto;
 extern const displayio_protocol_t sharpdisplay_framebuffer_protocol;
 
-mp_obj_t sharpdisplay_framebuffer_start_vm(sharpdisplay_framebuffer_obj_t *self);
+sharpdisplay_framebuffer_vm_t *sharpdisplay_framebuffer_start_vm(sharpdisplay_framebuffer_obj_t *self);
 
 void common_hal_sharpdisplay_framebuffer_collect_ptrs(sharpdisplay_framebuffer_obj_t *);

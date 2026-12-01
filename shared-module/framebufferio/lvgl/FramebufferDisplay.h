@@ -47,11 +47,16 @@ typedef struct {
     bool lv_paced;
 } framebufferio_framebufferdisplay_obj_t;
 
+typedef struct {
+    mp_obj_t framebuffer;
+    mp_obj_t root_group;
+} framebufferio_framebufferdisplay_vm_t;
+
 void framebufferio_framebufferdisplay_background(framebufferio_framebufferdisplay_obj_t *self);
 void release_framebufferdisplay(framebufferio_framebufferdisplay_obj_t *self);
 void framebufferio_framebufferdisplay_reset(framebufferio_framebufferdisplay_obj_t *self);
 
-mp_obj_t framebufferio_framebufferdisplay_start_vm(framebufferio_framebufferdisplay_obj_t *self);
+framebufferio_framebufferdisplay_vm_t *framebufferio_framebufferdisplay_start_vm(framebufferio_framebufferdisplay_obj_t *self);
 
 mp_obj_t common_hal_framebufferio_framebufferdisplay_get_framebuffer(framebufferio_framebufferdisplay_obj_t *self);
 

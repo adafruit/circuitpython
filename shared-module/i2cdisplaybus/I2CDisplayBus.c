@@ -153,9 +153,9 @@ mp_obj_t i2cdisplaybus_i2cdisplaybus_start_vm(i2cdisplaybus_i2cdisplaybus_obj_t 
     if (self->bus == &self->inline_bus) {
         busio_i2c_obj_t *heap_bus = mp_obj_malloc_with_finaliser(busio_i2c_obj_t, &busio_i2c_type);
         if (!common_hal_busio_i2c_move(self->bus, heap_bus)) {
-            common_hal_busio_i2c_deinit(self->bus);
             m_free(heap_bus);
-            mp_raise_ValueError(MP_ERROR_TEXT("Display resources cannot move between VMs"));
+            common_hal_i2cdisplaybus_i2cdisplaybus_deinit(self);
+            return NULL;
         }
         self->bus = heap_bus;
     }

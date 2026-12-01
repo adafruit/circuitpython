@@ -1,7 +1,8 @@
 CIRCUITPY_BUILD_EXTENSIONS = ["hex"]
-# The ru build ran out of flash. keypad_demux has no known users.
+# The ru build ran out of flash. This sensor tag has no SD socket, and
+# keypad_demux has no known users.
 # sharpdisplay is unlikely to be used with the Tag's few free pins.
-DISABLED_MODULES = ["msgpack", "keypad_demux", "sharpdisplay"]
+DISABLED_MODULES = ["msgpack", "keypad_demux", "sdcardio", "sharpdisplay"]
 
 # QFN48 package pin numbers.
 [pins]

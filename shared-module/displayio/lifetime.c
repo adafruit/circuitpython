@@ -218,7 +218,7 @@ void *displayio_proxy_native(mp_obj_t obj, const mp_obj_type_t *type) {
     return MP_OBJ_TO_PTR(base);
     #else
     displayio_proxy_t *proxy = MP_OBJ_TO_PTR(base);
-    if (!gc_ptr_on_heap(proxy)) {
+    if (gc_nbytes(proxy) == 0) {
         // Board dictionaries may expose their statically allocated native
         // display directly instead of a VM-heap proxy.
         return proxy;
@@ -239,7 +239,7 @@ mp_obj_t displayio_native_obj(mp_obj_t obj, const mp_obj_type_t *type) {
     return mp_obj_get_type(base) == type && !native_link(base)->deinited ? base : MP_OBJ_NULL;
     #else
     displayio_proxy_t *proxy = MP_OBJ_TO_PTR(base);
-    if (!gc_ptr_on_heap(proxy)) {
+    if (gc_nbytes(proxy) == 0) {
         return base;
     }
     return proxy->native;
@@ -350,15 +350,6 @@ mp_obj_t displayio_display_bus_native(mp_obj_t native) {
 
 mp_obj_t displayio_bus_next(mp_obj_t bus) {
     return bus == MP_OBJ_NULL ? buses : native_link(bus)->next;
-}
-
-mp_obj_t displayio_board_display_native(void) {
-    for (mp_obj_t native = displays; native != MP_OBJ_NULL; native = native_link(native)->next) {
-        if (display_link(native)->board) {
-            return native;
-        }
-    }
-    return MP_OBJ_NULL;
 }
 
 #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
@@ -516,15 +507,24 @@ void displayio_bus_deinit_obj(mp_obj_t obj, const mp_obj_type_t *type) {
 void common_hal_displayio_release_displays(void) {
     registry_guard_t guard;
     guard_registry(&guard);
-    mp_obj_t native = primary_display == MP_OBJ_NULL ? displayio_board_display_native() : primary_display;
-    while (native != MP_OBJ_NULL) {
+    for (;;) {
+        mp_obj_t native = primary_display;
+        if (native == MP_OBJ_NULL) {
+            for (native = displays; native != MP_OBJ_NULL; native = native_link(native)->next) {
+                if (display_link(native)->board) {
+                    break;
+                }
+            }
+        }
+        if (native == MP_OBJ_NULL) {
+            break;
+        }
         mp_obj_t bus = display_link(native)->bus;
         if (bus != MP_OBJ_NULL) {
             bus_deinit(bus);
         } else {
             display_deinit(native, false);
         }
-        native = displayio_board_display_native();
     }
     nlr_pop_jump_callback(true);
 }
@@ -658,11 +658,6 @@ void common_hal_displayio_set_primary_display(mp_obj_t new_primary) {
     }
     mp_obj_t native = find_display(new_primary);
     if (native != MP_OBJ_NULL) {
-        #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-        if (!display_is_moveable(native)) {
-            mp_raise_ValueError(MP_ERROR_TEXT("Display resources cannot move between VMs"));
-        }
-        #endif
         primary_display = native;
         primary_display_identity = new_primary;
         primary_display_set_by_user = true;
