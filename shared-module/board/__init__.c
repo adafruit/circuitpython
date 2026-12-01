@@ -16,24 +16,6 @@
 #include "shared-bindings/busio/UART.h"
 #endif
 
-#if CIRCUITPY_DISPLAYIO
-#include "shared-module/displayio/__init__.h"
-#endif
-
-#if CIRCUITPY_SHARPDISPLAY
-#include "shared-bindings/sharpdisplay/SharpMemoryFramebuffer.h"
-#include "shared-module/sharpdisplay/SharpMemoryFramebuffer.h"
-#endif
-
-#if CIRCUITPY_AIRLIFT
-#include "shared-module/_airlift/transport.h"
-#endif
-
-#if CIRCUITPY_AURORA_EPAPER
-#include "shared-bindings/aurora_epaper/aurora_framebuffer.h"
-#include "shared-module/aurora_epaper/aurora_framebuffer.h"
-#endif
-
 #if CIRCUITPY_BOARD_I2C
 // Statically allocate the I2C object so it can live past the end of the heap and into the next VM.
 // That way it can be used by built-in I2CDisplay displays and be accessible through board.I2C().
@@ -46,14 +28,6 @@ typedef struct {
 static const board_i2c_pin_t i2c_pin[CIRCUITPY_BOARD_I2C] = CIRCUITPY_BOARD_I2C_PIN;
 static busio_i2c_obj_t i2c_obj[CIRCUITPY_BOARD_I2C];
 static bool i2c_obj_created[CIRCUITPY_BOARD_I2C];
-// Number of board-owned users, such as an IO expander, that keep using the bus.
-static uint8_t i2c_retain_count[CIRCUITPY_BOARD_I2C];
-
-void board_i2c_retain(uint8_t instance) {
-    if (i2c_retain_count[instance] < UINT8_MAX) {
-        i2c_retain_count[instance]++;
-    }
-}
 
 mp_obj_t common_hal_board_get_i2c(const mp_int_t instance) {
     return i2c_obj_created[instance] ? &i2c_obj[instance] : NULL;
@@ -159,73 +133,15 @@ mp_obj_t common_hal_board_create_uart(const mp_int_t instance) {
 void reset_board_buses(void) {
     #if CIRCUITPY_BOARD_I2C
     for (uint8_t instance = 0; instance < CIRCUITPY_BOARD_I2C; instance++) {
-        bool keep_bus = i2c_retain_count[instance] > 0;
-        #if CIRCUITPY_I2CDISPLAYBUS
-        for (mp_obj_t bus = displayio_bus_next(MP_OBJ_NULL); bus != MP_OBJ_NULL; bus = displayio_bus_next(bus)) {
-            if (mp_obj_get_type(bus) == &i2cdisplaybus_i2cdisplaybus_type &&
-                ((i2cdisplaybus_i2cdisplaybus_obj_t *)MP_OBJ_TO_PTR(bus))->bus == &i2c_obj[instance]) {
-                keep_bus = true;
-                break;
-            }
-        }
-        #endif
-        if (i2c_obj_created[instance]) {
-            // make sure I2C lock is not held over a soft reset
+        if (i2c_obj_created[instance] && !common_hal_busio_i2c_deinited(&i2c_obj[instance])) {
             common_hal_busio_i2c_unlock(&i2c_obj[instance]);
-            if (!keep_bus) {
-                common_hal_busio_i2c_deinit(&i2c_obj[instance]);
-                i2c_obj_created[instance] = false;
-            }
         }
     }
     #endif
     #if CIRCUITPY_BOARD_SPI
     for (uint8_t instance = 0; instance < CIRCUITPY_BOARD_SPI; instance++) {
-        bool display_using_spi = false;
-        #if CIRCUITPY_FOURWIRE || CIRCUITPY_SHARPDISPLAY || CIRCUITPY_AURORA_EPAPER
-        for (mp_obj_t bus = displayio_bus_next(MP_OBJ_NULL); bus != MP_OBJ_NULL; bus = displayio_bus_next(bus)) {
-            const mp_obj_type_t *bus_type = mp_obj_get_type(bus);
-            #if CIRCUITPY_FOURWIRE
-            if (bus_type == &fourwire_fourwire_type &&
-                ((fourwire_fourwire_obj_t *)MP_OBJ_TO_PTR(bus))->bus == &spi_obj[instance]) {
-                display_using_spi = true;
-            }
-            #endif
-            #if CIRCUITPY_SHARPDISPLAY
-            if (bus_type == &sharpdisplay_framebuffer_type &&
-                ((sharpdisplay_framebuffer_obj_t *)MP_OBJ_TO_PTR(bus))->bus == &spi_obj[instance]) {
-                display_using_spi = true;
-            }
-            #endif
-            #if CIRCUITPY_AURORA_EPAPER
-            if (bus_type == &aurora_framebuffer_type &&
-                ((aurora_epaper_framebuffer_obj_t *)MP_OBJ_TO_PTR(bus))->bus == &spi_obj[instance]) {
-                display_using_spi = true;
-            }
-            #endif
-        }
-        #endif
-        #if CIRCUITPY_AIRLIFT
-        // The ESP32 co-processor keeps the bus between VM runs. Don't let a lock
-        // left by user code block it.
-        if (airlift_transport_using_spi(&spi_obj[instance])) {
+        if (spi_obj_created[instance] && !common_hal_busio_spi_deinited(&spi_obj[instance])) {
             common_hal_busio_spi_unlock(&spi_obj[instance]);
-            display_using_spi = true;
-        }
-        #endif
-        if (spi_obj_created[instance]) {
-            if (!display_using_spi) {
-                common_hal_busio_spi_deinit(&spi_obj[instance]);
-                spi_obj_created[instance] = false;
-            }
-        }
-    }
-    #endif
-    #if CIRCUITPY_BOARD_UART
-    for (uint8_t instance = 0; instance < CIRCUITPY_BOARD_UART; instance++) {
-        if (uart_obj_created[instance]) {
-            common_hal_busio_uart_deinit(&uart_obj[instance]);
-            uart_obj_created[instance] = false;
         }
     }
     #endif

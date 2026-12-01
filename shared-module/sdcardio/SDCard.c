@@ -395,8 +395,8 @@ void common_hal_sdcardio_sdcard_deinit(sdcardio_sdcard_obj_t *self) {
     if (self->bus == NULL) {
         return;
     }
-    // The SPI bus may already be deinited, for example board.SPI() at the end of the VM.
-    // Then skip the sync, but still release the CS pin.
+    // The caller may already have deinited the SPI bus. Then skip the sync,
+    // but still release the CS pin.
     if (!common_hal_busio_spi_deinited(self->bus)) {
         common_hal_sdcardio_sdcard_sync(self);
     }
