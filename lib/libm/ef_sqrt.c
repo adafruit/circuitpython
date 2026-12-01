@@ -24,7 +24,7 @@
 
 #include "fdlibm.h"
 
-// thumb_vfp_sqrtf.c uses the FPU instruction instead.
+// CIRCUITPY-CHANGE: thumb_vfp_sqrtf.c uses the FPU instruction instead.
 #if !(defined(__ARM_FP) && (__ARM_FP & 4))
 
 #ifdef __STDC__
@@ -104,4 +104,5 @@ float sqrtf(float x)
 	return z;
 }
 
+// CIRCUITPY-CHANGE
 #endif

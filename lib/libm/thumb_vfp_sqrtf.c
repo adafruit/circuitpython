@@ -2,6 +2,7 @@
 
 #include <math.h>
 
+// CIRCUITPY-CHANGE: only for FPUs with single precision, ef_sqrt.c covers the rest.
 #if defined(__ARM_FP) && (__ARM_FP & 4)
 
 float sqrtf(float x) {
@@ -12,4 +13,5 @@ float sqrtf(float x) {
     return x;
 }
 
+// CIRCUITPY-CHANGE
 #endif
