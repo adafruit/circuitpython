@@ -104,5 +104,12 @@ typedef struct {
     int dma_command_channel;
 } picodvi_framebuffer_obj_t;
 
+#if CIRCUITPY_PICODVI_AUDIOOUT
+typedef struct {
+    mp_obj_t audioout;
+    mp_obj_t sample;
+} picodvi_framebuffer_vm_t;
+#endif
+
 // The framebuffer the frame interrupt is driving, or NULL.
 extern picodvi_framebuffer_obj_t *active_picodvi;

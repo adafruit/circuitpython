@@ -156,9 +156,11 @@ static void picodvi_protocol_deinit(void *self) {
     common_hal_picodvi_framebuffer_deinit(self);
 }
 
+#if !PICO_RP2040 && CIRCUITPY_PICODVI_AUDIOOUT
 static void *picodvi_protocol_start_vm(void *self) {
     return picodvi_framebuffer_start_vm(self);
 }
+#endif
 
 static picodvi_framebuffer_obj_t *native_framebuffer(mp_obj_t obj) {
     return displayio_proxy_native(obj, &picodvi_framebuffer_type);
@@ -288,7 +290,9 @@ static const framebuffer_p_t picodvi_framebuffer_proto = {
     .displayio = {
         MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
         .deinit = picodvi_protocol_deinit,
+        #if !PICO_RP2040 && CIRCUITPY_PICODVI_AUDIOOUT
         .start_vm = picodvi_protocol_start_vm,
+        #endif
     },
     .get_bufinfo = picodvi_framebuffer_get_bufinfo,
     .get_width = picodvi_framebuffer_get_width_proto,

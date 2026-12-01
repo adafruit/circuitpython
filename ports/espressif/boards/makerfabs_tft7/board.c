@@ -102,6 +102,7 @@ static void display_init(void) {
         0,    // rotation
         true  // auto-refresh
         );
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 }
 
 void board_init(void) {

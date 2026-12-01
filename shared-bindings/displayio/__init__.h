@@ -35,9 +35,6 @@ void common_hal_displayio_release_displays(void);
 //
 // If an EPaperDisplay using lag_frames can't get its bus, this waits up to
 // 30 seconds for the panel and bus before continuing. It does not raise.
-mp_obj_t common_hal_displayio_get_primary_display(void);
-void common_hal_displayio_set_primary_display(mp_obj_t o);
-bool common_hal_displayio_primary_display_set_by_user(void);
 
 extern const mp_obj_type_t displayio_colorspace_type;
 extern const cp_enum_obj_t displayio_colorspace_RGB888_obj;

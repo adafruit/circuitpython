@@ -99,6 +99,7 @@ void board_init(void) {
     args.seconds_per_frame = 2.0;
     args.address_little_endian = true;
     common_hal_epaperdisplay_epaperdisplay_construct(display, &args);
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 }
 
 void board_deinit(void) {

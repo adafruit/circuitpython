@@ -71,6 +71,7 @@ void board_init(void) {
         0,
         true
         );
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 }
 
 bool espressif_board_reset_pin_number(gpio_num_t pin_number) {

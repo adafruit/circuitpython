@@ -46,6 +46,7 @@ void board_init(void) {
     }
     self->base.type = &framebufferio_framebufferdisplay_type;
     common_hal_framebufferio_framebufferdisplay_construct(self, fb, 0, true);
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(self), false);
 }
 
 bool board_requests_safe_mode(void) {

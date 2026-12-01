@@ -211,9 +211,8 @@ with open('display-run.txt', 'w') as f:
 builtin = board.DISPLAY
 assert builtin is not None
 if run == 0:
-    supervisor.runtime.display = builtin
     runtime = supervisor.runtime.display
-    assert runtime is builtin
+    assert runtime is not None
     assert runtime.width == builtin.width
     builtin.root_group = displayio.Group()
     bus = fourwire.FourWire(board.SPI(), command=pin.P_10, chip_select=pin.P_11)

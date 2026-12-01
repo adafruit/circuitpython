@@ -142,6 +142,7 @@ void board_init(void) {
         true, // Backlight on high
         false, // SH1107 addressing
         50000); // Backlight PWM frequency
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 }
 
 bool espressif_board_reset_pin_number(gpio_num_t pin_number) {

@@ -211,6 +211,7 @@ void board_init(void) {
     args.seconds_per_frame = 30.0;
     args.acep = true;
     common_hal_epaperdisplay_epaperdisplay_construct(display, &args);
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 }
 
 // Use the MP_WEAK supervisor/shared/board.c versions of routines not defined here.

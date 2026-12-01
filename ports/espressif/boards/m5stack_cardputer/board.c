@@ -99,6 +99,7 @@ void board_init(void) {
         false,          // SH1107_addressing
         350             // backlight pwm frequency
         );
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 }
 
 // TODO: Should we turn off the display when asleep, in board_deinit() ?

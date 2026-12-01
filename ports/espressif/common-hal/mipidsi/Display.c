@@ -20,8 +20,10 @@
 // Cache write-back function (should be from rom/cache.h but it's not always available)
 extern int Cache_WriteBack_Addr(uint32_t addr, uint32_t size);
 
-mp_obj_t mipidsi_display_start_vm(mipidsi_display_obj_t *self) {
-    return mp_obj_new_list(1, (mp_obj_t[]) {MP_OBJ_FROM_PTR(self->bus)});
+mipidsi_display_vm_t *mipidsi_display_start_vm(mipidsi_display_obj_t *self) {
+    mipidsi_display_vm_t *vm = m_new_obj(mipidsi_display_vm_t);
+    vm->bus = MP_OBJ_FROM_PTR(self->bus);
+    return vm;
 }
 
 // Delete the panel and IO handles that construct created. construct's error

@@ -101,6 +101,7 @@ void board_init(void) {
         true, // backlight_on_high
         false, // not SH1107
         50000); // backlight pwm frequency
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 }
 
 // Use the MP_WEAK supervisor/shared/board.c versions of routines not defined here.

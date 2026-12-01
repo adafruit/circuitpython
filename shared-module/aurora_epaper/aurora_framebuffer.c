@@ -545,7 +545,7 @@ void common_hal_aurora_epaper_framebuffer_collect_ptrs(aurora_epaper_framebuffer
     gc_collect_ptr(self->bus);
 }
 
-mp_obj_t aurora_epaper_framebuffer_start_vm(aurora_epaper_framebuffer_obj_t *self) {
+aurora_epaper_framebuffer_vm_t *aurora_epaper_framebuffer_start_vm(aurora_epaper_framebuffer_obj_t *self) {
     if (self->bus == &self->inline_bus) {
         busio_spi_obj_t *heap_bus = mp_obj_malloc_with_finaliser(busio_spi_obj_t, &busio_spi_type);
         if (!common_hal_busio_spi_move(self->bus, heap_bus)) {
@@ -555,7 +555,9 @@ mp_obj_t aurora_epaper_framebuffer_start_vm(aurora_epaper_framebuffer_obj_t *sel
         }
         self->bus = heap_bus;
     }
-    return mp_obj_new_list(1, (mp_obj_t[]) {MP_OBJ_FROM_PTR(self->bus)});
+    aurora_epaper_framebuffer_vm_t *vm = m_new_obj(aurora_epaper_framebuffer_vm_t);
+    vm->bus = MP_OBJ_FROM_PTR(self->bus);
+    return vm;
 }
 
 static void aurora_protocol_deinit(void *self) {

@@ -233,15 +233,15 @@ MP_PROPERTY_GETSET(supervisor_runtime_rgb_status_brightness_obj,
 //|     On boards without displayio, this property is present but the value is always `None`."""
 //|
 //|
-static mp_obj_t supervisor_runtime_get_display(mp_obj_t self) {
-    return common_hal_displayio_get_primary_display();
+static mp_obj_t supervisor_runtime_get_display_property(mp_obj_t self) {
+    return common_hal_supervisor_runtime_get_display();
 }
-MP_DEFINE_CONST_FUN_OBJ_1(supervisor_runtime_get_display_obj, supervisor_runtime_get_display);
-static mp_obj_t supervisor_runtime_set_display(mp_obj_t self, mp_obj_t new_primary_display) {
-    common_hal_displayio_set_primary_display(new_primary_display);
+MP_DEFINE_CONST_FUN_OBJ_1(supervisor_runtime_get_display_obj, supervisor_runtime_get_display_property);
+static mp_obj_t supervisor_runtime_set_display_property(mp_obj_t self, mp_obj_t new_primary_display) {
+    common_hal_supervisor_runtime_set_display(new_primary_display, true);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(supervisor_runtime_set_display_obj, supervisor_runtime_set_display);
+MP_DEFINE_CONST_FUN_OBJ_2(supervisor_runtime_set_display_obj, supervisor_runtime_set_display_property);
 
 MP_PROPERTY_GETSET(supervisor_runtime_display_obj,
     (mp_obj_t)&supervisor_runtime_get_display_obj,

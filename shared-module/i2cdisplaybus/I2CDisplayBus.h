@@ -20,4 +20,8 @@ typedef struct {
     uint16_t address;
 } i2cdisplaybus_i2cdisplaybus_obj_t;
 
-mp_obj_t i2cdisplaybus_i2cdisplaybus_start_vm(i2cdisplaybus_i2cdisplaybus_obj_t *self);
+typedef struct {
+    mp_obj_t bus;
+} i2cdisplaybus_i2cdisplaybus_vm_t;
+
+i2cdisplaybus_i2cdisplaybus_vm_t *i2cdisplaybus_i2cdisplaybus_start_vm(i2cdisplaybus_i2cdisplaybus_obj_t *self);

@@ -368,6 +368,7 @@ void board_init(void) {
         args.address_little_endian = true;
         common_hal_epaperdisplay_epaperdisplay_construct(display, &args);
     }
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 }
 
 bool espressif_board_reset_pin_number(gpio_num_t pin_number) {

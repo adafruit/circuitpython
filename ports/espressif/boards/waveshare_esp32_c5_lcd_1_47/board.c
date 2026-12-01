@@ -100,6 +100,7 @@ static void display_init(void) {
         false,                          // SH1107 addressing
         50000                           // Backlight PWM frequency
         );
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 
     // Switch to landscape: swaps width/height to 320x172 and recalculates RAM offsets
     common_hal_busdisplay_busdisplay_set_rotation(display, 270);

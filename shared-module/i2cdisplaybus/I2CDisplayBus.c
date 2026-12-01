@@ -149,8 +149,7 @@ void common_hal_i2cdisplaybus_i2cdisplaybus_end_transaction(mp_obj_t obj) {
 }
 
 #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-mp_obj_t i2cdisplaybus_i2cdisplaybus_start_vm(i2cdisplaybus_i2cdisplaybus_obj_t *self) {
-    mp_obj_t refs = mp_obj_new_list(1, NULL);
+i2cdisplaybus_i2cdisplaybus_vm_t *i2cdisplaybus_i2cdisplaybus_start_vm(i2cdisplaybus_i2cdisplaybus_obj_t *self) {
     if (self->bus == &self->inline_bus) {
         busio_i2c_obj_t *heap_bus = mp_obj_malloc_with_finaliser(busio_i2c_obj_t, &busio_i2c_type);
         if (!common_hal_busio_i2c_move(self->bus, heap_bus)) {
@@ -160,7 +159,8 @@ mp_obj_t i2cdisplaybus_i2cdisplaybus_start_vm(i2cdisplaybus_i2cdisplaybus_obj_t 
         }
         self->bus = heap_bus;
     }
-    mp_obj_list_store(refs, MP_OBJ_NEW_SMALL_INT(0), MP_OBJ_FROM_PTR(self->bus));
-    return refs;
+    i2cdisplaybus_i2cdisplaybus_vm_t *vm = m_new_obj(i2cdisplaybus_i2cdisplaybus_vm_t);
+    vm->bus = MP_OBJ_FROM_PTR(self->bus);
+    return vm;
 }
 #endif

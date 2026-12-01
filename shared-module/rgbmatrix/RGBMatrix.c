@@ -294,8 +294,10 @@ void rgbmatrix_rgbmatrix_collect_ptrs(rgbmatrix_rgbmatrix_obj_t *self) {
     gc_collect_ptr(self->framebuffer);
 }
 
-mp_obj_t rgbmatrix_rgbmatrix_start_vm(rgbmatrix_rgbmatrix_obj_t *self) {
-    return mp_obj_new_list(1, (mp_obj_t[]) {self->framebuffer});
+rgbmatrix_rgbmatrix_vm_t *rgbmatrix_rgbmatrix_start_vm(rgbmatrix_rgbmatrix_obj_t *self) {
+    rgbmatrix_rgbmatrix_vm_t *vm = m_new_obj(rgbmatrix_rgbmatrix_vm_t);
+    vm->framebuffer = self->framebuffer;
+    return vm;
 }
 
 void common_hal_rgbmatrix_rgbmatrix_set_paused(rgbmatrix_rgbmatrix_obj_t *self, bool paused) {

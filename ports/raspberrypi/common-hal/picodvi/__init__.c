@@ -185,6 +185,7 @@ void picodvi_autoconstruct(void) {
         MP_OBJ_FROM_PTR(fb),
         rotation,
         true);
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 
     #if CIRCUITPY_PICODVI_AUDIOOUT
     // Before the VM heap exists, so the audio buffers get internal RAM. On

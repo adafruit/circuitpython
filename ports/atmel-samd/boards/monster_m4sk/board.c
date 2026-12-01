@@ -85,6 +85,9 @@ void board_init(void) {
         &pin_PB03, &pin_PB02, &pin_PB22, &pin_PB23, mp_const_none, NULL);
     init_display(&right_display_bus, &board_right_display,
         &pin_PA13, &pin_PA12, &pin_PA07, &pin_PA06, MP_OBJ_FROM_PTR(&pin_PA04), &pin_PA23);
+
+    // The left display is the primary; the right display remains secondary.
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(&board_display), false);
 }
 
 // Use the MP_WEAK supervisor/shared/board.c versions of routines not defined here.

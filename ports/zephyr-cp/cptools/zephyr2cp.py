@@ -1989,6 +1989,7 @@ static zephyr_display_display_obj_t board_display = {
         if (display != NULL) {
             common_hal_zephyr_display_display_construct_from_device(display, display_dev, 0, true);
             displayio_register(MP_OBJ_FROM_PTR(display));
+            common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
         }
     }
 #endif

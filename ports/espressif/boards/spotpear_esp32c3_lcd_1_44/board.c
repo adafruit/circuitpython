@@ -92,6 +92,7 @@ static bool display_init(void) {
         false,          // SH1107_addressing
         50000           // backlight pwm frequency
         );
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 
     return true;
 }

@@ -36,6 +36,7 @@ void board_init(void) {
         MP_OBJ_FROM_PTR(fb),
         0,
         true);
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 }
 
 // Use the MP_WEAK supervisor/shared/board.c versions of routines not defined here.

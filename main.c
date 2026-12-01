@@ -708,7 +708,7 @@ static bool __attribute__((noinline)) run_code_py(safe_mode_t safe_mode, bool *s
                 #if CIRCUITPY_DISPLAYIO
                 // A fake sleep doesn't run boot.py again, so preserve a user-selected
                 // display and leave the board initialized, as on soft reload.
-                keep_display_in_fake_sleep = !true_deep_sleep && common_hal_displayio_primary_display_set_by_user();
+                keep_display_in_fake_sleep = !true_deep_sleep && common_hal_supervisor_runtime_display_set_by_user();
                 if (!keep_display_in_fake_sleep) {
                     common_hal_displayio_release_displays();
                 }

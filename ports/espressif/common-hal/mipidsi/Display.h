@@ -44,4 +44,8 @@ typedef struct {
     void *frame_cb_data;
 } mipidsi_display_obj_t;
 
-mp_obj_t mipidsi_display_start_vm(mipidsi_display_obj_t *self);
+typedef struct {
+    mp_obj_t bus;
+} mipidsi_display_vm_t;
+
+mipidsi_display_vm_t *mipidsi_display_start_vm(mipidsi_display_obj_t *self);

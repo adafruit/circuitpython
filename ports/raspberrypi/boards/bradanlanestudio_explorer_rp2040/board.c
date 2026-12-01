@@ -288,6 +288,7 @@ void board_init(void) {
         args.always_toggle_chip_select = true;
         args.address_little_endian = true;
         common_hal_epaperdisplay_epaperdisplay_construct(display, &args);
+        common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
     } else if (vid_setting == 2) {  // Explorer SSD1608 BW
         epaperdisplay_construct_args_t args = EPAPERDISPLAY_CONSTRUCT_ARGS_DEFAULTS;
         args.bus = bus;
@@ -316,6 +317,7 @@ void board_init(void) {
         args.always_toggle_chip_select = true;
         args.address_little_endian = true;
         common_hal_epaperdisplay_epaperdisplay_construct(display, &args);
+        common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
     } else {
         // what should happen if this firmware is installed on some other board?
         // currently, we mark the display as None

@@ -85,6 +85,7 @@ void board_init(void) {
         true, // backlight_on_high
         false, // SH1107_addressing
         0); // backlight pwm frequency
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 }
 
 void reset_board(void) {

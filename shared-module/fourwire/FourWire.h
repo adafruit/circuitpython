@@ -33,4 +33,11 @@ typedef struct {
     #endif
 } fourwire_fourwire_obj_t;
 
-mp_obj_t fourwire_fourwire_start_vm(fourwire_fourwire_obj_t *self);
+typedef struct {
+    mp_obj_t bus;
+    mp_obj_t command;
+    mp_obj_t chip_select;
+    mp_obj_t reset;
+} fourwire_fourwire_vm_t;
+
+fourwire_fourwire_vm_t *fourwire_fourwire_start_vm(fourwire_fourwire_obj_t *self);

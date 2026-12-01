@@ -255,8 +255,7 @@ void common_hal_fourwire_fourwire_end_transaction(mp_obj_t obj) {
 }
 
 #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-mp_obj_t fourwire_fourwire_start_vm(fourwire_fourwire_obj_t *self) {
-    mp_obj_t refs = mp_obj_new_list(4, NULL);
+fourwire_fourwire_vm_t *fourwire_fourwire_start_vm(fourwire_fourwire_obj_t *self) {
     if (self->bus == &self->inline_bus) {
         busio_spi_obj_t *heap_bus = mp_obj_malloc_with_finaliser(busio_spi_obj_t, &busio_spi_type);
         if (!common_hal_busio_spi_move(self->bus, heap_bus)) {
@@ -266,10 +265,11 @@ mp_obj_t fourwire_fourwire_start_vm(fourwire_fourwire_obj_t *self) {
         }
         self->bus = heap_bus;
     }
-    mp_obj_list_store(refs, MP_OBJ_NEW_SMALL_INT(0), MP_OBJ_FROM_PTR(self->bus));
-    mp_obj_list_store(refs, MP_OBJ_NEW_SMALL_INT(1), self->command);
-    mp_obj_list_store(refs, MP_OBJ_NEW_SMALL_INT(2), self->chip_select);
-    mp_obj_list_store(refs, MP_OBJ_NEW_SMALL_INT(3), self->reset);
-    return refs;
+    fourwire_fourwire_vm_t *vm = m_new_obj(fourwire_fourwire_vm_t);
+    vm->bus = MP_OBJ_FROM_PTR(self->bus);
+    vm->command = self->command;
+    vm->chip_select = self->chip_select;
+    vm->reset = self->reset;
+    return vm;
 }
 #endif

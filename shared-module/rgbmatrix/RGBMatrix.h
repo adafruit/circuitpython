@@ -38,4 +38,8 @@ typedef struct {
     uint8_t pin_digitalinout_count;
 } rgbmatrix_rgbmatrix_obj_t;
 
-mp_obj_t rgbmatrix_rgbmatrix_start_vm(rgbmatrix_rgbmatrix_obj_t *self);
+typedef struct {
+    mp_obj_t framebuffer;
+} rgbmatrix_rgbmatrix_vm_t;
+
+rgbmatrix_rgbmatrix_vm_t *rgbmatrix_rgbmatrix_start_vm(rgbmatrix_rgbmatrix_obj_t *self);

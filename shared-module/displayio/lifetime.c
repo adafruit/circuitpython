@@ -577,7 +577,7 @@ void displayio_gc_collect(void) {
 }
 #endif
 
-mp_obj_t common_hal_displayio_get_primary_display(void) {
+mp_obj_t common_hal_supervisor_runtime_get_display(void) {
     return primary_display_identity != MP_OBJ_NULL ?
            primary_display_identity : displayio_proxy(primary_display);
 }
@@ -592,7 +592,7 @@ static mp_obj_t find_display(mp_obj_t obj) {
     return MP_OBJ_NULL;
 }
 
-void common_hal_displayio_set_primary_display(mp_obj_t new_primary) {
+void common_hal_supervisor_runtime_set_display(mp_obj_t new_primary, bool set_by_user) {
     if (new_primary == mp_const_none) {
         primary_display = MP_OBJ_NULL;
         primary_display_identity = MP_OBJ_NULL;
@@ -602,19 +602,19 @@ void common_hal_displayio_set_primary_display(mp_obj_t new_primary) {
     mp_obj_t native = find_display(new_primary);
     if (native != MP_OBJ_NULL) {
         #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-        if (!display_is_moveable(native)) {
+        if (set_by_user && !display_is_moveable(native)) {
             mp_raise_ValueError(NULL);
         }
         #endif
         primary_display = native;
         primary_display_identity = new_primary;
-        primary_display_set_by_user = true;
+        primary_display_set_by_user = set_by_user;
         return;
     }
     mp_raise_TypeError_varg(MP_ERROR_TEXT("%q must be of type %q or %q, not %q"), MP_QSTR_Display, MP_QSTR_AnyDisplay, MP_QSTR_None, mp_obj_get_type(new_primary)->name);
 }
 
-bool common_hal_displayio_primary_display_set_by_user(void) {
+bool common_hal_supervisor_runtime_display_set_by_user(void) {
     return primary_display_set_by_user;
 }
 

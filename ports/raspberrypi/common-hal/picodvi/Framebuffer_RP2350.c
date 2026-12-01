@@ -29,6 +29,7 @@
 #include "py/gc.h"
 #include "py/runtime.h"
 #include "shared-bindings/time/__init__.h"
+#include "shared-module/displayio/proxy.h"
 #include "supervisor/background_callback.h"
 #include "supervisor/port.h"
 
@@ -112,34 +113,35 @@ picodvi_framebuffer_obj_t *active_picodvi = NULL;
 #if CIRCUITPY_PICODVI_AUDIOOUT
 #include "common-hal/picodvi/AudioOut.h"
 
-mp_obj_t picodvi_framebuffer_start_vm(picodvi_framebuffer_obj_t *self) {
-    mp_obj_t sample = self->audioout == MP_OBJ_NULL ? MP_OBJ_NULL :
+picodvi_framebuffer_vm_t *picodvi_framebuffer_start_vm(picodvi_framebuffer_obj_t *self) {
+    picodvi_framebuffer_vm_t *vm = m_new_obj(picodvi_framebuffer_vm_t);
+    vm->audioout = self->audioout;
+    vm->sample = self->audioout == MP_OBJ_NULL ? MP_OBJ_NULL :
         ((picodvi_audioout_obj_t *)MP_OBJ_TO_PTR(self->audioout))->sample;
-    return mp_obj_new_list(2, (mp_obj_t[]) {self->audioout, sample});
-}
-
-static void set_audioout_vm_reference(picodvi_framebuffer_obj_t *self, size_t index, mp_obj_t value) {
-    #if CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    // The framebuffer is itself a GC object, so these fields are already scanned.
-    (void)self;
-    (void)index;
-    (void)value;
-    #else
-    if (self->bus_lifetime.proxy != MP_OBJ_NULL) {
-        displayio_proxy_t *proxy = MP_OBJ_TO_PTR(self->bus_lifetime.proxy);
-        mp_obj_list_store(MP_OBJ_FROM_PTR(proxy->vm), MP_OBJ_NEW_SMALL_INT(index), value);
-    }
-    #endif
+    return vm;
 }
 
 void picodvi_framebuffer_set_audioout(picodvi_framebuffer_obj_t *self, mp_obj_t audioout) {
     self->audioout = audioout;
-    set_audioout_vm_reference(self, 0, audioout);
-    set_audioout_vm_reference(self, 1, MP_OBJ_NULL);
+    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
+    picodvi_framebuffer_vm_t *vm = displayio_proxy_vm(MP_OBJ_FROM_PTR(self));
+    if (vm != NULL) {
+        vm->audioout = audioout;
+        vm->sample = MP_OBJ_NULL;
+    }
+    #endif
 }
 
 void picodvi_framebuffer_set_audioout_sample(picodvi_framebuffer_obj_t *self, mp_obj_t sample) {
-    set_audioout_vm_reference(self, 1, sample);
+    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
+    picodvi_framebuffer_vm_t *vm = displayio_proxy_vm(MP_OBJ_FROM_PTR(self));
+    if (vm != NULL) {
+        vm->sample = sample;
+    }
+    #else
+    (void)self;
+    (void)sample;
+    #endif
 }
 #else
 static inline uint32_t *picodvi_audioout_next_frame(void) {
