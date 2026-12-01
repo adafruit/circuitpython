@@ -177,7 +177,7 @@ CPU_CORE=cortex-m4
 CFLAGS += -mthumb -mcpu=$(CPU_CORE) -mfloat-abi=softfp -mfpu=fpv4-sp-d16
 # CircuitPython has smaller replacements for libgcc's routines that convert
 # to and from double. Fail the build if any libgcc double routines are
-# linked in. See tools/check_double_libcalls.py.
+# linked in. See tools/check_unwanted_libcalls.py.
 CHECK_DOUBLE_LIBCALLS ?= 1
 
 # NOTE: Start with DEBUG=1 defaults for now
@@ -306,7 +306,7 @@ $(BUILD)/firmware.elf: $(OBJ)
 	$(Q)$(PYTHON) $(TOP)/tools/build_memory_info.py $@.map $(BUILD) --elf $@
 ifeq ($(CHECK_DOUBLE_LIBCALLS),1)
 	$(STEPECHO) "CHECK double libcalls"
-	$(Q)$(PYTHON) $(TOP)/tools/check_double_libcalls.py $@
+	$(Q)$(PYTHON) $(TOP)/tools/check_unwanted_libcalls.py --double $@
 endif
 
 $(BUILD)/firmware.hex: $(BUILD)/firmware.elf
