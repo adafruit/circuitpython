@@ -243,11 +243,8 @@ void common_hal_pwmio_pwmout_deinit(pwmio_pwmout_obj_t *self) {
     self->pin = NULL;
 }
 
-// TCC periods can be 24 bits, so period * 0xffff does not fit in 32 bits.
+// TCC periods can be 24 bits. On SAMD21, avoid 64-bit division.
 #ifdef SAMD21
-// Avoid a 64-bit division, which costs a large libgcc routine on Cortex-M0. SAMx5x
-// links that routine for other code anyway, so there the plain version is smaller.
-
 // Returns period * duty / 0xffff.
 static uint32_t tcc_duty_to_cv(uint32_t period, uint16_t duty) {
     return (period / 0xffff) * duty + (period % 0xffff) * duty / 0xffff;
@@ -258,7 +255,7 @@ static uint32_t tcc_cv_to_duty(uint32_t cv, uint32_t period) {
     uint32_t whole = cv / period;
     uint32_t start_rem = cv % period;
     uint32_t rem = start_rem;
-    // Long division of rem * 0x10000 by period, one quotient bit at a time.
+    // rem * 0x10000 / period, one bit at a time.
     uint32_t frac = 0;
     for (int i = 0; i < 16; i++) {
         rem <<= 1;
@@ -268,9 +265,7 @@ static uint32_t tcc_cv_to_duty(uint32_t cv, uint32_t period) {
             frac |= 1;
         }
     }
-    // frac is start_rem * 0x10000 / period. Subtracting start_rem from the dividend
-    // gives start_rem * 0xffff, which lowers frac by one exactly when the remainder
-    // left over is smaller than start_rem.
+    // Correct to start_rem * 0xffff / period.
     if (rem < start_rem) {
         frac--;
     }
