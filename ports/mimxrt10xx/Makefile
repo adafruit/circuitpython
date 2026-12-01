@@ -104,7 +104,7 @@ LDFLAGS += -mcpu=cortex-m7 -mfloat-abi=hard -mfpu=fpv5-sp-d16 -mthumb -mapcs
 
 # CircuitPython has smaller replacements for libgcc's routines that convert
 # to and from double. Fail the build if any libgcc double routines are
-# linked in. See tools/check_double_libcalls.py.
+# linked in. See tools/check_unwanted_libcalls.py.
 CHECK_DOUBLE_LIBCALLS ?= 1
 
 SRC_SDK := \
@@ -197,7 +197,7 @@ $(BUILD)/firmware.elf: $(OBJ) $(LD_FILES)
 	$(Q)$(PYTHON) $(TOP)/tools/build_memory_info.py $@.map $(BUILD) --elf $@
 ifeq ($(CHECK_DOUBLE_LIBCALLS),1)
 	$(STEPECHO) "CHECK double libcalls"
-	$(Q)$(PYTHON) $(TOP)/tools/check_double_libcalls.py $@
+	$(Q)$(PYTHON) $(TOP)/tools/check_unwanted_libcalls.py --double $@
 endif
 endif
 

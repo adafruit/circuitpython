@@ -126,7 +126,7 @@ else
 LIBS := -lgcc -lc
 # CircuitPython has smaller replacements for libgcc's routines that convert
 # to and from double. Fail the build if any libgcc double routines are
-# linked in. See tools/check_double_libcalls.py.
+# linked in. See tools/check_unwanted_libcalls.py.
 CHECK_DOUBLE_LIBCALLS ?= 1
 endif
 ifeq ($(CHIP_FAMILY), samd51)
@@ -361,11 +361,11 @@ $(BUILD)/firmware.elf: $(OBJ) $(GENERATED_LD_FILE)
 	$(Q)$(PYTHON) $(TOP)/tools/build_memory_info.py $@.map $(BUILD) --elf $@
 ifeq ($(CHECK_DOUBLE_LIBCALLS),1)
 	$(STEPECHO) "CHECK double libcalls"
-	$(Q)$(PYTHON) $(TOP)/tools/check_double_libcalls.py $@
+	$(Q)$(PYTHON) $(TOP)/tools/check_unwanted_libcalls.py --double $@
 endif
 ifeq ($(CHECK_DIV64_LIBCALLS),1)
 	$(STEPECHO) "CHECK 64-bit division libcalls"
-	$(Q)$(PYTHON) $(TOP)/tools/check_double_libcalls.py --div64 $@
+	$(Q)$(PYTHON) $(TOP)/tools/check_unwanted_libcalls.py --div64 $@
 endif
 endif
 
