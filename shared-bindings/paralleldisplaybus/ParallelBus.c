@@ -96,8 +96,7 @@ static mp_obj_t paralleldisplaybus_parallelbus_make_new(const mp_obj_type_t *typ
         validate_list_is_free_pins(MP_QSTR_data_pins, data_pins, (mp_int_t)MP_ARRAY_SIZE(data_pins), args[ARG_data_pins].u_obj, &num_pins);
     }
 
-    paralleldisplaybus_parallelbus_obj_t *self = displayio_native_init(NULL, &paralleldisplaybus_parallelbus_protocol,
-        &paralleldisplaybus_parallelbus_type, sizeof(*self), MP_OBJ_NULL, false);
+    paralleldisplaybus_parallelbus_obj_t *self = displayio_native_init(NULL, &paralleldisplaybus_parallelbus_type, sizeof(*self), MP_OBJ_NULL, false);
 
     if (specified_data0) {
         common_hal_paralleldisplaybus_parallelbus_construct(self, data0, command, chip_select, write, read, reset, frequency);
@@ -155,7 +154,7 @@ static mp_obj_t paralleldisplaybus_parallelbus_obj_deinit(mp_obj_t self_in) {
 }
 MP_DEFINE_CONST_FUN_OBJ_1(paralleldisplaybus_parallelbus_deinit_obj, paralleldisplaybus_parallelbus_obj_deinit);
 static mp_obj_t paralleldisplaybus_parallelbus_obj___del__(mp_obj_t self_in) {
-    displayio_bus_proxy_finalise(MP_OBJ_TO_PTR(self_in));
+    displayio_bus_finalise(MP_OBJ_TO_PTR(self_in));
     return mp_const_none;
 }
 MP_DEFINE_CONST_FUN_OBJ_1(paralleldisplaybus_parallelbus___del___obj, paralleldisplaybus_parallelbus_obj___del__);
@@ -165,6 +164,7 @@ static void parallelbus_protocol_deinit(void *self) {
 }
 
 const displayio_protocol_t paralleldisplaybus_parallelbus_protocol = {
+    MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
     .deinit = parallelbus_protocol_deinit,
 };
 
@@ -181,5 +181,6 @@ MP_DEFINE_CONST_OBJ_TYPE(
     MP_QSTR_ParallelBus,
     MP_TYPE_FLAG_NONE,
     make_new, paralleldisplaybus_parallelbus_make_new,
-    locals_dict, &paralleldisplaybus_parallelbus_locals_dict
+    locals_dict, &paralleldisplaybus_parallelbus_locals_dict,
+    protocol, &paralleldisplaybus_parallelbus_protocol
     );

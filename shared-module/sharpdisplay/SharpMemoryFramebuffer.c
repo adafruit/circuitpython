@@ -234,8 +234,23 @@ static void sharpdisplay_framebuffer_swapbuffers(mp_obj_t self_in, uint8_t *dirt
     common_hal_sharpdisplay_framebuffer_swapbuffers(self, dirty_row_bitmask);
 }
 
+static void sharpdisplay_protocol_deinit(void *self);
+static void *sharpdisplay_protocol_start_vm(void *self);
+static bool sharpdisplay_protocol_is_moveable(void *self_in);
+#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
+static bool sharpdisplay_protocol_stop_vm(void *self);
+#endif
+
 const framebuffer_p_t sharpdisplay_framebuffer_proto = {
-    MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
+    .displayio = {
+        MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
+        .deinit = sharpdisplay_protocol_deinit,
+        .is_moveable = sharpdisplay_protocol_is_moveable,
+        .start_vm = sharpdisplay_protocol_start_vm,
+        #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
+        .stop_vm = sharpdisplay_protocol_stop_vm,
+        #endif
+    },
     .deinit = sharpdisplay_framebuffer_deinit,
     .get_bufinfo = sharpdisplay_framebuffer_get_bufinfo,
     .get_color_depth = sharpdisplay_framebuffer_get_color_depth,
@@ -287,12 +302,3 @@ static bool sharpdisplay_protocol_stop_vm(void *self) {
     return common_hal_sharpdisplay_framebuffer_stop_vm(self);
 }
 #endif
-
-const displayio_protocol_t sharpdisplay_framebuffer_protocol = {
-    .deinit = sharpdisplay_protocol_deinit,
-    .is_moveable = sharpdisplay_protocol_is_moveable,
-    .start_vm = sharpdisplay_protocol_start_vm,
-    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    .stop_vm = sharpdisplay_protocol_stop_vm,
-    #endif
-};

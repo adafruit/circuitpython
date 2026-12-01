@@ -81,8 +81,7 @@ static mp_obj_t fourwire_fourwire_make_new(const mp_obj_type_t *type, size_t n_a
     uint8_t polarity = (uint8_t)mp_arg_validate_int_range(args[ARG_polarity].u_int, 0, 1, MP_QSTR_polarity);
     uint8_t phase = (uint8_t)mp_arg_validate_int_range(args[ARG_phase].u_int, 0, 1, MP_QSTR_phase);
 
-    fourwire_fourwire_obj_t *self = displayio_native_init(NULL, &fourwire_fourwire_protocol,
-        &fourwire_fourwire_type, sizeof(*self), MP_OBJ_NULL, false);
+    fourwire_fourwire_obj_t *self = displayio_native_init(NULL, &fourwire_fourwire_type, sizeof(*self), MP_OBJ_NULL, false);
 
     common_hal_fourwire_fourwire_construct(self,
         MP_OBJ_TO_PTR(spi), args[ARG_command].u_obj, args[ARG_chip_select].u_obj, args[ARG_reset].u_obj, args[ARG_baudrate].u_int, polarity, phase);
@@ -152,7 +151,7 @@ static mp_obj_t fourwire_fourwire_obj_deinit(mp_obj_t self_in) {
 MP_DEFINE_CONST_FUN_OBJ_1(fourwire_fourwire_deinit_obj, fourwire_fourwire_obj_deinit);
 
 static mp_obj_t fourwire_fourwire_obj___del__(mp_obj_t self_in) {
-    displayio_bus_proxy_finalise(MP_OBJ_TO_PTR(self_in));
+    displayio_bus_finalise(MP_OBJ_TO_PTR(self_in));
     return mp_const_none;
 }
 MP_DEFINE_CONST_FUN_OBJ_1(fourwire_fourwire___del___obj, fourwire_fourwire_obj___del__);
@@ -170,5 +169,6 @@ MP_DEFINE_CONST_OBJ_TYPE(
     MP_QSTR_FourWire,
     MP_TYPE_FLAG_NONE,
     make_new, fourwire_fourwire_make_new,
-    locals_dict, &fourwire_fourwire_locals_dict
+    locals_dict, &fourwire_fourwire_locals_dict,
+    protocol, &fourwire_fourwire_protocol
     );

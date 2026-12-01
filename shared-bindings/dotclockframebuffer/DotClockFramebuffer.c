@@ -141,8 +141,7 @@ static mp_obj_t dotclockframebuffer_framebuffer_make_new(const mp_obj_type_t *ty
     validate_list_is_free_pins(MP_QSTR_green, green_pins, (mp_int_t)MP_ARRAY_SIZE(green_pins), args[ARG_green].u_obj, &num_green);
     validate_list_is_free_pins(MP_QSTR_blue, blue_pins, (mp_int_t)MP_ARRAY_SIZE(blue_pins), args[ARG_blue].u_obj, &num_blue);
 
-    dotclockframebuffer_framebuffer_obj_t *self = displayio_native_init(NULL, &dotclockframebuffer_framebuffer_protocol,
-        &dotclockframebuffer_framebuffer_type, sizeof(*self), MP_OBJ_NULL, false);
+    dotclockframebuffer_framebuffer_obj_t *self = displayio_native_init(NULL, &dotclockframebuffer_framebuffer_type, sizeof(*self), MP_OBJ_NULL, false);
 
     common_hal_dotclockframebuffer_framebuffer_construct(
         self, de, vsync, hsync, dclk, red_pins, num_red, green_pins, num_green, blue_pins, num_blue,
@@ -334,8 +333,13 @@ static int dotclockframebuffer_framebuffer_get_first_pixel_offset_proto(mp_obj_t
     return common_hal_dotclockframebuffer_framebuffer_get_first_pixel_offset(self);
 }
 
+static void dotclock_protocol_deinit(void *self);
+
 static const framebuffer_p_t dotclockframebuffer_framebuffer_proto = {
-    MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
+    .displayio = {
+        MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
+        .deinit = dotclock_protocol_deinit,
+    },
     .get_bufinfo = dotclockframebuffer_framebuffer_get_bufinfo,
     .set_brightness = dotclockframebuffer_framebuffer_set_brightness_proto,
     .get_brightness = dotclockframebuffer_framebuffer_get_brightness_proto,
@@ -357,7 +361,7 @@ static mp_obj_t dotclockframebuffer_framebuffer_deinit(mp_obj_t self_in) {
 }
 MP_DEFINE_CONST_FUN_OBJ_1(dotclockframebuffer_framebuffer_deinit_obj, dotclockframebuffer_framebuffer_deinit);
 static mp_obj_t dotclockframebuffer_framebuffer___del__(mp_obj_t self_in) {
-    displayio_bus_proxy_finalise(MP_OBJ_TO_PTR(self_in));
+    displayio_bus_finalise(MP_OBJ_TO_PTR(self_in));
     return mp_const_none;
 }
 MP_DEFINE_CONST_FUN_OBJ_1(dotclockframebuffer_framebuffer___del___obj, dotclockframebuffer_framebuffer___del__);
@@ -365,10 +369,6 @@ MP_DEFINE_CONST_FUN_OBJ_1(dotclockframebuffer_framebuffer___del___obj, dotclockf
 static void dotclock_protocol_deinit(void *self) {
     common_hal_dotclockframebuffer_framebuffer_deinit(self);
 }
-
-const displayio_protocol_t dotclockframebuffer_framebuffer_protocol = {
-    .deinit = dotclock_protocol_deinit,
-};
 
 static const mp_rom_map_elem_t dotclockframebuffer_framebuffer_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_deinit), MP_ROM_PTR(&dotclockframebuffer_framebuffer_deinit_obj) },

@@ -180,8 +180,7 @@ static mp_obj_t rgbmatrix_rgbmatrix_make_new(const mp_obj_type_t *type, size_t n
     mp_int_t width = mp_arg_validate_int_min(args[ARG_width].u_int, 1, MP_QSTR_width);
 
     // Allocate only after validating constructor arguments.
-    self = displayio_native_init(NULL, &rgbmatrix_RGBMatrix_protocol,
-        &rgbmatrix_RGBMatrix_type, sizeof(*self), MP_OBJ_NULL, false);
+    self = displayio_native_init(NULL, &rgbmatrix_RGBMatrix_type, sizeof(*self), MP_OBJ_NULL, false);
 
     common_hal_rgbmatrix_rgbmatrix_construct(self,
         width,
@@ -209,7 +208,7 @@ static mp_obj_t rgbmatrix_rgbmatrix_deinit(mp_obj_t self_in) {
 static MP_DEFINE_CONST_FUN_OBJ_1(rgbmatrix_rgbmatrix_deinit_obj, rgbmatrix_rgbmatrix_deinit);
 
 static mp_obj_t rgbmatrix_rgbmatrix___del__(mp_obj_t self_in) {
-    displayio_bus_proxy_finalise(MP_OBJ_TO_PTR(self_in));
+    displayio_bus_finalise(MP_OBJ_TO_PTR(self_in));
     return mp_const_none;
 }
 MP_DEFINE_CONST_FUN_OBJ_1(rgbmatrix_rgbmatrix___del___obj, rgbmatrix_rgbmatrix___del__);
@@ -233,14 +232,6 @@ static bool rgbmatrix_protocol_stop_vm(void *self_in) {
     return mp_obj_get_type(MP_OBJ_FROM_PTR(self)) == &rgbmatrix_RGBMatrix_type;
 }
 #endif
-
-const displayio_protocol_t rgbmatrix_RGBMatrix_protocol = {
-    .deinit = rgbmatrix_protocol_deinit,
-    .start_vm = rgbmatrix_protocol_start_vm,
-    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    .stop_vm = rgbmatrix_protocol_stop_vm,
-    #endif
-};
 
 static void check_for_deinit(rgbmatrix_rgbmatrix_obj_t *self) {
     if (!self->protomatter.rgbPins) {
@@ -370,7 +361,14 @@ static int rgbmatrix_rgbmatrix_get_native_frames_per_second_proto(mp_obj_t self_
 
 
 static const framebuffer_p_t rgbmatrix_rgbmatrix_proto = {
-    MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
+    .displayio = {
+        MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
+        .deinit = rgbmatrix_protocol_deinit,
+        .start_vm = rgbmatrix_protocol_start_vm,
+        #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
+        .stop_vm = rgbmatrix_protocol_stop_vm,
+        #endif
+    },
     .get_bufinfo = rgbmatrix_rgbmatrix_get_bufinfo,
     .set_brightness = rgbmatrix_rgbmatrix_set_brightness_proto,
     .get_brightness = rgbmatrix_rgbmatrix_get_brightness_proto,

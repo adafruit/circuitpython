@@ -98,8 +98,7 @@ static mp_obj_t is31fl3741_framebuffer_make_new(const mp_obj_type_t *type, size_
         mp_raise_ValueError(MP_ERROR_TEXT("LED mappings must match display size"));
     }
 
-    is31fl3741_framebuffer_obj_t *self = displayio_native_init(NULL, &is31fl3741_framebuffer_protocol,
-        &is31fl3741_framebuffer_type, sizeof(*self), MP_OBJ_NULL, false);
+    is31fl3741_framebuffer_obj_t *self = displayio_native_init(NULL, &is31fl3741_framebuffer_type, sizeof(*self), MP_OBJ_NULL, false);
 
     self->scale = scale;
     self->scale_width = scale_width;
@@ -137,7 +136,7 @@ static mp_obj_t is31fl3741_framebuffer_deinit(mp_obj_t self_in) {
 static MP_DEFINE_CONST_FUN_OBJ_1(is31fl3741_framebuffer_deinit_obj, is31fl3741_framebuffer_deinit);
 
 static mp_obj_t is31fl3741_framebuffer___del__(mp_obj_t self_in) {
-    displayio_bus_proxy_finalise(MP_OBJ_TO_PTR(self_in));
+    displayio_bus_finalise(MP_OBJ_TO_PTR(self_in));
     return mp_const_none;
 }
 MP_DEFINE_CONST_FUN_OBJ_1(is31fl3741_framebuffer___del___obj, is31fl3741_framebuffer___del__);
@@ -186,15 +185,6 @@ static bool is31fl3741_protocol_stop_vm(void *self_in) {
     return self->bufinfo.buf != NULL;
 }
 #endif
-
-const displayio_protocol_t is31fl3741_framebuffer_protocol = {
-    .deinit = is31fl3741_protocol_deinit,
-    .is_moveable = is31fl3741_protocol_is_moveable,
-    .start_vm = is31fl3741_protocol_start_vm,
-    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    .stop_vm = is31fl3741_protocol_stop_vm,
-    #endif
-};
 
 static void check_for_deinit(is31fl3741_framebuffer_obj_t *self) {
     if (self->framebuffer == NULL || common_hal_is31fl3741_IS31FL3741_deinited(self->is31fl3741)) {
@@ -330,7 +320,15 @@ static int is31fl3741_framebuffer_get_native_frames_per_second_proto(mp_obj_t se
 }
 
 static const framebuffer_p_t is31fl3741_framebuffer_proto = {
-    MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
+    .displayio = {
+        MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
+        .deinit = is31fl3741_protocol_deinit,
+        .is_moveable = is31fl3741_protocol_is_moveable,
+        .start_vm = is31fl3741_protocol_start_vm,
+        #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
+        .stop_vm = is31fl3741_protocol_stop_vm,
+        #endif
+    },
     .get_bufinfo = is31fl3741_framebuffer_get_bufinfo,
     .set_brightness = is31fl3741_framebuffer_set_brightness_proto,
     .get_brightness = is31fl3741_framebuffer_get_brightness_proto,

@@ -56,7 +56,6 @@ typedef struct {
 } aurora_epaper_framebuffer_obj_t;
 
 extern const framebuffer_p_t aurora_epaper_framebuffer_proto;
-extern const displayio_protocol_t aurora_framebuffer_protocol;
 
 mp_obj_t aurora_epaper_framebuffer_start_vm(aurora_epaper_framebuffer_obj_t *self);
 

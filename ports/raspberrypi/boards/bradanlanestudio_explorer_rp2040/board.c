@@ -207,7 +207,7 @@ void board_init(void) {
     board_reset_pin_number(DISPLAY_EN_PIN);
     _set_vid(); // sets vid_setting global
 
-    fourwire_fourwire_obj_t *bus = displayio_native_init(&board_display_bus, &fourwire_fourwire_protocol, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
+    fourwire_fourwire_obj_t *bus = displayio_native_init(&board_display_bus, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
 
     if (bus == NULL) {
         return;
@@ -231,7 +231,7 @@ void board_init(void) {
     epaperdisplay_epaperdisplay_obj_t *display = NULL;
 
     // Set up the DisplayIO epaper object
-    display = displayio_native_init(&board_display, &epaperdisplay_epaperdisplay_protocol, &epaperdisplay_epaperdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+    display = displayio_native_init(&board_display, &epaperdisplay_epaperdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
     if (display == NULL) {
         return;
     }

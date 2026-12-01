@@ -49,7 +49,7 @@ void board_init(void) {
     config_pin_as_output_with_level(GPIO_NUM_48, false);
     mp_hal_delay_ms(120);
 
-    fourwire_fourwire_obj_t *bus = displayio_native_init(&board_display_bus, &fourwire_fourwire_protocol, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
+    fourwire_fourwire_obj_t *bus = displayio_native_init(&board_display_bus, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
 
     if (bus == NULL) {
         return;
@@ -67,7 +67,7 @@ void board_init(void) {
         0, // Polarity
         0); // Phase
 
-    busdisplay_busdisplay_obj_t *display = displayio_native_init(&board_display, &busdisplay_busdisplay_protocol, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+    busdisplay_busdisplay_obj_t *display = displayio_native_init(&board_display, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
 
     if (display == NULL) {
         return;

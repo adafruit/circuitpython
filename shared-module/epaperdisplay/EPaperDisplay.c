@@ -79,6 +79,7 @@ static bool epaper_protocol_stop_vm(void *self_in) {
 #endif
 
 const displayio_protocol_t epaperdisplay_epaperdisplay_protocol = {
+    MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
     .deinit = epaper_protocol_deinit,
     #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
     .start_vm = epaper_protocol_start_vm,

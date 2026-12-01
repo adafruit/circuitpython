@@ -516,7 +516,7 @@ void board_init(void) {
     board_mipidsi_bus.base.type = &mipidsi_bus_type;
     common_hal_mipidsi_bus_construct(&board_mipidsi_bus, minimum_bus_frequency, 2);  // 2 lanes
 
-    mipidsi_display_obj_t *display = displayio_native_init(&board_display_bus, &mipidsi_display_protocol, &mipidsi_display_type, 0, MP_OBJ_NULL, true);
+    mipidsi_display_obj_t *display = displayio_native_init(&board_display_bus, &mipidsi_display_type, 0, MP_OBJ_NULL, true);
     if (display == NULL) {
         return;
     }
@@ -547,7 +547,7 @@ void board_init(void) {
         );
 
     // Create framebuffer display
-    framebufferio_framebufferdisplay_obj_t *fb_display = displayio_native_init(&board_display, &framebufferio_framebufferdisplay_protocol, &framebufferio_framebufferdisplay_type, 0, MP_OBJ_FROM_PTR(display), true);
+    framebufferio_framebufferdisplay_obj_t *fb_display = displayio_native_init(&board_display, &framebufferio_framebufferdisplay_type, 0, MP_OBJ_FROM_PTR(display), true);
     if (fb_display == NULL) {
         return;
     }

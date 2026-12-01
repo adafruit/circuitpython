@@ -44,7 +44,7 @@ static paralleldisplaybus_parallelbus_obj_t board_display_bus;
 busdisplay_busdisplay_obj_t board_display;
 
 void board_init(void) {
-    paralleldisplaybus_parallelbus_obj_t *bus = displayio_native_init(&board_display_bus, &paralleldisplaybus_parallelbus_protocol, &paralleldisplaybus_parallelbus_type, 0, MP_OBJ_NULL, true);
+    paralleldisplaybus_parallelbus_obj_t *bus = displayio_native_init(&board_display_bus, &paralleldisplaybus_parallelbus_type, 0, MP_OBJ_NULL, true);
     if (bus == NULL) {
         return;
     }
@@ -58,7 +58,7 @@ void board_init(void) {
         &pin_PA00, // Reset
         0); // Frequency
 
-    busdisplay_busdisplay_obj_t *display = displayio_native_init(&board_display, &busdisplay_busdisplay_protocol, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+    busdisplay_busdisplay_obj_t *display = displayio_native_init(&board_display, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
 
     if (display == NULL) {
         return;

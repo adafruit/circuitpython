@@ -90,6 +90,7 @@ static bool i2cdisplaybus_protocol_stop_vm(void *self_in) {
 #endif
 
 const displayio_protocol_t i2cdisplaybus_i2cdisplaybus_protocol = {
+    MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
     .deinit = i2cdisplaybus_protocol_deinit,
     #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
     .is_moveable = i2cdisplaybus_protocol_is_moveable,

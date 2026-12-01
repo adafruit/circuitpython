@@ -42,7 +42,7 @@ static void display_init(void) {
     gpio_set_direction(15, GPIO_MODE_DEF_OUTPUT);
     gpio_set_level(15, true);
 
-    paralleldisplaybus_parallelbus_obj_t *bus = displayio_native_init(&board_display_bus, &paralleldisplaybus_parallelbus_protocol, &paralleldisplaybus_parallelbus_type, 0, MP_OBJ_NULL, true);
+    paralleldisplaybus_parallelbus_obj_t *bus = displayio_native_init(&board_display_bus, &paralleldisplaybus_parallelbus_type, 0, MP_OBJ_NULL, true);
 
     if (bus == NULL) {
         return;
@@ -68,7 +68,7 @@ static void display_init(void) {
         &pin_GPIO5, // Reset
         15000000); // Frequency. ST7789 datasheet says min clock cycle is 66ns which is ~15 mhz.
 
-    busdisplay_busdisplay_obj_t *display = displayio_native_init(&board_display, &busdisplay_busdisplay_protocol, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+    busdisplay_busdisplay_obj_t *display = displayio_native_init(&board_display, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
 
     if (display == NULL) {
         return;

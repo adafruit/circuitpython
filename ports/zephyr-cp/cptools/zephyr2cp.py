@@ -1984,7 +1984,7 @@ static zephyr_display_display_obj_t board_display = {
     const struct device *display_dev = device_get_binding(DEVICE_DT_NAME(DT_CHOSEN(zephyr_display)));
     if (display_dev != NULL && device_is_ready(display_dev)) {
         zephyr_display_display_obj_t *display = displayio_native_init(&board_display,
-            &zephyr_display_display_protocol, &zephyr_display_display_type,
+            &zephyr_display_display_type,
             sizeof(board_display), MP_OBJ_NULL, true);
         if (display != NULL) {
             common_hal_zephyr_display_display_construct_from_device(display, display_dev, 0, true);

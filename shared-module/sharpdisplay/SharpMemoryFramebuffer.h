@@ -33,7 +33,6 @@ typedef struct {
 } sharpdisplay_framebuffer_vm_t;
 
 extern const framebuffer_p_t sharpdisplay_framebuffer_proto;
-extern const displayio_protocol_t sharpdisplay_framebuffer_protocol;
 
 sharpdisplay_framebuffer_vm_t *sharpdisplay_framebuffer_start_vm(sharpdisplay_framebuffer_obj_t *self);
 

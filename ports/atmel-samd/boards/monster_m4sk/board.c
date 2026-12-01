@@ -35,7 +35,7 @@ static void init_display(fourwire_fourwire_obj_t *bus, busdisplay_busdisplay_obj
     const mcu_pin_obj_t *sck, const mcu_pin_obj_t *mosi,
     const mcu_pin_obj_t *dc, const mcu_pin_obj_t *cs,
     mp_obj_t reset, const mcu_pin_obj_t *backlight) {
-    displayio_native_init(bus, &fourwire_fourwire_protocol, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
+    displayio_native_init(bus, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
     busio_spi_obj_t *spi = &bus->inline_bus;
     common_hal_busio_spi_construct(spi, sck, mosi, NULL, false);
 
@@ -48,7 +48,7 @@ static void init_display(fourwire_fourwire_obj_t *bus, busdisplay_busdisplay_obj
         0, // Polarity
         0); // Phase
 
-    displayio_native_init(display, &busdisplay_busdisplay_protocol, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+    displayio_native_init(display, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
     common_hal_busdisplay_busdisplay_construct(display,
         bus,
         240, // Width (after rotation)

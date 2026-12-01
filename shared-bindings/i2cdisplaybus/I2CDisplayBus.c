@@ -59,8 +59,7 @@ static mp_obj_t i2cdisplaybus_i2cdisplaybus_make_new(const mp_obj_type_t *type, 
     const mcu_pin_obj_t *reset = validate_obj_is_free_pin_or_none(args[ARG_reset].u_obj, MP_QSTR_reset);
 
     mp_obj_t i2c = mp_arg_validate_type(args[ARG_i2c_bus].u_obj, &busio_i2c_type, MP_QSTR_i2c_bus);
-    i2cdisplaybus_i2cdisplaybus_obj_t *self = displayio_native_init(NULL, &i2cdisplaybus_i2cdisplaybus_protocol,
-        &i2cdisplaybus_i2cdisplaybus_type, sizeof(*self), MP_OBJ_NULL, false);
+    i2cdisplaybus_i2cdisplaybus_obj_t *self = displayio_native_init(NULL, &i2cdisplaybus_i2cdisplaybus_type, sizeof(*self), MP_OBJ_NULL, false);
 
     common_hal_i2cdisplaybus_i2cdisplaybus_construct(self,
         MP_OBJ_TO_PTR(i2c), args[ARG_device_address].u_int, reset);
@@ -118,7 +117,7 @@ static mp_obj_t i2cdisplaybus_i2cdisplaybus_obj_deinit(mp_obj_t self_in) {
 MP_DEFINE_CONST_FUN_OBJ_1(i2cdisplaybus_i2cdisplaybus_deinit_obj, i2cdisplaybus_i2cdisplaybus_obj_deinit);
 
 static mp_obj_t i2cdisplaybus_i2cdisplaybus_obj___del__(mp_obj_t self_in) {
-    displayio_bus_proxy_finalise(MP_OBJ_TO_PTR(self_in));
+    displayio_bus_finalise(MP_OBJ_TO_PTR(self_in));
     return mp_const_none;
 }
 MP_DEFINE_CONST_FUN_OBJ_1(i2cdisplaybus_i2cdisplaybus___del___obj, i2cdisplaybus_i2cdisplaybus_obj___del__);
@@ -136,5 +135,6 @@ MP_DEFINE_CONST_OBJ_TYPE(
     MP_QSTR_I2CDisplayBus,
     MP_TYPE_FLAG_NONE,
     make_new, i2cdisplaybus_i2cdisplaybus_make_new,
-    locals_dict, &i2cdisplaybus_i2cdisplaybus_locals_dict
+    locals_dict, &i2cdisplaybus_i2cdisplaybus_locals_dict,
+    protocol, &i2cdisplaybus_i2cdisplaybus_protocol
     );

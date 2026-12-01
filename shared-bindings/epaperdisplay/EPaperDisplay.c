@@ -350,8 +350,7 @@ static mp_obj_t epaperdisplay_epaperdisplay_make_new(const mp_obj_type_t *type, 
     }
     #endif
 
-    epaperdisplay_epaperdisplay_obj_t *self = displayio_native_init(NULL, &epaperdisplay_epaperdisplay_protocol,
-        &epaperdisplay_epaperdisplay_type, sizeof(*self), native_bus, false);
+    epaperdisplay_epaperdisplay_obj_t *self = displayio_native_init(NULL, &epaperdisplay_epaperdisplay_type, sizeof(*self), native_bus, false);
     if (refresh_is_int) {
         self->epaper.refresh_command[0] = refresh_command;
         construct_args.refresh_sequence = self->epaper.refresh_command;
@@ -394,7 +393,7 @@ static mp_obj_t epaperdisplay_epaperdisplay_obj_deinit(mp_obj_t self_in) {
 MP_DEFINE_CONST_FUN_OBJ_1(epaperdisplay_epaperdisplay_deinit_obj, epaperdisplay_epaperdisplay_obj_deinit);
 
 static mp_obj_t epaperdisplay_epaperdisplay_obj___del__(mp_obj_t self_in) {
-    displayio_display_proxy_finalise(MP_OBJ_TO_PTR(self_in));
+    displayio_display_finalise(MP_OBJ_TO_PTR(self_in));
     return mp_const_none;
 }
 MP_DEFINE_CONST_FUN_OBJ_1(epaperdisplay_epaperdisplay___del___obj, epaperdisplay_epaperdisplay_obj___del__);
@@ -670,5 +669,6 @@ MP_DEFINE_CONST_OBJ_TYPE(
     MP_QSTR_EPaperDisplay,
     MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS,
     make_new, epaperdisplay_epaperdisplay_make_new,
-    locals_dict, &epaperdisplay_epaperdisplay_locals_dict
+    locals_dict, &epaperdisplay_epaperdisplay_locals_dict,
+    protocol, &epaperdisplay_epaperdisplay_protocol
     );

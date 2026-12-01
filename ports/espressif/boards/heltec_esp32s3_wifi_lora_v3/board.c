@@ -44,7 +44,7 @@ static void display_init(void) {
 
     busio_i2c_obj_t *i2c = common_hal_board_create_i2c(0);
 
-    i2cdisplaybus_i2cdisplaybus_obj_t *bus = displayio_native_init(&board_display_bus, &i2cdisplaybus_i2cdisplaybus_protocol, &i2cdisplaybus_i2cdisplaybus_type, 0, MP_OBJ_NULL, true);
+    i2cdisplaybus_i2cdisplaybus_obj_t *bus = displayio_native_init(&board_display_bus, &i2cdisplaybus_i2cdisplaybus_type, 0, MP_OBJ_NULL, true);
 
     if (bus == NULL) {
         return;
@@ -57,7 +57,7 @@ static void display_init(void) {
         &pin_GPIO21  // broken-out on V3
         );
 
-    busdisplay_busdisplay_obj_t *display = displayio_native_init(&board_display, &busdisplay_busdisplay_protocol, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+    busdisplay_busdisplay_obj_t *display = displayio_native_init(&board_display, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
 
     if (display == NULL) {
         return;

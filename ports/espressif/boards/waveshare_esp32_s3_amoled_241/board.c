@@ -55,7 +55,7 @@ void board_init(void) {
     mp_hal_delay_ms(200);
 
     // 1. Allocate and construct QSPI bus
-    qspibus_qspibus_obj_t *bus = displayio_native_init(&board_display_bus, &qspibus_qspibus_protocol, &qspibus_qspibus_type, 0, MP_OBJ_NULL, true);
+    qspibus_qspibus_obj_t *bus = displayio_native_init(&board_display_bus, &qspibus_qspibus_type, 0, MP_OBJ_NULL, true);
     if (bus == NULL) {
         return;
     }
@@ -75,7 +75,7 @@ void board_init(void) {
     // 2. Allocate and construct BusDisplay with RM690B0 init sequence.
     //    Physical panel: 450 cols × 600 rows.
     //    MADCTL MV=1 swaps row/col → logical 600×450 landscape.
-    busdisplay_busdisplay_obj_t *display = displayio_native_init(&board_display, &busdisplay_busdisplay_protocol, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+    busdisplay_busdisplay_obj_t *display = displayio_native_init(&board_display, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
     if (display == NULL) {
         return;
     }

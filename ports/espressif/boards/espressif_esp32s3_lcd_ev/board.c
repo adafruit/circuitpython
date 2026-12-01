@@ -88,7 +88,7 @@ static dotclockframebuffer_framebuffer_obj_t board_display_bus;
 framebufferio_framebufferdisplay_obj_t board_display;
 
 void board_init(void) {
-    dotclockframebuffer_framebuffer_obj_t *framebuffer = displayio_native_init(&board_display_bus, &dotclockframebuffer_framebuffer_protocol, &dotclockframebuffer_framebuffer_type, 0, MP_OBJ_NULL, true);
+    dotclockframebuffer_framebuffer_obj_t *framebuffer = displayio_native_init(&board_display_bus, &dotclockframebuffer_framebuffer_type, 0, MP_OBJ_NULL, true);
     if (framebuffer == NULL) {
         return;
     }
@@ -111,7 +111,7 @@ void board_init(void) {
         /* overscan_left */ 0
         );
 
-    framebufferio_framebufferdisplay_obj_t *disp = displayio_native_init(&board_display, &framebufferio_framebufferdisplay_protocol, &framebufferio_framebufferdisplay_type, 0, MP_OBJ_FROM_PTR(framebuffer), true);
+    framebufferio_framebufferdisplay_obj_t *disp = displayio_native_init(&board_display, &framebufferio_framebufferdisplay_type, 0, MP_OBJ_FROM_PTR(framebuffer), true);
 
     if (disp == NULL) {
         return;

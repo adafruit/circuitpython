@@ -104,8 +104,7 @@ static mp_obj_t aurora_epaper_framebuffer_make_new(const mp_obj_type_t *type, si
     const mcu_pin_obj_t *power = validate_obj_is_free_pin_or_none(args[ARG_power].u_obj, MP_QSTR_power);
 
     busio_spi_obj_t *spi = validate_obj_is_spi_bus(args[ARG_spi_bus].u_obj, MP_QSTR_spi_bus);
-    aurora_epaper_framebuffer_obj_t *self = displayio_native_init(NULL, &aurora_framebuffer_protocol,
-        &aurora_framebuffer_type, sizeof(*self), MP_OBJ_NULL, false);
+    aurora_epaper_framebuffer_obj_t *self = displayio_native_init(NULL, &aurora_framebuffer_type, sizeof(*self), MP_OBJ_NULL, false);
 
     common_hal_aurora_epaper_framebuffer_construct(self, spi, chip_select, reset, busy, discharge, power, args[ARG_width].u_int, args[ARG_height].u_int, args[ARG_free_bus].u_bool);
     return displayio_register(MP_OBJ_FROM_PTR(self));
@@ -133,7 +132,7 @@ static mp_obj_t aurora_epaper_framebuffer_deinit(mp_obj_t self_in) {
 static MP_DEFINE_CONST_FUN_OBJ_1(aurora_epaper_framebuffer_deinit_obj, aurora_epaper_framebuffer_deinit);
 
 static mp_obj_t aurora_epaper_framebuffer___del__(mp_obj_t self_in) {
-    displayio_bus_proxy_finalise(MP_OBJ_TO_PTR(self_in));
+    displayio_bus_finalise(MP_OBJ_TO_PTR(self_in));
     return mp_const_none;
 }
 MP_DEFINE_CONST_FUN_OBJ_1(aurora_epaper_framebuffer___del___obj, aurora_epaper_framebuffer___del__);

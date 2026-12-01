@@ -28,7 +28,7 @@ void board_init(void) {
     common_hal_digitalio_digitalinout_construct(&display_on, &pin_P0_07);
     common_hal_digitalio_digitalinout_switch_to_output(&display_on, true, DRIVE_MODE_PUSH_PULL);
 
-    sharpdisplay_framebuffer_obj_t *fb = displayio_native_init(&board_display_bus, &sharpdisplay_framebuffer_protocol, &sharpdisplay_framebuffer_type, 0, MP_OBJ_NULL, true);
+    sharpdisplay_framebuffer_obj_t *fb = displayio_native_init(&board_display_bus, &sharpdisplay_framebuffer_type, 0, MP_OBJ_NULL, true);
 
     if (fb == NULL) {
         return;
@@ -40,7 +40,7 @@ void board_init(void) {
 
     common_hal_sharpdisplay_framebuffer_construct(fb, spi, &pin_P0_05, 500000, 176, 176, true);
 
-    framebufferio_framebufferdisplay_obj_t *self = displayio_native_init(&board_display, &framebufferio_framebufferdisplay_protocol, &framebufferio_framebufferdisplay_type, 0, MP_OBJ_FROM_PTR(fb), true);
+    framebufferio_framebufferdisplay_obj_t *self = displayio_native_init(&board_display, &framebufferio_framebufferdisplay_type, 0, MP_OBJ_FROM_PTR(fb), true);
     if (self == NULL) {
         return;
     }

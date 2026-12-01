@@ -189,7 +189,7 @@ void board_init(void) {
     common_hal_digitalio_digitalinout_switch_to_output(
         &i2c_power_en_pin_obj, true, DRIVE_MODE_PUSH_PULL);
 
-    fourwire_fourwire_obj_t *bus = displayio_native_init(&board_display_bus, &fourwire_fourwire_protocol, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
+    fourwire_fourwire_obj_t *bus = displayio_native_init(&board_display_bus, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
 
     if (bus == NULL) {
         return;
@@ -208,7 +208,7 @@ void board_init(void) {
         0); // Phase
 
     // create and configure display
-    epaperdisplay_epaperdisplay_obj_t *display = displayio_native_init(&board_display, &epaperdisplay_epaperdisplay_protocol, &epaperdisplay_epaperdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+    epaperdisplay_epaperdisplay_obj_t *display = displayio_native_init(&board_display, &epaperdisplay_epaperdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
     if (display == NULL) {
         return;
     }

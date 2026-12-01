@@ -134,8 +134,7 @@ static mp_obj_t mipidsi_display_make_new(const mp_obj_type_t *type, size_t n_arg
         mp_raise_ValueError_varg(MP_ERROR_TEXT("Invalid %q"), MP_QSTR_color_depth);
     }
 
-    mipidsi_display_obj_t *self = displayio_native_init(NULL, &mipidsi_display_protocol,
-        &mipidsi_display_type, sizeof(*self), MP_OBJ_NULL, false);
+    mipidsi_display_obj_t *self = displayio_native_init(NULL, &mipidsi_display_type, sizeof(*self), MP_OBJ_NULL, false);
 
     common_hal_mipidsi_display_construct(self, bus, bufinfo.buf, bufinfo.len, virtual_channel, width, height,
         rotation, color_depth, MP_OBJ_TO_PTR(backlight_pin), brightness,
@@ -171,7 +170,7 @@ static mp_obj_t mipidsi_display_deinit(mp_obj_t self_in) {
 static MP_DEFINE_CONST_FUN_OBJ_1(mipidsi_display_deinit_obj, mipidsi_display_deinit);
 
 static mp_obj_t mipidsi_display___del__(mp_obj_t self_in) {
-    displayio_bus_proxy_finalise(MP_OBJ_TO_PTR(self_in));
+    displayio_bus_finalise(MP_OBJ_TO_PTR(self_in));
     return mp_const_none;
 }
 MP_DEFINE_CONST_FUN_OBJ_1(mipidsi_display___del___obj, mipidsi_display___del__);
@@ -183,11 +182,6 @@ static void mipidsi_protocol_deinit(void *self) {
 static void *mipidsi_protocol_start_vm(void *self) {
     return mipidsi_display_start_vm(self);
 }
-
-const displayio_protocol_t mipidsi_display_protocol = {
-    .deinit = mipidsi_protocol_deinit,
-    .start_vm = mipidsi_protocol_start_vm,
-};
 
 static void check_for_deinit(mipidsi_display_obj_t *self) {
     if (common_hal_mipidsi_display_deinited(self)) {
@@ -317,7 +311,11 @@ static int mipidsi_display_get_row_stride_proto(mp_obj_t self_in) {
 }
 
 static const framebuffer_p_t mipidsi_display_proto = {
-    MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
+    .displayio = {
+        MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
+        .deinit = mipidsi_protocol_deinit,
+        .start_vm = mipidsi_protocol_start_vm,
+    },
     .get_bufinfo = mipidsi_display_get_bufinfo,
     .set_brightness = mipidsi_display_set_brightness_proto,
     .get_brightness = mipidsi_display_get_brightness_proto,

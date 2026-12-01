@@ -153,8 +153,7 @@ void picodvi_autoconstruct(void) {
     }
 
     // construct framebuffer and display
-    picodvi_framebuffer_obj_t *fb = displayio_native_init(&board_display_bus, &picodvi_framebuffer_protocol,
-        &picodvi_framebuffer_type, 0, MP_OBJ_NULL, true);
+    picodvi_framebuffer_obj_t *fb = displayio_native_init(&board_display_bus, &picodvi_framebuffer_type, 0, MP_OBJ_NULL, true);
     if (fb == NULL) {
         return;
     }
@@ -172,7 +171,7 @@ void picodvi_autoconstruct(void) {
         color_depth);
 
     framebufferio_framebufferdisplay_obj_t *display = displayio_native_init(&picodvi_board_display,
-        &framebufferio_framebufferdisplay_protocol, &framebufferio_framebufferdisplay_type,
+        &framebufferio_framebufferdisplay_type,
         0, MP_OBJ_FROM_PTR(fb), true);
 
     if (display == NULL) {

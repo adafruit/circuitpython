@@ -63,18 +63,10 @@ static mp_obj_t zephyr_display_display_make_new(const mp_obj_type_t *type,
 
     // The display device is a singleton and LVGL drives only one display at a time, so the one
     // board_init() made has to be released first (as with any other display class).
-    zephyr_display_display_obj_t *self = displayio_native_init(NULL, &zephyr_display_display_protocol,
-        &zephyr_display_display_type, sizeof(*self), MP_OBJ_NULL, false);
-    nlr_buf_t nlr;
-    if (nlr_push(&nlr) == 0) {
-        common_hal_zephyr_display_display_construct_from_device(self, display_dev, rotation,
-            args[ARG_auto_refresh].u_bool);
-        mp_obj_t proxy = displayio_register(MP_OBJ_FROM_PTR(self));
-        nlr_pop();
-        return proxy;
-    }
-    displayio_construct_failed(MP_OBJ_FROM_PTR(self));
-    nlr_jump(nlr.ret_val);
+    zephyr_display_display_obj_t *self = displayio_native_init(NULL, &zephyr_display_display_type, sizeof(*self), MP_OBJ_NULL, false);
+    common_hal_zephyr_display_display_construct_from_device(self, display_dev, rotation,
+        args[ARG_auto_refresh].u_bool);
+    return displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 // Helper to ensure we have the native super class instead of a subclass.
@@ -101,7 +93,7 @@ static mp_obj_t zephyr_display_display_obj_deinit(mp_obj_t self_in) {
 MP_DEFINE_CONST_FUN_OBJ_1(zephyr_display_display_deinit_obj, zephyr_display_display_obj_deinit);
 
 static mp_obj_t zephyr_display_display_obj___del__(mp_obj_t self_in) {
-    displayio_display_proxy_finalise(MP_OBJ_TO_PTR(self_in));
+    displayio_display_finalise(MP_OBJ_TO_PTR(self_in));
     return mp_const_none;
 }
 MP_DEFINE_CONST_FUN_OBJ_1(zephyr_display_display___del___obj, zephyr_display_display_obj___del__);
@@ -129,6 +121,7 @@ static void zephyr_protocol_background(void *self) {
 #endif
 
 const displayio_protocol_t zephyr_display_display_protocol = {
+    MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
     .deinit = zephyr_protocol_deinit,
     .start_vm = zephyr_protocol_start_vm,
     #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
@@ -355,4 +348,5 @@ MP_DEFINE_CONST_OBJ_TYPE(
     MP_QSTR_Display,
     MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS,
     make_new, zephyr_display_display_make_new,
-    locals_dict, &zephyr_display_display_locals_dict);
+    locals_dict, &zephyr_display_display_locals_dict,
+    protocol, &zephyr_display_display_protocol);

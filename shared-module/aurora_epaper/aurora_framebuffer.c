@@ -592,15 +592,6 @@ static bool aurora_protocol_stop_vm(void *self_in) {
 }
 #endif
 
-const displayio_protocol_t aurora_framebuffer_protocol = {
-    .deinit = aurora_protocol_deinit,
-    .is_moveable = aurora_protocol_is_moveable,
-    .start_vm = aurora_protocol_start_vm,
-    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    .stop_vm = aurora_protocol_stop_vm,
-    #endif
-};
-
 /* Protocol functions */
 
 static void aurora_epaper_framebuffer_deinit(mp_obj_t self_in) {
@@ -656,7 +647,15 @@ static int aurora_epaper_framebuffer_get_row_stride(mp_obj_t self_in) {
 }
 
 const framebuffer_p_t aurora_epaper_framebuffer_proto = {
-    MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
+    .displayio = {
+        MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
+        .deinit = aurora_protocol_deinit,
+        .is_moveable = aurora_protocol_is_moveable,
+        .start_vm = aurora_protocol_start_vm,
+        #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
+        .stop_vm = aurora_protocol_stop_vm,
+        #endif
+    },
     .deinit = aurora_epaper_framebuffer_deinit,
     .get_bufinfo = aurora_epaper_framebuffer_get_bufinfo,
     .get_color_depth = aurora_epaper_frambuffer_get_color_depth,

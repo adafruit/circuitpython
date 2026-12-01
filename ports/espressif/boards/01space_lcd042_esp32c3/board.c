@@ -40,7 +40,7 @@ void board_init(void) {
     // What we would do if it wasn't the shared board I2C: (for reference)
     // common_hal_busio_i2c_construct(i2c, &pin_GPIO23, &pin_GPIO22, 100000, 0);
 
-    i2cdisplaybus_i2cdisplaybus_obj_t *bus = displayio_native_init(&board_display_bus, &i2cdisplaybus_i2cdisplaybus_protocol, &i2cdisplaybus_i2cdisplaybus_type, 0, MP_OBJ_NULL, true);
+    i2cdisplaybus_i2cdisplaybus_obj_t *bus = displayio_native_init(&board_display_bus, &i2cdisplaybus_i2cdisplaybus_type, 0, MP_OBJ_NULL, true);
 
     if (bus == NULL) {
         return;
@@ -52,7 +52,7 @@ void board_init(void) {
         NULL
         );
 
-    busdisplay_busdisplay_obj_t *display = displayio_native_init(&board_display, &busdisplay_busdisplay_protocol, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+    busdisplay_busdisplay_obj_t *display = displayio_native_init(&board_display, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
 
     if (display == NULL) {
         return;

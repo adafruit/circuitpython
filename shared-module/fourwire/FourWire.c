@@ -108,6 +108,7 @@ static bool fourwire_protocol_stop_vm(void *self_in) {
 #endif
 
 const displayio_protocol_t fourwire_fourwire_protocol = {
+    MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
     .deinit = fourwire_protocol_deinit,
     #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
     .is_moveable = fourwire_protocol_is_moveable,

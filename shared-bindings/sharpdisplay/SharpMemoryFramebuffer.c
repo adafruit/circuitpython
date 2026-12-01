@@ -60,8 +60,7 @@ static mp_obj_t sharpdisplay_framebuffer_make_new(const mp_obj_type_t *type, siz
     const mcu_pin_obj_t *chip_select = validate_obj_is_free_pin(args[ARG_chip_select].u_obj, MP_QSTR_chip_select);
     busio_spi_obj_t *spi = validate_obj_is_spi_bus(args[ARG_spi_bus].u_obj, MP_QSTR_spi_bus);
 
-    sharpdisplay_framebuffer_obj_t *self = displayio_native_init(NULL, &sharpdisplay_framebuffer_protocol,
-        &sharpdisplay_framebuffer_type, sizeof(*self), MP_OBJ_NULL, false);
+    sharpdisplay_framebuffer_obj_t *self = displayio_native_init(NULL, &sharpdisplay_framebuffer_type, sizeof(*self), MP_OBJ_NULL, false);
 
     common_hal_sharpdisplay_framebuffer_construct(self, spi, chip_select, args[ARG_baudrate].u_int, args[ARG_width].u_int, args[ARG_height].u_int, args[ARG_jdi_display].u_bool);
     return displayio_register(MP_OBJ_FROM_PTR(self));
@@ -92,7 +91,7 @@ static mp_obj_t sharpdisplay_framebuffer_deinit(mp_obj_t self_in) {
 static MP_DEFINE_CONST_FUN_OBJ_1(sharpdisplay_framebuffer_deinit_obj, sharpdisplay_framebuffer_deinit);
 
 static mp_obj_t sharpdisplay_framebuffer___del__(mp_obj_t self_in) {
-    displayio_bus_proxy_finalise(MP_OBJ_TO_PTR(self_in));
+    displayio_bus_finalise(MP_OBJ_TO_PTR(self_in));
     return mp_const_none;
 }
 MP_DEFINE_CONST_FUN_OBJ_1(sharpdisplay_framebuffer___del___obj, sharpdisplay_framebuffer___del__);

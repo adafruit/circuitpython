@@ -66,7 +66,8 @@ typedef void (*framebuffer_swapbuffers_fun)(mp_obj_t, uint8_t *dirty_row_bitmask
 typedef void (*framebuffer_set_frame_callback_fun)(mp_obj_t, framebuffer_frame_callback_t, void *);
 
 typedef struct _framebuffer_p_t {
-    MP_PROTOCOL_HEAD // MP_QSTR_protocol_framebuffer
+    // Must remain first so lifetime.c can recover it after a framebuffer lookup.
+    displayio_protocol_t displayio;
 
     // Mandatory
     framebuffer_get_bufinfo_fun get_bufinfo;

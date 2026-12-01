@@ -258,7 +258,7 @@ void board_init(void) {
     busio_spi_obj_t *spi = common_hal_board_create_spi(0);
 
     // Set up the DisplayIO pin object
-    fourwire_fourwire_obj_t *bus = displayio_native_init(&board_display_bus, &fourwire_fourwire_protocol, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
+    fourwire_fourwire_obj_t *bus = displayio_native_init(&board_display_bus, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
     if (bus == NULL) {
         return;
     }
@@ -273,7 +273,7 @@ void board_init(void) {
         0); // Phase
 
     // Set up the DisplayIO epaper object
-    epaperdisplay_epaperdisplay_obj_t *display = displayio_native_init(&board_display, &epaperdisplay_epaperdisplay_protocol, &epaperdisplay_epaperdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+    epaperdisplay_epaperdisplay_obj_t *display = displayio_native_init(&board_display, &epaperdisplay_epaperdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
     if (display == NULL) {
         return;
     }

@@ -82,8 +82,7 @@ static mp_obj_t qspibus_qspibus_make_new(const mp_obj_type_t *type, size_t n_arg
 
     uint32_t frequency = (uint32_t)mp_arg_validate_int_range(args[ARG_frequency].u_int, 1, 80000000, MP_QSTR_frequency);
 
-    qspibus_qspibus_obj_t *self = displayio_native_init(NULL, &qspibus_qspibus_protocol,
-        &qspibus_qspibus_type, sizeof(*self), MP_OBJ_NULL, false);
+    qspibus_qspibus_obj_t *self = displayio_native_init(NULL, &qspibus_qspibus_type, sizeof(*self), MP_OBJ_NULL, false);
     common_hal_qspibus_qspibus_construct(self, clock, data0, data1, data2, data3, cs, dcx, reset, frequency);
     return displayio_register(MP_OBJ_FROM_PTR(self));
 }
@@ -188,7 +187,7 @@ static mp_obj_t qspibus_qspibus_obj_deinit(mp_obj_t self_in) {
 }
 MP_DEFINE_CONST_FUN_OBJ_1(qspibus_qspibus_deinit_obj, qspibus_qspibus_obj_deinit);
 static mp_obj_t qspibus_qspibus_obj___del__(mp_obj_t self_in) {
-    displayio_bus_proxy_finalise(MP_OBJ_TO_PTR(self_in));
+    displayio_bus_finalise(MP_OBJ_TO_PTR(self_in));
     return mp_const_none;
 }
 MP_DEFINE_CONST_FUN_OBJ_1(qspibus_qspibus___del___obj, qspibus_qspibus_obj___del__);
@@ -198,6 +197,7 @@ static void qspibus_protocol_deinit(void *self) {
 }
 
 const displayio_protocol_t qspibus_qspibus_protocol = {
+    MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
     .deinit = qspibus_protocol_deinit,
 };
 
@@ -216,5 +216,6 @@ MP_DEFINE_CONST_OBJ_TYPE(
     MP_QSTR_QSPIBus,
     MP_TYPE_FLAG_NONE,
     make_new, qspibus_qspibus_make_new,
-    locals_dict, &qspibus_qspibus_locals_dict
+    locals_dict, &qspibus_qspibus_locals_dict,
+    protocol, &qspibus_qspibus_protocol
     );

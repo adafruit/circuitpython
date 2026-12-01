@@ -14,7 +14,7 @@ static picodvi_framebuffer_obj_t board_display_bus;
 framebufferio_framebufferdisplay_obj_t board_display;
 
 void board_init(void) {
-    picodvi_framebuffer_obj_t *fb = displayio_native_init(&board_display_bus, &picodvi_framebuffer_protocol, &picodvi_framebuffer_type, 0, MP_OBJ_NULL, true);
+    picodvi_framebuffer_obj_t *fb = displayio_native_init(&board_display_bus, &picodvi_framebuffer_type, 0, MP_OBJ_NULL, true);
     if (fb == NULL) {
         return;
     }
@@ -26,7 +26,7 @@ void board_init(void) {
         &pin_GPIO13, &pin_GPIO12,
         8);
 
-    framebufferio_framebufferdisplay_obj_t *display = displayio_native_init(&board_display, &framebufferio_framebufferdisplay_protocol, &framebufferio_framebufferdisplay_type, 0, MP_OBJ_FROM_PTR(fb), true);
+    framebufferio_framebufferdisplay_obj_t *display = displayio_native_init(&board_display, &framebufferio_framebufferdisplay_type, 0, MP_OBJ_FROM_PTR(fb), true);
     if (display == NULL) {
         return;
     }

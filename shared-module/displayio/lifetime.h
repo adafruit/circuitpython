@@ -5,6 +5,7 @@
 #pragma once
 
 #include "py/obj.h"
+#include "py/proto.h"
 
 // These links follow mp_obj_base_t in each native object. The lists are not
 // scanned by the GC: only the current VM's proxies hold Python references.
@@ -12,6 +13,8 @@
 // Every display and bus shares this protocol. Display-only methods are NULL
 // for buses; background also identifies a native object as a display.
 typedef struct {
+    MP_PROTOCOL_HEAD // MP_QSTR_protocol_displayio, or protocol_framebuffer when embedded
+
     // Permanently release the hardware. Called from finalizers and from VM
     // teardown for objects that do not survive. It may wait, but it must not
     // propagate an exception.
@@ -41,7 +44,6 @@ typedef struct {
     #else
     mp_obj_t proxy;
     #endif
-    const displayio_protocol_t *protocol;
     bool static_allocation;
 } displayio_native_link_t;
 
@@ -73,12 +75,15 @@ typedef struct {
 } displayio_proxy_t;
 #endif
 
-// Prepare a native object and its lifetime link. If native is NULL, allocate
-// size bytes from the port heap. Displays pass their bus; buses pass
-// MP_OBJ_NULL. Constructors call displayio_register() as their last step.
-// It is idempotent so bindings can use it to retrieve the Python proxy.
-void *displayio_native_init(void *native, const displayio_protocol_t *protocol,
-    const mp_obj_type_t *type, size_t size, mp_obj_t bus, bool board);
+// Prepare a native object and its lifetime link. The displayio protocol comes
+// from type, directly or embedded in its framebuffer protocol. If native is
+// NULL, allocate size bytes from the GC heap in simple mode or the port heap
+// otherwise. Full mode also allocates dynamic objects' proxies now so failed
+// construction is finalized safely. Displays pass their bus; buses pass MP_OBJ_NULL.
+// Constructors call displayio_register() as their last step. It is idempotent
+// so bindings can use it to retrieve the Python proxy.
+void *displayio_native_init(void *native, const mp_obj_type_t *type,
+    size_t size, mp_obj_t bus, bool board);
 mp_obj_t displayio_register(mp_obj_t native);
 // At teardown release non-survivors and detach the surviving VM proxies.
 void displayio_start_vm(void);
@@ -98,11 +103,11 @@ void displayio_display_set_root_group_reference(mp_obj_t native, mp_obj_t root_g
 // Native lifetime operations. Explicit display release can raise during
 // e-paper preparation; proxy finalizers use the non-raising variant.
 void displayio_display_deinit(mp_obj_t native);
-void displayio_construct_failed(mp_obj_t native);
-void displayio_display_proxy_finalise(void *obj);
+// Finalize the native object in simple mode or its proxy in full mode.
+void displayio_display_finalise(void *obj);
 void displayio_bus_deinit(mp_obj_t native_bus);
 void displayio_bus_deinit_obj(mp_obj_t obj, const mp_obj_type_t *type);
-void displayio_bus_proxy_finalise(void *obj);
+void displayio_bus_finalise(void *obj);
 
 bool displayio_is_primary_display(const void *native);
 mp_obj_t displayio_primary_display_native(void);

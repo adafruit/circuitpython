@@ -28,5 +28,3 @@ typedef struct dotclockframebuffer_framebuffer_obj {
     esp_lcd_rgb_panel_config_t panel_config;
     esp_lcd_panel_handle_t panel_handle;
 } dotclockframebuffer_framebuffer_obj_t;
-
-extern const displayio_protocol_t dotclockframebuffer_framebuffer_protocol;

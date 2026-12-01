@@ -59,6 +59,19 @@ static displayio_display_link_t *display_link(mp_obj_t native) {
     return (displayio_display_link_t *)native_link(native);
 }
 
+static const displayio_protocol_t *object_protocol(mp_obj_t obj) {
+    const displayio_protocol_t *protocol = mp_proto_get(MP_QSTR_protocol_displayio, obj);
+    if (protocol == NULL) {
+        // Framebuffer protocols embed displayio_protocol_t as their first member.
+        protocol = mp_proto_get(MP_QSTR_protocol_framebuffer, obj);
+    }
+    return protocol;
+}
+
+static const displayio_protocol_t *native_protocol(mp_obj_t native) {
+    return object_protocol(native);
+}
+
 static void list_append(mp_obj_t *head, mp_obj_t native) {
     while (*head != MP_OBJ_NULL) {
         head = &native_link(*head)->next;
@@ -114,9 +127,21 @@ static bool bus_has_display(mp_obj_t bus, bool surviving_only) {
     return false;
 }
 
-void *displayio_native_init(void *native, const displayio_protocol_t *protocol,
-    const mp_obj_type_t *type, size_t size, mp_obj_t bus, bool board) {
+void *displayio_native_init(void *native, const mp_obj_type_t *type,
+    size_t size, mp_obj_t bus, bool board) {
     bool static_allocation = native != NULL;
+    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
+    // Allocate the proxy first. If either allocation or driver construction
+    // fails, proxy finalization can release any native memory already allocated.
+    displayio_proxy_t *volatile proxy = NULL;
+    if (native == NULL && vm_active) {
+        proxy = mp_obj_malloc_with_finaliser(displayio_proxy_t, type);
+        proxy->native = MP_OBJ_NULL;
+        proxy->bus = MP_OBJ_NULL;
+        proxy->root_group = MP_OBJ_NULL;
+        proxy->vm = NULL;
+    }
+    #endif
     if (native == NULL) {
         #if CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
         // These objects are ordinary GC objects and are released by their
@@ -138,11 +163,16 @@ void *displayio_native_init(void *native, const displayio_protocol_t *protocol,
     ((mp_obj_base_t *)native)->type = type;
     displayio_native_link_t *link = native_link(object);
     *link = (displayio_native_link_t) {
-        .protocol = protocol,
         .static_allocation = static_allocation,
     };
+    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
+    if (proxy != NULL) {
+        proxy->native = object;
+        link->proxy = MP_OBJ_FROM_PTR(proxy);
+    }
+    #endif
 
-    if (protocol_is_bus(protocol)) {
+    if (protocol_is_bus(native_protocol(object))) {
         return native;
     }
 
@@ -157,7 +187,7 @@ void *displayio_native_init(void *native, const displayio_protocol_t *protocol,
 
 #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
 static bool native_is_moveable(mp_obj_t native) {
-    const displayio_protocol_t *protocol = native_link(native)->protocol;
+    const displayio_protocol_t *protocol = native_protocol(native);
     return protocol->is_moveable == NULL || protocol->is_moveable(MP_OBJ_TO_PTR(native));
 }
 
@@ -176,7 +206,7 @@ static void register_display(mp_obj_t native) {
 }
 
 mp_obj_t displayio_register(mp_obj_t native) {
-    if (protocol_is_bus(native_link(native)->protocol)) {
+    if (protocol_is_bus(native_protocol(native))) {
         #if CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
         if (!list_contains(buses, native)) {
             list_append(&buses, native);
@@ -274,16 +304,28 @@ mp_obj_t displayio_bus_native(mp_obj_t obj) {
 #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
 static mp_obj_t get_proxy(mp_obj_t native, mp_obj_t owner) {
     displayio_native_link_t *link = native_link(native);
-    if (link->proxy != MP_OBJ_NULL || !vm_active) {
+    if (!vm_active) {
         return link->proxy;
     }
-    // Keep the proxy and the bus visible to the conservative GC while the
-    // driver's VM state is allocated. Do not publish a half-created proxy.
-    displayio_proxy_t *volatile proxy = mp_obj_malloc_with_finaliser(displayio_proxy_t, mp_obj_get_type(native));
-    proxy->native = MP_OBJ_NULL;
+    displayio_proxy_t *volatile proxy;
+    if (link->proxy != MP_OBJ_NULL) {
+        // Dynamic objects receive a proxy before driver construction so failed
+        // construction is covered by finalization. Finish VM setup at register.
+        proxy = MP_OBJ_TO_PTR(link->proxy);
+    } else {
+        // Statically allocated board objects get their proxy lazily.
+        proxy = mp_obj_malloc_with_finaliser(displayio_proxy_t, mp_obj_get_type(native));
+        proxy->native = MP_OBJ_NULL;
+        proxy->root_group = MP_OBJ_NULL;
+        proxy->vm = NULL;
+    }
+    // Keep the proxy and bus visible to the conservative GC while the driver's
+    // VM state is allocated. Do not publish a half-created lazy proxy.
     proxy->bus = owner;
-    proxy->root_group = MP_OBJ_NULL;
-    proxy->vm = link->protocol->start_vm == NULL ? NULL : link->protocol->start_vm(MP_OBJ_TO_PTR(native));
+    const displayio_protocol_t *protocol = native_protocol(native);
+    if (proxy->vm == NULL && protocol->start_vm != NULL) {
+        proxy->vm = protocol->start_vm(MP_OBJ_TO_PTR(native));
+    }
     proxy->native = native;
     link->proxy = MP_OBJ_FROM_PTR(proxy);
     return link->proxy;
@@ -297,7 +339,7 @@ mp_obj_t displayio_display_proxy(mp_obj_t native) {
     if (native == MP_OBJ_NULL) {
         return mp_const_none;
     }
-    if (native_link(native)->proxy != MP_OBJ_NULL || !vm_active) {
+    if (!vm_active) {
         return native_link(native)->proxy;
     }
     return get_proxy(native, displayio_bus_proxy(display_link(native)->bus));
@@ -367,18 +409,18 @@ static void invalidate_proxy(mp_obj_t native) {
 
 #endif
 
-static void deinit_native(mp_obj_t native) {
+static void deinit_native_with_protocol(mp_obj_t native, const displayio_protocol_t *protocol) {
     displayio_native_link_t *link = native_link(native);
     #if CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
     if (link->deinited) {
         return;
     }
-    link->protocol->deinit(MP_OBJ_TO_PTR(native));
+    protocol->deinit(MP_OBJ_TO_PTR(native));
     // Mark it deinitialized so the finalizer and explicit deinit() are no-ops.
     // The GC owns the memory and the type stays intact for idempotent deinit().
     link->deinited = true;
     #else
-    link->protocol->deinit(MP_OBJ_TO_PTR(native));
+    protocol->deinit(MP_OBJ_TO_PTR(native));
     invalidate_proxy(native);
     if (link->static_allocation) {
         ((mp_obj_base_t *)MP_OBJ_TO_PTR(native))->type = &mp_type_NoneType;
@@ -386,6 +428,10 @@ static void deinit_native(mp_obj_t native) {
         port_free(MP_OBJ_TO_PTR(native));
     }
     #endif
+}
+
+static void deinit_native(mp_obj_t native) {
+    deinit_native_with_protocol(native, native_protocol(native));
 }
 
 static void bus_deinit(mp_obj_t bus);
@@ -420,10 +466,6 @@ void displayio_display_deinit(mp_obj_t native) {
     display_deinit(native, true);
 }
 
-void displayio_construct_failed(mp_obj_t native) {
-    deinit_native(native);
-}
-
 static void bus_deinit(mp_obj_t bus) {
     #if CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
     volatile mp_obj_t bus_obj = bus;
@@ -454,7 +496,34 @@ void displayio_bus_deinit(mp_obj_t native) {
     nlr_pop_jump_callback(true);
 }
 
-void displayio_display_proxy_finalise(void *obj) {
+#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
+static void displayio_display_proxy_finalise(displayio_proxy_t *proxy) {
+    if (proxy->native == MP_OBJ_NULL) {
+        return;
+    }
+    mp_obj_t native = proxy->native;
+    if (!list_contains(displays, native)) {
+        // Construction failed before registration. The proxy retains the
+        // original type even if driver cleanup changed the native type.
+        deinit_native_with_protocol(native, object_protocol(MP_OBJ_FROM_PTR(proxy)));
+        return;
+    }
+    if (display_survives(native)) {
+        // The primary and board displays survive the VM. Stop them gracefully
+        // instead of tearing down their hardware from a finalizer.
+        const displayio_protocol_t *protocol = native_protocol(native);
+        if (protocol->stop_vm != NULL) {
+            protocol->stop_vm(MP_OBJ_TO_PTR(native));
+        }
+        invalidate_proxy(native);
+    } else {
+        // Deinit may wait, but it must not raise.
+        display_deinit(native, false);
+    }
+}
+#endif
+
+void displayio_display_finalise(void *obj) {
     #if CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
     mp_obj_t native = MP_OBJ_FROM_PTR(obj);
     if (native_link(native)->deinited) {
@@ -464,36 +533,33 @@ void displayio_display_proxy_finalise(void *obj) {
     // its last display so display teardown always precedes bus teardown.
     display_deinit(native, true);
     #else
-    displayio_proxy_t *proxy = obj;
-    if (proxy->native == MP_OBJ_NULL) {
-        return;
-    }
-    if (display_survives(proxy->native)) {
-        // The primary and board displays survive the VM. Stop them gracefully
-        // instead of tearing down their hardware from a finalizer.
-        const displayio_protocol_t *protocol = native_link(proxy->native)->protocol;
-        if (protocol->stop_vm != NULL) {
-            protocol->stop_vm(MP_OBJ_TO_PTR(proxy->native));
-        }
-        invalidate_proxy(proxy->native);
-    } else {
-        // Deinit may wait, but it must not raise.
-        display_deinit(proxy->native, false);
-    }
+    displayio_display_proxy_finalise(obj);
     #endif
 }
 
-void displayio_bus_proxy_finalise(void *obj) {
+#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
+static void displayio_bus_proxy_finalise(displayio_proxy_t *proxy) {
+    if (proxy->native == MP_OBJ_NULL) {
+        return;
+    }
+    mp_obj_t native = proxy->native;
+    if (!list_contains(buses, native)) {
+        // Construction failed before registration; release only this object.
+        deinit_native_with_protocol(native, object_protocol(MP_OBJ_FROM_PTR(proxy)));
+    } else if (!bus_has_display(native, false)) {
+        bus_deinit(native);
+    }
+}
+#endif
+
+void displayio_bus_finalise(void *obj) {
     #if CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
     mp_obj_t native = MP_OBJ_FROM_PTR(obj);
     if (!native_link(native)->deinited && !bus_has_display(native, false)) {
         bus_deinit(native);
     }
     #else
-    displayio_proxy_t *proxy = obj;
-    if (proxy->native != MP_OBJ_NULL && !bus_has_display(proxy->native, false)) {
-        bus_deinit(proxy->native);
-    }
+    displayio_bus_proxy_finalise(obj);
     #endif
 }
 
@@ -536,7 +602,7 @@ void displayio_stop_vm(void) {
 }
 #else
 static bool stop_vm_native(mp_obj_t native) {
-    const displayio_protocol_t *protocol = native_link(native)->protocol;
+    const displayio_protocol_t *protocol = native_protocol(native);
     return protocol->stop_vm == NULL || protocol->stop_vm(MP_OBJ_TO_PTR(native));
 }
 
@@ -658,6 +724,11 @@ void common_hal_displayio_set_primary_display(mp_obj_t new_primary) {
     }
     mp_obj_t native = find_display(new_primary);
     if (native != MP_OBJ_NULL) {
+        #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
+        if (!display_is_moveable(native)) {
+            mp_raise_ValueError(NULL);
+        }
+        #endif
         primary_display = native;
         primary_display_identity = new_primary;
         primary_display_set_by_user = true;
@@ -675,8 +746,10 @@ void displayio_background(void) {
         return;
     }
     for (mp_obj_t native = displays; native != MP_OBJ_NULL; native = native_link(native)->next) {
+        #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
         displayio_native_link_t *link = native_link(native);
-        const displayio_protocol_t *protocol = link->protocol;
+        #endif
+        const displayio_protocol_t *protocol = native_protocol(native);
         if (protocol->background != NULL) {
             // A background driver may collect; pin this node until it returns.
             #if CIRCUITPY_DISPLAY_LIFETIME_SIMPLE

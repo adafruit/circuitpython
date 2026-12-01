@@ -124,21 +124,13 @@ static mp_obj_t picodvi_framebuffer_make_new(const mp_obj_type_t *type, size_t n
     const mcu_pin_obj_t *blue_dp = validate_obj_is_free_pin(args[ARG_blue_dp].u_obj, MP_QSTR_blue_dp);
     const mcu_pin_obj_t *blue_dn = validate_obj_is_free_pin(args[ARG_blue_dn].u_obj, MP_QSTR_blue_dn);
 
-    picodvi_framebuffer_obj_t *self = displayio_native_init(NULL, &picodvi_framebuffer_protocol,
-        &picodvi_framebuffer_type, sizeof(*self), MP_OBJ_NULL, false);
+    picodvi_framebuffer_obj_t *self = displayio_native_init(NULL, &picodvi_framebuffer_type, sizeof(*self), MP_OBJ_NULL, false);
 
-    nlr_buf_t nlr;
-    if (nlr_push(&nlr) == 0) {
-        common_hal_picodvi_framebuffer_construct(self,
-            width, height,
-            clk_dp, clk_dn, red_dp, red_dn, green_dp, green_dn, blue_dp, blue_dn,
-            color_depth);
-        mp_obj_t proxy = displayio_register(MP_OBJ_FROM_PTR(self));
-        nlr_pop();
-        return proxy;
-    }
-    displayio_construct_failed(MP_OBJ_FROM_PTR(self));
-    nlr_jump(nlr.ret_val);
+    common_hal_picodvi_framebuffer_construct(self,
+        width, height,
+        clk_dp, clk_dn, red_dp, red_dn, green_dp, green_dn, blue_dp, blue_dn,
+        color_depth);
+    return displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 //|     def deinit(self) -> None:
@@ -155,7 +147,7 @@ static mp_obj_t picodvi_framebuffer_deinit(mp_obj_t self_in) {
 static MP_DEFINE_CONST_FUN_OBJ_1(picodvi_framebuffer_deinit_obj, picodvi_framebuffer_deinit);
 
 static mp_obj_t picodvi_framebuffer___del__(mp_obj_t self_in) {
-    displayio_bus_proxy_finalise(MP_OBJ_TO_PTR(self_in));
+    displayio_bus_finalise(MP_OBJ_TO_PTR(self_in));
     return mp_const_none;
 }
 MP_DEFINE_CONST_FUN_OBJ_1(picodvi_framebuffer___del___obj, picodvi_framebuffer___del__);
@@ -167,11 +159,6 @@ static void picodvi_protocol_deinit(void *self) {
 static void *picodvi_protocol_start_vm(void *self) {
     return picodvi_framebuffer_start_vm(self);
 }
-
-const displayio_protocol_t picodvi_framebuffer_protocol = {
-    .deinit = picodvi_protocol_deinit,
-    .start_vm = picodvi_protocol_start_vm,
-};
 
 static picodvi_framebuffer_obj_t *native_framebuffer(mp_obj_t obj) {
     return displayio_proxy_native(obj, &picodvi_framebuffer_type);
@@ -298,7 +285,11 @@ static int picodvi_framebuffer_get_row_stride_proto(mp_obj_t self_in) {
 }
 
 static const framebuffer_p_t picodvi_framebuffer_proto = {
-    MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
+    .displayio = {
+        MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
+        .deinit = picodvi_protocol_deinit,
+        .start_vm = picodvi_protocol_start_vm,
+    },
     .get_bufinfo = picodvi_framebuffer_get_bufinfo,
     .get_width = picodvi_framebuffer_get_width_proto,
     .get_height = picodvi_framebuffer_get_height_proto,
