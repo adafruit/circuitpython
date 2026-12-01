@@ -8,6 +8,10 @@
 #include "mpconfigboard.h"
 #include "shared-bindings/microcontroller/Pin.h"
 #include "driver/gpio.h"
+#include "common-hal/microcontroller/Pin.h"
+#if CIRCUITPY_USB_HOST
+#include "common-hal/usb_host/Port.h"
+#endif
 
 #include "shared-bindings/busio/SPI.h"
 #include "shared-bindings/fourwire/FourWire.h"
@@ -120,5 +124,26 @@ bool espressif_board_reset_pin_number(gpio_num_t pin_number) {
     }
     return false;
 }
+
+#if CIRCUITPY_USB_HOST
+// usb_host.Port (from boot.py) makes the USB controller a host. Connect GPIO19/20
+// to the USB-A host socket instead of the USB-A plug (USB_SEL high), and power the
+// socket from the plug's 5 V (DEV_VBUS_EN) through the 500 mA limiter (LIMIT_EN).
+// BOOST_EN (battery boost) stays off: both 5 V sources at once is undefined.
+// The pins are claimed, so they stay set after boot.py and Python can't take them.
+void espressif_board_usb_host_init(void) {
+    static const gpio_num_t pins_high[] = {
+        18,     // USB_SEL
+        17,     // LIMIT_EN
+        12,     // DEV_VBUS_EN
+    };
+    for (size_t i = 0; i < MP_ARRAY_SIZE(pins_high); i++) {
+        gpio_num_t pin = pins_high[i];
+        gpio_set_level(pin, 1);
+        gpio_set_direction(pin, GPIO_MODE_OUTPUT);
+        claim_pin_number(pin);
+    }
+}
+#endif
 
 // Use the MP_WEAK supervisor/shared/board.c versions of routines not defined here.
