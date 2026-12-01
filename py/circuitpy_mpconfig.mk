@@ -37,7 +37,7 @@
 enable-if-any=$(lastword $(sort $(1) 0))
 enable-if-all=$(firstword $(sort $(1) 1))
 
-# Implement the 'not' function; When first argument argument of $(if) is non-empty,
+# Implement the 'not' function; When first argument of $(if) is non-empty,
 # the result is the 2nd arg, else it's the third arg. So if the value of $(1)
 # is exactly 1, the result of $(filter) is empty, and the result is 0. Otherwise,
 # the result is 1. You use this by $(call)ing it.

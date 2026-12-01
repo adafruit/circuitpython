@@ -51,7 +51,7 @@
 //|         :param int bits_per_sample: The bits per sample of the effect. Freeverb requires 16 bits.
 //|         :param bool samples_signed: Effect is signed (True) or unsigned (False). Freeverb requires signed (True).
 //|
-//|         Playing adding reverb to a synth::
+//|         Adding reverb to a synth::
 //|
 //|           import time
 //|           import board

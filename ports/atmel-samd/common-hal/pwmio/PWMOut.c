@@ -244,7 +244,7 @@ void common_hal_pwmio_pwmout_deinit(pwmio_pwmout_obj_t *self) {
 }
 
 extern void common_hal_pwmio_pwmout_set_duty_cycle(pwmio_pwmout_obj_t *self, uint16_t duty) {
-    // Store the unadjusted duty cycle. It turns out the the process of adjusting and calculating
+    // Store the unadjusted duty cycle. It turns out the process of adjusting and calculating
     // the duty cycle here and reading it back is lossy - the value will decay over time.
     // Track it here so that if frequency is changed we can use this value to recalculate the
     // proper duty cycle.

@@ -25,7 +25,7 @@
 //|         pass a `Device` to `usb_hid.enable()`.
 //|
 //|         :param ReadableBuffer report_descriptor: The USB HID Report descriptor bytes. The descriptor is not
-//|           not verified for correctness; it is up to you to make sure it is not malformed.
+//|           verified for correctness; it is up to you to make sure it is not malformed.
 //|         :param int usage_page: The Usage Page value from the descriptor. Must match what is in the descriptor.
 //|         :param int usage: The Usage value from the descriptor. Must match what is in the descriptor.
 //|         :param Sequence[int] report_ids: Sequence of report ids used by the descriptor.

@@ -55,7 +55,7 @@
 //|         :param int write_perm: Specifies whether the characteristic can be written by a client, and if so, which
 //|            security mode is required. Values allowed are the same as ``read_perm``.
 //|         :param int max_length: Maximum length in bytes of the characteristic value. The maximum allowed is
-//|          is 512, or possibly 510 if ``fixed_length`` is False. The default, 20, is the maximum
+//|          512, or possibly 510 if ``fixed_length`` is False. The default, 20, is the maximum
 //|          number of data bytes that fit in a single BLE 4.x ATT packet.
 //|         :param bool fixed_length: True if the characteristic value is of fixed length.
 //|         :param ~circuitpython_typing.ReadableBuffer initial_value: The initial value for this characteristic. If not given, will be
@@ -162,7 +162,7 @@ static void check_for_deinit(bleio_characteristic_obj_t *self) {
 
 //|     properties: int
 //|     """An int bitmask representing which properties are set, specified as bitwise or'ing of
-//|     of these possible values.
+//|     these possible values.
 //|     `BROADCAST`, `INDICATE`, `NOTIFY`, `READ`, `WRITE`, `WRITE_NO_RESPONSE`."""
 static mp_obj_t bleio_characteristic_get_properties(mp_obj_t self_in) {
     bleio_characteristic_obj_t *self = MP_OBJ_TO_PTR(self_in);

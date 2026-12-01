@@ -25,7 +25,7 @@
 //|         right_channel: Optional[microcontroller.Pin] = None,
 //|         quiescent_value: int = 0x8000,
 //|     ) -> None:
-//|         """Create a AudioOut object associated with the given pin(s). This allows you to
+//|         """Create an AudioOut object associated with the given pin(s). This allows you to
 //|         play audio signals out on the given pin(s).
 //|
 //|         :param ~microcontroller.Pin left_channel: Output left channel data to this pin
