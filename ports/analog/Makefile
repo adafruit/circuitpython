@@ -270,7 +270,7 @@ clean-all:
 
 # Optional flash option when running within an installed MSDK to use OpenOCD
 # Mainline OpenOCD does not yet have the MAX32's flash algorithm integrated.
-# If the MSDK is installed, flash-msdk can be run to utilize the the modified
+# If the MSDK is installed, flash-msdk can be run to utilize the modified
 # openocd with the algorithms
 MAXIM_PATH := $(subst \,/,$(MAXIM_PATH))
 OPENOCD ?= $(MAXIM_PATH)/Tools/OpenOCD/openocd
