@@ -24,6 +24,9 @@
 
 #include "fdlibm.h"
 
+// thumb_vfp_sqrtf.c uses the FPU instruction instead.
+#if !(defined(__ARM_FP) && (__ARM_FP & 4))
+
 #ifdef __STDC__
 static	const float	one	= 1.0f, tiny=1.0e-30f;
 #else
@@ -100,3 +103,5 @@ float sqrtf(float x)
 	SET_FLOAT_WORD(z,ix);
 	return z;
 }
+
+#endif
