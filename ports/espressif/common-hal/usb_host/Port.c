@@ -91,6 +91,9 @@ static void _usb_host_task(void *param) {
     }
 }
 
+MP_WEAK void espressif_board_usb_host_init(void) {
+}
+
 usb_host_port_obj_t *common_hal_usb_host_port_construct(const mcu_pin_obj_t *dp, const mcu_pin_obj_t *dm) {
     if (dp != USB_HOST_DP || dm != USB_HOST_DM) {
         raise_ValueError_invalid_pins();
@@ -108,6 +111,8 @@ usb_host_port_obj_t *common_hal_usb_host_port_construct(const mcu_pin_obj_t *dp,
     if (self->dp != NULL) {
         return self;
     }
+
+    espressif_board_usb_host_init();
 
     // usb_new_phy() in host mode also connects the D+/D- pull-downs and
     // forces the A-side / VBUS-valid signals, so the controller runs as host.
