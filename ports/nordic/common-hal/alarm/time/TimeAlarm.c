@@ -42,13 +42,13 @@ bool alarm_time_timealarm_woke_this_cycle(void) {
     return sleepmem_wakeup_event == SLEEPMEM_WAKEUP_BY_TIMER;
 }
 
-int64_t wakeup_time_saved = 0;
+static uint64_t wakeup_time_saved = 0;
 
 int64_t alarm_time_timealarm_get_wakeup_timediff_ms(void) {
     if (wakeup_time_saved == 0) {
         return -1;
     }
-    return wakeup_time_saved - common_hal_time_monotonic_ms();
+    return (int64_t)(wakeup_time_saved - common_hal_time_monotonic_ms());
 }
 
 void alarm_time_timealarm_reset(void) {
@@ -75,7 +75,7 @@ void alarm_time_timealarm_set_alarms(bool deep_sleep, size_t n_alarms, const mp_
         return;
     }
 
-    wakeup_time_saved = (int64_t)(timealarm->monotonic_time * 1000.0f);
+    wakeup_time_saved = float_to_uint64(timealarm->monotonic_time * 1000.0f);
 }
 
 void alarm_time_timealarm_prepare_for_deep_sleep(void) {

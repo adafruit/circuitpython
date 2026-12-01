@@ -24,10 +24,6 @@ static const int16_t square_wave[] = {-32768, 32767};
 static const uint16_t notes[] = {8372, 8870, 9397, 9956, 10548, 11175, 11840,
                                  12544, 13290, 14080, 14917, 15804}; // 9th octave
 
-static int64_t round_float_to_int64(mp_float_t f) {
-    return (int64_t)(f + MICROPY_FLOAT_CONST(0.5));
-}
-
 mp_float_t common_hal_synthio_midi_to_hz_float(mp_float_t arg) {
     return common_hal_synthio_voct_to_hz_float(arg / 12. - 3);
 }
@@ -500,7 +496,9 @@ bool synthio_span_change_note(synthio_synth_t *synth, mp_obj_t old_note, mp_obj_
 }
 
 uint64_t synthio_frequency_convert_float_to_scaled(mp_float_t val) {
-    return round_float_to_int64(val * (1 << SYNTHIO_FREQUENCY_SHIFT));
+    // Callers limit val to 0-32767 Hz, so the rounded result is below 2^31.
+    // It is stored in int32_t fields, so a 32-bit conversion is enough.
+    return (uint32_t)(val * (1 << SYNTHIO_FREQUENCY_SHIFT) + MICROPY_FLOAT_CONST(0.5));
 }
 
 uint32_t synthio_frequency_convert_float_to_dds(mp_float_t frequency_hz, int32_t sample_rate) {
