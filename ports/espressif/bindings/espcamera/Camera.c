@@ -56,7 +56,7 @@
 //|             property is set and will raise an exception in
 //|             that case.
 //|
-//|         :param data_pins: The 8 data data_pins used for image data transfer from the camera module, least significant bit first
+//|         :param data_pins: The 8 data pins used for image data transfer from the camera module, least significant bit first
 //|         :param pixel_clock_pin: The pixel clock output from the camera module
 //|         :param vsync_pin: The vertical sync pulse output from the camera module
 //|         :param href_pin: The horizontal reference output from the camera module

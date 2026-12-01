@@ -18,7 +18,7 @@
 //|         """The ultra-low-power processor.
 //|
 //|         Raises an exception if another ULP has been instantiated. This
-//|         ensures that is is only used by one piece of code at a time.
+//|         ensures that it is only used by one piece of code at a time.
 //|
 //|         A program started with `run()` keeps running after the VM ends,
 //|         including during deep sleep, so that it can wake the board with a

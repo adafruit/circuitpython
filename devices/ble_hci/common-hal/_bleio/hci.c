@@ -330,7 +330,7 @@ hci_result_t hci_poll_for_incoming_pkt(void) {
     while (!packet_is_complete &&
            common_hal_busio_uart_rx_characters_available(common_hal_bleio_adapter_obj.hci_uart) > 0) {
 
-        // Read just one character a a time, so we don't accidentally get part of a second
+        // Read just one character at a time, so we don't accidentally get part of a second
         // packet. A read can fail with EAGAIN although a character is waiting: the next
         // read must not see that error.
         int errcode = 0;
@@ -494,7 +494,7 @@ static hci_result_t send_command(uint16_t opcode, uint8_t params_len, void *para
         hci_poll_for_incoming_pkt();
         if (cmd_response_received && cmd_response_opcode == opcode) {
             // If this is definitely a response to the command that was sent,
-            // return the status value, which will will be
+            // return the status value, which will be
             // BT_HCI_ERR_SUCCESS (0x00) if the command succeeded,
             // or a BT_HCI_ERR_x value (> 0x00) if there was a problem.
             result = cmd_response_status;
