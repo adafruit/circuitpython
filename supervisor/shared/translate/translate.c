@@ -54,7 +54,7 @@ static void put_byte(sink_t *s, unsigned c) {
     s->last = c;
 }
 
-// UTF-8 encode a code point from the Basic Multilingual Plane (U+0000 to U+FFFF).
+// UTF-8 encode a code point up to U+FFFF.
 static void put_char(sink_t *s, unsigned u) {
     if (u >= 0x80) {
         if (u >= 0x800) {
@@ -138,17 +138,10 @@ static int get_nbits(bitstream_state_t *st, int n) {
 // Decode message number `compressed` (1-based) into out, or only count its
 // bytes when out is NULL. Returns the length without the trailing NUL.
 //
-// Each blob entry is a size byte, then that many bytes of Huffman-coded
-// symbols. The uncompressed length is not stored, so the end of the message
-// is marked another way: the generator fills the unused bits of the last byte
-// with the first bits of a code that is longer than those bits. When the
-// decoder reaches them, it reads a symbol that runs past the end of the data
-// (into the next entry, or the zero bytes after the blob). That symbol is not
-// part of the message, so it is dropped and decoding stops. A symbol that
-// ends exactly at the end of the data is still part of the message.
-//
-// Callers that need the length first call this with out == NULL, so a
-// message is decoded twice.
+// Each blob entry is a size byte, then the Huffman-coded message. The
+// message length is not stored. Instead, the unused bits of the last byte
+// hold the start of a code that is longer than them, so the symbol that
+// would end past the data marks the end of the message.
 static size_t decode(mp_rom_error_text_t compressed, char *out) {
     const uint8_t *p = translation_blob;
     for (size_t n = (uintptr_t)compressed; --n;) {
@@ -190,7 +183,7 @@ static size_t decode(mp_rom_error_text_t compressed, char *out) {
         }
         unsigned extra = get_nbits(&b, extra_bits);
         if (b.ptr + (b.bit != 0x80) > end) {
-            // This symbol started in the padding and ended past the data.
+            // This symbol is the end-of-message padding.
             break;
         }
         if (v == SYMBOL_QSTR) {

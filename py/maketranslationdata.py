@@ -662,16 +662,10 @@ def compute_huffman_coding(qstrs, translation_name, translations, f, compression
 
     nclasses = max(class_map) + 1
 
-    # compress() marks the end of a message by filling the unused bits of its
-    # last byte (up to 7) with the first bits of a code from the table used
-    # after the message's last character. That code must be longer than the
-    # padding, or the decoder would read it as one more character. A qstr
-    # escape counts as long as its code plus the qstr index bits that follow.
-    #
-    # Small tables, as in some ja and ko builds, may have only short codes.
-    # Then add a qstr escape: split the longest code into two codes one bit
-    # longer, and give one of them to the escape. Its code plus 8 or more
-    # index bits is always long enough. Only padding uses it in that table.
+    # compress() pads the last byte of a message (up to 7 bits) with the start
+    # of a longer code, so every table needs a code longer than 7 bits. A qstr
+    # escape counts its index bits too. If a table has no such code, split its
+    # longest code in two and give one half to a qstr escape.
     def padding_bits(sym, length):
         return length + (translation_qstr_bits if sym == SYMBOL_QSTR else 0)
 
@@ -795,9 +789,7 @@ def decompress(encoding_table, encoded):
 
     def nextbit():
         nonlocal pos
-        # The symbol that starts in the padding ends past the data. The C
-        # decoder reads whatever bytes follow to finish it, then drops it, so
-        # the values of those bits do not matter. Use 1s here.
+        # Bits past the data only finish the padding symbol, which is dropped.
         bit = bool(encoded[pos >> 3] & (0x80 >> (pos & 7))) if pos < end else True
         pos += 1
         assert pos < end + 64, "runaway decode"
@@ -898,14 +890,10 @@ def compress(encoding_table, decompressed):
                 enc = put_bits(enc, ord(tok) - RARE_IDX_BASE, et.rare_index_bits)
         pos += token_len(tok)
 
-    # The uncompressed length is not stored, so the end of the message has to
-    # be visible in the bits themselves. Fill the unused bits of the last byte
-    # with the first bits of a code that is longer than they are. The decoder
-    # (decode() in translate.c) then starts one more symbol, finds that it runs
-    # past the end of the data, drops it and stops. Padding with a whole code,
-    # or with zeros as before, would decode as an extra character. The code is
-    # taken from the table used after the last character, since that is the
-    # table the decoder will use. See the table setup in compute_huffman_coding().
+    # Mark the end of the message: pad the last byte with the start of a code
+    # longer than the padding, from the table the decoder uses next. The
+    # decoder then reads a symbol that runs past the data and stops. Zero
+    # padding could decode as one more character.
     pad = -(enc.bit_length() - 1) % 8
     if pad:
         cls = et.class_map[base_class(text[pos - 1] if pos else None)]
