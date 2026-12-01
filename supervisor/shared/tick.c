@@ -147,7 +147,14 @@ uint32_t supervisor_ticks_ms32(void) {
 void mp_hal_delay_ms(mp_uint_t delay_ms) {
     uint64_t start_subtick = _get_raw_subticks();
     // Convert delay from ms to subticks
+    #ifdef SAMD21
+    // delay_ms * 32768 / 1000 = delay_ms * 4096 / 125, split so that no 64-bit division
+    // is needed. This keeps the large libgcc routine out of SAMD21 builds; other ports
+    // link it for other code anyway, so there the plain version is smaller.
+    uint64_t delay_subticks = (uint64_t)(delay_ms / 125) * 4096 + (delay_ms % 125) * 4096 / 125;
+    #else
     uint64_t delay_subticks = (delay_ms * (uint64_t)32768) / 1000;
+    #endif
     uint64_t end_subtick = start_subtick + delay_subticks;
     int64_t remaining = delay_subticks;
 

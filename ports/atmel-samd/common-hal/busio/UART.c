@@ -423,7 +423,15 @@ uint32_t common_hal_busio_uart_get_baudrate(busio_uart_obj_t *self) {
 void common_hal_busio_uart_set_baudrate(busio_uart_obj_t *self, uint32_t baudrate) {
     // This assignment is only here because the usart_async routines take a *const argument.
     struct usart_async_descriptor *const usart_desc_p = (struct usart_async_descriptor *const)&self->usart_desc;
-    usart_async_set_baud_rate(usart_desc_p,
+    #ifdef SAMD21
+    // Same as _usart_async_calculate_baud_rate() below, 65536 - 65536 * 16 * baudrate / clock.
+    // With a 48 MHz clock that is 65536 - baudrate * 2048 / 93750, split so that no 64-bit
+    // division is needed, which costs a large libgcc routine on Cortex-M0. SAMx5x links
+    // that routine for other code anyway.
+    _Static_assert(PROTOTYPE_SERCOM_USART_ASYNC_CLOCK_FREQUENCY == 48000000, "baud formula assumes 48 MHz");
+    uint16_t baud_reg = 65536 - ((baudrate / 93750) * 2048 + (baudrate % 93750) * 2048 / 93750);
+    #else
+    uint16_t baud_reg =
         // Samples and ARITHMETIC vs FRACTIONAL must correspond to USART_SAMPR in
         // hpl_sercom_config.h.
         _usart_async_calculate_baud_rate(baudrate,                        // e.g. 9600 baud
@@ -431,7 +439,9 @@ void common_hal_busio_uart_set_baudrate(busio_uart_obj_t *self, uint32_t baudrat
             16,                                                      // samples
             USART_BAUDRATE_ASYNCH_ARITHMETIC,
             0                                                     // fraction - not used for ARITHMETIC
-            ));
+            );
+    #endif
+    usart_async_set_baud_rate(usart_desc_p, baud_reg);
     self->baudrate = baudrate;
 }
 
