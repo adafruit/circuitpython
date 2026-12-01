@@ -11,17 +11,32 @@ import hostnetwork, socketpool, ssl
 pool = socketpool.SocketPool(hostnetwork.HostNetwork())
 print("start")
 context = ssl.create_default_context()
-sock = context.wrap_socket(
-    pool.socket(pool.AF_INET, pool.SOCK_STREAM),
-    server_hostname="www.adafruit.com",
-)
-sock.settimeout(30)
-sock.connect(("www.adafruit.com", 443))
+# The CI runner's connection to the server sometimes resets or times out.
+for attempt in range(3):
+    sock = context.wrap_socket(
+        pool.socket(pool.AF_INET, pool.SOCK_STREAM),
+        server_hostname="www.adafruit.com",
+    )
+    sock.settimeout(30)
+    try:
+        sock.connect(("www.adafruit.com", 443))
+        break
+    except OSError as e:
+        print("connect failed:", e)
+        sock.close()
+else:
+    raise RuntimeError("could not connect")
 print("connected")
 sock.send(b"GET /api/quotes.php HTTP/1.0\\r\\nHost: www.adafruit.com\\r\\n\\r\\n")
+# The body can arrive after the headers, so read until the server closes.
+response = b""
 buf = bytearray(1024)
-n = sock.recv_into(buf)
-print(bytes(buf[:n]))
+while True:
+    n = sock.recv_into(buf)
+    if n == 0:
+        break
+    response += buf[:n]
+print(response)
 sock.close()
 print("done")
 """
