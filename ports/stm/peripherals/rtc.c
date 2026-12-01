@@ -55,10 +55,6 @@ bool peripherals_wkup_on = false;
 static void (*wkup_callback)(void);
 static void (*alarm_callbacks[2])(void);
 
-uint32_t stm32_peripherals_get_rtc_freq(void) {
-    return rtc_clock_frequency;
-}
-
 // Set the prescalers so that the calendar advances once per second of rtc_clock_frequency.
 static void rtc_set_prescalers(void) {
     // Divide async as little as possible so that the subsecond counter has the finest steps.
@@ -161,7 +157,10 @@ void stm32_peripherals_rtc_init(void) {
 // register value. The STM HAL always does shifts and conversion if we use it directly.
 static uint64_t stm32_peripherals_rtc_raw_ticks(uint8_t *subticks) {
     // Disable IRQs to ensure we read all of the RTC registers as close in time as possible. Read
-    // SSR twice to make sure we didn't read across a tick.
+    // SSR twice to make sure we didn't read across a tick. The caller may have disabled them
+    // already (the HAL reads the time inside supervisor_disable_tick(), and on H7 and L4 inside
+    // supervisor_enable_tick() too), so restore their state afterwards instead of enabling them.
+    uint32_t primask = __get_PRIMASK();
     __disable_irq();
     uint32_t first_ssr = (uint32_t)(RTC->SSR);
     uint32_t time = (uint32_t)(RTC->TR & RTC_TR_RESERVED_MASK);
@@ -173,7 +172,7 @@ static uint64_t stm32_peripherals_rtc_raw_ticks(uint8_t *subticks) {
         date = (uint32_t)(RTC->DR & RTC_DR_RESERVED_MASK);
         ssr = (uint32_t)(RTC->SSR);
     }
-    __enable_irq();
+    __set_PRIMASK(primask);
 
     uint32_t subseconds = rtc_subseconds_per_second - 1 - ssr;
     // Unless the RTC clock is 32768 Hz, a step of the subsecond counter is not a whole subtick,
@@ -259,7 +258,13 @@ void stm32_peripherals_rtc_set_time(timeutils_struct_time_t *tm) {
     time.Hours = tm->tm_hour;
     time.Minutes = tm->tm_min;
     time.Seconds = tm->tm_sec;
-    date.WeekDay = tm->tm_wday + 1;
+    // The calendar's weekday runs from 1 (Monday) to 7, and the HAL shifts it into the date
+    // register unmasked: a tm_wday of 7 would set a bit of the year. Store the date's own weekday
+    // instead, ignoring tm_wday as the other ports do.
+    timeutils_struct_time_t day;
+    timeutils_seconds_since_2000_to_struct_time(
+        timeutils_seconds_since_2000(tm->tm_year, tm->tm_mon, tm->tm_mday, 0, 0, 0), &day);
+    date.WeekDay = day.tm_wday + 1;
     date.Date = tm->tm_mday;
     date.Month = tm->tm_mon;
     date.Year = tm->tm_year - 2000;

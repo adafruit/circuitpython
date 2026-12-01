@@ -1,6 +1,7 @@
 CIRCUITPY_BUILD_EXTENSIONS = ["hex"]
 # The ru build ran out of flash. keypad_demux has no known users.
-DISABLED_MODULES = ["msgpack", "keypad_demux"]
+# sharpdisplay is unlikely to be used with the Tag's few free pins.
+DISABLED_MODULES = ["msgpack", "keypad_demux", "sharpdisplay"]
 
 # QFN48 package pin numbers.
 [pins]

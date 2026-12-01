@@ -15,6 +15,38 @@
 #include "py/runtime.h"
 #include <math.h>
 
+// The comb and allpass state is kept in int32 with FREEVERB_FRAC_BITS extra fractional bits below the
+// 16-bit sample LSB. The input is attenuated by ~1/15 and the output amplified by 30 to leave headroom for
+// the comb feedback, so with 16-bit state the rounding error of every comb and allpass step is amplified
+// into an error floor near -70 dBFS that does not scale with the signal. The extra bits push it far below
+// the 16-bit output LSB while keeping the same gains and saturation points as the original 16-bit design.
+#define FREEVERB_FRAC_BITS (8)
+#define FREEVERB_SAT_BITS (16 + FREEVERB_FRAC_BITS)
+
+// Saturate to the 16-bit sample range, scaled by FREEVERB_FRAC_BITS.
+static inline int32_t freeverb_sat(int32_t n) {
+    #if defined(__ARM_FEATURE_SAT) && __ARM_FEATURE_SAT
+    return __ssat(n, FREEVERB_SAT_BITS);
+    #else
+    const int32_t max = (1 << (FREEVERB_SAT_BITS - 1)) - 1;
+    if (n > max) {
+        return max;
+    }
+    if (n < -max - 1) {
+        return -max - 1;
+    }
+    return n;
+    #endif
+}
+
+// x * c / 2^15 rounded to nearest, using only 32-bit multiplies (no 64-bit multiply on Cortex-M0+).
+// Valid while (x >> 15) * c fits in int32, i.e. |x| < 2^31 for any int16 c, which covers every scaled value here.
+static inline int32_t freeverb_mul_q15(int32_t x, int16_t c) {
+    int32_t hi = (x >> 15) * c;
+    int32_t lo = ((x & 0x7fff) * c + (1 << 14)) >> 15;
+    return hi + lo;
+}
+
 void common_hal_audiofreeverb_freeverb_construct(audiofreeverb_freeverb_obj_t *self, mp_obj_t roomsize, mp_obj_t damp, mp_obj_t pre_filter, mp_obj_t post_filter, mp_obj_t mix,
     uint32_t buffer_size, uint8_t bits_per_sample,
     bool samples_signed, uint8_t channel_count, uint32_t sample_rate) {
@@ -91,12 +123,12 @@ void common_hal_audiofreeverb_freeverb_construct(audiofreeverb_freeverb_obj_t *s
     self->combbuffersizes[6] = self->combbuffersizes[14] = 1557;
     self->combbuffersizes[7] = self->combbuffersizes[15] = 1617;
     for (uint32_t i = 0; i < 8 * channel_count; i++) {
-        self->combbuffers[i] = m_malloc_maybe_without_collect(self->combbuffersizes[i] * sizeof(uint16_t));
+        self->combbuffers[i] = m_malloc_maybe_without_collect(self->combbuffersizes[i] * sizeof(int32_t));
         if (self->combbuffers[i] == NULL) {
             common_hal_audiofreeverb_freeverb_deinit(self);
             m_malloc_fail(self->combbuffersizes[i]);
         }
-        memset(self->combbuffers[i], 0, self->combbuffersizes[i] * sizeof(uint16_t));
+        memset(self->combbuffers[i], 0, self->combbuffersizes[i] * sizeof(int32_t));
 
         self->combbufferindex[i] = 0;
         self->combfitlers[i] = 0;
@@ -109,12 +141,12 @@ void common_hal_audiofreeverb_freeverb_construct(audiofreeverb_freeverb_obj_t *s
     self->allpassbuffersizes[2] = self->allpassbuffersizes[6] = 341;
     self->allpassbuffersizes[3] = self->allpassbuffersizes[7] = 225;
     for (uint32_t i = 0; i < 4 * channel_count; i++) {
-        self->allpassbuffers[i] = m_malloc_maybe_without_collect(self->allpassbuffersizes[i] * sizeof(uint16_t));
+        self->allpassbuffers[i] = m_malloc_maybe_without_collect(self->allpassbuffersizes[i] * sizeof(int32_t));
         if (self->allpassbuffers[i] == NULL) {
             common_hal_audiofreeverb_freeverb_deinit(self);
             m_malloc_fail(self->allpassbuffersizes[i]);
         }
-        memset(self->allpassbuffers[i], 0, self->allpassbuffersizes[i] * sizeof(uint16_t));
+        memset(self->allpassbuffers[i], 0, self->allpassbuffersizes[i] * sizeof(int32_t));
 
         self->allpassbufferindex[i] = 0;
     }
@@ -169,7 +201,7 @@ void audiofreeverb_freeverb_get_damp_fixedpoint(mp_float_t n, int16_t *damp1, in
     }
 
     *damp1 = (int16_t)(n * (mp_float_t)MICROPY_FLOAT_CONST(13107.2)); // 13107.2 = 0.4f scaling factor
-    *damp2 = (int16_t)(32768 - *damp1); // inverse of x1 damp2 = 1.0 - damp1
+    *damp2 = (int16_t)(32767 - *damp1); // inverse of x1 damp2 = 1.0 - damp1
 }
 
 mp_obj_t common_hal_audiofreeverb_freeverb_get_pre_filter(audiofreeverb_freeverb_obj_t *self) {
@@ -312,44 +344,47 @@ audioio_get_buffer_result_t audiofreeverb_freeverb_get_buffer(audiofreeverb_free
                 sample_word = sample_src[i];
             }
 
-            int32_t word, sum;
-            int16_t input, bufout, output;
+            int32_t word, sum, input, bufout, output;
 
             // Apply filters as Pre-EQ
-            input = (int16_t)audiofilters_process_filter_chain(&self->pre_filter, self->base.channel_count, n % self->base.channel_count, sample_word);
+            input = audiofilters_process_filter_chain(&self->pre_filter, self->base.channel_count, i % self->base.channel_count, sample_word);
 
-            input = synthio_sat16((int32_t)input * 8738, 17); // Initial input scaled down so we can add reverb
+            // Initial input scaled down by 8738 / 2^17 (~1/15) so we can add reverb, keeping FREEVERB_FRAC_BITS of fraction
+            input = freeverb_sat((input * 8738 + (1 << (16 - FREEVERB_FRAC_BITS))) >> (17 - FREEVERB_FRAC_BITS));
             sum = 0;
 
             // Calculate each of the 8 comb buffers
             for (uint32_t j = 0 + channel_comb_offset; j < 8 + channel_comb_offset; j++) {
                 bufout = self->combbuffers[j][self->combbufferindex[j]];
                 sum += bufout;
-                self->combfitlers[j] = synthio_sat16(bufout * damp2 + self->combfitlers[j] * damp1, 15);
-                self->combbuffers[j][self->combbufferindex[j]] = synthio_sat16(input + synthio_sat16(self->combfitlers[j] * feedback, 15), 0);
+                self->combfitlers[j] = freeverb_sat(freeverb_mul_q15(bufout, damp2) + freeverb_mul_q15(self->combfitlers[j], damp1));
+                self->combbuffers[j][self->combbufferindex[j]] = freeverb_sat(input + freeverb_mul_q15(self->combfitlers[j], feedback));
                 if (++self->combbufferindex[j] >= self->combbuffersizes[j]) {
                     self->combbufferindex[j] = 0;
                 }
             }
 
-            output = synthio_sat16(sum * 31457, 17); // 31457 = 0.24f with shift of 17
+            output = freeverb_sat(freeverb_mul_q15(sum, 7864)); // 7864 = 0.24f in Q15
 
             // Calculate each of the 4 all pass buffers
             for (uint32_t j = 0 + channel_allpass_offset; j < 4 + channel_allpass_offset; j++) {
                 bufout = self->allpassbuffers[j][self->allpassbufferindex[j]];
-                self->allpassbuffers[j][self->allpassbufferindex[j]] = output + (bufout >> 1); // bufout >> 1 same as bufout*0.5f
-                output = synthio_sat16(bufout - output, 1);
+                self->allpassbuffers[j][self->allpassbufferindex[j]] = freeverb_sat(output + (bufout >> 1)); // bufout >> 1 same as bufout*0.5f
+                output = freeverb_sat((bufout - output) >> 1);
                 if (++self->allpassbufferindex[j] >= self->allpassbuffersizes[j]) {
                     self->allpassbufferindex[j] = 0;
                 }
             }
 
+            // Add some volume back and drop the fractional bits, rounding to nearest. Don't have to saturate as the
+            // mix step will. This is done before the Post-EQ so the filters run on the full-resolution signal.
+            word = (output * 30 + (1 << (FREEVERB_FRAC_BITS - 1))) >> FREEVERB_FRAC_BITS;
+
             // Apply filters as Post-EQ
-            output = (int16_t)audiofilters_process_filter_chain(&self->post_filter, self->base.channel_count, n % self->base.channel_count, (int32_t)output);
+            word = audiofilters_process_filter_chain(&self->post_filter, self->base.channel_count, i % self->base.channel_count, word);
 
-            word = output * 30; // Add some volume back don't have to saturate as next step will
-
-            word = synthio_sat16(sample_word * mix_sample, 15) + synthio_sat16(word * mix_effect, 15);
+            // word can exceed 16 bits here, so use the overflow-safe multiply for the effect mix
+            word = synthio_sat16(sample_word * mix_sample, 15) + synthio_sat16(freeverb_mul_q15(word, mix_effect), 0);
             word = synthio_mix_down_sample(word, SYNTHIO_MIX_DOWN_SCALE(2));
             word_buffer[i] = (int16_t)word;
 
