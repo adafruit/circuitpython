@@ -152,7 +152,7 @@ uint32_t common_hal_analogbufio_bufferedin_readinto(analogbufio_bufferedin_obj_t
 
     channel_config_set_transfer_data_size(&(self->cfg[0]), dma_size);
 
-    if (!loop) { // Set DMA to stop after one one set of transfers
+    if (!loop) { // Set DMA to stop after one set of transfers
         channel_config_set_chain_to(&(self->cfg[0]), self->dma_chan[0]);
         dma_channel_configure(self->dma_chan[0], &(self->cfg[0]),
             buffer,   // dst

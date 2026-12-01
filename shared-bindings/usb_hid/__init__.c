@@ -60,7 +60,7 @@ MP_DEFINE_CONST_FUN_OBJ_0(usb_hid_disable_obj, usb_hid_disable);
 //|       may matter to the host. For instance, for MacOS, put the mouse device
 //|       before any Gamepad or Digitizer HID device or else it will not work.
 //|     :param int boot_device: If non-zero, inform the host that support for a
-//|       a boot HID device is available.
+//|       boot HID device is available.
 //|       If ``boot_device=1``, a boot keyboard is available.
 //|       If ``boot_device=2``, a boot mouse is available. No other values are allowed.
 //|       See below.

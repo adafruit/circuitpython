@@ -81,7 +81,7 @@ DEFAULT_MODULES = [
     "warnings",
     "zlib",
 ]
-# Flags that don't match with with a *bindings module. Some used by adafruit_requests
+# Flags that don't match with a *bindings module. Some used by adafruit_requests
 MPCONFIG_FLAGS = ["array", "errno", "io", "json", "math", "binascii"]
 
 # extmod-based modules that should appear in the autogen list even though they

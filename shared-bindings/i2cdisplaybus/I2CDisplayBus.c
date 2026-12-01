@@ -32,7 +32,7 @@
 //|         device_address: int,
 //|         reset: Optional[microcontroller.Pin] = None,
 //|     ) -> None:
-//|         """Create a I2CDisplayBus object associated with the given I2C bus and reset pin.
+//|         """Create an I2CDisplayBus object associated with the given I2C bus and reset pin.
 //|
 //|         The I2C bus and pins are then in use by the display until your code finishes or
 //|         the display's ``deinit()`` is called. If the display is

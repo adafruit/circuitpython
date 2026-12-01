@@ -91,7 +91,7 @@ static audiofilters_distortion_mode validate_distortion_mode(mp_obj_t obj, qstr 
 //|         :param int bits_per_sample: The bits per sample of the effect
 //|         :param bool samples_signed: Effect is signed (True) or unsigned (False)
 //|
-//|         Playing adding a distortion to a synth::
+//|         Adding a distortion to a synth::
 //|
 //|           import time
 //|           import board

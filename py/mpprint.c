@@ -617,7 +617,13 @@ int mp_vprintf(const mp_print_t *print, const char *fmt, va_list args) {
             case 'g':
             case 'G': {
                 #if ((MICROPY_FLOAT_IMPL == MICROPY_FLOAT_IMPL_FLOAT) || (MICROPY_FLOAT_IMPL == MICROPY_FLOAT_IMPL_DOUBLE))
-                mp_float_t f = (mp_float_t)va_arg(args, double);
+                #if MICROPY_FLOAT_IMPL == MICROPY_FLOAT_IMPL_FLOAT
+                // CIRCUITPY-CHANGE: narrow by bit manipulation, not a cast, to keep
+                // libgcc's __aeabi_d2f out of the build
+                mp_float_t f = double_to_float(va_arg(args, double));
+                #else
+                mp_float_t f = va_arg(args, double);
+                #endif
                 chrs += mp_print_float(print, f, *fmt, flags, fill, width, prec);
                 #else
                 #error Unknown MICROPY FLOAT IMPL

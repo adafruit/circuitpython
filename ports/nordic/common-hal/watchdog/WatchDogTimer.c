@@ -92,7 +92,7 @@ void common_hal_watchdog_set_timeout(watchdog_watchdogtimer_obj_t *self, mp_floa
     if (self->mode == WATCHDOGMODE_RAISE) {
         // If the WatchDogTimer is already running in "RAISE" mode, reset the timer
         // with the new value.
-        uint64_t ticks = timeout * 31250ULL;
+        uint64_t ticks = float_to_uint64(timeout * 31250.0f);
         if (ticks > UINT32_MAX) {
             mp_raise_ValueError(MP_ERROR_TEXT("timeout duration exceeded the maximum supported value"));
         }
@@ -139,7 +139,7 @@ void common_hal_watchdog_set_mode(watchdog_watchdogtimer_obj_t *self, watchdog_w
         nrfx_timer_resume(timer);
 
     } else if (new_mode == WATCHDOGMODE_RESET) {
-        uint64_t ticks = self->timeout * 1000.0f;
+        uint64_t ticks = float_to_uint64(self->timeout * 1000.0f);
         if (ticks > UINT32_MAX) {
             mp_raise_ValueError(MP_ERROR_TEXT("timeout duration exceeded the maximum supported value"));
         }

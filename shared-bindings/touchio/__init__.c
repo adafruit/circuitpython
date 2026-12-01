@@ -40,7 +40,7 @@
 //|   touch_pin = touchio.TouchIn(D6)
 //|   print(touch_pin.value)
 //|
-//| This example will initialize the the device, and print the
+//| This example will initialize the device, and print the
 //| :py:data:`~touchio.TouchIn.value`.
 //| """
 

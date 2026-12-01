@@ -210,7 +210,7 @@ mp_obj_t MP_WEAK rtc_get_time_source_time(void) {
 }
 
 //| def time() -> int:
-//|     """Return the current time in seconds since since Jan 1, 1970.
+//|     """Return the current time in seconds since Jan 1, 1970.
 //|
 //|     :return: the current time
 //|     :rtype: int"""

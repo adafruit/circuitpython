@@ -40,7 +40,7 @@
 //|     Discovery of other devices happens during a scanning process that listens for small packets of
 //|     information, known as advertisements, that are broadcast unencrypted. The advertising packets
 //|     have two different uses. The first is to broadcast a small piece of data to anyone who cares and
-//|     and nothing more. These are known as beacons. The second class of advertisement is to promote
+//|     nothing more. These are known as beacons. The second class of advertisement is to promote
 //|     additional functionality available after the devices establish a connection. For example, a
 //|     BLE heart rate monitor would advertise that it provides the standard BLE Heart Rate Service.
 //|

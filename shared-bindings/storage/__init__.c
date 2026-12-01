@@ -352,7 +352,7 @@ static const mp_rom_map_elem_t storage_module_globals_table[] = {
 //|     def __init__(self, block_device: BlockDevice) -> None:
 //|         """Create a new VfsFat filesystem around the given block device.
 //|
-//|         :param block_device: Block device the the filesystem lives on"""
+//|         :param block_device: Block device the filesystem lives on"""
 //|
 //|     label: str
 //|     """The filesystem label, up to 11 case-insensitive bytes.  Note that

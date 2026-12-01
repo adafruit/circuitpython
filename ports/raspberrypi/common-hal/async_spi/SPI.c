@@ -168,7 +168,7 @@ static void _apply(async_spi_spi_obj_t *self, uint32_t baudrate, uint8_t polarit
     // Workaround to start with clock line high if polarity=1. The hw SPI peripheral does not do this
     // automatically. See https://github.com/raspberrypi/pico-sdk/issues/868 and
     // https://forums.raspberrypi.com/viewtopic.php?t=336142
-    // TODO: scheduled to be be fixed in pico-sdk 1.5.0.
+    // TODO: scheduled to be fixed in pico-sdk 1.5.0.
     if (polarity) {
         hw_clear_bits(&spi_get_hw(self->peripheral)->cr1, SPI_SSPCR1_SSE_BITS); // disable the SPI
         hw_set_bits(&spi_get_hw(self->peripheral)->cr1, SPI_SSPCR1_SSE_BITS); // re-enable the SPI
