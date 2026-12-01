@@ -28,6 +28,9 @@ extern const uint8_t translation_blob[];
 // MP_ERROR_TEXT() is a 1-based index into translation_blob rather than a
 // pointer, so that each use is a small immediate instead of a literal pool
 // word. Each blob entry is a length byte followed by the compressed string.
+// Finding a message walks the blob from the start. A 16-bit offset table would
+// make this constant-time in place of the length bytes, but costs one more
+// byte per message, and messages are only looked up on error paths.
 static mp_rom_error_text_t find_message(mp_rom_error_text_t compressed) {
     const uint8_t *p = translation_blob;
     for (uintptr_t n = (uintptr_t)compressed - 1; n > 0; n--) {
@@ -95,15 +98,19 @@ static translation_class_t base_class(uint8_t last) {
     return CLASS_OTHER;
 }
 
-uint16_t decompress_length(mp_rom_error_text_t compressed) {
+// Length of a message already located by find_message(), including the trailing NUL.
+static uint16_t message_length(mp_rom_error_text_t message) {
     #ifndef NO_QSTR
-    compressed = find_message(compressed);
     #if (compress_max_length_bits <= 8)
-    return 1 + (compressed->data >> (8 - compress_max_length_bits));
+    return 1 + (message->data >> (8 - compress_max_length_bits));
     #else
-    return 1 + ((compressed->data * 256 + compressed->tail[0]) >> (16 - compress_max_length_bits));
+    return 1 + ((message->data * 256 + message->tail[0]) >> (16 - compress_max_length_bits));
     #endif
     #endif
+}
+
+uint16_t decompress_length(mp_rom_error_text_t compressed) {
+    return message_length(find_message(compressed));
 }
 
 typedef struct {
@@ -175,9 +182,10 @@ static void decompress_vstr(mp_rom_error_text_t compressed, vstr_t *decompressed
 
 
 char *decompress(mp_rom_error_text_t compressed, char *decompressed) {
+    mp_rom_error_text_t message = find_message(compressed);
     vstr_t vstr;
-    vstr_init_fixed_buf(&vstr, decompress_length(compressed), decompressed);
-    decompress_vstr(find_message(compressed), &vstr);
+    vstr_init_fixed_buf(&vstr, message_length(message), decompressed);
+    decompress_vstr(message, &vstr);
     return vstr_null_terminated_str(&vstr);
 }
 

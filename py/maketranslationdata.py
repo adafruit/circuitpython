@@ -968,6 +968,9 @@ def output_translation_data(encoding_table, i18ns, out):
         compressed = compress(
             encoding_table, translation, encoded_length_bits, len(translation_encoded)
         )
+        # The blob stores the compressed size in one byte, so a compressed message can be
+        # at most 255 bytes. The uncompressed length inside the compressed data may still
+        # use 9 bits (see compressed_string.h). If this ever fails, widen the size field.
         assert len(compressed) < 256, ("compressed translation too long", translation)
         total_text_compressed_size += 1 + len(compressed)
         decompressed = decompress(encoding_table, compressed, encoded_length_bits)

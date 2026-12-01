@@ -75,6 +75,12 @@
 // flexible array}, but is also future-proofed against strings with
 // UTF-8 length above 256, with a savings of about 1.375 bytes per
 // string.
+//
+// An mp_rom_error_text_t from MP_ERROR_TEXT() is not a pointer to this
+// struct: it is a 1-based message index cast to the pointer type, so that
+// NULL still means no message. Only translate.c turns it into a pointer to
+// the compressed data, with find_message(). The pointer type is kept so
+// that callers cannot pass a plain char * by mistake.
 typedef struct compressed_string {
     uint8_t data;
     const uint8_t tail[];
@@ -100,9 +106,9 @@ typedef enum {
     SYMBOL_RARE_RAW = 3,    // followed by a 16-bit code point
 } translation_symbol_t;
 
-// Return the compressed, translated version of a source string
-// Usually, due to LTO, this is optimized into a load of a constant
-// pointer.
+// Return the compressed, translated version of a source string.
+// Usually, due to LTO, this is optimized into a load of a small
+// constant (the message index).
 // mp_rom_error_text_t MP_ERROR_TEXT(const char *c);
 void serial_write_compressed(mp_rom_error_text_t compressed);
 char *decompress(mp_rom_error_text_t compressed, char *decompressed);
