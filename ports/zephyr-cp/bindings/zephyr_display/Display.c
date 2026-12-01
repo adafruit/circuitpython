@@ -319,7 +319,6 @@ static mp_obj_t zephyr_display_display_obj_set_root_group(mp_obj_t self_in, mp_o
     if (!ok) {
         mp_raise_ValueError(MP_ERROR_TEXT("Group already used"));
     }
-    displayio_display_set_root_group_reference(MP_OBJ_FROM_PTR(self), group_in);
     return mp_const_none;
 }
 MP_DEFINE_CONST_FUN_OBJ_2(zephyr_display_display_set_root_group_obj, zephyr_display_display_obj_set_root_group);

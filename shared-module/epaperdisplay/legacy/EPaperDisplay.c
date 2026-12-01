@@ -49,7 +49,16 @@ void common_hal_epaperdisplay_epaperdisplay_construct(epaperdisplay_epaperdispla
 }
 
 bool common_hal_epaperdisplay_epaperdisplay_set_root_group(epaperdisplay_epaperdisplay_obj_t *self, displayio_group_t *root_group) {
-    return displayio_display_core_set_root_group(&self->epaper.core, root_group);
+    bool ok = displayio_display_core_set_root_group(&self->epaper.core, root_group);
+    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
+    if (ok) {
+        epaperdisplay_epaperdisplay_vm_t *vm = displayio_proxy_vm(MP_OBJ_FROM_PTR(self));
+        if (vm != NULL) {
+            vm->root_group = root_group == NULL ? mp_const_none : MP_OBJ_FROM_PTR(root_group);
+        }
+    }
+    #endif
+    return ok;
 }
 
 static const displayio_area_t *epaperdisplay_epaperdisplay_get_refresh_areas(epaperdisplay_epaperdisplay_obj_t *self) {
@@ -551,7 +560,7 @@ mp_obj_t common_hal_epaperdisplay_epaperdisplay_get_root_group(epaperdisplay_epa
 }
 
 mp_obj_t common_hal_epaperdisplay_epaperdisplay_get_bus(epaperdisplay_epaperdisplay_obj_t *self) {
-    return displayio_bus_proxy(self->link.bus);
+    return displayio_proxy(self->link.bus);
 }
 
 uint32_t common_hal_epaperdisplay_epaperdisplay_get_time_to_refresh(epaperdisplay_epaperdisplay_obj_t *self) {

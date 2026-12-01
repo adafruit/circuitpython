@@ -58,7 +58,9 @@ typedef struct {
 } busdisplay_busdisplay_obj_t;
 
 typedef struct {
+    mp_obj_t bus;
     mp_obj_t backlight;
+    mp_obj_t root_group;
 } busdisplay_busdisplay_vm_t;
 
 void busdisplay_busdisplay_background(busdisplay_busdisplay_obj_t *self);

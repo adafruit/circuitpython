@@ -38,9 +38,11 @@ size_t maybe_refresh_epaperdisplay(void) {
 #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
 epaperdisplay_epaperdisplay_vm_t *epaperdisplay_epaperdisplay_start_vm(epaperdisplay_epaperdisplay_obj_t *self) {
     epaperdisplay_epaperdisplay_vm_t *vm = m_new_obj(epaperdisplay_epaperdisplay_vm_t);
+    vm->root_group = self->epaper.core.current_group == NULL ? mp_const_none : MP_OBJ_FROM_PTR(self->epaper.core.current_group);
     #if CIRCUITPY_EPAPERDISPLAY_FAST
     vm->held_exception = self->epaper.lag.held_exception;
     #endif
+    vm->bus = displayio_proxy(self->link.bus);
     return vm;
 }
 #endif

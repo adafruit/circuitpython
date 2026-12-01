@@ -160,6 +160,12 @@ bool common_hal_epaperdisplay_epaperdisplay_set_root_group(epaperdisplay_epaperd
     if (!ok) {
         return false;
     }
+    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
+    epaperdisplay_epaperdisplay_vm_t *vm = displayio_proxy_vm(MP_OBJ_FROM_PTR(self));
+    if (vm != NULL) {
+        vm->root_group = root_group == NULL ? mp_const_none : MP_OBJ_FROM_PTR(root_group);
+    }
+    #endif
     nlr_jump_callback_node_t cleanup;
     displayio_lvgl_lock_with_cleanup(&cleanup);
     if (self->lv_display != NULL) {
@@ -928,7 +934,7 @@ mp_obj_t common_hal_epaperdisplay_epaperdisplay_get_root_group(epaperdisplay_epa
 }
 
 mp_obj_t common_hal_epaperdisplay_epaperdisplay_get_bus(epaperdisplay_epaperdisplay_obj_t *self) {
-    return displayio_bus_proxy(self->link.bus);
+    return displayio_proxy(self->link.bus);
 }
 
 uint32_t common_hal_epaperdisplay_epaperdisplay_get_time_to_refresh(epaperdisplay_epaperdisplay_obj_t *self) {

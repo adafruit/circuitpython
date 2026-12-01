@@ -50,30 +50,15 @@ typedef struct {
 typedef struct {
     displayio_native_link_t native;
     mp_obj_t bus;
-    #if CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    // VM-created displays are GC objects, so the group reference is scanned
-    // directly. Board displays are static and have it rooted explicitly.
-    mp_obj_t root_group;
-    #endif
     bool board;
 } displayio_display_link_t;
 
 typedef displayio_native_link_t displayio_bus_lifetime_t;
 
-#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-// Python sees one shared, same-type proxy for every display and bus. native is
-// MP_OBJ_NULL after release, making finalization and deinitialization
-// idempotent. root_group keeps a user-assigned Group alive for this VM only.
-// vm is an opaque, implementation-owned VM-heap object containing the native
-// object's other GC-visible references.
-typedef struct {
-    mp_obj_base_t base;
-    mp_obj_t native;
-    mp_obj_t bus;
-    mp_obj_t root_group;
-    void *vm;
-} displayio_proxy_t;
-#endif
+// Native object accessors shared with the proxy implementation. List
+// traversal and ownership decisions remain private to lifetime.c.
+displayio_native_link_t *displayio_native_get_link(mp_obj_t native);
+const displayio_protocol_t *displayio_native_get_protocol(mp_obj_t native);
 
 // Prepare a native object and its lifetime link. The displayio protocol comes
 // from type, directly or embedded in its framebuffer protocol. If native is
@@ -89,16 +74,8 @@ mp_obj_t displayio_register(mp_obj_t native);
 void displayio_start_vm(void);
 void displayio_stop_vm(void);
 
-// Shared proxy conversion and lazy proxy creation. Public bindings unwrap with
-// the expected native type; native code uses the typed pointers directly.
-void *displayio_proxy_native(mp_obj_t obj, const mp_obj_type_t *type);
-// Like displayio_proxy_native() but returns MP_OBJ_NULL when the object has
-// been deinitialized. Works with both lifetime implementations.
-mp_obj_t displayio_native_obj(mp_obj_t obj, const mp_obj_type_t *type);
+// Resolve a bus proxy or native object through the registered bus list.
 mp_obj_t displayio_bus_native(mp_obj_t obj);
-mp_obj_t displayio_display_proxy(mp_obj_t native);
-mp_obj_t displayio_bus_proxy(mp_obj_t native);
-void displayio_display_set_root_group_reference(mp_obj_t native, mp_obj_t root_group);
 
 // Native lifetime operations. Explicit display release can raise during
 // e-paper preparation; proxy finalizers use the non-raising variant.

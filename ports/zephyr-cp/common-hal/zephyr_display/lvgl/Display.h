@@ -30,7 +30,11 @@ typedef struct {
     bool first_manual_refresh;
 } zephyr_display_display_obj_t;
 
+typedef struct {
+    mp_obj_t root_group;
+} zephyr_display_display_vm_t;
+
 void zephyr_display_display_background(zephyr_display_display_obj_t *self);
-mp_obj_t zephyr_display_display_start_vm(zephyr_display_display_obj_t *self);
+zephyr_display_display_vm_t *zephyr_display_display_start_vm(zephyr_display_display_obj_t *self);
 void zephyr_display_display_reset(zephyr_display_display_obj_t *self);
 void release_zephyr_display(zephyr_display_display_obj_t *self);

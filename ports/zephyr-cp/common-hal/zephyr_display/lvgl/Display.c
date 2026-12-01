@@ -764,9 +764,10 @@ void release_zephyr_display(zephyr_display_display_obj_t *self) {
     displayio_lvgl_unlock_with_cleanup();
 }
 
-mp_obj_t zephyr_display_display_start_vm(zephyr_display_display_obj_t *self) {
-    mp_obj_t root_group = self->core.current_group == NULL ? mp_const_none : MP_OBJ_FROM_PTR(self->core.current_group);
-    return mp_obj_new_list(1, (mp_obj_t[]) {root_group});
+zephyr_display_display_vm_t *zephyr_display_display_start_vm(zephyr_display_display_obj_t *self) {
+    zephyr_display_display_vm_t *vm = m_new_obj(zephyr_display_display_vm_t);
+    vm->root_group = self->core.current_group == NULL ? mp_const_none : MP_OBJ_FROM_PTR(self->core.current_group);
+    return vm;
 }
 
 
@@ -798,6 +799,14 @@ mp_obj_t common_hal_zephyr_display_display_get_root_group(zephyr_display_display
 
 bool common_hal_zephyr_display_display_set_root_group(zephyr_display_display_obj_t *self, displayio_group_t *root_group) {
     bool ok = displayio_display_core_set_root_group(&self->core, root_group);
+    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
+    if (ok) {
+        zephyr_display_display_vm_t *vm = displayio_proxy_vm(MP_OBJ_FROM_PTR(self));
+        if (vm != NULL) {
+            vm->root_group = root_group == NULL ? mp_const_none : MP_OBJ_FROM_PTR(root_group);
+        }
+    }
+    #endif
     displayio_lvgl_set_root_group(ok ? root_group : NULL);
     return ok;
 }

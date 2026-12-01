@@ -24,6 +24,8 @@
 // VM-heap references held for the display's proxy. The implementation-owned native state is in
 // epaperdisplay_epaperdisplay_obj_t, which outlives the VM.
 typedef struct {
+    mp_obj_t bus;
+    mp_obj_t root_group;
     #if CIRCUITPY_EPAPERDISPLAY_FAST
     mp_obj_t held_exception;
     #endif

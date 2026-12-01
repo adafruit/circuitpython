@@ -369,13 +369,19 @@ bool common_hal_busdisplay_busdisplay_refresh(busdisplay_busdisplay_obj_t *self,
     return true;
 }
 mp_obj_t common_hal_busdisplay_busdisplay_get_bus(busdisplay_busdisplay_obj_t *self) {
-    return displayio_bus_proxy(MP_OBJ_FROM_PTR(self->link.bus));
+    return displayio_proxy(MP_OBJ_FROM_PTR(self->link.bus));
 }
 mp_obj_t common_hal_busdisplay_busdisplay_get_root_group(busdisplay_busdisplay_obj_t *self) {
     return self->root_group ? self->root_group : mp_const_none;
 }
 mp_obj_t common_hal_busdisplay_busdisplay_set_root_group(busdisplay_busdisplay_obj_t *self, displayio_group_t *root_group) {
     self->root_group = root_group;
+    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
+    busdisplay_busdisplay_vm_t *vm = displayio_proxy_vm(MP_OBJ_FROM_PTR(self));
+    if (vm != NULL) {
+        vm->root_group = root_group == NULL ? mp_const_none : MP_OBJ_FROM_PTR(root_group);
+    }
+    #endif
     nlr_jump_callback_node_t cleanup;
     displayio_lvgl_lock_with_cleanup(&cleanup);
     // Group can only be on one display at a time.
@@ -454,6 +460,8 @@ void reset_busdisplay(busdisplay_busdisplay_obj_t *self) {
 #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
 busdisplay_busdisplay_vm_t *busdisplay_busdisplay_start_vm(busdisplay_busdisplay_obj_t *self) {
     busdisplay_busdisplay_vm_t *vm = m_new_obj(busdisplay_busdisplay_vm_t);
+    vm->root_group = self->root_group == NULL ? mp_const_none : MP_OBJ_FROM_PTR(self->root_group);
+    vm->bus = displayio_proxy(self->link.bus);
     vm->backlight = busdisplay_backlight_start_vm(&self->backlight);
     return vm;
 }

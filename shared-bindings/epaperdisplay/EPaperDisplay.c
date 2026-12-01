@@ -635,7 +635,6 @@ static mp_obj_t epaperdisplay_epaperdisplay_obj_set_root_group(mp_obj_t self_in,
     }
 
     common_hal_epaperdisplay_epaperdisplay_set_root_group(self, group);
-    displayio_display_set_root_group_reference(MP_OBJ_FROM_PTR(self), group_in);
     return mp_const_none;
 }
 MP_DEFINE_CONST_FUN_OBJ_2(epaperdisplay_epaperdisplay_set_root_group_obj, epaperdisplay_epaperdisplay_obj_set_root_group);

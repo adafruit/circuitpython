@@ -13,7 +13,6 @@
 #include "py/objtype.h"
 #include "py/runtime.h"
 #include "shared/runtime/interrupt_char.h"
-#include "shared-bindings/util.h"
 #include "supervisor/port.h"
 #include "supervisor/shared/display.h"
 #include "supervisor/shared/reload.h"
@@ -23,9 +22,6 @@ static mp_obj_t buses;
 static mp_obj_t primary_display;
 static mp_obj_t primary_display_identity;
 static bool primary_display_set_by_user;
-#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-static bool vm_active;
-#endif
 static bool keep_registry_alive;
 
 // A driver may run background tasks or collect while waiting for hardware.
@@ -70,6 +66,14 @@ static const displayio_protocol_t *object_protocol(mp_obj_t obj) {
 
 static const displayio_protocol_t *native_protocol(mp_obj_t native) {
     return object_protocol(native);
+}
+
+displayio_native_link_t *displayio_native_get_link(mp_obj_t native) {
+    return native_link(native);
+}
+
+const displayio_protocol_t *displayio_native_get_protocol(mp_obj_t native) {
+    return native_protocol(native);
 }
 
 static void list_append(mp_obj_t *head, mp_obj_t native) {
@@ -134,12 +138,8 @@ void *displayio_native_init(void *native, const mp_obj_type_t *type,
     // Allocate the proxy first. If either allocation or driver construction
     // fails, proxy finalization can release any native memory already allocated.
     displayio_proxy_t *volatile proxy = NULL;
-    if (native == NULL && vm_active) {
-        proxy = mp_obj_malloc_with_finaliser(displayio_proxy_t, type);
-        proxy->native = MP_OBJ_NULL;
-        proxy->bus = MP_OBJ_NULL;
-        proxy->root_group = MP_OBJ_NULL;
-        proxy->vm = NULL;
+    if (native == NULL) {
+        proxy = displayio_proxy_new(type);
     }
     #endif
     if (native == NULL) {
@@ -167,8 +167,7 @@ void *displayio_native_init(void *native, const mp_obj_type_t *type,
     };
     #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
     if (proxy != NULL) {
-        proxy->native = object;
-        link->proxy = MP_OBJ_FROM_PTR(proxy);
+        displayio_proxy_attach(object, proxy);
     }
     #endif
 
@@ -179,9 +178,6 @@ void *displayio_native_init(void *native, const mp_obj_type_t *type,
     displayio_display_link_t *display = display_link(object);
     display->bus = bus;
     display->board = board;
-    #if CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    display->root_group = MP_OBJ_NULL;
-    #endif
     return native;
 }
 
@@ -214,9 +210,9 @@ mp_obj_t displayio_register(mp_obj_t native) {
         return native;
         #else
         if (list_contains(buses, native)) {
-            return displayio_bus_proxy(native);
+            return displayio_proxy(native);
         }
-        mp_obj_t proxy = displayio_bus_proxy(native);
+        mp_obj_t proxy = displayio_proxy(native);
         list_append(&buses, native);
         return proxy;
         #endif
@@ -228,51 +224,11 @@ mp_obj_t displayio_register(mp_obj_t native) {
     return native;
     #else
     if (list_contains(displays, native)) {
-        return displayio_display_proxy(native);
+        return displayio_proxy(native);
     }
-    mp_obj_t proxy = displayio_display_proxy(native);
+    mp_obj_t proxy = displayio_proxy(native);
     register_display(native);
     return proxy;
-    #endif
-}
-
-void *displayio_proxy_native(mp_obj_t obj, const mp_obj_type_t *type) {
-    mp_obj_t base = mp_obj_cast_to_native_base(obj, MP_OBJ_FROM_PTR(type));
-    if (base == MP_OBJ_NULL) {
-        mp_raise_TypeError_varg(MP_ERROR_TEXT("expected %q"), type->name);
-    }
-    #if CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    if (mp_obj_get_type(base) != type || native_link(base)->deinited) {
-        raise_deinited_error();
-    }
-    return MP_OBJ_TO_PTR(base);
-    #else
-    displayio_proxy_t *proxy = MP_OBJ_TO_PTR(base);
-    if (gc_nbytes(proxy) == 0) {
-        // Board dictionaries may expose their statically allocated native
-        // display directly instead of a VM-heap proxy.
-        return proxy;
-    }
-    if (proxy->native == MP_OBJ_NULL) {
-        raise_deinited_error();
-    }
-    return MP_OBJ_TO_PTR(proxy->native);
-    #endif
-}
-
-mp_obj_t displayio_native_obj(mp_obj_t obj, const mp_obj_type_t *type) {
-    mp_obj_t base = mp_obj_cast_to_native_base(obj, MP_OBJ_FROM_PTR(type));
-    if (base == MP_OBJ_NULL) {
-        return MP_OBJ_NULL;
-    }
-    #if CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    return mp_obj_get_type(base) == type && !native_link(base)->deinited ? base : MP_OBJ_NULL;
-    #else
-    displayio_proxy_t *proxy = MP_OBJ_TO_PTR(base);
-    if (gc_nbytes(proxy) == 0) {
-        return base;
-    }
-    return proxy->native;
     #endif
 }
 
@@ -301,79 +257,15 @@ mp_obj_t displayio_bus_native(mp_obj_t obj) {
     return find_bus(buses, obj);
 }
 
-#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-static mp_obj_t get_proxy(mp_obj_t native, mp_obj_t owner) {
-    displayio_native_link_t *link = native_link(native);
-    if (!vm_active) {
-        return link->proxy;
-    }
-    displayio_proxy_t *volatile proxy;
-    if (link->proxy != MP_OBJ_NULL) {
-        // Dynamic objects receive a proxy before driver construction so failed
-        // construction is covered by finalization. Finish VM setup at register.
-        proxy = MP_OBJ_TO_PTR(link->proxy);
-    } else {
-        // Statically allocated board objects get their proxy lazily.
-        proxy = mp_obj_malloc_with_finaliser(displayio_proxy_t, mp_obj_get_type(native));
-        proxy->native = MP_OBJ_NULL;
-        proxy->root_group = MP_OBJ_NULL;
-        proxy->vm = NULL;
-    }
-    // Keep the proxy and bus visible to the conservative GC while the driver's
-    // VM state is allocated. Do not publish a half-created lazy proxy.
-    proxy->bus = owner;
-    const displayio_protocol_t *protocol = native_protocol(native);
-    if (proxy->vm == NULL && protocol->start_vm != NULL) {
-        proxy->vm = protocol->start_vm(MP_OBJ_TO_PTR(native));
-    }
-    proxy->native = native;
-    link->proxy = MP_OBJ_FROM_PTR(proxy);
-    return link->proxy;
-}
-
-mp_obj_t displayio_bus_proxy(mp_obj_t native) {
-    return native == MP_OBJ_NULL ? mp_const_none : get_proxy(native, MP_OBJ_NULL);
-}
-
-mp_obj_t displayio_display_proxy(mp_obj_t native) {
-    if (native == MP_OBJ_NULL) {
-        return mp_const_none;
-    }
-    if (!vm_active) {
-        return native_link(native)->proxy;
-    }
-    return get_proxy(native, displayio_bus_proxy(display_link(native)->bus));
-}
-#else
-mp_obj_t displayio_bus_proxy(mp_obj_t native) {
-    return native == MP_OBJ_NULL ? mp_const_none : native;
-}
-
-mp_obj_t displayio_display_proxy(mp_obj_t native) {
-    return native == MP_OBJ_NULL ? mp_const_none : native;
-}
-#endif
-
 void displayio_start_vm(void) {
     #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
     // Materialize every surviving display so directly exposed static board
     // objects also have VM storage for their root groups and dependencies.
-    vm_active = true;
+    displayio_proxy_start_vm();
     for (mp_obj_t native = displays; native != MP_OBJ_NULL; native = native_link(native)->next) {
         if (display_survives(native)) {
-            displayio_display_proxy(native);
+            displayio_proxy(native);
         }
-    }
-    #endif
-}
-
-void displayio_display_set_root_group_reference(mp_obj_t native, mp_obj_t root_group) {
-    #if CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    display_link(native)->root_group = root_group;
-    #else
-    displayio_native_link_t *link = native_link(native);
-    if (link->proxy != MP_OBJ_NULL) {
-        ((displayio_proxy_t *)MP_OBJ_TO_PTR(link->proxy))->root_group = root_group;
     }
     #endif
 }
@@ -394,21 +286,6 @@ mp_obj_t displayio_bus_next(mp_obj_t bus) {
     return bus == MP_OBJ_NULL ? buses : native_link(bus)->next;
 }
 
-#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-static void invalidate_proxy(mp_obj_t native) {
-    displayio_native_link_t *link = native_link(native);
-    if (link->proxy != MP_OBJ_NULL) {
-        displayio_proxy_t *proxy = MP_OBJ_TO_PTR(link->proxy);
-        proxy->native = MP_OBJ_NULL;
-        proxy->bus = MP_OBJ_NULL;
-        proxy->root_group = MP_OBJ_NULL;
-        proxy->vm = NULL;
-        link->proxy = MP_OBJ_NULL;
-    }
-}
-
-#endif
-
 static void deinit_native_with_protocol(mp_obj_t native, const displayio_protocol_t *protocol) {
     displayio_native_link_t *link = native_link(native);
     #if CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
@@ -421,7 +298,7 @@ static void deinit_native_with_protocol(mp_obj_t native, const displayio_protoco
     link->deinited = true;
     #else
     protocol->deinit(MP_OBJ_TO_PTR(native));
-    invalidate_proxy(native);
+    displayio_proxy_invalidate(native);
     if (link->static_allocation) {
         ((mp_obj_base_t *)MP_OBJ_TO_PTR(native))->type = &mp_type_NoneType;
     } else {
@@ -515,7 +392,7 @@ static void displayio_display_proxy_finalise(displayio_proxy_t *proxy) {
         if (protocol->stop_vm != NULL) {
             protocol->stop_vm(MP_OBJ_TO_PTR(native));
         }
-        invalidate_proxy(native);
+        displayio_proxy_invalidate(native);
     } else {
         // Deinit may wait, but it must not raise.
         display_deinit(native, false);
@@ -633,7 +510,7 @@ void displayio_stop_vm(void) {
         if (native == primary_display) {
             cursor = &native_link(native)->next;
         } else if (stop_vm_native(native)) {
-            invalidate_proxy(native);
+            displayio_proxy_invalidate(native);
             cursor = &native_link(native)->next;
         } else {
             display_deinit(native, true);
@@ -641,16 +518,16 @@ void displayio_stop_vm(void) {
     }
     if (primary_display != MP_OBJ_NULL) {
         if (stop_vm_native(primary_display)) {
-            invalidate_proxy(primary_display);
+            displayio_proxy_invalidate(primary_display);
         } else {
             display_deinit(primary_display, true);
         }
     }
     for (mp_obj_t bus = buses; bus != MP_OBJ_NULL; bus = native_link(bus)->next) {
-        invalidate_proxy(bus);
+        displayio_proxy_invalidate(bus);
     }
     primary_display_identity = MP_OBJ_NULL;
-    vm_active = false;
+    displayio_proxy_stop_vm();
     nlr_pop_jump_callback(true);
 }
 #endif
@@ -702,7 +579,7 @@ void displayio_gc_collect(void) {
 
 mp_obj_t common_hal_displayio_get_primary_display(void) {
     return primary_display_identity != MP_OBJ_NULL ?
-           primary_display_identity : displayio_display_proxy(primary_display);
+           primary_display_identity : displayio_proxy(primary_display);
 }
 
 static mp_obj_t find_display(mp_obj_t obj) {

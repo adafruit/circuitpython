@@ -113,7 +113,7 @@ bool common_hal_framebufferio_framebufferdisplay_set_brightness(framebufferio_fr
 
 mp_obj_t common_hal_framebufferio_framebufferdisplay_get_framebuffer(framebufferio_framebufferdisplay_obj_t *self) {
     if (self->link.bus != MP_OBJ_NULL) {
-        return displayio_bus_proxy(self->link.bus);
+        return displayio_proxy(self->link.bus);
     }
     return self->framebuffer;
 }
@@ -350,8 +350,8 @@ void release_framebufferdisplay(framebufferio_framebufferdisplay_obj_t *self) {
 
 framebufferio_framebufferdisplay_vm_t *framebufferio_framebufferdisplay_start_vm(framebufferio_framebufferdisplay_obj_t *self) {
     framebufferio_framebufferdisplay_vm_t *vm = m_new_obj(framebufferio_framebufferdisplay_vm_t);
-    vm->framebuffer = self->link.bus == MP_OBJ_NULL ? self->framebuffer : mp_const_none;
     vm->root_group = self->core.current_group == NULL ? mp_const_none : MP_OBJ_FROM_PTR(self->core.current_group);
+    vm->framebuffer = self->link.bus == MP_OBJ_NULL ? self->framebuffer : displayio_proxy(self->link.bus);
     return vm;
 }
 
@@ -382,5 +382,11 @@ mp_obj_t common_hal_framebufferio_framebufferdisplay_set_root_group(framebufferi
     if (!ok) {
         mp_raise_ValueError(MP_ERROR_TEXT("Group already used"));
     }
+    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
+    framebufferio_framebufferdisplay_vm_t *vm = displayio_proxy_vm(MP_OBJ_FROM_PTR(self));
+    if (vm != NULL) {
+        vm->root_group = root_group == NULL ? mp_const_none : MP_OBJ_FROM_PTR(root_group);
+    }
+    #endif
     return mp_const_none;
 }
