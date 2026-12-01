@@ -959,29 +959,26 @@ def output_translation_data(encoding_table, i18ns, out):
         len(translation.encode("utf-8")) for original, translation in i18ns
     )
     encoded_length_bits = max_translation_encoded_length.bit_length()
+    # Messages are referenced by index (see MP_COMPRESSED_ROM_TEXT), not by address.
+    # Each entry is the length of the compressed string in bytes, followed by the string.
+    out.write("const uint8_t translation_blob[] = {\n")
     for i, translation in enumerate(i18ns):
         original, translation = translation
         translation_encoded = translation.encode("utf-8")
         compressed = compress(
             encoding_table, translation, encoded_length_bits, len(translation_encoded)
         )
-        total_text_compressed_size += len(compressed)
+        assert len(compressed) < 256, ("compressed translation too long", translation)
+        total_text_compressed_size += 1 + len(compressed)
         decompressed = decompress(encoding_table, compressed, encoded_length_bits)
         assert decompressed == translation, (decompressed, translation)
         for c, replacement in C_ESCAPES.items():
             decompressed = decompressed.replace(c, replacement)
         formatted = ["{:d}".format(x) for x in compressed]
-        out.write(
-            "const struct compressed_string translation{} = {{ .data = {}, .tail = {{ {} }} }}; // {}\n".format(
-                i,
-                formatted[0],
-                ", ".join(formatted[1:]),
-                original,
-            )
-        )
+        out.write("    {}, {}, // {}\n".format(len(compressed), ", ".join(formatted), original))
         total_text_size += len(translation.encode("utf-8"))
 
-    out.write("\n")
+    out.write("};\n\n")
     out.write("// {} bytes worth of translations\n".format(total_text_size))
     out.write("// {} bytes worth of translations compressed\n".format(total_text_compressed_size))
     out.write("// {} bytes saved\n".format(total_text_size - total_text_compressed_size))

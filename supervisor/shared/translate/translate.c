@@ -23,6 +23,19 @@ void serial_write_compressed(mp_rom_error_text_t compressed) {
     mp_printf(MP_PYTHON_PRINTER, "%S", compressed);
 }
 
+extern const uint8_t translation_blob[];
+
+// MP_ERROR_TEXT() is a 1-based index into translation_blob rather than a
+// pointer, so that each use is a small immediate instead of a literal pool
+// word. Each blob entry is a length byte followed by the compressed string.
+static mp_rom_error_text_t find_message(mp_rom_error_text_t compressed) {
+    const uint8_t *p = translation_blob;
+    for (uintptr_t n = (uintptr_t)compressed - 1; n > 0; n--) {
+        p += *p + 1;
+    }
+    return (mp_rom_error_text_t)(p + 1);
+}
+
 static void get_word(int n, const uint8_t **pos, const uint8_t **end) {
     int len = minlen;
     int i = 0;
@@ -84,6 +97,7 @@ static translation_class_t base_class(uint8_t last) {
 
 uint16_t decompress_length(mp_rom_error_text_t compressed) {
     #ifndef NO_QSTR
+    compressed = find_message(compressed);
     #if (compress_max_length_bits <= 8)
     return 1 + (compressed->data >> (8 - compress_max_length_bits));
     #else
@@ -163,7 +177,7 @@ static void decompress_vstr(mp_rom_error_text_t compressed, vstr_t *decompressed
 char *decompress(mp_rom_error_text_t compressed, char *decompressed) {
     vstr_t vstr;
     vstr_init_fixed_buf(&vstr, decompress_length(compressed), decompressed);
-    decompress_vstr(compressed, &vstr);
+    decompress_vstr(find_message(compressed), &vstr);
     return vstr_null_terminated_str(&vstr);
 }
 
