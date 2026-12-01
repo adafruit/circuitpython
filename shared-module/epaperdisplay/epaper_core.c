@@ -20,6 +20,7 @@
 #include "shared-bindings/time/__init__.h"
 #include "shared-module/epaperdisplay/lag_drive.h"
 #include "shared-module/displayio/lifetime.h"
+#include "shared-module/displayio/proxy.h"
 #include "supervisor/port.h"
 #include "supervisor/shared/tick.h"
 
