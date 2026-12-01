@@ -822,11 +822,6 @@ typedef uint64_t mp_uint_t;
 #define MICROPY_GC_INTERNAL_AREAS (0)
 #endif
 
-// CIRCUITPY-CHANGE: the smallest allocation that is placed in internal RAM when asked for
-#ifndef MICROPY_GC_INTERNAL_MIN_BYTES
-#define MICROPY_GC_INTERNAL_MIN_BYTES (1024)
-#endif
-
 // CIRCUITPY-CHANGE: how much internal RAM the heap may add between two collections without
 // collecting first
 #ifndef MICROPY_GC_INTERNAL_ADD_LIMIT

@@ -181,6 +181,8 @@ typedef struct _mp_state_mem_t {
     uint16_t gc_internal_depth;
     // Bytes of internal RAM added to the heap since the last collection.
     size_t gc_internal_added;
+    // Like gc_last_free_area, for the areas in internal RAM.
+    struct _mp_state_mem_area_t *gc_last_free_internal_area;
     #endif
 
     #if MICROPY_PY_GC_COLLECT_RETVAL

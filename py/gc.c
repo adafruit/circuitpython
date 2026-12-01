@@ -361,6 +361,7 @@ void gc_init(void *start, void *end) {
     #if MICROPY_GC_INTERNAL_AREAS
     MP_STATE_MEM(gc_internal_depth) = 0;
     MP_STATE_MEM(gc_internal_added) = 0;
+    MP_STATE_MEM(gc_last_free_internal_area) = &MP_STATE_MEM(area);
     #endif
 
     #if MICROPY_GC_ALLOC_THRESHOLD
@@ -374,7 +375,8 @@ void gc_init(void *start, void *end) {
 }
 
 #if MICROPY_GC_SPLIT_HEAP
-void gc_add(void *start, void *end) {
+// CIRCUITPY-CHANGE: MP_NOINLINE, the callers in this file would each get a copy
+MP_NOINLINE void gc_add(void *start, void *end) {
     // Place the area struct at the start of the area.
     mp_state_mem_area_t *area = (mp_state_mem_area_t *)start;
     start = (void *)((uintptr_t)start + sizeof(mp_state_mem_area_t));
@@ -787,6 +789,10 @@ void gc_collect_end(void) {
     gc_sweep_free_blocks();
     #if MICROPY_GC_SPLIT_HEAP
     MP_STATE_MEM(gc_last_free_area) = &MP_STATE_MEM(area);
+    // CIRCUITPY-CHANGE
+    #if MICROPY_GC_INTERNAL_AREAS
+    MP_STATE_MEM(gc_last_free_internal_area) = &MP_STATE_MEM(area);
+    #endif
     #endif
     for (mp_state_mem_area_t *area = &MP_STATE_MEM(area); area != NULL; area = NEXT_AREA(area)) {
         area->gc_last_free_atb_index = 0;
@@ -1093,7 +1099,10 @@ bool gc_alloc_possible(void) {
 // CIRCUITPY-CHANGE: allocations that ask for internal RAM
 #if MICROPY_GC_INTERNAL_AREAS
 void gc_internal_memory_enter(void) {
-    MP_STATE_MEM(gc_internal_depth)++;
+    // Where the heap itself is in internal RAM there is nothing to do differently.
+    if (!MP_PLAT_PTR_IS_INTERNAL(MP_STATE_MEM(area).gc_pool_start)) {
+        MP_STATE_MEM(gc_internal_depth)++;
+    }
 }
 
 void gc_internal_memory_exit(void) {
@@ -1102,15 +1111,17 @@ void gc_internal_memory_exit(void) {
     }
 }
 
-static bool gc_area_is_internal(const mp_state_mem_area_t *area) {
-    return MP_PLAT_PTR_IS_INTERNAL(area->gc_pool_start);
-}
-
-// Adds an area in internal RAM, just big enough for the allocation. An area goes back to the
-// port only when it is empty, so one that held several buffers would stay for the last of them.
+// Adds an area in internal RAM. A buffer gets an area of its own size: an area goes back to
+// the port only when it is empty, so a shared one would stay for the last buffer in it. Small
+// objects share areas of 16 kB.
 static bool gc_try_add_internal_area(size_t failed_alloc) {
-    size_t to_alloc = compute_heap_size((failed_alloc + BYTES_PER_BLOCK - 1) / BYTES_PER_BLOCK);
+    size_t needed = compute_heap_size((failed_alloc + BYTES_PER_BLOCK - 1) / BYTES_PER_BLOCK);
+    size_t to_alloc = failed_alloc < 1024 ? 16384 : needed;
     mp_state_mem_area_t *new_heap = MP_PLAT_ALLOC_HEAP_INTERNAL(to_alloc);
+    if (new_heap == NULL && to_alloc != needed) {
+        to_alloc = needed;
+        new_heap = MP_PLAT_ALLOC_HEAP_INTERNAL(to_alloc);
+    }
     if (new_heap == NULL) {
         return false;
     }
@@ -1148,11 +1159,7 @@ void *gc_alloc(size_t n_bytes, unsigned int alloc_flags) {
     #endif
     // CIRCUITPY-CHANGE
     #if MICROPY_GC_INTERNAL_AREAS
-    // Where the heap itself is in internal RAM there is nothing to do differently.
-    // Only buffers go there. Small things made along the way, a dict that grows or an exception,
-    // would outlive the block and keep a whole area of internal RAM.
-    bool want_internal = MP_STATE_MEM(gc_internal_depth) > 0 && n_bytes >= MICROPY_GC_INTERNAL_MIN_BYTES &&
-        !gc_area_is_internal(&MP_STATE_MEM(area));
+    bool want_internal = MP_STATE_MEM(gc_internal_depth) > 0;
     #endif
 
     #if MICROPY_GC_ALLOC_THRESHOLD
@@ -1180,7 +1187,7 @@ void *gc_alloc(size_t n_bytes, unsigned int alloc_flags) {
         #if MICROPY_GC_INTERNAL_AREAS
         if (want_internal) {
             // gc_last_free_area is about the areas ordinary allocations use.
-            area = &MP_STATE_MEM(area);
+            area = MP_STATE_MEM(gc_last_free_internal_area);
         }
         #endif
 
@@ -1188,7 +1195,7 @@ void *gc_alloc(size_t n_bytes, unsigned int alloc_flags) {
         for (; area != NULL; area = NEXT_AREA(area), i = 0) {
             // CIRCUITPY-CHANGE
             #if MICROPY_GC_INTERNAL_AREAS
-            if (want_internal ? !gc_area_is_internal(area) : area->internal_only) {
+            if (area->internal_only != want_internal) {
                 continue;
             }
             #endif
@@ -1265,9 +1272,11 @@ found:
     // if this index needs adjusting (see gc_realloc and gc_free).
     if (n_free == 1) {
         #if MICROPY_GC_SPLIT_HEAP
-        // CIRCUITPY-CHANGE: an allocation in internal RAM passes over areas with free blocks
+        // CIRCUITPY-CHANGE: internal RAM has a last free area of its own
         #if MICROPY_GC_INTERNAL_AREAS
-        if (!want_internal)
+        if (want_internal) {
+            MP_STATE_MEM(gc_last_free_internal_area) = area;
+        } else
         #endif
         MP_STATE_MEM(gc_last_free_area) = area;
         #endif
@@ -1418,6 +1427,12 @@ void gc_free(void *ptr) {
         // before the last free block).
         MP_STATE_MEM(gc_last_free_area) = &MP_STATE_MEM(area);
     }
+    // CIRCUITPY-CHANGE
+    #if MICROPY_GC_INTERNAL_AREAS
+    if (area->internal_only) {
+        MP_STATE_MEM(gc_last_free_internal_area) = &MP_STATE_MEM(area);
+    }
+    #endif
     #endif
 
     // set the last_free pointer to this block if it's earlier in the heap
@@ -1556,6 +1571,12 @@ void *gc_realloc(void *ptr_in, size_t n_bytes, bool allow_move) {
             // See comment in gc_free.
             MP_STATE_MEM(gc_last_free_area) = &MP_STATE_MEM(area);
         }
+        // CIRCUITPY-CHANGE
+        #if MICROPY_GC_INTERNAL_AREAS
+        if (area->internal_only) {
+            MP_STATE_MEM(gc_last_free_internal_area) = &MP_STATE_MEM(area);
+        }
+        #endif
         #endif
 
         // set the last_free pointer to end of this block if it's earlier in the heap

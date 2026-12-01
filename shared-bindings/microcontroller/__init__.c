@@ -154,18 +154,17 @@ const mp_obj_module_t mcu_pin_module = {
 //|
 //|
 //| internal_memory: InternalMemory
-//| """A context manager. Buffers of 1 kB and more allocated inside its ``with`` block are
-//| placed in internal RAM, or raise `MemoryError` when internal RAM has no room.
+//| """A context manager. Everything allocated inside its ``with`` block is placed in internal
+//| RAM, or raises ``MemoryError`` when internal RAM has no room.
 //|
 //| On a board that also has PSRAM the heap is in PSRAM, which is slower. Internal RAM is
-//| scarce and displays, audio and other drivers need it for their buffers, so keep the block
-//| to the few buffers that have to be fast::
+//| scarce and displays, audio and other drivers need it for their buffers, so make those
+//| first and keep the block to what has to be fast::
 //|
 //|   with microcontroller.internal_memory:
 //|       buffer = bytearray(32768)
 //|
-//| The buffer stays in internal RAM until it is no longer used and has been collected. Call
-//| `gc.collect()` before something else needs that RAM, a larger display for example.
+//| An object stays in internal RAM until it is no longer used and has been collected.
 //|
 //| Not every board has it."""
 //|
