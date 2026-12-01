@@ -299,6 +299,11 @@ $(BUILD)/lib/tlsf/tlsf.o: CFLAGS += -Wno-cast-align
 
 $(BUILD)/lib/tinyusb/src/portable/microchip/samd/dcd_samd.o: CFLAGS += -Wno-missing-prototypes
 
+ifeq ($(CHIP_FAMILY), samd21)
+# Let GCC decide what to inline in TinyUSB, which saves flash.
+$(patsubst %.c,$(BUILD)/%.o,$(SRC_TINYUSB) lib/tinyusb/src/portable/microchip/samd/dcd_samd.c): CFLAGS += -DTU_ATTR_ALWAYS_INLINE=
+endif
+
 ifeq ($(CIRCUITPY_SAMD),1)
 SRC_C += bindings/samd/Clock.c bindings/samd/__init__.c
 endif
