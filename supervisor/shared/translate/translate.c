@@ -25,12 +25,8 @@ void serial_write_compressed(mp_rom_error_text_t compressed) {
 
 extern const uint8_t translation_blob[];
 
-// MP_ERROR_TEXT() is a 1-based index into translation_blob rather than a
-// pointer, so that each use is a small immediate instead of a literal pool
-// word. Each blob entry is a length byte followed by the compressed string.
-// Finding a message walks the blob from the start. A 16-bit offset table would
-// make this constant-time in place of the length bytes, but costs one more
-// byte per message, and messages are only looked up on error paths.
+// MP_ERROR_TEXT() is a 1-based index into translation_blob. Each entry is a
+// length byte followed by the compressed string.
 static mp_rom_error_text_t find_message(mp_rom_error_text_t compressed) {
     const uint8_t *p = translation_blob;
     for (uintptr_t n = (uintptr_t)compressed - 1; n > 0; n--) {
@@ -98,7 +94,7 @@ static translation_class_t base_class(uint8_t last) {
     return CLASS_OTHER;
 }
 
-// Length of a message already located by find_message(), including the trailing NUL.
+// Takes a pointer from find_message(). Includes the trailing NUL.
 static uint16_t message_length(mp_rom_error_text_t message) {
     #ifndef NO_QSTR
     #if (compress_max_length_bits <= 8)

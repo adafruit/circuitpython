@@ -76,11 +76,8 @@
 // UTF-8 length above 256, with a savings of about 1.375 bytes per
 // string.
 //
-// An mp_rom_error_text_t from MP_ERROR_TEXT() is not a pointer to this
-// struct: it is a 1-based message index cast to the pointer type, so that
-// NULL still means no message. Only translate.c turns it into a pointer to
-// the compressed data, with find_message(). The pointer type is kept so
-// that callers cannot pass a plain char * by mistake.
+// MP_ERROR_TEXT() returns a 1-based message index cast to this pointer type;
+// find_message() in translate.c turns it into a pointer.
 typedef struct compressed_string {
     uint8_t data;
     const uint8_t tail[];
