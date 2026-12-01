@@ -48,7 +48,7 @@
 //|         :param int bits_per_sample: The bits per sample of the effect
 //|         :param bool samples_signed: Effect is signed (True) or unsigned (False)
 //|
-//|         Playing adding an chorus to a synth::
+//|         Adding a chorus to a synth::
 //|
 //|           import time
 //|           import board

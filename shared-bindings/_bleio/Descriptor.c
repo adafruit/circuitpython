@@ -48,7 +48,7 @@
 //|         :param int write_perm: Specifies whether the descriptor can be written by a client, and if so, which
 //|            security mode is required. Values allowed are the same as ``read_perm``.
 //|         :param int max_length: Maximum length in bytes of the descriptor value. The maximum allowed is
-//|            is 512, or possibly 510 if ``fixed_length`` is False. The default, 20, is the maximum
+//|            512, or possibly 510 if ``fixed_length`` is False. The default, 20, is the maximum
 //|            number of data bytes that fit in a single BLE 4.x ATT packet.
 //|         :param bool fixed_length: True if the descriptor value is of fixed length.
 //|         :param ~circuitpython_typing.ReadableBuffer initial_value: The initial value for this descriptor.

@@ -31,7 +31,7 @@
 //|         scale: bool = False,
 //|         gamma: bool = False,
 //|     ) -> None:
-//|         """Create a IS31FL3741_FrameBuffer object with the given attributes.
+//|         """Create an IS31FL3741_FrameBuffer object with the given attributes.
 //|
 //|         The framebuffer is in "RGB888" format using 4 bytes per pixel.
 //|         Bits 24-31 are ignored. The format is in RGB order.

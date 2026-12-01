@@ -27,7 +27,7 @@
 //|     """Manage updating an epaper display over a display bus
 //|
 //|     This initializes an epaper display and connects it into CircuitPython. Unlike other
-//|     objects in CircuitPython, a EPaperDisplay stays active after your code finishes if it is
+//|     objects in CircuitPython, an EPaperDisplay stays active after your code finishes if it is
 //|     `supervisor.runtime.display <supervisor.Runtime.display>`, so that CircuitPython can use it. Otherwise, it is released
 //|     when your code finishes.
 //|
@@ -74,7 +74,7 @@
 //|         lag_frames: int = 0,
 //|         clean_sequence: Optional[ReadableBuffer] = None,
 //|     ) -> None:
-//|         """Create a EPaperDisplay object on the given display bus (`fourwire.FourWire` or `paralleldisplaybus.ParallelBus`).
+//|         """Create an EPaperDisplay object on the given display bus (`fourwire.FourWire` or `paralleldisplaybus.ParallelBus`).
 //|
 //|         The ``start_sequence`` and ``stop_sequence`` are bitpacked to minimize the ram impact. Every
 //|         command begins with a command byte followed by a byte to determine the parameter count and
