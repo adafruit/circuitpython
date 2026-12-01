@@ -195,6 +195,12 @@ $(HEADER_BUILD)/compressed.collected: $(HEADER_BUILD)/compressed.split
 	$(STEPECHO) "GEN $@"
 	$(Q)$(PYTHON) $(PY_SRC)/makeqstrdefs.py cat compress _ $(HEADER_BUILD)/compress $@
 
+# Deduplicate the object list.  Several ports build OBJ by repeatedly
+# appending to it (OBJ += ...) which can list the same object file more
+# than once; $(sort) removes the duplicates while preserving a stable,
+# deterministic order.
+OBJ := $(sort $(OBJ))
+
 # $(sort $(var)) removes duplicates
 #
 # The net effect of this, is it causes the objects to depend on the
