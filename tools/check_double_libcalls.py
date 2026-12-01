@@ -20,8 +20,11 @@ This tool fails if any libgcc double routine is linked into the ELF. It
 then disassembles the ELF and follows calls back through libgcc to report
 which CircuitPython functions are responsible, and what to use instead.
 
+With --div64, it checks for libgcc's 64-bit division instead, which
+SAMD21 builds avoid.
+
 Usage:
-    check_double_libcalls.py firmware.elf
+    check_double_libcalls.py [--div64] firmware.elf
 """
 
 import argparse
@@ -57,6 +60,23 @@ OTHER_ADVICE = (
     "      so they are not doubles."
 )
 
+DOUBLE_CHECK = {
+    "routines": DOUBLE_ROUTINE_RE,
+    "what": "libgcc double-precision routines",
+    "why": "This is a single-precision build, so they add flash for software\ndouble math.",
+    "advice": ADVICE,
+    "other_advice": OTHER_ADVICE,
+}
+
+DIV64_CHECK = {
+    "routines": re.compile(r"__aeabi_u?ldivmod"),
+    "what": "libgcc 64-bit division",
+    "why": "On SAMD21 nothing else needs it, so it adds about 300 bytes of flash.",
+    "advice": {},
+    "other_advice": "divides or takes the remainder of a 64-bit integer.\n"
+    "      Split the calculation so that it divides 32-bit values.",
+}
+
 # GCC adds suffixes such as .part.0, .constprop.0 and .lto_priv.0 to the
 # functions it splits or specializes. Strip them to get the C function name.
 SUFFIX_RE = re.compile(r"\.(?:part|constprop|isra|lto_priv|cold)\.\d+")
@@ -71,7 +91,11 @@ def main():
         description="Check that a single-precision build links no libgcc double routines."
     )
     parser.add_argument("elf", help="linked firmware ELF")
+    parser.add_argument(
+        "--div64", action="store_true", help="check for 64-bit division instead of double"
+    )
     args = parser.parse_args()
+    check = DIV64_CHECK if args.div64 else DOUBLE_CHECK
 
     # Several names can share an address, e.g. __aeabi_dmul and __muldf3.
     # Prefer the __aeabi_ name when reporting.
@@ -79,13 +103,13 @@ def main():
         [NM, "--defined-only", args.elf], capture_output=True, text=True, check=True
     ).stdout
     aeabi_names = {}  # address -> __aeabi_ name
-    double_addrs = {}  # address -> double routine name
+    double_addrs = {}  # address -> name of a routine being checked for
     for line in nm.splitlines():
         parts = line.split()
         if len(parts) == 3 and parts[2].startswith("__aeabi_"):
             addr = int(parts[0], 16) & ~1
             aeabi_names[addr] = parts[2]
-            if DOUBLE_ROUTINE_RE.fullmatch(parts[2]):
+            if check["routines"].fullmatch(parts[2]):
                 double_addrs[addr] = parts[2]
     if not double_addrs:
         return 0
@@ -156,12 +180,11 @@ def main():
         for c in cs & tainted:
             callers.setdefault(names[c], set()).add(SUFFIX_RE.sub("", names[fn]))
 
-    print(f"\nERROR: {args.elf} links libgcc double-precision routines:")
+    print(f"\nERROR: {args.elf} links {check['what']}:")
     print(f"  {', '.join(sorted(set(double_addrs.values())))}")
-    print("This is a single-precision build, so they add flash for software")
-    print("double math. Fix the calling code:\n")
+    print(check["why"], "Fix the calling code:\n")
     for routine in sorted(callers):
-        print(f"  {routine} {ADVICE.get(routine, OTHER_ADVICE)}")
+        print(f"  {routine} {check['advice'].get(routine, check['other_advice'])}")
         print(f"      Called from: {', '.join(sorted(callers[routine]))}\n")
     if not callers:
         print("  No direct calls found. They may be reached through a function pointer.\n")

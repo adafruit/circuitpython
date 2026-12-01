@@ -120,6 +120,8 @@ CFLAGS += \
 	-mfloat-abi=soft \
 	-DSAMD21
 LIBS := libs/libgcc-14.2.0-Os-v6-m-nofp.a -lc
+# Fail the build if libgcc's 64-bit division is linked in.
+CHECK_DIV64_LIBCALLS ?= 1
 else
 LIBS := -lgcc -lc
 # CircuitPython has smaller replacements for libgcc's routines that convert
@@ -360,6 +362,10 @@ $(BUILD)/firmware.elf: $(OBJ) $(GENERATED_LD_FILE)
 ifeq ($(CHECK_DOUBLE_LIBCALLS),1)
 	$(STEPECHO) "CHECK double libcalls"
 	$(Q)$(PYTHON) $(TOP)/tools/check_double_libcalls.py $@
+endif
+ifeq ($(CHECK_DIV64_LIBCALLS),1)
+	$(STEPECHO) "CHECK 64-bit division libcalls"
+	$(Q)$(PYTHON) $(TOP)/tools/check_double_libcalls.py --div64 $@
 endif
 endif
 
