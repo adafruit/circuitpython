@@ -82,7 +82,8 @@ void init_usb_hardware(void) {
     // Configure USB PHY
     usb_phy_config_t phy_conf = {
         .controller = USB_PHY_CTRL_OTG,
-        #if defined(CONFIG_IDF_TARGET_ESP32P4) && CIRCUITPY_USB_DEVICE_INSTANCE == 1
+        #if (defined(CONFIG_IDF_TARGET_ESP32P4) && CIRCUITPY_USB_DEVICE_INSTANCE == 1) || defined(CONFIG_IDF_TARGET_ESP32S31)
+        // The S31 has no full-speed PHY. Its only controller uses the UTMI PHY.
         .target = USB_PHY_TARGET_UTMI,
         #else
         .target = USB_PHY_TARGET_INT,
