@@ -806,24 +806,6 @@ static void gc_deal_with_stack_overflow(void) {
     }
 }
 
-#if MICROPY_ENABLE_FINALISER
-// CIRCUITPY-CHANGE: factored out of gc_sweep_run_finalisers()
-// If the object has a __del__ method, run it in a protected environment.
-static void gc_call_finaliser(mp_obj_base_t *obj) {
-    mp_obj_t dest[2];
-    mp_load_method_maybe(MP_OBJ_FROM_PTR(obj), MP_QSTR___del__, dest);
-    if (dest[0] != MP_OBJ_NULL) {
-        #if MICROPY_ENABLE_SCHEDULER
-        mp_sched_lock();
-        #endif
-        mp_call_function_1_protected(dest[0], dest[1]);
-        #if MICROPY_ENABLE_SCHEDULER
-        mp_sched_unlock();
-        #endif
-    }
-}
-#endif
-
 // Run finalisers for all to-be-freed blocks
 static void gc_sweep_run_finalisers(void) {
     #if MICROPY_ENABLE_FINALISER || MICROPY_PY_WEAKREF
@@ -844,8 +826,19 @@ static void gc_sweep_run_finalisers(void) {
                     if (ATB_GET_KIND(area, block) == AT_HEAD) {
                         mp_obj_base_t *obj = (mp_obj_base_t *)PTR_FROM_BLOCK(area, block);
                         if (obj->type != NULL) {
-                            // CIRCUITPY-CHANGE: shared with gc_run_finalisers_first()
-                            gc_call_finaliser(obj);
+                            // if the object has a type then see if it has a __del__ method
+                            mp_obj_t dest[2];
+                            mp_load_method_maybe(MP_OBJ_FROM_PTR(obj), MP_QSTR___del__, dest);
+                            if (dest[0] != MP_OBJ_NULL) {
+                                // load_method returned a method, execute it in a protected environment
+                                #if MICROPY_ENABLE_SCHEDULER
+                                mp_sched_lock();
+                                #endif
+                                mp_call_function_1_protected(dest[0], dest[1]);
+                                #if MICROPY_ENABLE_SCHEDULER
+                                mp_sched_unlock();
+                                #endif
+                            }
                         }
                         // clear finaliser flag
                         FTB_CLEAR(area, block);
@@ -880,12 +873,11 @@ static void gc_sweep_run_finalisers(void) {
 void gc_run_finalisers_first(void) {
     #if MICROPY_ENABLE_FINALISER
     for (;;) {
-        // Find a few objects with the heap locked, and take them out of the finaliser table so a
-        // collection can't finalise them a second time. Holding them here on the C stack keeps them
-        // alive while their finalisers run.
+        // Find a few objects and take them out of the finaliser table so a collection can't
+        // finalise them a second time. Holding them here on the C stack keeps them alive while
+        // their finalisers run. Nothing in the scan allocates.
         mp_obj_base_t *found[8];
         size_t count = 0;
-        gc_lock();
         for (mp_state_mem_area_t *area = &MP_STATE_MEM(area); area != NULL && count < MP_ARRAY_SIZE(found); area = NEXT_AREA(area)) {
             size_t ftb_end = area->gc_last_used_block / BLOCKS_PER_FTB; // index is inclusive
             for (size_t ftb_idx = 0; ftb_idx <= ftb_end && count < MP_ARRAY_SIZE(found); ftb_idx++) {
@@ -902,14 +894,23 @@ void gc_run_finalisers_first(void) {
                 }
             }
         }
-        gc_unlock();
         if (count == 0) {
             return;
         }
-        // Then run their finalisers with the heap unlocked, as user code calling close() would. They
-        // may allocate, for a block device written in Python, and so may start a collection.
+        // Then run their finalisers as user code calling close() would. They may allocate, for a
+        // block device written in Python, and so may start a collection.
         for (size_t i = 0; i < count; i++) {
-            gc_call_finaliser(found[i]);
+            mp_obj_t dest[2];
+            mp_load_method_maybe(MP_OBJ_FROM_PTR(found[i]), MP_QSTR___del__, dest);
+            if (dest[0] != MP_OBJ_NULL) {
+                #if MICROPY_ENABLE_SCHEDULER
+                mp_sched_lock();
+                #endif
+                mp_call_function_1_protected(dest[0], dest[1]);
+                #if MICROPY_ENABLE_SCHEDULER
+                mp_sched_unlock();
+                #endif
+            }
         }
     }
     #endif

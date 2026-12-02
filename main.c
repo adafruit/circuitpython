@@ -387,8 +387,12 @@ static void cleanup_after_vm(mp_obj_t exception) {
     atexit_reset();
     #endif
 
-    // Close files left open while the buses and SD cards under them still work.
+    // Close files left open while the buses and SD cards under them still work. Hold off a
+    // pending reload or Ctrl-C so it can't stop a close partway through.
+    mp_obj_t pending_exception = MP_STATE_THREAD(mp_pending_exception);
+    MP_STATE_THREAD(mp_pending_exception) = MP_OBJ_NULL;
     gc_run_finalisers_first();
+    MP_STATE_THREAD(mp_pending_exception) = pending_exception;
     _vm_is_running = false;
 
     // Restore the panel's pixel format while the display bus is still alive.

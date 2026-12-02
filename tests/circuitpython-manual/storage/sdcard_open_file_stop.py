@@ -5,7 +5,6 @@
 # Run on a board with board.SD_CS and an SD card. It writes without flushing, then stops. The next
 # run prints PASS or FAIL and removes the file. Repeat with STOP set to each way of stopping.
 import board
-import gc
 import os
 import sdcardio
 import storage
@@ -16,11 +15,7 @@ STOP = "reload"  # "reload", "finish", "exception", or "wait" to press Ctrl-C or
 NAME = "/sd/open_file_stop.txt"
 DATA = "unflushed write should survive the VM stop\n"
 
-# Leave free blocks below the SDCard object for later allocations to reuse.
-heap_space = bytearray(4096)
 sd = sdcardio.SDCard(board.SPI(), board.SD_CS)
-del heap_space
-gc.collect()
 storage.mount(storage.VfsFat(sd), "/sd")
 
 try:
