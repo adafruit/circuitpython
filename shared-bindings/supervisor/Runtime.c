@@ -214,9 +214,11 @@ MP_PROPERTY_GETSET(supervisor_runtime_rgb_status_brightness_obj,
 //|     display: displayio.AnyDisplay | None
 //|     """The primary configured displayio display, if any.
 //|
-//|     If the board has a display that is hard coded, or that was explicitly set
+//|     If the board has a display that is hard coded, or a display was explicitly set
 //|     in boot.py or code.py (including a previous run of code.py), it is
 //|     available here until it is released with ``supervisor.runtime.display.deinit()``.
+//|     A display set by user code is preserved across VM runs when its driver
+//|     can move its VM-owned resources. If that migration fails, the display is released.
 //|
 //|     The display can be of any supported display type, such as `busdisplay.BusDisplay`.
 //|     A subclass of one, such as a display from a driver library, can also be assigned.
@@ -224,11 +226,9 @@ MP_PROPERTY_GETSET(supervisor_runtime_rgb_status_brightness_obj,
 //|
 //|     If no display is configured, this property is `None`.
 //|
-//|     On small builds that do not keep user-created displays across runs, this
-//|     property is read-only and only reports a display created by the board.
-//|
 //|     Any display that is not the primary display is automatically released at the end of
-//|     running a code file.
+//|     running a code file. A primary display is also released if its driver cannot
+//|     move it to the next VM.
 //|
 //|     On boards without displayio, this property is present but the value is always `None`."""
 //|

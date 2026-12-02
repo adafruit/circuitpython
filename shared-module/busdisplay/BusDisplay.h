@@ -43,7 +43,6 @@ void busdisplay_backlight_validate(mp_obj_t backlight);
 void busdisplay_backlight_construct(busdisplay_backlight_t *self, mp_obj_t backlight,
     uint16_t pwm_frequency);
 #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-bool busdisplay_backlight_is_moveable(busdisplay_backlight_t *self);
 void busdisplay_backlight_adopt(busdisplay_backlight_t *self);
 mp_obj_t busdisplay_backlight_start_vm(busdisplay_backlight_t *self);
 #endif

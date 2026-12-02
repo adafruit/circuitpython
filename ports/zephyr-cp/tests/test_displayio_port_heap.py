@@ -370,9 +370,10 @@ while True:
 """
 
 
-PRIMARY_MOVEABLE_CODE = """\
+PRIMARY_MOVE_FAILURE_CODE = """\
 import busdisplay
 import busio
+import digitalio
 import displayio
 import fourwire
 import gc
@@ -381,11 +382,11 @@ import time
 from microcontroller import pin
 
 try:
-    with open('moveable-run.txt', 'r') as f:
+    with open('move-failure-run.txt', 'r') as f:
         run = int(f.read()) + 1
 except OSError:
     run = 0
-with open('moveable-run.txt', 'w') as f:
+with open('move-failure-run.txt', 'w') as f:
     f.write(str(run))
 
 if run == 0:
@@ -393,32 +394,30 @@ if run == 0:
     spi = busio.SPI(clock=pin.P_00, MOSI=pin.P_01, MISO=pin.P_02)
     bus = fourwire.FourWire(spi, command=pin.P_10, chip_select=pin.P_11)
     primary = busdisplay.BusDisplay(bus, b'', width=64, height=64, auto_refresh=False)
-    secondary = busdisplay.BusDisplay(bus, b'', width=64, height=64, auto_refresh=False)
+    backlight = digitalio.DigitalInOut(pin.P_12)
+    secondary = busdisplay.BusDisplay(bus, b'', width=64, height=64,
+        backlight=backlight, auto_refresh=False)
     supervisor.runtime.display = primary
     assert supervisor.runtime.display is primary
 
-    assert spi.try_lock()
-    try:
-        supervisor.runtime.display = secondary
-        raise AssertionError('locked bus accepted as primary')
-    except ValueError:
-        pass
-    assert supervisor.runtime.display is primary
-    spi.unlock()
+    # A deinitialized borrowed backlight makes only this display unmoveable.
+    # It remains usable as primary for the rest of this VM.
+    backlight.deinit()
     supervisor.runtime.display = secondary
     assert supervisor.runtime.display is secondary
-    print('primary moveability checked')
+    secondary.refresh()
+    print('primary move failure accepted')
 else:
+    # The display survives, while the failed backlight move releases that
+    # optional resource. Required bus move failures still release the display.
     primary = supervisor.runtime.display
     assert primary is not None
-    assert primary.width == 64
-    primary.bus.send(0x00, b'')
+    assert primary.backlight is None
     primary.deinit()
     gc.collect()
-    # Reclaiming the restored heap bus releases the routed peripheral and pins.
     spi = busio.SPI(clock=pin.P_00, MOSI=pin.P_01, MISO=pin.P_02)
     spi.deinit()
-    print('dynamic bus reload ok')
+    print('primary move failure handled on reload')
 time.sleep(1)
 print('done')
 """
@@ -443,16 +442,16 @@ def test_shared_bus_proxy_lifetime(circuitpython):
     ["native_native_sim", "native_native_sim_asan", "native_native_sim_lvgl_asan"],
     indirect=True,
 )
-@pytest.mark.circuitpy_drive({"code.py": PRIMARY_MOVEABLE_CODE})
+@pytest.mark.circuitpy_drive({"code.py": PRIMARY_MOVE_FAILURE_CODE})
 @pytest.mark.port_resets(3)
 @pytest.mark.duration(20)
-def test_primary_rejects_unmoveable_resources(circuitpython):
-    circuitpython.serial.wait_for("primary moveability checked")
+def test_primary_resource_move_failure_is_handled_on_soft_reload(circuitpython):
+    circuitpython.serial.wait_for("primary move failure accepted")
     circuitpython.serial.write("\x04")
-    circuitpython.serial.wait_for("dynamic bus reload ok")
+    circuitpython.serial.wait_for("primary move failure handled on reload")
     circuitpython.wait_until_done()
     output = circuitpython.serial.all_output
-    assert output.count("primary moveability checked") == 1
+    assert output.count("primary move failure accepted") == 1
     assert "Traceback" not in output
 
 

@@ -91,28 +91,6 @@ void busdisplay_backlight_construct(busdisplay_backlight_t *self, mp_obj_t backl
 static void deinit_backlight(busdisplay_backlight_kind_t kind, mp_obj_t object);
 
 #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-bool busdisplay_backlight_is_moveable(busdisplay_backlight_t *self) {
-    #if CIRCUITPY_FULL_BUILD
-    bool has_object = self->object != NULL && self->object != mp_const_none;
-    if (!has_object || self->owns || !gc_ptr_on_heap(MP_OBJ_TO_PTR(self->object))) {
-        return true;
-    }
-    switch (self->kind) {
-        case BUSDISPLAY_BACKLIGHT_DIGITAL:
-            return common_hal_digitalio_digitalinout_is_moveable(MP_OBJ_TO_PTR(self->object));
-        #if CIRCUITPY_PWMIO
-        case BUSDISPLAY_BACKLIGHT_PWM:
-            return common_hal_pwmio_pwmout_is_moveable(MP_OBJ_TO_PTR(self->object));
-        #endif
-        default:
-            break;
-    }
-    #else
-    (void)self;
-    #endif
-    return true;
-}
-
 void busdisplay_backlight_adopt(busdisplay_backlight_t *self) {
     #if CIRCUITPY_FULL_BUILD
     bool has_object = self->object != NULL && self->object != mp_const_none;

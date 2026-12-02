@@ -19,10 +19,6 @@ typedef struct {
     // teardown for objects that do not survive. It may wait, but it must not
     // propagate an exception.
     void (*deinit)(void *self);
-    // Whether VM-owned dependencies can move between native and VM storage.
-    // Displays and their native buses do not move themselves. Displays use
-    // this for resources such as backlights; buses use it for wrapped buses.
-    bool (*is_moveable)(void *self);
     // Allocate VM-owned references for a new VM.
     void *(*start_vm)(void *self);
     // Stop the current VM for an object that survives: detach VM-owned

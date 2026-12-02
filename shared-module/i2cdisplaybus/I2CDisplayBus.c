@@ -65,14 +65,14 @@ static void *i2cdisplaybus_protocol_start_vm(void *self) {
     return i2cdisplaybus_i2cdisplaybus_start_vm(self);
 }
 
-static bool i2cdisplaybus_protocol_is_moveable(void *self_in) {
+static bool i2cdisplaybus_can_move(void *self_in) {
     i2cdisplaybus_i2cdisplaybus_obj_t *self = self_in;
     return !gc_ptr_on_heap(self->bus) || common_hal_busio_i2c_is_moveable(self->bus);
 }
 
 static bool i2cdisplaybus_protocol_stop_vm(void *self_in) {
     i2cdisplaybus_i2cdisplaybus_obj_t *self = self_in;
-    if (!i2cdisplaybus_protocol_is_moveable(self)) {
+    if (!i2cdisplaybus_can_move(self)) {
         if (gc_ptr_on_heap(self->bus)) {
             common_hal_busio_i2c_deinit(self->bus);
         }
@@ -93,7 +93,6 @@ const displayio_protocol_t i2cdisplaybus_i2cdisplaybus_protocol = {
     MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
     .deinit = i2cdisplaybus_protocol_deinit,
     #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    .is_moveable = i2cdisplaybus_protocol_is_moveable,
     .start_vm = i2cdisplaybus_protocol_start_vm,
     .stop_vm = i2cdisplaybus_protocol_stop_vm,
     #endif

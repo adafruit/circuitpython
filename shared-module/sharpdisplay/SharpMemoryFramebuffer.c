@@ -236,7 +236,6 @@ static void sharpdisplay_framebuffer_swapbuffers(mp_obj_t self_in, uint8_t *dirt
 
 static void sharpdisplay_protocol_deinit(void *self);
 static void *sharpdisplay_protocol_start_vm(void *self);
-static bool sharpdisplay_protocol_is_moveable(void *self_in);
 #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
 static bool sharpdisplay_protocol_stop_vm(void *self);
 #endif
@@ -245,7 +244,6 @@ const framebuffer_p_t sharpdisplay_framebuffer_proto = {
     .displayio = {
         MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
         .deinit = sharpdisplay_protocol_deinit,
-        .is_moveable = sharpdisplay_protocol_is_moveable,
         .start_vm = sharpdisplay_protocol_start_vm,
         #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
         .stop_vm = sharpdisplay_protocol_stop_vm,
@@ -290,11 +288,6 @@ static void sharpdisplay_protocol_deinit(void *self) {
 
 static void *sharpdisplay_protocol_start_vm(void *self) {
     return sharpdisplay_framebuffer_start_vm(self);
-}
-
-static bool sharpdisplay_protocol_is_moveable(void *self_in) {
-    sharpdisplay_framebuffer_obj_t *self = self_in;
-    return !gc_ptr_on_heap(self->bus) || common_hal_busio_spi_is_moveable(self->bus);
 }
 
 #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE

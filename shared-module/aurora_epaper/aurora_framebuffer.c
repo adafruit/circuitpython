@@ -568,15 +568,15 @@ static void *aurora_protocol_start_vm(void *self) {
     return aurora_epaper_framebuffer_start_vm(self);
 }
 
-static bool aurora_protocol_is_moveable(void *self_in) {
+#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
+static bool aurora_can_move(void *self_in) {
     aurora_epaper_framebuffer_obj_t *self = self_in;
     return !gc_ptr_on_heap(self->bus) || common_hal_busio_spi_is_moveable(self->bus);
 }
 
-#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
 static bool aurora_protocol_stop_vm(void *self_in) {
     aurora_epaper_framebuffer_obj_t *self = self_in;
-    if (!aurora_protocol_is_moveable(self)) {
+    if (!aurora_can_move(self)) {
         if (gc_ptr_on_heap(self->bus)) {
             common_hal_busio_spi_deinit(self->bus);
         }
@@ -652,7 +652,6 @@ const framebuffer_p_t aurora_epaper_framebuffer_proto = {
     .displayio = {
         MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
         .deinit = aurora_protocol_deinit,
-        .is_moveable = aurora_protocol_is_moveable,
         .start_vm = aurora_protocol_start_vm,
         #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
         .stop_vm = aurora_protocol_stop_vm,

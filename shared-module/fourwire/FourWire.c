@@ -77,7 +77,7 @@ static void *fourwire_protocol_start_vm(void *self) {
     return fourwire_fourwire_start_vm(self);
 }
 
-static bool fourwire_protocol_is_moveable(void *self_in) {
+static bool fourwire_can_move(void *self_in) {
     fourwire_fourwire_obj_t *self = self_in;
     // Protocol objects borrowed from the VM cannot be used between runs.
     if (gc_ptr_on_heap(MP_OBJ_TO_PTR(self->command)) ||
@@ -90,7 +90,7 @@ static bool fourwire_protocol_is_moveable(void *self_in) {
 
 static bool fourwire_protocol_stop_vm(void *self_in) {
     fourwire_fourwire_obj_t *self = self_in;
-    if (!fourwire_protocol_is_moveable(self)) {
+    if (!fourwire_can_move(self)) {
         if (gc_ptr_on_heap(self->bus)) {
             common_hal_busio_spi_deinit(self->bus);
         }
@@ -111,7 +111,6 @@ const displayio_protocol_t fourwire_fourwire_protocol = {
     MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
     .deinit = fourwire_protocol_deinit,
     #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    .is_moveable = fourwire_protocol_is_moveable,
     .start_vm = fourwire_protocol_start_vm,
     .stop_vm = fourwire_protocol_stop_vm,
     #endif

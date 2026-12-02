@@ -286,14 +286,6 @@ static void *busdisplay_protocol_start_vm(void *self) {
     return busdisplay_busdisplay_start_vm(self);
 }
 
-static bool busdisplay_protocol_is_moveable(void *self_in) {
-    busdisplay_busdisplay_obj_t *self = self_in;
-    return busdisplay_backlight_is_moveable(&self->backlight);
-}
-
-#endif
-
-#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
 static bool busdisplay_protocol_stop_vm(void *self_in) {
     busdisplay_busdisplay_obj_t *self = self_in;
     if (displayio_is_primary_display(self)) {
@@ -315,10 +307,7 @@ const displayio_protocol_t busdisplay_busdisplay_protocol = {
     MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
     .deinit = busdisplay_protocol_deinit,
     #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    .is_moveable = busdisplay_protocol_is_moveable,
     .start_vm = busdisplay_protocol_start_vm,
-    #endif
-    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
     .stop_vm = busdisplay_protocol_stop_vm,
     #endif
     #if !CIRCUITPY_DISPLAYIO_LVGL

@@ -181,22 +181,6 @@ void *displayio_native_init(void *native, const mp_obj_type_t *type,
     return native;
 }
 
-#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-static bool native_is_moveable(mp_obj_t native) {
-    const displayio_protocol_t *protocol = native_protocol(native);
-    return protocol->is_moveable == NULL || protocol->is_moveable(MP_OBJ_TO_PTR(native));
-}
-
-static bool display_is_moveable(mp_obj_t native) {
-    if (!native_is_moveable(native)) {
-        return false;
-    }
-    mp_obj_t bus = display_link(native)->bus;
-    return bus == MP_OBJ_NULL || native_is_moveable(bus);
-}
-
-#endif
-
 static void register_display(mp_obj_t native) {
     list_append(&displays, native);
 }
@@ -474,8 +458,13 @@ void common_hal_displayio_release_displays(void) {
 
 #if CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
 void displayio_stop_vm(void) {
-    // Simple-lifetime displays are GC objects. Their finalizers release the
-    // hardware when the VM heap is torn down.
+    // Simple-lifetime user displays cannot move their GC storage to the next
+    // VM. Release a user-created primary now so it cannot remain as a stale
+    // GC root. Static board displays and other finalizable displays retain
+    // their existing teardown behavior.
+    if (primary_display != MP_OBJ_NULL && !display_link(primary_display)->board) {
+        display_deinit(primary_display, true);
+    }
 }
 #else
 static bool stop_vm_native(mp_obj_t native) {
@@ -601,11 +590,6 @@ void common_hal_supervisor_runtime_set_display(mp_obj_t new_primary, bool set_by
     }
     mp_obj_t native = find_display(new_primary);
     if (native != MP_OBJ_NULL) {
-        #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-        if (set_by_user && !display_is_moveable(native)) {
-            mp_raise_ValueError(NULL);
-        }
-        #endif
         primary_display = native;
         primary_display_identity = new_primary;
         primary_display_set_by_user = set_by_user;
