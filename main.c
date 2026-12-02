@@ -226,7 +226,6 @@ static void start_mp(safe_mode_t safe_mode) {
 }
 
 static void stop_mp(void) {
-    _vm_is_running = false;
     #if MICROPY_VFS
 
     // Unmount all heap allocated vfs mounts.
@@ -388,6 +387,14 @@ static void cleanup_after_vm(mp_obj_t exception) {
     atexit_reset();
     #endif
 
+    // Close files left open while the buses and SD cards under them still work. Hold off a
+    // pending reload or Ctrl-C so it can't stop a close partway through.
+    mp_obj_t pending_exception = MP_STATE_THREAD(mp_pending_exception);
+    MP_STATE_THREAD(mp_pending_exception) = MP_OBJ_NULL;
+    gc_run_finalisers_first();
+    MP_STATE_THREAD(mp_pending_exception) = pending_exception;
+    _vm_is_running = false;
+
     // Restore the panel's pixel format while the display bus is still alive.
     #if CIRCUITPY_PICOGAME_RGB444
     picogame_reset();
@@ -542,7 +549,6 @@ static bool __attribute__((noinline)) run_code_py(safe_mode_t safe_mode, bool *s
 
 
         // Finished executing python code. Cleanup includes filesystem flush and a board reset.
-        _vm_is_running = false;
         cleanup_after_vm(_exec_result.exception);
         _exec_result.exception = NULL;
 

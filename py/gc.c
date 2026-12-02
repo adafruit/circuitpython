@@ -869,6 +869,53 @@ static void gc_sweep_run_finalisers(void) {
     #endif // MICROPY_ENABLE_FINALISER || MICROPY_PY_WEAKREF
 }
 
+// CIRCUITPY-CHANGE: added
+void gc_run_finalisers_first(void) {
+    #if MICROPY_ENABLE_FINALISER
+    for (;;) {
+        // Find a few objects and take them out of the finaliser table so a collection can't
+        // finalise them a second time. Holding them here on the C stack keeps them alive while
+        // their finalisers run. Nothing in the scan allocates.
+        mp_obj_base_t *found[8];
+        size_t count = 0;
+        for (mp_state_mem_area_t *area = &MP_STATE_MEM(area); area != NULL && count < MP_ARRAY_SIZE(found); area = NEXT_AREA(area)) {
+            size_t ftb_end = area->gc_last_used_block / BLOCKS_PER_FTB; // index is inclusive
+            for (size_t ftb_idx = 0; ftb_idx <= ftb_end && count < MP_ARRAY_SIZE(found); ftb_idx++) {
+                byte ftb = area->gc_finaliser_table_start[ftb_idx];
+                for (size_t block = ftb_idx * BLOCKS_PER_FTB; ftb && count < MP_ARRAY_SIZE(found); ftb >>= 1, block++) {
+                    if (!(ftb & 1) || ATB_GET_KIND(area, block) != AT_HEAD) {
+                        continue;
+                    }
+                    mp_obj_base_t *obj = (mp_obj_base_t *)PTR_FROM_BLOCK(area, block);
+                    if (obj->type != NULL && (obj->type->flags & MP_TYPE_FLAG_FINALISER_FIRST)) {
+                        FTB_CLEAR(area, block);
+                        found[count++] = obj;
+                    }
+                }
+            }
+        }
+        if (count == 0) {
+            return;
+        }
+        // Then run their finalisers as user code calling close() would. They may allocate, for a
+        // block device written in Python, and so may start a collection.
+        for (size_t i = 0; i < count; i++) {
+            mp_obj_t dest[2];
+            mp_load_method_maybe(MP_OBJ_FROM_PTR(found[i]), MP_QSTR___del__, dest);
+            if (dest[0] != MP_OBJ_NULL) {
+                #if MICROPY_ENABLE_SCHEDULER
+                mp_sched_lock();
+                #endif
+                mp_call_function_1_protected(dest[0], dest[1]);
+                #if MICROPY_ENABLE_SCHEDULER
+                mp_sched_unlock();
+                #endif
+            }
+        }
+    }
+    #endif
+}
+
 // Free unmarked heads and their tails
 static void gc_sweep_free_blocks(void) {
     #if MICROPY_PY_GC_COLLECT_RETVAL

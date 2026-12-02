@@ -38,6 +38,9 @@
 void gc_init(void *start, void *end);
 // CIRCUITPY-CHANGE
 void gc_deinit(void);
+// CIRCUITPY-CHANGE: run the finalisers of types marked MP_TYPE_FLAG_FINALISER_FIRST, for use
+// while the VM and the hardware those objects depend on are still running.
+void gc_run_finalisers_first(void);
 
 #if MICROPY_GC_SPLIT_HEAP
 // Used to add additional memory areas to the heap.
