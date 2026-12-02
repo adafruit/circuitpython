@@ -626,7 +626,7 @@ uint32_t _common_hal_bleio_adapter_start_advertising(bleio_adapter_obj_t *self,
     bool connectable, bool anonymous, uint32_t timeout, float interval,
     const uint8_t *advertising_data, uint16_t advertising_data_len,
     const uint8_t *scan_response_data, uint16_t scan_response_data_len,
-    mp_int_t tx_power, const bleio_address_obj_t *directed_to) {
+    mp_int_t tx_power, const bleio_address_obj_t *directed_to, uint8_t secondary_phy) {
 
     if (ble_gap_adv_active() && !self->user_advertising) {
         return BLE_HS_EBUSY;
@@ -680,7 +680,7 @@ uint32_t _common_hal_bleio_adapter_start_advertising(bleio_adapter_obj_t *self,
         .peer = peer,
         .filter_policy = BLE_HCI_CONN_FILT_NO_WL,
         .primary_phy = BLE_HCI_LE_PHY_1M,
-        .secondary_phy = BLE_HCI_LE_PHY_1M,
+        .secondary_phy = extended && secondary_phy == 2 ? BLE_HCI_LE_PHY_2M : BLE_HCI_LE_PHY_1M,
         .tx_power = tx_power,
         .sid = 0,
     };
@@ -766,7 +766,7 @@ static void check_data_fit(size_t data_len, bool connectable) {
 void common_hal_bleio_adapter_start_advertising(bleio_adapter_obj_t *self, bool connectable,
     bool anonymous, uint32_t timeout, mp_float_t interval,
     mp_buffer_info_t *advertising_data_bufinfo, mp_buffer_info_t *scan_response_data_bufinfo,
-    mp_int_t tx_power, const bleio_address_obj_t *directed_to) {
+    mp_int_t tx_power, const bleio_address_obj_t *directed_to, uint8_t secondary_phy) {
     if (self->user_advertising) {
         mp_raise_bleio_BluetoothError(MP_ERROR_TEXT("Already advertising."));
     } else {
@@ -803,7 +803,8 @@ void common_hal_bleio_adapter_start_advertising(bleio_adapter_obj_t *self, bool 
         scan_response_data_bufinfo->buf,
         scan_response_data_bufinfo->len,
         tx_power,
-        directed_to));
+        directed_to,
+        secondary_phy));
     self->user_advertising = true;
 }
 

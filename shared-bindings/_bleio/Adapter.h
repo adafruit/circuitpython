@@ -47,13 +47,13 @@ extern uint32_t _common_hal_bleio_adapter_start_advertising(bleio_adapter_obj_t 
     bool connectable, bool anonymous, uint32_t timeout, float interval,
     const uint8_t *advertising_data, uint16_t advertising_data_len,
     const uint8_t *scan_response_data, uint16_t scan_response_data_len,
-    mp_int_t tx_power, const bleio_address_obj_t *directed_to);
+    mp_int_t tx_power, const bleio_address_obj_t *directed_to, uint8_t secondary_phy);
 
 extern void common_hal_bleio_adapter_start_advertising(bleio_adapter_obj_t *self,
     bool connectable, bool anonymous, uint32_t timeout, mp_float_t interval,
     mp_buffer_info_t *advertising_data_bufinfo,
     mp_buffer_info_t *scan_response_data_bufinfo,
-    mp_int_t tx_power, const bleio_address_obj_t *directed_to);
+    mp_int_t tx_power, const bleio_address_obj_t *directed_to, uint8_t secondary_phy);
 extern void common_hal_bleio_adapter_stop_advertising(bleio_adapter_obj_t *self);
 
 extern mp_obj_t common_hal_bleio_adapter_start_scan(bleio_adapter_obj_t *self, uint8_t *prefixes, size_t prefix_length, bool extended, mp_int_t buffer_size, mp_float_t timeout, mp_float_t interval, mp_float_t window, mp_int_t minimum_rssi, bool active);

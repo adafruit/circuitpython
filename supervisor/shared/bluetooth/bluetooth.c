@@ -184,7 +184,8 @@ static void supervisor_bluetooth_start_advertising(void) {
         scan_response,
         scan_response_len,
         tx_power,
-        NULL);
+        NULL,
+        1);
     // This may fail if we are already advertising.
     advertising = status == 0;
 }

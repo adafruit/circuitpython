@@ -203,6 +203,7 @@ void bleio_adapter_reset_name(bleio_adapter_obj_t *self) {
 //|         interval: float = 0.1,
 //|         tx_power: int = 0,
 //|         directed_to: Optional[Address] = None,
+//|         secondary_phy: int = 1,
 //|     ) -> None:
 //|         """Starts advertising until `stop_advertising` is called or if connectable, another device
 //|         connects to us.
@@ -220,13 +221,16 @@ void bleio_adapter_reset_name(bleio_adapter_obj_t *self) {
 //|         :param int timeout:  If set, we will only advertise for this many seconds. Zero means no timeout.
 //|         :param float interval:  advertising interval, in seconds
 //|         :param int tx_power: transmitter power while advertising in dBm
-//|         :param Address directed_to: peer to advertise directly to"""
+//|         :param Address directed_to: peer to advertise directly to
+//|         :param int secondary_phy: PHY speed in Mbit/s, 1 or 2, for the second part of an extended
+//|            advertisement. The first part always uses 1 Mbit/s. Legacy advertisements ignore it.
+//|            iOS receives extended advertisements only when this is 2."""
 //|         ...
 //|
 static mp_obj_t bleio_adapter_start_advertising(mp_uint_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     bleio_adapter_obj_t *self = MP_OBJ_TO_PTR(pos_args[0]);
 
-    enum { ARG_data, ARG_scan_response, ARG_connectable, ARG_anonymous, ARG_timeout, ARG_interval, ARG_tx_power, ARG_directed_to };
+    enum { ARG_data, ARG_scan_response, ARG_connectable, ARG_anonymous, ARG_timeout, ARG_interval, ARG_tx_power, ARG_directed_to, ARG_secondary_phy };
     static const mp_arg_t allowed_args[] = {
         { MP_QSTR_data, MP_ARG_REQUIRED | MP_ARG_OBJ },
         { MP_QSTR_scan_response, MP_ARG_KW_ONLY | MP_ARG_OBJ, {.u_obj = mp_const_none} },
@@ -236,6 +240,7 @@ static mp_obj_t bleio_adapter_start_advertising(mp_uint_t n_args, const mp_obj_t
         { MP_QSTR_interval, MP_ARG_KW_ONLY | MP_ARG_OBJ, {.u_obj = MP_OBJ_NULL} },
         { MP_QSTR_tx_power, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = 0} },
         { MP_QSTR_directed_to, MP_ARG_KW_ONLY | MP_ARG_OBJ, {.u_obj = mp_const_none} },
+        { MP_QSTR_secondary_phy, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = 1} },
     };
 
     mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
@@ -275,8 +280,10 @@ static mp_obj_t bleio_adapter_start_advertising(mp_uint_t n_args, const mp_obj_t
         address = mp_arg_validate_type(args[ARG_directed_to].u_obj, &bleio_address_type, MP_QSTR_directed_to);
     }
 
+    const uint8_t secondary_phy = mp_arg_validate_int_range(args[ARG_secondary_phy].u_int, 1, 2, MP_QSTR_secondary_phy);
+
     common_hal_bleio_adapter_start_advertising(self, connectable, anonymous, timeout, interval,
-        &data_bufinfo, &scan_response_bufinfo, args[ARG_tx_power].u_int, address);
+        &data_bufinfo, &scan_response_bufinfo, args[ARG_tx_power].u_int, address, secondary_phy);
 
     return mp_const_none;
 }
