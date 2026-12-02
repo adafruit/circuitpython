@@ -760,16 +760,8 @@ void release_zephyr_display(zephyr_display_display_obj_t *self) {
     }
     release_display_core(&self->core);
     self->device = NULL;
-    self->base.type = &mp_type_NoneType;
     displayio_lvgl_unlock_with_cleanup();
 }
-
-zephyr_display_display_vm_t *zephyr_display_display_start_vm(zephyr_display_display_obj_t *self) {
-    zephyr_display_display_vm_t *vm = m_new_obj(zephyr_display_display_vm_t);
-    vm->root_group = self->core.current_group == NULL ? mp_const_none : MP_OBJ_FROM_PTR(self->core.current_group);
-    return vm;
-}
-
 
 void zephyr_display_display_reset(zephyr_display_display_obj_t *self) {
     if (self->device != NULL && device_is_ready(self->device)) {
@@ -799,14 +791,6 @@ mp_obj_t common_hal_zephyr_display_display_get_root_group(zephyr_display_display
 
 bool common_hal_zephyr_display_display_set_root_group(zephyr_display_display_obj_t *self, displayio_group_t *root_group) {
     bool ok = displayio_display_core_set_root_group(&self->core, root_group);
-    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    if (ok) {
-        zephyr_display_display_vm_t *vm = displayio_proxy_vm(MP_OBJ_FROM_PTR(self));
-        if (vm != NULL) {
-            vm->root_group = root_group == NULL ? mp_const_none : MP_OBJ_FROM_PTR(root_group);
-        }
-    }
-    #endif
     displayio_lvgl_set_root_group(ok ? root_group : NULL);
     return ok;
 }

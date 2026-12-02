@@ -102,17 +102,20 @@ static void zephyr_protocol_deinit(void *self) {
     release_zephyr_display(self);
 }
 
-static void *zephyr_protocol_start_vm(void *self) {
-    return zephyr_display_display_start_vm(self);
+// The generated board display is static. Only its VM references need GC storage.
+static void *zephyr_protocol_on_vm_start(void *self_in) {
+    zephyr_display_display_obj_t *self = self_in;
+    displayio_display_core_gc_heap_pointers_t *vm = m_new_obj(displayio_display_core_gc_heap_pointers_t);
+    displayio_display_core_on_vm_start(&self->core, vm);
+    return vm;
 }
 
-#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-static bool zephyr_protocol_stop_vm(void *self) {
+static bool zephyr_protocol_on_vm_stop(void *self_in) {
+    zephyr_display_display_obj_t *self = self_in;
     zephyr_display_display_reset(self);
+    displayio_display_core_on_vm_stop(&self->core);
     return true;
 }
-#endif
-
 
 #if !CIRCUITPY_DISPLAYIO_LVGL
 static void zephyr_protocol_background(void *self) {
@@ -123,10 +126,8 @@ static void zephyr_protocol_background(void *self) {
 const displayio_protocol_t zephyr_display_display_protocol = {
     MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
     .deinit = zephyr_protocol_deinit,
-    .start_vm = zephyr_protocol_start_vm,
-    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    .stop_vm = zephyr_protocol_stop_vm,
-    #endif
+    .on_vm_start = zephyr_protocol_on_vm_start,
+    .on_vm_stop = zephyr_protocol_on_vm_stop,
     #if !CIRCUITPY_DISPLAYIO_LVGL
     .background = zephyr_protocol_background,
     #else

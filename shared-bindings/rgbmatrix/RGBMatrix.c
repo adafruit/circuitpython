@@ -217,12 +217,12 @@ static void rgbmatrix_protocol_deinit(void *self) {
     common_hal_rgbmatrix_rgbmatrix_deinit(self);
 }
 
-static void *rgbmatrix_protocol_start_vm(void *self) {
+static void *rgbmatrix_protocol_on_vm_start(void *self) {
     return rgbmatrix_rgbmatrix_start_vm(self);
 }
 
-#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-static bool rgbmatrix_protocol_stop_vm(void *self_in) {
+#if CIRCUITPY_PERSIST_USER_DISPLAY
+static bool rgbmatrix_protocol_on_vm_stop(void *self_in) {
     rgbmatrix_rgbmatrix_obj_t *self = self_in;
     if (self->framebuffer != mp_const_none && gc_ptr_on_heap(MP_OBJ_TO_PTR(self->framebuffer))) {
         common_hal_rgbmatrix_rgbmatrix_reconstruct(self);
@@ -364,9 +364,9 @@ static const framebuffer_p_t rgbmatrix_rgbmatrix_proto = {
     .displayio = {
         MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
         .deinit = rgbmatrix_protocol_deinit,
-        .start_vm = rgbmatrix_protocol_start_vm,
-        #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-        .stop_vm = rgbmatrix_protocol_stop_vm,
+        .on_vm_start = rgbmatrix_protocol_on_vm_start,
+        #if CIRCUITPY_PERSIST_USER_DISPLAY
+        .on_vm_stop = rgbmatrix_protocol_on_vm_stop,
         #endif
     },
     .get_bufinfo = rgbmatrix_rgbmatrix_get_bufinfo,

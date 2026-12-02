@@ -7,24 +7,23 @@
 #include "py/obj.h"
 #include "py/proto.h"
 
-// These links follow mp_obj_base_t in each native object. The lists are not
-// scanned by the GC: only the current VM's proxies hold Python references.
-//
 // Every display and bus shares this protocol. Display-only methods are NULL
 // for buses; background also identifies a native object as a display.
 typedef struct {
     MP_PROTOCOL_HEAD // MP_QSTR_protocol_displayio, or protocol_framebuffer when embedded
 
-    // Permanently release the hardware. Called from finalizers and from VM
-    // teardown for objects that do not survive. It may wait, but it must not
-    // propagate an exception.
+    // These hooks run in native code. Only on_vm_start may allocate on the
+    // GC heap. The other hooks must not run Python or trigger collection.
+    // Permanently release the hardware, including from a GC finalizer. It
+    // may wait for hardware, but must not raise.
     void (*deinit)(void *self);
-    // Allocate VM-owned references for a new VM.
-    void *(*start_vm)(void *self);
+    // Allocate VM-owned references for a new VM and return a pointer to them.
+    void *(*on_vm_start)(void *self);
     // Stop the current VM for an object that survives: detach VM-owned
-    // references (root groups become None, or the console for the primary)
-    // and return false if the object can no longer be used.
-    bool (*stop_vm)(void *self);
+    // references (root groups become None, or the console for the primary).
+    // Drop any cached pointers into the VM reference block before returning
+    // true. Return false to deinitialize instead.
+    bool (*on_vm_stop)(void *self);
     // Background refresh work. NULL for buses.
     void (*background)(void *self);
 } displayio_protocol_t;
@@ -33,13 +32,17 @@ typedef struct {
 // protocol can distinguish displays from buses.
 void displayio_display_background_noop(void *self);
 
+// This link follows mp_obj_base_t in each native object. The registry heads
+// are not GC roots.
 typedef struct {
     mp_obj_t next;
-    #if CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
+    // The static object's VM references, or the dynamic object's proxy.
+    mp_obj_t vm_root;
+    // Native teardown state, not proxy state. Unlinked objects may be
+    // partially constructed or already released, so membership isn't enough.
     bool deinited;
-    #else
-    mp_obj_t proxy;
-    #endif
+    // Storage supplied by the board, rather than allocated here. The port
+    // heap API has no ownership query (and the VM heap may live inside it).
     bool static_allocation;
 } displayio_native_link_t;
 
@@ -51,10 +54,10 @@ typedef struct {
 
 typedef displayio_native_link_t displayio_bus_lifetime_t;
 
-// Native object accessors shared with the proxy implementation. List
-// traversal and ownership decisions remain private to lifetime.c.
+// Access the lifetime link of a native object and the protocol of either a
+// native object or its proxy.
 displayio_native_link_t *displayio_native_get_link(mp_obj_t native);
-const displayio_protocol_t *displayio_native_get_protocol(mp_obj_t native);
+const displayio_protocol_t *displayio_get_protocol(mp_obj_t obj);
 
 // Prepare a native object and its lifetime link. The displayio protocol comes
 // from type, directly or embedded in its framebuffer protocol. If native is
@@ -70,13 +73,14 @@ mp_obj_t displayio_register(mp_obj_t native);
 void displayio_start_vm(void);
 void displayio_stop_vm(void);
 
-// Resolve a bus proxy or native object through the registered bus list.
-mp_obj_t displayio_bus_native(mp_obj_t obj);
+// Look up a bus or framebuffer managed by displayio and return its native
+// object. A framebuffer owned elsewhere (e.g., usb_video's singleton) has
+// no displayio lifetime link and is not in the registry.
+mp_obj_t displayio_find_registered_bus(mp_obj_t obj);
 
-// Native lifetime operations. Explicit display release can raise during
-// e-paper preparation; proxy finalizers use the non-raising variant.
+// Native lifetime operations.
 void displayio_display_deinit(mp_obj_t native);
-// Finalize the native object in simple mode or its proxy in full mode.
+// Finalize the native object.
 void displayio_display_finalise(void *obj);
 void displayio_bus_deinit(mp_obj_t native_bus);
 void displayio_bus_deinit_obj(mp_obj_t obj, const mp_obj_type_t *type);
@@ -90,4 +94,3 @@ mp_obj_t displayio_bus_next(mp_obj_t bus);
 
 void displayio_background(void);
 void displayio_gc_collect(void);
-void displayio_gc_collect_primary_and_board(void);

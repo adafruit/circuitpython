@@ -72,8 +72,8 @@ static void fourwire_protocol_deinit(void *self) {
     common_hal_fourwire_fourwire_deinit(self);
 }
 
-#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-static void *fourwire_protocol_start_vm(void *self) {
+#if CIRCUITPY_PERSIST_USER_DISPLAY
+static void *fourwire_protocol_on_vm_start(void *self) {
     return fourwire_fourwire_start_vm(self);
 }
 
@@ -88,7 +88,7 @@ static bool fourwire_can_move(void *self_in) {
     return !gc_ptr_on_heap(self->bus) || common_hal_busio_spi_is_moveable(self->bus);
 }
 
-static bool fourwire_protocol_stop_vm(void *self_in) {
+static bool fourwire_protocol_on_vm_stop(void *self_in) {
     fourwire_fourwire_obj_t *self = self_in;
     if (!fourwire_can_move(self)) {
         if (gc_ptr_on_heap(self->bus)) {
@@ -110,9 +110,9 @@ static bool fourwire_protocol_stop_vm(void *self_in) {
 const displayio_protocol_t fourwire_fourwire_protocol = {
     MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
     .deinit = fourwire_protocol_deinit,
-    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    .start_vm = fourwire_protocol_start_vm,
-    .stop_vm = fourwire_protocol_stop_vm,
+    #if CIRCUITPY_PERSIST_USER_DISPLAY
+    .on_vm_start = fourwire_protocol_on_vm_start,
+    .on_vm_stop = fourwire_protocol_on_vm_stop,
     #endif
 };
 
@@ -253,8 +253,8 @@ void common_hal_fourwire_fourwire_end_transaction(mp_obj_t obj) {
     common_hal_busio_spi_unlock(self->bus);
 }
 
-#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-fourwire_fourwire_vm_t *fourwire_fourwire_start_vm(fourwire_fourwire_obj_t *self) {
+#if CIRCUITPY_PERSIST_USER_DISPLAY
+fourwire_fourwire_gc_heap_pointers_t *fourwire_fourwire_start_vm(fourwire_fourwire_obj_t *self) {
     if (self->bus == &self->inline_bus) {
         busio_spi_obj_t *heap_bus = mp_obj_malloc_with_finaliser(busio_spi_obj_t, &busio_spi_type);
         if (!common_hal_busio_spi_move(self->bus, heap_bus)) {
@@ -264,7 +264,7 @@ fourwire_fourwire_vm_t *fourwire_fourwire_start_vm(fourwire_fourwire_obj_t *self
         }
         self->bus = heap_bus;
     }
-    fourwire_fourwire_vm_t *vm = m_new_obj(fourwire_fourwire_vm_t);
+    fourwire_fourwire_gc_heap_pointers_t *vm = m_new_obj(fourwire_fourwire_gc_heap_pointers_t);
     vm->bus = MP_OBJ_FROM_PTR(self->bus);
     vm->command = self->command;
     vm->chip_select = self->chip_select;

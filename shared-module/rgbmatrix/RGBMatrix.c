@@ -264,8 +264,6 @@ void common_hal_rgbmatrix_rgbmatrix_deinit(rgbmatrix_rgbmatrix_obj_t *self) {
     }
 
     deinit_pin_digitalinouts(self);
-
-    self->base.type = &mp_type_NoneType;
 }
 
 void common_hal_rgbmatrix_rgbmatrix_get_bufinfo(rgbmatrix_rgbmatrix_obj_t *self, mp_buffer_info_t *bufinfo) {
@@ -294,8 +292,8 @@ void rgbmatrix_rgbmatrix_collect_ptrs(rgbmatrix_rgbmatrix_obj_t *self) {
     gc_collect_ptr(self->framebuffer);
 }
 
-rgbmatrix_rgbmatrix_vm_t *rgbmatrix_rgbmatrix_start_vm(rgbmatrix_rgbmatrix_obj_t *self) {
-    rgbmatrix_rgbmatrix_vm_t *vm = m_new_obj(rgbmatrix_rgbmatrix_vm_t);
+rgbmatrix_rgbmatrix_gc_heap_pointers_t *rgbmatrix_rgbmatrix_start_vm(rgbmatrix_rgbmatrix_obj_t *self) {
+    rgbmatrix_rgbmatrix_gc_heap_pointers_t *vm = m_new_obj(rgbmatrix_rgbmatrix_gc_heap_pointers_t);
     vm->framebuffer = self->framebuffer;
     return vm;
 }

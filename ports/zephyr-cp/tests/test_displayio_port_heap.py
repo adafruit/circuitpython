@@ -16,14 +16,11 @@ import supervisor
 import time
 from microcontroller import pin
 
+board_display_type = type(board.DISPLAY)
 displayio.release_displays()
+assert type(board.DISPLAY) is board_display_type
+board.DISPLAY.deinit()
 assert supervisor.runtime.display is None
-try:
-    board.DISPLAY.width
-except (AttributeError, ValueError):
-    pass
-else:
-    raise AssertionError('board display still live')
 
 bus = fourwire.FourWire(board.SPI(), command=pin.P_10, chip_select=pin.P_11, reset=pin.P_12)
 displays = [busdisplay.BusDisplay(bus, b'', width=64, height=64, auto_refresh=False)
@@ -50,12 +47,18 @@ assert custom.bus is bus
 supervisor.runtime.display = custom
 assert supervisor.runtime.display is custom
 
-# Proxy fields keep the current root group alive even without another reference.
-group = displayio.Group()
-custom.root_group = group
-del group
+# Each display must keep its root group alive, even when the LVGL compositor
+# switches to a different display's group and Python holds no other reference.
+def set_group(display, x):
+    display.root_group = displayio.Group(x=x)
+
+set_group(displays[1], 37)
+set_group(custom, 42)
 gc.collect()
-assert custom.root_group is not None
+groups = [displayio.Group(x=i) for i in range(32)]
+assert displays[1].root_group not in groups
+assert displays[1].root_group.x == 37
+assert custom.root_group.x == 42
 custom.root_group = None
 
 # Removing one display does not release a shared owner.
@@ -81,6 +84,35 @@ for display in displays[1:] + [custom]:
         pass
 
 print('shared bus lifetime ok')
+while True:
+    time.sleep(1)
+"""
+
+
+BUS_REUSE_AFTER_GC_CODE = """\
+import board
+import busdisplay
+import displayio
+import fourwire
+import gc
+import time
+from microcontroller import pin
+
+displayio.release_displays()
+bus = fourwire.FourWire(board.SPI(), command=pin.P_10, chip_select=pin.P_11, reset=pin.P_12)
+
+def create_display():
+    return busdisplay.BusDisplay(bus, b'', width=64, height=64, auto_refresh=False)
+
+# No display retains this bus after each collection, but Python still does.
+for _ in range(8):
+    create_display()
+    gc.collect()
+    bus.reset()
+replacement = create_display()
+assert replacement.bus is bus
+replacement.refresh()
+print('collected displays left the bus usable')
 while True:
     time.sleep(1)
 """
@@ -256,14 +288,20 @@ import time
 builtin = board.DISPLAY
 try:
     with open('display-run.txt', 'r') as f:
-        reloaded = f.read() == '1'
+        run = int(f.read())
 except OSError:
-    reloaded = False
+    run = 0
 
-if not reloaded:
+if run == 0:
+    # Clearing the primary stops the terminal but leaves the display usable.
+    terminal_tiles = displayio.CIRCUITPYTHON_TERMINAL[0]
+    terminal_tiles[0, 0] = 1
+    assert terminal_tiles[0, 0] == 1
+    supervisor.runtime.display = None
+    assert terminal_tiles[0, 0] == 0
+
     # A built-in display must keep its group alive even when it's not primary
     # and no Python variable refers to the group.
-    supervisor.runtime.display = None
     def attach_group():
         builtin.root_group = displayio.Group(x=37)
 
@@ -275,14 +313,25 @@ if not reloaded:
     with open('display-run.txt', 'w') as f:
         f.write('1')
     print('built-in kept its group through GC')
-else:
+elif run == 1:
     # The display survives, but the VM that owned the group did not.
     assert supervisor.runtime.display is None
     assert builtin.root_group is None
-    builtin.root_group = displayio.Group()
+    builtin.root_group = displayio.Group(x=42)
+    gc.collect()
+    groups = [displayio.Group(x=i) for i in range(32)]
+    assert builtin.root_group not in groups
+    assert builtin.root_group.x == 42
     builtin.auto_refresh = False
     builtin.refresh()
+    supervisor.runtime.display = builtin
+    with open('display-run.txt', 'w') as f:
+        f.write('2')
     print('built-in detached the old group on reload')
+else:
+    # The primary is still the board object, not a freshly created proxy.
+    assert supervisor.runtime.display is builtin
+    print('built-in identity survived reload')
 time.sleep(1)
 """
 
@@ -438,6 +487,18 @@ def test_shared_bus_proxy_lifetime(circuitpython):
 
 
 @pytest.mark.parametrize(
+    "board", ["native_native_sim_asan", "native_native_sim_lvgl_asan"], indirect=True
+)
+@pytest.mark.circuitpy_drive({"code.py": BUS_REUSE_AFTER_GC_CODE})
+@pytest.mark.duration(15)
+def test_gc_of_last_display_leaves_bus_usable(circuitpython):
+    circuitpython.wait_until_done()
+    output = circuitpython.serial.all_output
+    assert "collected displays left the bus usable" in output
+    assert "Traceback" not in output
+
+
+@pytest.mark.parametrize(
     "board",
     ["native_native_sim", "native_native_sim_asan", "native_native_sim_lvgl_asan"],
     indirect=True,
@@ -523,12 +584,14 @@ def test_builtin_survives_with_different_or_no_primary(circuitpython):
     "board", ["native_native_sim_asan", "native_native_sim_lvgl_asan"], indirect=True
 )
 @pytest.mark.circuitpy_drive({"code.py": BOARD_GROUP_LIFETIME_CODE})
-@pytest.mark.port_resets(3)
-@pytest.mark.duration(15)
+@pytest.mark.port_resets(4)
+@pytest.mark.duration(20)
 def test_builtin_group_lifetime(circuitpython):
     circuitpython.serial.wait_for("built-in kept its group through GC")
     circuitpython.serial.write("\x04")
     circuitpython.serial.wait_for("built-in detached the old group on reload")
+    circuitpython.serial.write("\x04")
+    circuitpython.serial.wait_for("built-in identity survived reload")
     circuitpython.wait_until_done()
     assert "Traceback" not in circuitpython.serial.all_output
 

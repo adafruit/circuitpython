@@ -36,12 +36,12 @@ typedef struct {
 } busdisplay_busdisplay_obj_t;
 
 typedef struct {
+    displayio_display_core_gc_heap_pointers_t core;
     mp_obj_t bus;
     mp_obj_t backlight;
-    mp_obj_t root_group;
-} busdisplay_busdisplay_vm_t;
+} busdisplay_busdisplay_gc_heap_pointers_t;
 
 void busdisplay_busdisplay_background(busdisplay_busdisplay_obj_t *self);
 void release_busdisplay(busdisplay_busdisplay_obj_t *self);
 void reset_busdisplay(busdisplay_busdisplay_obj_t *self);
-busdisplay_busdisplay_vm_t *busdisplay_busdisplay_start_vm(busdisplay_busdisplay_obj_t *self);
+busdisplay_busdisplay_gc_heap_pointers_t *busdisplay_busdisplay_start_vm(busdisplay_busdisplay_obj_t *self);

@@ -251,7 +251,6 @@ static void framebufferdisplay_construct_abort(void *ctx) {
     if (self->core.current_group != NULL) {
         displayio_lvgl_set_root_group(NULL);
         release_display_core(&self->core);
-        self->core.current_group = NULL;
     }
     if (self->lv_display != NULL) {
         lv_display_delete(self->lv_display);
@@ -576,10 +575,10 @@ void release_framebufferdisplay(framebufferio_framebufferdisplay_obj_t *self) {
     // The central bus release operation deinitializes and frees the framebuffer.
 }
 
-framebufferio_framebufferdisplay_vm_t *framebufferio_framebufferdisplay_start_vm(framebufferio_framebufferdisplay_obj_t *self) {
-    framebufferio_framebufferdisplay_vm_t *vm = m_new_obj(framebufferio_framebufferdisplay_vm_t);
-    vm->root_group = self->core.current_group == NULL ? mp_const_none : MP_OBJ_FROM_PTR(self->core.current_group);
+framebufferio_framebufferdisplay_gc_heap_pointers_t *framebufferio_framebufferdisplay_start_vm(framebufferio_framebufferdisplay_obj_t *self) {
+    framebufferio_framebufferdisplay_gc_heap_pointers_t *vm = m_new_obj(framebufferio_framebufferdisplay_gc_heap_pointers_t);
     vm->framebuffer = self->link.bus == MP_OBJ_NULL ? self->framebuffer : displayio_proxy(self->link.bus);
+    displayio_display_core_on_vm_start(&self->core, &vm->core);
     return vm;
 }
 
@@ -621,12 +620,6 @@ mp_obj_t common_hal_framebufferio_framebufferdisplay_set_root_group(framebufferi
     if (!ok) {
         mp_raise_ValueError(MP_ERROR_TEXT("Group already used"));
     }
-    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    framebufferio_framebufferdisplay_vm_t *vm = displayio_proxy_vm(MP_OBJ_FROM_PTR(self));
-    if (vm != NULL) {
-        vm->root_group = root_group == NULL ? mp_const_none : MP_OBJ_FROM_PTR(root_group);
-    }
-    #endif
     nlr_jump_callback_node_t cleanup;
     displayio_lvgl_lock_with_cleanup(&cleanup);
     lv_display_set_default(self->lv_display);

@@ -80,7 +80,9 @@ static mp_obj_t framebufferio_framebufferdisplay_make_new(const mp_obj_type_t *t
     }
 
     mp_proto_get_or_throw(MP_QSTR_protocol_framebuffer, framebuffer);
-    mp_obj_t native_bus = displayio_bus_native(framebuffer);
+    // Some framebuffers, such as USBFramebuffer, are owned by another
+    // subsystem. Use their framebuffer protocol without adding a bus link.
+    mp_obj_t native_bus = displayio_find_registered_bus(framebuffer);
     mp_obj_t construct_framebuffer = native_bus == MP_OBJ_NULL ? framebuffer : native_bus;
     framebufferio_framebufferdisplay_obj_t *self = displayio_native_init(NULL, &framebufferio_framebufferdisplay_type, sizeof(*self), native_bus, false);
 
@@ -131,20 +133,19 @@ static void framebuffer_protocol_deinit(void *self_in) {
     }
 }
 
-static void *framebuffer_protocol_start_vm(void *self) {
+static void *framebuffer_protocol_on_vm_start(void *self) {
     return framebufferio_framebufferdisplay_start_vm(self);
 }
 
-#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-static bool framebuffer_protocol_stop_vm(void *self_in) {
+static bool framebuffer_protocol_on_vm_stop(void *self_in) {
     framebufferio_framebufferdisplay_obj_t *self = self_in;
     if (self->link.bus == MP_OBJ_NULL && gc_ptr_on_heap(MP_OBJ_TO_PTR(self->framebuffer))) {
         return false;
     }
     framebufferio_framebufferdisplay_reset(self);
+    displayio_display_core_on_vm_stop(&self->core);
     return true;
 }
-#endif
 
 #if !CIRCUITPY_DISPLAYIO_LVGL
 static void framebuffer_protocol_background(void *self) {
@@ -156,10 +157,8 @@ static void framebuffer_protocol_background(void *self) {
 const displayio_protocol_t framebufferio_framebufferdisplay_protocol = {
     MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
     .deinit = framebuffer_protocol_deinit,
-    .start_vm = framebuffer_protocol_start_vm,
-    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    .stop_vm = framebuffer_protocol_stop_vm,
-    #endif
+    .on_vm_start = framebuffer_protocol_on_vm_start,
+    .on_vm_stop = framebuffer_protocol_on_vm_stop,
     #if !CIRCUITPY_DISPLAYIO_LVGL
     .background = framebuffer_protocol_background,
     #else

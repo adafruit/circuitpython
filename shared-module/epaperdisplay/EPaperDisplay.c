@@ -35,17 +35,15 @@ size_t maybe_refresh_epaperdisplay(void) {
     return 0;
 }
 
-#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-epaperdisplay_epaperdisplay_vm_t *epaperdisplay_epaperdisplay_start_vm(epaperdisplay_epaperdisplay_obj_t *self) {
-    epaperdisplay_epaperdisplay_vm_t *vm = m_new_obj(epaperdisplay_epaperdisplay_vm_t);
-    vm->root_group = self->epaper.core.current_group == NULL ? mp_const_none : MP_OBJ_FROM_PTR(self->epaper.core.current_group);
+epaperdisplay_epaperdisplay_gc_heap_pointers_t *epaperdisplay_epaperdisplay_start_vm(epaperdisplay_epaperdisplay_obj_t *self) {
+    epaperdisplay_epaperdisplay_gc_heap_pointers_t *vm = m_new_obj(epaperdisplay_epaperdisplay_gc_heap_pointers_t);
     #if CIRCUITPY_EPAPERDISPLAY_FAST
     vm->held_exception = self->epaper.lag.held_exception;
     #endif
     vm->bus = displayio_proxy(self->link.bus);
+    displayio_display_core_on_vm_start(&self->epaper.core, &vm->core);
     return vm;
 }
-#endif
 
 static void epaper_protocol_deinit(void *self) {
     #if CIRCUITPY_EPAPERDISPLAY_FAST
@@ -55,18 +53,15 @@ static void epaper_protocol_deinit(void *self) {
     release_epaperdisplay(self);
 }
 
-#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-static void *epaper_protocol_start_vm(void *self) {
+static void *epaper_protocol_on_vm_start(void *self) {
     return epaperdisplay_epaperdisplay_start_vm(self);
 }
-#endif
 
 static void epaper_protocol_background(void *self) {
     epaperdisplay_epaperdisplay_background(self);
 }
 
-#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-static bool epaper_protocol_stop_vm(void *self_in) {
+static bool epaper_protocol_on_vm_stop(void *self_in) {
     epaperdisplay_epaperdisplay_obj_t *self = self_in;
     #if CIRCUITPY_EPAPERDISPLAY_FAST
     epaperdisplay_epaperdisplay_end_held_bus(self);
@@ -76,16 +71,14 @@ static bool epaper_protocol_stop_vm(void *self_in) {
     }
     #endif
     epaperdisplay_epaperdisplay_reset(self);
+    displayio_display_core_on_vm_stop(&self->epaper.core);
     return true;
 }
-#endif
 
 const displayio_protocol_t epaperdisplay_epaperdisplay_protocol = {
     MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
     .deinit = epaper_protocol_deinit,
-    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    .start_vm = epaper_protocol_start_vm,
-    .stop_vm = epaper_protocol_stop_vm,
-    #endif
+    .on_vm_start = epaper_protocol_on_vm_start,
+    .on_vm_stop = epaper_protocol_on_vm_stop,
     .background = epaper_protocol_background,
 };

@@ -42,6 +42,7 @@ void common_hal_busdisplay_busdisplay_set_dither(busdisplay_busdisplay_obj_t *se
 
 mp_float_t common_hal_busdisplay_busdisplay_get_brightness(busdisplay_busdisplay_obj_t *self);
 bool common_hal_busdisplay_busdisplay_set_brightness(busdisplay_busdisplay_obj_t *self, mp_float_t brightness);
+mp_obj_t common_hal_busdisplay_busdisplay_get_backlight(busdisplay_busdisplay_obj_t *self);
 
 mp_obj_t common_hal_busdisplay_busdisplay_get_bus(busdisplay_busdisplay_obj_t *self);
 mp_obj_t common_hal_busdisplay_busdisplay_get_root_group(busdisplay_busdisplay_obj_t *self);

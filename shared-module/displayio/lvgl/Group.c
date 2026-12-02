@@ -710,7 +710,7 @@ void displayio_lvgl_detach_display(lv_display_t *display) {
     }
 }
 
-void displayio_gc_collect(void) {
+void displayio_lvgl_gc_collect(void) {
     void *root_ptrs[1] = { cp_lvgl_root_group };
     if (root_ptrs[0] != NULL) {
         gc_collect_root(root_ptrs, 1);
@@ -719,8 +719,6 @@ void displayio_gc_collect(void) {
     displayio_lvgl_mirror_gc();
     // So does the compositor's list of attached TileGrids.
     displayio_lvgl_tilegrid_gc_collect();
-    // Root only the primary and board proxies; secondary displays are kept alive by user references.
-    displayio_gc_collect_primary_and_board();
     #if CIRCUITPY_VIDEOCORE
     // So does the compositor's list of attached VideoBuffer mirrors.
     displayio_lvgl_video_gc_collect();

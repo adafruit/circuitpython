@@ -308,7 +308,7 @@ void videocore_videobuffer_move_dest(videocore_videobuffer_obj_t *self) {
 }
 
 mp_obj_t videocore_videobuffer_framebuffer_native(videocore_videobuffer_obj_t *self) {
-    mp_obj_t native = displayio_bus_native(self->framebuffer);
+    mp_obj_t native = displayio_find_registered_bus(self->framebuffer);
     return native == MP_OBJ_NULL ? self->framebuffer : native;
 }
 

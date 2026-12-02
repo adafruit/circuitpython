@@ -426,9 +426,9 @@ typedef long mp_off_t;
 // So if any are not defined in *.mk, they'll throw an error here.
 
 #if CIRCUITPY_DISPLAYIO
-// Normally set from CIRCUITPY_DISPLAY_LIFETIME_SIMPLE in the .mk files.
-#ifndef CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-#define CIRCUITPY_DISPLAY_LIFETIME_SIMPLE (0)
+// Normally set from CIRCUITPY_PERSIST_USER_DISPLAY in the .mk files.
+#ifndef CIRCUITPY_PERSIST_USER_DISPLAY
+#define CIRCUITPY_PERSIST_USER_DISPLAY (1)
 #endif
 
 // Normally set from CIRCUITPY_DISPLAY_AREA_BUFFER_SIZE in the .mk files.

@@ -122,7 +122,7 @@
 //|         :param int write_ram_command: Command used to write pixels values into the update region. Ignored if data_as_commands is set.
 //|         :param microcontroller.Pin backlight_pin: Pin connected to the display's backlight.
 //|         :param Union[digitalio.DigitalInOut, pwmio.PWMOut] backlight: Existing backlight object.
-//|             Supplied objects are borrowed and are not deinitialized when the display is released.
+//|             Supplied objects are not owned by the display and are not deinitialized when the display is released.
 //|         :param int brightness_command: Command to set display brightness. Usually available in OLED controllers.
 //|         :param float brightness: Initial display brightness.
 //|         :param bool single_byte_bounds: Display column and row commands use single bytes
@@ -249,7 +249,11 @@ static mp_obj_t busdisplay_busdisplay_make_new(const mp_obj_type_t *type, size_t
 // Helper to ensure we have the native super class instead of a subclass.
 // Raises if the display has been released.
 static busdisplay_busdisplay_obj_t *native_display(mp_obj_t display_obj) {
-    return displayio_proxy_native(display_obj, &busdisplay_busdisplay_type);
+    busdisplay_busdisplay_obj_t *self = displayio_proxy_native(display_obj, &busdisplay_busdisplay_type);
+    if (displayio_native_get_link(MP_OBJ_FROM_PTR(self))->deinited) {
+        raise_deinited_error();
+    }
+    return self;
 }
 
 //|     def deinit(self) -> None:
@@ -281,20 +285,23 @@ static void busdisplay_protocol_deinit(void *self) {
     release_busdisplay(self);
 }
 
-#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-static void *busdisplay_protocol_start_vm(void *self) {
+static void *busdisplay_protocol_on_vm_start(void *self) {
     return busdisplay_busdisplay_start_vm(self);
 }
 
-static bool busdisplay_protocol_stop_vm(void *self_in) {
+static bool busdisplay_protocol_on_vm_stop(void *self_in) {
     busdisplay_busdisplay_obj_t *self = self_in;
+    #if CIRCUITPY_PERSIST_USER_DISPLAY
     if (displayio_is_primary_display(self)) {
         busdisplay_backlight_adopt(&self->backlight);
     }
+    #endif
     reset_busdisplay(self);
+    #if !CIRCUITPY_DISPLAYIO_LVGL
+    displayio_display_core_on_vm_stop(&self->core);
+    #endif
     return true;
 }
-#endif
 
 #if !CIRCUITPY_DISPLAYIO_LVGL
 static void busdisplay_protocol_background(void *self) {
@@ -306,10 +313,8 @@ static void busdisplay_protocol_background(void *self) {
 const displayio_protocol_t busdisplay_busdisplay_protocol = {
     MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
     .deinit = busdisplay_protocol_deinit,
-    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    .start_vm = busdisplay_protocol_start_vm,
-    .stop_vm = busdisplay_protocol_stop_vm,
-    #endif
+    .on_vm_start = busdisplay_protocol_on_vm_start,
+    .on_vm_stop = busdisplay_protocol_on_vm_stop,
     #if !CIRCUITPY_DISPLAYIO_LVGL
     .background = busdisplay_protocol_background,
     #else
@@ -402,14 +407,14 @@ MP_PROPERTY_GETSET(busdisplay_busdisplay_auto_refresh_obj,
     (mp_obj_t)&busdisplay_busdisplay_set_auto_refresh_obj);
 
 //|     backlight: Optional[Union[digitalio.DigitalInOut, pwmio.PWMOut]]
-//|     """The display's backlight object, or None when it has no backlight object.
+//|     """The display's backlight object, or None when it has no backlight object or is deinitialized.
 //|
-//|     A primary display's adopted backlight is restored to the VM heap when a new VM starts.
-//|     It can be supplied to another display as ``backlight``."""
+//|     A primary display's adopted backlight object persists after the VM is stopped, and is restored
+//|     to the VM heap when a new VM starts. It can be supplied to another display as ``backlight``."""
 #if CIRCUITPY_FULL_BUILD
 static mp_obj_t busdisplay_busdisplay_obj_get_backlight(mp_obj_t self_in) {
-    busdisplay_busdisplay_obj_t *self = native_display(self_in);
-    return self->backlight.object;
+    busdisplay_busdisplay_obj_t *self = MP_OBJ_TO_PTR(displayio_native_obj(self_in, &busdisplay_busdisplay_type));
+    return common_hal_busdisplay_busdisplay_get_backlight(self);
 }
 MP_DEFINE_CONST_FUN_OBJ_1(busdisplay_busdisplay_get_backlight_obj, busdisplay_busdisplay_obj_get_backlight);
 

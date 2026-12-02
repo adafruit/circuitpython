@@ -179,7 +179,7 @@ static void mipidsi_protocol_deinit(void *self) {
     common_hal_mipidsi_display_deinit(self);
 }
 
-static void *mipidsi_protocol_start_vm(void *self) {
+static void *mipidsi_protocol_on_vm_start(void *self) {
     return mipidsi_display_start_vm(self);
 }
 
@@ -314,7 +314,7 @@ static const framebuffer_p_t mipidsi_display_proto = {
     .displayio = {
         MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
         .deinit = mipidsi_protocol_deinit,
-        .start_vm = mipidsi_protocol_start_vm,
+        .on_vm_start = mipidsi_protocol_on_vm_start,
     },
     .get_bufinfo = mipidsi_display_get_bufinfo,
     .set_brightness = mipidsi_display_set_brightness_proto,

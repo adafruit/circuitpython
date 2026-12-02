@@ -370,12 +370,6 @@ mp_obj_t common_hal_busdisplay_busdisplay_set_root_group(busdisplay_busdisplay_o
     if (!ok) {
         mp_raise_ValueError(MP_ERROR_TEXT("Group already used"));
     }
-    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    busdisplay_busdisplay_vm_t *vm = displayio_proxy_vm(MP_OBJ_FROM_PTR(self));
-    if (vm != NULL) {
-        vm->root_group = root_group == NULL ? mp_const_none : MP_OBJ_FROM_PTR(root_group);
-    }
-    #endif
     return mp_const_none;
 }
 
@@ -405,12 +399,14 @@ void reset_busdisplay(busdisplay_busdisplay_obj_t *self) {
     }
 }
 
-#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-busdisplay_busdisplay_vm_t *busdisplay_busdisplay_start_vm(busdisplay_busdisplay_obj_t *self) {
-    busdisplay_busdisplay_vm_t *vm = m_new_obj(busdisplay_busdisplay_vm_t);
-    vm->root_group = self->core.current_group == NULL ? mp_const_none : MP_OBJ_FROM_PTR(self->core.current_group);
+busdisplay_busdisplay_gc_heap_pointers_t *busdisplay_busdisplay_start_vm(busdisplay_busdisplay_obj_t *self) {
+    busdisplay_busdisplay_gc_heap_pointers_t *vm = m_new_obj(busdisplay_busdisplay_gc_heap_pointers_t);
     vm->bus = displayio_proxy(self->link.bus);
+    #if CIRCUITPY_PERSIST_USER_DISPLAY
     vm->backlight = busdisplay_backlight_start_vm(&self->backlight);
+    #else
+    vm->backlight = self->backlight.object;
+    #endif
+    displayio_display_core_on_vm_start(&self->core, &vm->core);
     return vm;
 }
-#endif

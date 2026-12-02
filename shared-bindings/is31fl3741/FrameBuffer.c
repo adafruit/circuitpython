@@ -145,18 +145,18 @@ static void is31fl3741_protocol_deinit(void *self) {
     common_hal_is31fl3741_framebuffer_deinit(self);
 }
 
-static void *is31fl3741_protocol_start_vm(void *self) {
+static void *is31fl3741_protocol_on_vm_start(void *self) {
     return is31fl3741_framebuffer_start_vm(self);
 }
 
-#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
+#if CIRCUITPY_PERSIST_USER_DISPLAY
 static bool is31fl3741_can_move(void *self_in) {
     is31fl3741_framebuffer_obj_t *self = self_in;
     return !gc_ptr_on_heap(self->is31fl3741) ||
            common_hal_is31fl3741_IS31FL3741_is_moveable(self->is31fl3741);
 }
 
-static bool is31fl3741_protocol_stop_vm(void *self_in) {
+static bool is31fl3741_protocol_on_vm_stop(void *self_in) {
     is31fl3741_framebuffer_obj_t *self = self_in;
     if (!is31fl3741_can_move(self)) {
         return false;
@@ -323,9 +323,9 @@ static const framebuffer_p_t is31fl3741_framebuffer_proto = {
     .displayio = {
         MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
         .deinit = is31fl3741_protocol_deinit,
-        .start_vm = is31fl3741_protocol_start_vm,
-        #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-        .stop_vm = is31fl3741_protocol_stop_vm,
+        .on_vm_start = is31fl3741_protocol_on_vm_start,
+        #if CIRCUITPY_PERSIST_USER_DISPLAY
+        .on_vm_stop = is31fl3741_protocol_on_vm_stop,
         #endif
     },
     .get_bufinfo = is31fl3741_framebuffer_get_bufinfo,

@@ -154,7 +154,6 @@ static void busdisplay_construct_abort(void *ctx) {
     self->lv_buf_size = 0;
     self->lv_rotation_buf_size = 0;
     busdisplay_backlight_deinit(&self->backlight);
-    self->deinited = true;
     self->base.type = &mp_type_NoneType;
     displayio_lvgl_unlock();
 }
@@ -222,7 +221,6 @@ void common_hal_busdisplay_busdisplay_construct(busdisplay_busdisplay_obj_t *sel
     self->native_frames_per_second = native_frames_per_second;
     self->native_ms_per_frame = 1000 / (native_frames_per_second ? native_frames_per_second : 60);
     self->current_brightness = brightness;
-    self->deinited = false;
     self->root_group = NULL;
     busdisplay_backlight_construct(&self->backlight, (mp_obj_t)backlight_pin, backlight_pwm_frequency);
     common_hal_busdisplay_busdisplay_set_brightness(self, brightness);
@@ -376,12 +374,10 @@ mp_obj_t common_hal_busdisplay_busdisplay_get_root_group(busdisplay_busdisplay_o
 }
 mp_obj_t common_hal_busdisplay_busdisplay_set_root_group(busdisplay_busdisplay_obj_t *self, displayio_group_t *root_group) {
     self->root_group = root_group;
-    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    busdisplay_busdisplay_vm_t *vm = displayio_proxy_vm(MP_OBJ_FROM_PTR(self));
+    busdisplay_busdisplay_gc_heap_pointers_t *vm = displayio_proxy_gc_heap_pointers(MP_OBJ_FROM_PTR(self));
     if (vm != NULL) {
         vm->root_group = root_group == NULL ? mp_const_none : MP_OBJ_FROM_PTR(root_group);
     }
-    #endif
     nlr_jump_callback_node_t cleanup;
     displayio_lvgl_lock_with_cleanup(&cleanup);
     // Group can only be on one display at a time.
@@ -416,7 +412,6 @@ void busdisplay_busdisplay_background(busdisplay_busdisplay_obj_t *self) {
     (void)self;
 }
 void release_busdisplay(busdisplay_busdisplay_obj_t *self) {
-    self->deinited = true;
     nlr_jump_callback_node_t cleanup;
     displayio_lvgl_lock_with_cleanup(&cleanup);
     displayio_lvgl_detach_display(self->lv_display);
@@ -437,7 +432,6 @@ void release_busdisplay(busdisplay_busdisplay_obj_t *self) {
     self->lv_rotation_buf_size = 0;
     self->root_group = NULL;
     busdisplay_backlight_deinit(&self->backlight);
-    self->base.type = &mp_type_NoneType;
 }
 void reset_busdisplay(busdisplay_busdisplay_obj_t *self) {
     common_hal_busdisplay_busdisplay_set_auto_refresh(self, true);
@@ -457,12 +451,14 @@ void reset_busdisplay(busdisplay_busdisplay_obj_t *self) {
     displayio_lvgl_unlock_with_cleanup();
 }
 
-#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-busdisplay_busdisplay_vm_t *busdisplay_busdisplay_start_vm(busdisplay_busdisplay_obj_t *self) {
-    busdisplay_busdisplay_vm_t *vm = m_new_obj(busdisplay_busdisplay_vm_t);
+busdisplay_busdisplay_gc_heap_pointers_t *busdisplay_busdisplay_start_vm(busdisplay_busdisplay_obj_t *self) {
+    busdisplay_busdisplay_gc_heap_pointers_t *vm = m_new_obj(busdisplay_busdisplay_gc_heap_pointers_t);
     vm->root_group = self->root_group == NULL ? mp_const_none : MP_OBJ_FROM_PTR(self->root_group);
     vm->bus = displayio_proxy(self->link.bus);
+    #if CIRCUITPY_PERSIST_USER_DISPLAY
     vm->backlight = busdisplay_backlight_start_vm(&self->backlight);
+    #else
+    vm->backlight = self->backlight.object;
+    #endif
     return vm;
 }
-#endif

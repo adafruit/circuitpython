@@ -545,7 +545,7 @@ void common_hal_aurora_epaper_framebuffer_collect_ptrs(aurora_epaper_framebuffer
     gc_collect_ptr(self->bus);
 }
 
-aurora_epaper_framebuffer_vm_t *aurora_epaper_framebuffer_start_vm(aurora_epaper_framebuffer_obj_t *self) {
+aurora_epaper_framebuffer_gc_heap_pointers_t *aurora_epaper_framebuffer_start_vm(aurora_epaper_framebuffer_obj_t *self) {
     if (self->bus == &self->inline_bus) {
         busio_spi_obj_t *heap_bus = mp_obj_malloc_with_finaliser(busio_spi_obj_t, &busio_spi_type);
         if (!common_hal_busio_spi_move(self->bus, heap_bus)) {
@@ -555,7 +555,7 @@ aurora_epaper_framebuffer_vm_t *aurora_epaper_framebuffer_start_vm(aurora_epaper
         }
         self->bus = heap_bus;
     }
-    aurora_epaper_framebuffer_vm_t *vm = m_new_obj(aurora_epaper_framebuffer_vm_t);
+    aurora_epaper_framebuffer_gc_heap_pointers_t *vm = m_new_obj(aurora_epaper_framebuffer_gc_heap_pointers_t);
     vm->bus = MP_OBJ_FROM_PTR(self->bus);
     return vm;
 }
@@ -564,17 +564,17 @@ static void aurora_protocol_deinit(void *self) {
     common_hal_aurora_epaper_framebuffer_deinit(self);
 }
 
-static void *aurora_protocol_start_vm(void *self) {
+static void *aurora_protocol_on_vm_start(void *self) {
     return aurora_epaper_framebuffer_start_vm(self);
 }
 
-#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
+#if CIRCUITPY_PERSIST_USER_DISPLAY
 static bool aurora_can_move(void *self_in) {
     aurora_epaper_framebuffer_obj_t *self = self_in;
     return !gc_ptr_on_heap(self->bus) || common_hal_busio_spi_is_moveable(self->bus);
 }
 
-static bool aurora_protocol_stop_vm(void *self_in) {
+static bool aurora_protocol_on_vm_stop(void *self_in) {
     aurora_epaper_framebuffer_obj_t *self = self_in;
     if (!aurora_can_move(self)) {
         if (gc_ptr_on_heap(self->bus)) {
@@ -652,9 +652,9 @@ const framebuffer_p_t aurora_epaper_framebuffer_proto = {
     .displayio = {
         MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
         .deinit = aurora_protocol_deinit,
-        .start_vm = aurora_protocol_start_vm,
-        #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-        .stop_vm = aurora_protocol_stop_vm,
+        .on_vm_start = aurora_protocol_on_vm_start,
+        #if CIRCUITPY_PERSIST_USER_DISPLAY
+        .on_vm_stop = aurora_protocol_on_vm_stop,
         #endif
     },
     .deinit = aurora_epaper_framebuffer_deinit,

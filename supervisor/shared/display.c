@@ -16,9 +16,10 @@
 #include "shared-bindings/displayio/Palette.h"
 #include "shared-bindings/displayio/TileGrid.h"
 
-// The static splash bypasses Group's Python constructor. Keep its scale in the
-// representation expected by the selected compositor.
 #if CIRCUITPY_DISPLAYIO_LVGL
+#include "shared-module/displayio/lvgl/lvgl_internal.h"
+
+// The static splash bypasses Group's Python constructor, so set its LVGL scale here.
 #define SUPERVISOR_SPLASH_SCALE(scale) ((scale) * LV_SCALE_NONE)
 #else
 #define SUPERVISOR_SPLASH_SCALE(scale) (scale)
@@ -339,6 +340,10 @@ void supervisor_start_terminal(uint16_t width_px, uint16_t height_px) {
 void supervisor_stop_terminal(void) {
     #if CIRCUITPY_TERMINALIO
     if (tilegrid_tiles != NULL) {
+        #if CIRCUITPY_DISPLAYIO_LVGL
+        // The splash can still be attached to a display being rendered.
+        displayio_lvgl_lock();
+        #endif
         port_free(tilegrid_tiles);
         tilegrid_tiles = NULL;
         tilegrid_tiles_size = 0;
@@ -346,6 +351,9 @@ void supervisor_stop_terminal(void) {
         supervisor_terminal_status_bar_text_grid.tiles = NULL;
         supervisor_terminal.scroll_area = NULL;
         supervisor_terminal.status_bar = NULL;
+        #if CIRCUITPY_DISPLAYIO_LVGL
+        displayio_lvgl_unlock();
+        #endif
     }
     #endif
 }

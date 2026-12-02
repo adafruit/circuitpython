@@ -40,6 +40,6 @@ typedef struct {
 
 typedef struct {
     mp_obj_t framebuffer;
-} rgbmatrix_rgbmatrix_vm_t;
+} rgbmatrix_rgbmatrix_gc_heap_pointers_t;
 
-rgbmatrix_rgbmatrix_vm_t *rgbmatrix_rgbmatrix_start_vm(rgbmatrix_rgbmatrix_obj_t *self);
+rgbmatrix_rgbmatrix_gc_heap_pointers_t *rgbmatrix_rgbmatrix_start_vm(rgbmatrix_rgbmatrix_obj_t *self);

@@ -12,120 +12,116 @@
 #include "shared-bindings/util.h"
 #include "shared-module/displayio/lifetime.h"
 
-#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
 static bool vm_active;
 
+#if CIRCUITPY_PERSIST_USER_DISPLAY
 displayio_proxy_t *displayio_proxy_new(const mp_obj_type_t *type) {
     if (!vm_active) {
         return NULL;
     }
     displayio_proxy_t *proxy = mp_obj_malloc_with_finaliser(displayio_proxy_t, type);
     proxy->native = MP_OBJ_NULL;
-    proxy->vm = NULL;
+    proxy->gc_heap_pointers = NULL;
     return proxy;
 }
 
 void displayio_proxy_attach(mp_obj_t native, displayio_proxy_t *proxy) {
     proxy->native = native;
-    displayio_native_get_link(native)->proxy = MP_OBJ_FROM_PTR(proxy);
+    displayio_native_get_link(native)->vm_root = MP_OBJ_FROM_PTR(proxy);
 }
 #endif
+
+static mp_obj_t unwrap_native_base(mp_obj_t base, const mp_obj_type_t *type) {
+    // An instance of a Python subclass may not have called super().__init__.
+    // In that case the base slot still contains the native-init wrapper.
+    if (mp_obj_get_type(base) != type) {
+        return MP_OBJ_NULL;
+    }
+    #if CIRCUITPY_PERSIST_USER_DISPLAY
+    if (gc_ptr_on_heap(MP_OBJ_TO_PTR(base))) {
+        return ((displayio_proxy_t *)MP_OBJ_TO_PTR(base))->native;
+    }
+    #endif
+    return base;
+}
 
 void *displayio_proxy_native(mp_obj_t obj, const mp_obj_type_t *type) {
     mp_obj_t base = mp_obj_cast_to_native_base(obj, MP_OBJ_FROM_PTR(type));
     if (base == MP_OBJ_NULL) {
         mp_raise_TypeError_varg(MP_ERROR_TEXT("expected %q"), type->name);
     }
-    #if CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    if (mp_obj_get_type(base) != type || displayio_native_get_link(base)->deinited) {
+    mp_obj_t native = unwrap_native_base(base, type);
+    if (native == MP_OBJ_NULL) {
         raise_deinited_error();
     }
-    return MP_OBJ_TO_PTR(base);
-    #else
-    displayio_proxy_t *proxy = MP_OBJ_TO_PTR(base);
-    if (gc_nbytes(proxy) == 0) {
-        // Board dictionaries may expose their statically allocated native
-        // display directly instead of a VM-heap proxy.
-        return proxy;
-    }
-    if (proxy->native == MP_OBJ_NULL) {
-        raise_deinited_error();
-    }
-    return MP_OBJ_TO_PTR(proxy->native);
-    #endif
+    return MP_OBJ_TO_PTR(native);
 }
 
 mp_obj_t displayio_native_obj(mp_obj_t obj, const mp_obj_type_t *type) {
     mp_obj_t base = mp_obj_cast_to_native_base(obj, MP_OBJ_FROM_PTR(type));
-    if (base == MP_OBJ_NULL) {
-        return MP_OBJ_NULL;
-    }
-    #if CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    return mp_obj_get_type(base) == type && !displayio_native_get_link(base)->deinited ? base : MP_OBJ_NULL;
-    #else
-    displayio_proxy_t *proxy = MP_OBJ_TO_PTR(base);
-    if (gc_nbytes(proxy) == 0) {
-        return base;
-    }
-    return proxy->native;
-    #endif
+    return base == MP_OBJ_NULL ? MP_OBJ_NULL : unwrap_native_base(base, type);
 }
 
 mp_obj_t displayio_proxy(mp_obj_t native) {
     if (native == MP_OBJ_NULL) {
         return mp_const_none;
     }
-    #if CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    return native;
-    #else
     displayio_native_link_t *link = displayio_native_get_link(native);
-    if (!vm_active) {
-        return link->proxy;
+    if (link->static_allocation) {
+        // The board object is its own Python object. Only its references
+        // to the current VM need GC storage.
+        if (vm_active && !link->deinited && link->vm_root == MP_OBJ_NULL) {
+            const displayio_protocol_t *protocol = displayio_get_protocol(native);
+            if (protocol->on_vm_start != NULL) {
+                link->vm_root = MP_OBJ_FROM_PTR(protocol->on_vm_start(MP_OBJ_TO_PTR(native)));
+            }
+        }
+        return native;
     }
-    displayio_proxy_t *volatile proxy;
-    if (link->proxy != MP_OBJ_NULL) {
-        // Dynamic objects receive a proxy before driver construction so failed
-        // construction is covered by finalization. Finish VM setup at register.
-        proxy = MP_OBJ_TO_PTR(link->proxy);
-    } else {
-        // Statically allocated board objects get their proxy lazily.
-        proxy = mp_obj_malloc_with_finaliser(displayio_proxy_t, mp_obj_get_type(native));
-        proxy->native = MP_OBJ_NULL;
-        proxy->vm = NULL;
+    #if CIRCUITPY_PERSIST_USER_DISPLAY
+    if (!vm_active) {
+        return link->vm_root;
+    }
+    // A dynamic object gets a proxy at construction or after a soft reload.
+    displayio_proxy_t *volatile proxy = MP_OBJ_TO_PTR(link->vm_root);
+    if (proxy == NULL) {
+        proxy = displayio_proxy_new(mp_obj_get_type(native));
     }
     // Keep the proxy visible to the conservative GC while the driver's VM
     // state is allocated. Do not publish a half-created lazy proxy.
-    const displayio_protocol_t *protocol = displayio_native_get_protocol(native);
-    if (proxy->vm == NULL && protocol->start_vm != NULL) {
-        proxy->vm = protocol->start_vm(MP_OBJ_TO_PTR(native));
+    const displayio_protocol_t *protocol = displayio_get_protocol(native);
+    if (proxy->gc_heap_pointers == NULL && protocol->on_vm_start != NULL) {
+        proxy->gc_heap_pointers = protocol->on_vm_start(MP_OBJ_TO_PTR(native));
     }
-    proxy->native = native;
-    link->proxy = MP_OBJ_FROM_PTR(proxy);
-    return link->proxy;
+    displayio_proxy_attach(native, proxy);
+    return MP_OBJ_FROM_PTR(proxy);
+    #else
+    return native;
     #endif
 }
 
-#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-void displayio_proxy_start_vm(void) {
-    vm_active = true;
+void displayio_proxy_set_vm_active(bool active) {
+    vm_active = active;
 }
 
-void displayio_proxy_stop_vm(void) {
-    vm_active = false;
-}
-
-void *displayio_proxy_vm(mp_obj_t native) {
-    mp_obj_t proxy_obj = displayio_native_get_link(native)->proxy;
-    return proxy_obj == MP_OBJ_NULL ? NULL : ((displayio_proxy_t *)MP_OBJ_TO_PTR(proxy_obj))->vm;
+void *displayio_proxy_gc_heap_pointers(mp_obj_t native) {
+    displayio_native_link_t *link = displayio_native_get_link(native);
+    #if CIRCUITPY_PERSIST_USER_DISPLAY
+    if (!link->static_allocation && link->vm_root != MP_OBJ_NULL) {
+        return ((displayio_proxy_t *)MP_OBJ_TO_PTR(link->vm_root))->gc_heap_pointers;
+    }
+    #endif
+    return MP_OBJ_TO_PTR(link->vm_root);
 }
 
 void displayio_proxy_invalidate(mp_obj_t native) {
     displayio_native_link_t *link = displayio_native_get_link(native);
-    if (link->proxy != MP_OBJ_NULL) {
-        displayio_proxy_t *proxy = MP_OBJ_TO_PTR(link->proxy);
+    #if CIRCUITPY_PERSIST_USER_DISPLAY
+    if (!link->static_allocation && link->vm_root != MP_OBJ_NULL) {
+        displayio_proxy_t *proxy = MP_OBJ_TO_PTR(link->vm_root);
         proxy->native = MP_OBJ_NULL;
-        proxy->vm = NULL;
-        link->proxy = MP_OBJ_NULL;
+        proxy->gc_heap_pointers = NULL;
     }
+    #endif
+    link->vm_root = MP_OBJ_NULL;
 }
-#endif

@@ -4,7 +4,7 @@
 //
 // SPDX-License-Identifier: MIT
 
-#include "shared-module/busdisplay/BusDisplay.h"
+#include "shared-bindings/busdisplay/BusDisplay.h"
 
 #include "py/gc.h"
 #include "py/runtime.h"
@@ -34,13 +34,17 @@ void busdisplay_backlight_validate(mp_obj_t backlight) {
 }
 #endif
 
+mp_obj_t common_hal_busdisplay_busdisplay_get_backlight(busdisplay_busdisplay_obj_t *self) {
+    return self->backlight.object;
+}
+
 void busdisplay_backlight_construct(busdisplay_backlight_t *self, mp_obj_t backlight,
     uint16_t pwm_frequency) {
     self->object = mp_const_none;
     self->kind = BUSDISPLAY_BACKLIGHT_NONE;
     self->owns = false;
     self->adopted = false;
-    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
+    #if CIRCUITPY_PERSIST_USER_DISPLAY
     self->size = 0;
     #endif
     if (backlight == NULL || backlight == mp_const_none) {
@@ -50,7 +54,7 @@ void busdisplay_backlight_construct(busdisplay_backlight_t *self, mp_obj_t backl
     if (mp_obj_is_type(backlight, &digitalio_digitalinout_type)) {
         self->object = backlight;
         self->kind = BUSDISPLAY_BACKLIGHT_DIGITAL;
-        #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
+        #if CIRCUITPY_PERSIST_USER_DISPLAY
         self->size = sizeof(digitalio_digitalinout_obj_t);
         #endif
         return;
@@ -59,7 +63,7 @@ void busdisplay_backlight_construct(busdisplay_backlight_t *self, mp_obj_t backl
     if (mp_obj_is_type(backlight, &pwmio_pwmout_type)) {
         self->object = backlight;
         self->kind = BUSDISPLAY_BACKLIGHT_PWM;
-        #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
+        #if CIRCUITPY_PERSIST_USER_DISPLAY
         self->size = sizeof(pwmio_pwmout_obj_t);
         #endif
         return;
@@ -90,7 +94,7 @@ void busdisplay_backlight_construct(busdisplay_backlight_t *self, mp_obj_t backl
 
 static void deinit_backlight(busdisplay_backlight_kind_t kind, mp_obj_t object);
 
-#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
+#if CIRCUITPY_PERSIST_USER_DISPLAY
 void busdisplay_backlight_adopt(busdisplay_backlight_t *self) {
     #if CIRCUITPY_FULL_BUILD
     bool has_object = self->object != NULL && self->object != mp_const_none;
@@ -204,7 +208,7 @@ void busdisplay_backlight_deinit(busdisplay_backlight_t *self) {
     self->kind = BUSDISPLAY_BACKLIGHT_NONE;
     self->owns = false;
     self->adopted = false;
-    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
+    #if CIRCUITPY_PERSIST_USER_DISPLAY
     self->size = 0;
     #endif
 }

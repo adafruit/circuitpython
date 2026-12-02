@@ -356,8 +356,6 @@ void common_hal_picodvi_framebuffer_deinit(picodvi_framebuffer_obj_t *self) {
 
     port_free(self->framebuffer);
     mark_deinit(self);
-
-    self->base.type = &mp_type_NoneType;
 }
 
 bool common_hal_picodvi_framebuffer_deinited(picodvi_framebuffer_obj_t *self) {

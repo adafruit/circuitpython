@@ -49,16 +49,7 @@ void common_hal_epaperdisplay_epaperdisplay_construct(epaperdisplay_epaperdispla
 }
 
 bool common_hal_epaperdisplay_epaperdisplay_set_root_group(epaperdisplay_epaperdisplay_obj_t *self, displayio_group_t *root_group) {
-    bool ok = displayio_display_core_set_root_group(&self->epaper.core, root_group);
-    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    if (ok) {
-        epaperdisplay_epaperdisplay_vm_t *vm = displayio_proxy_vm(MP_OBJ_FROM_PTR(self));
-        if (vm != NULL) {
-            vm->root_group = root_group == NULL ? mp_const_none : MP_OBJ_FROM_PTR(root_group);
-        }
-    }
-    #endif
-    return ok;
+    return displayio_display_core_set_root_group(&self->epaper.core, root_group);
 }
 
 static const displayio_area_t *epaperdisplay_epaperdisplay_get_refresh_areas(epaperdisplay_epaperdisplay_obj_t *self) {

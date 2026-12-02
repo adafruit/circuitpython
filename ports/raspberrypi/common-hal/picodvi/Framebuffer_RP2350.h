@@ -108,7 +108,7 @@ typedef struct {
 typedef struct {
     mp_obj_t audioout;
     mp_obj_t sample;
-} picodvi_framebuffer_vm_t;
+} picodvi_framebuffer_gc_heap_pointers_t;
 #endif
 
 // The framebuffer the frame interrupt is driving, or NULL.

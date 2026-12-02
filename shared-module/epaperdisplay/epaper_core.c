@@ -30,28 +30,17 @@
 #define DELAY 0x80
 
 #if CIRCUITPY_EPAPERDISPLAY_FAST
-// The proxy's VM state holds the held exception so the GC keeps it alive.
-static epaperdisplay_epaperdisplay_vm_t *vm_state(epaperdisplay_epaper_core_t *self) {
-    #if CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    // VM displays are scanned directly; displayio roots static board displays'
-    // held exceptions explicitly.
-    (void)self;
-    return NULL;
-    #else
-    epaperdisplay_epaperdisplay_obj_t *display = self->display;
-    if (display == NULL || display->link.native.proxy == MP_OBJ_NULL) {
-        return NULL;
-    }
-    displayio_proxy_t *proxy = MP_OBJ_TO_PTR(display->link.native.proxy);
-    return proxy->vm;
-    #endif
-}
-
 void epaperdisplay_epaper_core_set_held_exception(epaperdisplay_epaper_core_t *self, mp_obj_t exception) {
     self->lag.held_exception = exception;
-    epaperdisplay_epaperdisplay_vm_t *vm = vm_state(self);
-    if (vm != NULL) {
-        vm->held_exception = exception;
+    // Keep the exception alive for displays outside the GC heap.
+    epaperdisplay_epaperdisplay_obj_t *display = self->display;
+    if (display == NULL) {
+        return;
+    }
+    epaperdisplay_epaperdisplay_gc_heap_pointers_t *gc_heap_pointers =
+        displayio_proxy_gc_heap_pointers(MP_OBJ_FROM_PTR(display));
+    if (gc_heap_pointers != NULL) {
+        gc_heap_pointers->held_exception = exception;
     }
 }
 #endif

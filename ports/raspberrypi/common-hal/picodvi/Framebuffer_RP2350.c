@@ -113,8 +113,8 @@ picodvi_framebuffer_obj_t *active_picodvi = NULL;
 #if CIRCUITPY_PICODVI_AUDIOOUT
 #include "common-hal/picodvi/AudioOut.h"
 
-picodvi_framebuffer_vm_t *picodvi_framebuffer_start_vm(picodvi_framebuffer_obj_t *self) {
-    picodvi_framebuffer_vm_t *vm = m_new_obj(picodvi_framebuffer_vm_t);
+picodvi_framebuffer_gc_heap_pointers_t *picodvi_framebuffer_start_vm(picodvi_framebuffer_obj_t *self) {
+    picodvi_framebuffer_gc_heap_pointers_t *vm = m_new_obj(picodvi_framebuffer_gc_heap_pointers_t);
     vm->audioout = self->audioout;
     vm->sample = self->audioout == MP_OBJ_NULL ? MP_OBJ_NULL :
         ((picodvi_audioout_obj_t *)MP_OBJ_TO_PTR(self->audioout))->sample;
@@ -123,8 +123,8 @@ picodvi_framebuffer_vm_t *picodvi_framebuffer_start_vm(picodvi_framebuffer_obj_t
 
 void picodvi_framebuffer_set_audioout(picodvi_framebuffer_obj_t *self, mp_obj_t audioout) {
     self->audioout = audioout;
-    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    picodvi_framebuffer_vm_t *vm = displayio_proxy_vm(MP_OBJ_FROM_PTR(self));
+    #if CIRCUITPY_PERSIST_USER_DISPLAY
+    picodvi_framebuffer_gc_heap_pointers_t *vm = displayio_proxy_gc_heap_pointers(MP_OBJ_FROM_PTR(self));
     if (vm != NULL) {
         vm->audioout = audioout;
         vm->sample = MP_OBJ_NULL;
@@ -133,8 +133,8 @@ void picodvi_framebuffer_set_audioout(picodvi_framebuffer_obj_t *self, mp_obj_t 
 }
 
 void picodvi_framebuffer_set_audioout_sample(picodvi_framebuffer_obj_t *self, mp_obj_t sample) {
-    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    picodvi_framebuffer_vm_t *vm = displayio_proxy_vm(MP_OBJ_FROM_PTR(self));
+    #if CIRCUITPY_PERSIST_USER_DISPLAY
+    picodvi_framebuffer_gc_heap_pointers_t *vm = displayio_proxy_gc_heap_pointers(MP_OBJ_FROM_PTR(self));
     if (vm != NULL) {
         vm->sample = sample;
     }
@@ -627,8 +627,6 @@ void common_hal_picodvi_framebuffer_deinit(picodvi_framebuffer_obj_t *self) {
 
     port_free(self->dma_commands);
     self->dma_commands = NULL;
-
-    self->base.type = &mp_type_NoneType;
 }
 
 bool common_hal_picodvi_framebuffer_deinited(picodvi_framebuffer_obj_t *self) {

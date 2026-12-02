@@ -60,3 +60,6 @@ void displayio_lvgl_group_detach(displayio_group_t *self);
 
 // How a parent Group attaches, positions and hides this Group. See lvgl_protocol.h.
 extern const lvgl_protocol_t displayio_lvgl_group_protocol;
+
+// Root the LVGL compositor's references in addition to the display registry.
+void displayio_lvgl_gc_collect(void);

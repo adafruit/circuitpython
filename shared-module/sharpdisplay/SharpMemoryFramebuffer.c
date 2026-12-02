@@ -101,7 +101,7 @@ void common_hal_sharpdisplay_framebuffer_get_bufinfo(sharpdisplay_framebuffer_ob
 }
 
 void common_hal_sharpdisplay_framebuffer_deinit(sharpdisplay_framebuffer_obj_t *self) {
-    if (self->base.type != &sharpdisplay_framebuffer_type) {
+    if (self->bufinfo.buf == NULL) {
         return;
     }
 
@@ -115,7 +115,6 @@ void common_hal_sharpdisplay_framebuffer_deinit(sharpdisplay_framebuffer_obj_t *
 
     self->bufinfo.buf = NULL;
     self->bufinfo.len = 0;
-    self->base.type = &mp_type_NoneType;
 }
 
 void common_hal_sharpdisplay_framebuffer_construct(
@@ -235,18 +234,18 @@ static void sharpdisplay_framebuffer_swapbuffers(mp_obj_t self_in, uint8_t *dirt
 }
 
 static void sharpdisplay_protocol_deinit(void *self);
-static void *sharpdisplay_protocol_start_vm(void *self);
-#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-static bool sharpdisplay_protocol_stop_vm(void *self);
+static void *sharpdisplay_protocol_on_vm_start(void *self);
+#if CIRCUITPY_PERSIST_USER_DISPLAY
+static bool sharpdisplay_protocol_on_vm_stop(void *self);
 #endif
 
 const framebuffer_p_t sharpdisplay_framebuffer_proto = {
     .displayio = {
         MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
         .deinit = sharpdisplay_protocol_deinit,
-        .start_vm = sharpdisplay_protocol_start_vm,
-        #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-        .stop_vm = sharpdisplay_protocol_stop_vm,
+        .on_vm_start = sharpdisplay_protocol_on_vm_start,
+        #if CIRCUITPY_PERSIST_USER_DISPLAY
+        .on_vm_stop = sharpdisplay_protocol_on_vm_stop,
         #endif
     },
     .deinit = sharpdisplay_framebuffer_deinit,
@@ -267,7 +266,7 @@ void common_hal_sharpdisplay_framebuffer_collect_ptrs(sharpdisplay_framebuffer_o
     gc_collect_ptr(self->bus);
 }
 
-sharpdisplay_framebuffer_vm_t *sharpdisplay_framebuffer_start_vm(sharpdisplay_framebuffer_obj_t *self) {
+sharpdisplay_framebuffer_gc_heap_pointers_t *sharpdisplay_framebuffer_start_vm(sharpdisplay_framebuffer_obj_t *self) {
     if (self->bus == &self->inline_bus) {
         busio_spi_obj_t *heap_bus = mp_obj_malloc_with_finaliser(busio_spi_obj_t, &busio_spi_type);
         if (!common_hal_busio_spi_move(self->bus, heap_bus)) {
@@ -277,7 +276,7 @@ sharpdisplay_framebuffer_vm_t *sharpdisplay_framebuffer_start_vm(sharpdisplay_fr
         }
         self->bus = heap_bus;
     }
-    sharpdisplay_framebuffer_vm_t *vm = m_new_obj(sharpdisplay_framebuffer_vm_t);
+    sharpdisplay_framebuffer_gc_heap_pointers_t *vm = m_new_obj(sharpdisplay_framebuffer_gc_heap_pointers_t);
     vm->bus = MP_OBJ_FROM_PTR(self->bus);
     return vm;
 }
@@ -286,12 +285,12 @@ static void sharpdisplay_protocol_deinit(void *self) {
     common_hal_sharpdisplay_framebuffer_deinit(self);
 }
 
-static void *sharpdisplay_protocol_start_vm(void *self) {
+static void *sharpdisplay_protocol_on_vm_start(void *self) {
     return sharpdisplay_framebuffer_start_vm(self);
 }
 
-#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-static bool sharpdisplay_protocol_stop_vm(void *self) {
+#if CIRCUITPY_PERSIST_USER_DISPLAY
+static bool sharpdisplay_protocol_on_vm_stop(void *self) {
     return common_hal_sharpdisplay_framebuffer_stop_vm(self);
 }
 #endif

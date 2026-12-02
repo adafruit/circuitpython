@@ -32,6 +32,6 @@ typedef struct {
     mp_obj_t is31fl3741;
     mp_obj_t i2c;
     mp_obj_t framebuffer;
-} is31fl3741_framebuffer_vm_t;
+} is31fl3741_framebuffer_gc_heap_pointers_t;
 
-is31fl3741_framebuffer_vm_t *is31fl3741_framebuffer_start_vm(is31fl3741_framebuffer_obj_t *self);
+is31fl3741_framebuffer_gc_heap_pointers_t *is31fl3741_framebuffer_start_vm(is31fl3741_framebuffer_obj_t *self);

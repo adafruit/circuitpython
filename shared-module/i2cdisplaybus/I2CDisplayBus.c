@@ -60,8 +60,8 @@ static void i2cdisplaybus_protocol_deinit(void *self) {
     common_hal_i2cdisplaybus_i2cdisplaybus_deinit(self);
 }
 
-#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-static void *i2cdisplaybus_protocol_start_vm(void *self) {
+#if CIRCUITPY_PERSIST_USER_DISPLAY
+static void *i2cdisplaybus_protocol_on_vm_start(void *self) {
     return i2cdisplaybus_i2cdisplaybus_start_vm(self);
 }
 
@@ -70,7 +70,7 @@ static bool i2cdisplaybus_can_move(void *self_in) {
     return !gc_ptr_on_heap(self->bus) || common_hal_busio_i2c_is_moveable(self->bus);
 }
 
-static bool i2cdisplaybus_protocol_stop_vm(void *self_in) {
+static bool i2cdisplaybus_protocol_on_vm_stop(void *self_in) {
     i2cdisplaybus_i2cdisplaybus_obj_t *self = self_in;
     if (!i2cdisplaybus_can_move(self)) {
         if (gc_ptr_on_heap(self->bus)) {
@@ -92,9 +92,9 @@ static bool i2cdisplaybus_protocol_stop_vm(void *self_in) {
 const displayio_protocol_t i2cdisplaybus_i2cdisplaybus_protocol = {
     MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
     .deinit = i2cdisplaybus_protocol_deinit,
-    #if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-    .start_vm = i2cdisplaybus_protocol_start_vm,
-    .stop_vm = i2cdisplaybus_protocol_stop_vm,
+    #if CIRCUITPY_PERSIST_USER_DISPLAY
+    .on_vm_start = i2cdisplaybus_protocol_on_vm_start,
+    .on_vm_stop = i2cdisplaybus_protocol_on_vm_stop,
     #endif
 };
 
@@ -147,8 +147,8 @@ void common_hal_i2cdisplaybus_i2cdisplaybus_end_transaction(mp_obj_t obj) {
     common_hal_busio_i2c_unlock(self->bus);
 }
 
-#if !CIRCUITPY_DISPLAY_LIFETIME_SIMPLE
-i2cdisplaybus_i2cdisplaybus_vm_t *i2cdisplaybus_i2cdisplaybus_start_vm(i2cdisplaybus_i2cdisplaybus_obj_t *self) {
+#if CIRCUITPY_PERSIST_USER_DISPLAY
+i2cdisplaybus_i2cdisplaybus_gc_heap_pointers_t *i2cdisplaybus_i2cdisplaybus_start_vm(i2cdisplaybus_i2cdisplaybus_obj_t *self) {
     if (self->bus == &self->inline_bus) {
         busio_i2c_obj_t *heap_bus = mp_obj_malloc_with_finaliser(busio_i2c_obj_t, &busio_i2c_type);
         if (!common_hal_busio_i2c_move(self->bus, heap_bus)) {
@@ -158,7 +158,7 @@ i2cdisplaybus_i2cdisplaybus_vm_t *i2cdisplaybus_i2cdisplaybus_start_vm(i2cdispla
         }
         self->bus = heap_bus;
     }
-    i2cdisplaybus_i2cdisplaybus_vm_t *vm = m_new_obj(i2cdisplaybus_i2cdisplaybus_vm_t);
+    i2cdisplaybus_i2cdisplaybus_gc_heap_pointers_t *vm = m_new_obj(i2cdisplaybus_i2cdisplaybus_gc_heap_pointers_t);
     vm->bus = MP_OBJ_FROM_PTR(self->bus);
     return vm;
 }
