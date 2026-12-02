@@ -815,17 +815,11 @@ typedef uint64_t mp_uint_t;
 #define MICROPY_GC_SPLIT_HEAP_AUTO (0)
 #endif
 
-// CIRCUITPY-CHANGE: whether allocations can ask for internal RAM, which the heap then keeps in
-// areas of its own. Needs MICROPY_GC_SPLIT_HEAP_AUTO, MP_PLAT_ALLOC_HEAP_INTERNAL and
+// CIRCUITPY-CHANGE: whether allocations can ask for internal RAM, for which the heap then adds
+// areas there. Needs MICROPY_GC_SPLIT_HEAP_AUTO, MP_PLAT_ALLOC_HEAP_INTERNAL and
 // MP_PLAT_PTR_IS_INTERNAL.
 #ifndef MICROPY_GC_INTERNAL_AREAS
 #define MICROPY_GC_INTERNAL_AREAS (0)
-#endif
-
-// CIRCUITPY-CHANGE: how much internal RAM the heap may add between two collections without
-// collecting first
-#ifndef MICROPY_GC_INTERNAL_ADD_LIMIT
-#define MICROPY_GC_INTERNAL_ADD_LIMIT (32768)
 #endif
 
 // Hook to run code during time consuming garbage collector operations
