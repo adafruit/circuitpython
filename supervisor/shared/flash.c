@@ -3,6 +3,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2018 Scott Shawcroft
 //
 // SPDX-License-Identifier: MIT
+#include <string.h>
+
 #include "supervisor/flash.h"
 
 #include "extmod/vfs_fat.h"
@@ -77,58 +79,32 @@ static mp_obj_t supervisor_flash_obj_ioctl(mp_obj_t self, mp_obj_t cmd_in, mp_ob
 }
 static MP_DEFINE_CONST_FUN_OBJ_3(supervisor_flash_obj_ioctl_obj, supervisor_flash_obj_ioctl);
 
-static void build_partition(uint8_t *buf, int boot, int type, uint32_t start_block, uint32_t num_blocks) {
-    buf[0] = boot;
-
-    if (num_blocks == 0) {
-        buf[1] = 0;
-        buf[2] = 0;
-        buf[3] = 0;
-    } else {
-        buf[1] = 0xff;
-        buf[2] = 0xff;
-        buf[3] = 0xff;
+static void put_le32(uint8_t *buf, uint32_t v) {
+    for (int i = 0; i < 4; i++) {
+        buf[i] = v;
+        v >>= 8;
     }
-
-    buf[4] = type;
-
-    if (num_blocks == 0) {
-        buf[5] = 0;
-        buf[6] = 0;
-        buf[7] = 0;
-    } else {
-        buf[5] = 0xff;
-        buf[6] = 0xff;
-        buf[7] = 0xff;
-    }
-
-    buf[8] = start_block;
-    buf[9] = start_block >> 8;
-    buf[10] = start_block >> 16;
-    buf[11] = start_block >> 24;
-
-    buf[12] = num_blocks;
-    buf[13] = num_blocks >> 8;
-    buf[14] = num_blocks >> 16;
-    buf[15] = num_blocks >> 24;
 }
 
 static mp_uint_t flash_read_blocks(mp_obj_t self_in, uint8_t *dest, uint32_t block_num, uint32_t num_blocks) {
     if (block_num == 0) {
-        // fake the MBR so we can decide on our own partition table
-
-        for (int i = 0; i < 446; i++) {
-            dest[i] = 0;
-        }
+        // fake the MBR so we can decide on our own partition table.
+        // Partition entries 2-4 stay all zero.
+        memset(dest, 0, 510);
 
         mp_int_t block_count;
         flash_ioctl(self_in, MP_BLOCKDEV_IOCTL_BLOCK_COUNT, 0, &block_count);
 
+        uint8_t *buf = dest + 446;
+        uint32_t part_blocks = block_count - PART1_START_BLOCK;
+        if (part_blocks != 0) {
+            buf[1] = buf[2] = buf[3] = 0xff;
+            buf[5] = buf[6] = buf[7] = 0xff;
+        }
         // Specifying "Big FAT12/16 CHS" allows mounting by Android
-        build_partition(dest + 446, 0, 0x06 /* Big FAT12/16 CHS */, PART1_START_BLOCK, block_count - PART1_START_BLOCK);
-        build_partition(dest + 462, 0, 0, 0, 0);
-        build_partition(dest + 478, 0, 0, 0, 0);
-        build_partition(dest + 494, 0, 0, 0, 0);
+        buf[4] = 0x06;
+        put_le32(buf + 8, PART1_START_BLOCK);
+        put_le32(buf + 12, part_blocks);
 
         dest[510] = 0x55;
         dest[511] = 0xaa;

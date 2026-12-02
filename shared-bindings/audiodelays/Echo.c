@@ -33,7 +33,7 @@
 //|         samples_signed: bool = True,
 //|         channel_count: int = 1,
 //|     ) -> None:
-//|         """Create a Echo effect where you hear the original sample play back, at a lesser volume after
+//|         """Create an Echo effect where you hear the original sample play back, at a lesser volume after
 //|            a set number of millisecond delay. The delay timing of the echo can be changed at runtime
 //|            with the delay_ms parameter but the delay can never exceed the max_delay_ms parameter. The
 //|            maximum delay you can set is limited by available memory.
@@ -57,7 +57,7 @@
 //|            slope of delay_ms, so a `synthio.LFO` with its default triangle waveform holds two steady
 //|            pitches and jumps between them, while a sine waveform glides.
 //|
-//|         Playing adding an echo to a synth::
+//|         Adding an echo to a synth::
 //|
 //|           import time
 //|           import board

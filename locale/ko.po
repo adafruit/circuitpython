@@ -2639,6 +2639,10 @@ msgid "%q must be of type %q, not %q"
 msgstr "%q는 %q가 아니라 %q 유형이어야 합니다"
 
 #: py/argcheck.c
+msgid "%q must be %g-%g"
+msgstr ""
+
+#: py/argcheck.c
 msgid "%q length must be %d-%d"
 msgstr "%q 길이는 %d - %d이어야 합니다"
 
@@ -5055,6 +5059,10 @@ msgstr "safemode.py에 오류가 있습니다."
 
 #: supervisor/shared/safe_mode.c
 msgid "Stack overflow. Increase stack size."
+msgstr ""
+
+#: ports/espressif/common-hal/usb_host/Port.c
+msgid "USB is a device. Create usb_host.Port in boot.py to make it a host."
 msgstr ""
 
 #: supervisor/shared/safe_mode.c

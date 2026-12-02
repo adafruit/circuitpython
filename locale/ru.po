@@ -2628,6 +2628,10 @@ msgid "%q must be of type %q, not %q"
 msgstr "%q должно быть типа %q, а не %q"
 
 #: py/argcheck.c
+msgid "%q must be %g-%g"
+msgstr ""
+
+#: py/argcheck.c
 msgid "%q length must be %d-%d"
 msgstr "Длинна %q должна быть %d-%d"
 
@@ -5075,6 +5079,10 @@ msgstr "Ошибка в сейфе. py."
 #: supervisor/shared/safe_mode.c
 msgid "Stack overflow. Increase stack size."
 msgstr "Переполнение стека. Увеличьте размер стека."
+
+#: ports/espressif/common-hal/usb_host/Port.c
+msgid "USB is a device. Create usb_host.Port in boot.py to make it a host."
+msgstr ""
 
 #: supervisor/shared/safe_mode.c
 msgid "USB devices need more endpoints than are available."

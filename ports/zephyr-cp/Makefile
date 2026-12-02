@@ -145,7 +145,7 @@ endif
 # image is the signed one (MCUboot header + hash TLV), and firmware.hex
 # carries both the bootloader and signed app images so it can be flashed
 # directly. Standalone boards
-# (adafruit/raspberrypi UF2-native, native sim, nrf54l15tag) have no
+# (adafruit/raspberrypi UF2-native, native sim) have no
 # bootloader domain and ship Zephyr's own unsigned outputs.
 ifeq ($(MCUBOOT_UF2_APP_BASE),)
 

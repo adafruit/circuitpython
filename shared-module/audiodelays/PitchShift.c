@@ -97,6 +97,23 @@ void common_hal_audiodelays_pitch_shift_construct(audiodelays_pitch_shift_obj_t 
     recalculate_rate(self, f_semitones);
 }
 
+// Reads a sample from the window buffer, crossfading it with the overlap buffer near the
+// write position to avoid a click.
+static inline int32_t pitch_shift_frame(audiodelays_pitch_shift_obj_t *self,
+    const int16_t *window_buffer, uint32_t window_size,
+    const int16_t *overlap_buffer, uint32_t overlap_size, uint32_t offset) {
+    uint32_t index = self->window_index + offset;
+    if (index >= window_size) {
+        index -= window_size;
+    }
+    int32_t word = window_buffer[index];
+    if (offset > 0 && offset <= overlap_size) {
+        int32_t overlap_word = overlap_buffer[(self->overlap_index + offset) % overlap_size];
+        word = (word * (int32_t)offset + overlap_word * (int32_t)(overlap_size - offset)) / (int32_t)overlap_size;
+    }
+    return word;
+}
+
 void common_hal_audiodelays_pitch_shift_deinit(audiodelays_pitch_shift_obj_t *self) {
     audiosample_mark_deinit(&self->base);
     self->window_buffer = NULL;
@@ -294,23 +311,23 @@ audioio_get_buffer_result_t audiodelays_pitch_shift_get_buffer(audiodelays_pitch
                     }
                 }
 
-                // Determine how far we are into the overlap
-                uint32_t read_index = self->read_index >> PITCH_READ_SHIFT;
-                uint32_t read_overlap_offset = read_index + window_size * (read_index < self->window_index) - self->window_index;
+                // How far the read position is ahead of the write position, in whole frames
+                const int16_t *window_channel = window_buffer + window_size * buf_offset;
+                const int16_t *overlap_channel = overlap_size ? overlap_buffer + overlap_size * buf_offset : NULL;
+                uint32_t offset = (self->read_index >> PITCH_READ_SHIFT) + window_size - self->window_index;
+                if (offset >= window_size) {
+                    offset -= window_size;
+                }
 
-                // Read sample from buffer
-                int32_t word = (int32_t)window_buffer[read_index + window_size * buf_offset];
-
-                // Check if we're within the overlap range and mix buffer sample with overlap sample
-                if (overlap_size && read_overlap_offset > 0 && read_overlap_offset <= overlap_size) {
-                    // Apply volume based on overlap position to buffer sample
-                    word *= (int32_t)read_overlap_offset;
-
-                    // Add overlap with volume based on overlap position
-                    word += (int32_t)overlap_buffer[((self->overlap_index + read_overlap_offset) % overlap_size) + overlap_size * buf_offset] * (int32_t)(overlap_size - read_overlap_offset);
-
-                    // Scale down
-                    word /= (int32_t)overlap_size;
+                // Read the frame before the read position and, if it falls between two frames, take
+                // the output from the line to the next frame (linear interpolation). Taking the
+                // frame before alone adds noise that grows with the frequency of the input.
+                int32_t word = pitch_shift_frame(self, window_channel, window_size, overlap_channel, overlap_size, offset);
+                int32_t fraction = self->read_index & ((1 << PITCH_READ_SHIFT) - 1);
+                if (fraction) {
+                    uint32_t next = offset + 1 < window_size ? offset + 1 : 0;
+                    int32_t next_word = pitch_shift_frame(self, window_channel, window_size, overlap_channel, overlap_size, next);
+                    word += ((next_word - word) * fraction) >> PITCH_READ_SHIFT;
                 }
 
                 word = (int32_t)((sample_word * MIN(MICROPY_FLOAT_CONST(2.0) - mix, MICROPY_FLOAT_CONST(1.0))) + (word * MIN(mix, MICROPY_FLOAT_CONST(1.0))));

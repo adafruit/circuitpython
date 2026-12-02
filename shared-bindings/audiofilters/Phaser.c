@@ -48,7 +48,7 @@
 //|         :param int bits_per_sample: The bits per sample of the effect
 //|         :param bool samples_signed: Effect is signed (True) or unsigned (False)
 //|
-//|         Playing adding a phaser to a synth::
+//|         Adding a phaser to a synth::
 //|
 //|           import time
 //|           import board

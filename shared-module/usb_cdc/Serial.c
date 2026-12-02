@@ -11,90 +11,48 @@
 
 #include "tusb.h"
 
-size_t common_hal_usb_cdc_serial_read(usb_cdc_serial_obj_t *self, uint8_t *data, size_t len, int *errcode) {
+static uint32_t usb_cdc_serial_xfer(usb_cdc_serial_obj_t *self, uint8_t *data, size_t len, bool write) {
+    if (!write) {
+        return tud_cdc_n_read(self->idx, data, len);
+    }
+    uint32_t num_written = tud_cdc_n_write(self->idx, data, len);
+    tud_cdc_n_write_flush(self->idx);
+    return num_written;
+}
 
-    const bool wait_forever = self->timeout < 0.0f;
-    const bool wait_for_timeout = self->timeout > 0.0f;
+// Read or write up to len bytes, waiting up to the read or write timeout for the rest.
+static size_t usb_cdc_serial_transfer(usb_cdc_serial_obj_t *self, uint8_t *data, size_t len, bool write) {
+    const mp_float_t timeout = write ? self->write_timeout : self->timeout;
+    const bool wait_forever = timeout < 0.0f;
+    const bool wait_for_timeout = timeout > 0.0f;
 
-    // Read up to len bytes immediately.
-    // The number of bytes read will not be larger than what is already in the TinyUSB FIFO.
-    uint32_t total_num_read = 0;
-    total_num_read = tud_cdc_n_read(self->idx, data, len);
+    // Transfer as many bytes as possible immediately.
+    // This is limited by what is already in, or fits in, the TinyUSB FIFO.
+    size_t total = usb_cdc_serial_xfer(self, data, len, write);
 
-    if (wait_forever || wait_for_timeout) {
-        // Continue filling the buffer past what we already read.
-        len -= total_num_read;
-        data += total_num_read;
+    // Use special routine to avoid pulling in uint64-float-compatible math routines.
+    uint64_t timeout_ms = float_to_uint64(timeout * 1000);  // Junk value if timeout < 0.
+    uint64_t start_ticks = supervisor_ticks_ms64();
 
-        // Read more if we have time.
-        // Use special routine to avoid pulling in uint64-float-compatible math routines.
-        uint64_t timeout_ms = float_to_uint64(self->timeout * 1000);  // Junk value if timeout < 0.
-        uint64_t start_ticks = supervisor_ticks_ms64();
-
-        uint32_t num_read = 0;
-        while (total_num_read < len &&
-               (wait_forever || supervisor_ticks_ms64() - start_ticks <= timeout_ms)) {
-
-            // Wait for a bit, and check for ctrl-C.
-            RUN_BACKGROUND_TASKS;
-            if (mp_hal_is_interrupted()) {
-                return 0;
-            }
-
-            // Advance buffer pointer and reduce number of bytes that need to be read.
-            len -= num_read;
-            data += num_read;
-
-            // Try to read another batch of bytes.
-            num_read = tud_cdc_n_read(self->idx, data, len);
-            total_num_read += num_read;
+    while (total < len &&
+           (wait_forever || (wait_for_timeout && supervisor_ticks_ms64() - start_ticks <= timeout_ms))) {
+        // Wait for a bit, and check for ctrl-C.
+        RUN_BACKGROUND_TASKS;
+        if (mp_hal_is_interrupted()) {
+            return 0;
         }
+        total += usb_cdc_serial_xfer(self, data + total, len - total, write);
     }
 
-    return total_num_read;
+    return total;
+}
+
+size_t common_hal_usb_cdc_serial_read(usb_cdc_serial_obj_t *self, uint8_t *data, size_t len, int *errcode) {
+    return usb_cdc_serial_transfer(self, data, len, false);
 }
 
 size_t common_hal_usb_cdc_serial_write(usb_cdc_serial_obj_t *self, const uint8_t *data, size_t len, int *errcode) {
-    const bool wait_forever = self->write_timeout < 0.0f;
-    const bool wait_for_timeout = self->write_timeout > 0.0f;
-
-    // Write as many bytes as possible immediately.
-    // The number of bytes written at once will not be larger than what can fit in the TinyUSB FIFO.
-    uint32_t total_num_written = tud_cdc_n_write(self->idx, data, len);
-    tud_cdc_n_write_flush(self->idx);
-
-    if (wait_forever || wait_for_timeout) {
-        // Continue writing the rest of the buffer.
-        len -= total_num_written;
-        data += total_num_written;
-
-        // Write more if we have time.
-        // Use special routine to avoid pulling in uint64-float-compatible math routines.
-        uint64_t timeout_ms = float_to_uint64(self->write_timeout * 1000);  // Junk value if write_timeout < 0.
-        uint64_t start_ticks = supervisor_ticks_ms64();
-
-        uint32_t num_written = 0;
-        while (total_num_written < len &&
-               (wait_forever || supervisor_ticks_ms64() - start_ticks <= timeout_ms)) {
-
-            // Wait for a bit, and check for ctrl-C.
-            RUN_BACKGROUND_TASKS;
-            if (mp_hal_is_interrupted()) {
-                return 0;
-            }
-
-            // Advance buffer pointer and reduce number of bytes that need to be written.
-            len -= num_written;
-            data += num_written;
-
-            // Try to write another batch of bytes.
-            num_written = tud_cdc_n_write(self->idx, data, len);
-            tud_cdc_n_write_flush(self->idx);
-            total_num_written += num_written;
-        }
-    }
-
-    return total_num_written;
+    return usb_cdc_serial_transfer(self, (uint8_t *)data, len, true);
 }
 
 uint32_t common_hal_usb_cdc_serial_get_in_waiting(usb_cdc_serial_obj_t *self) {

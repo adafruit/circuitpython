@@ -9,6 +9,17 @@
 
 #include "psa/crypto.h"
 
+bool common_hal_hashlib_hash_deinited(hashlib_hash_obj_t *self) {
+    return self->hash_alg == 0;
+}
+
+void common_hal_hashlib_hash_deinit(hashlib_hash_obj_t *self) {
+    if (!common_hal_hashlib_hash_deinited(self)) {
+        psa_hash_abort(&self->hash_op);
+        self->hash_alg = 0;
+    }
+}
+
 void common_hal_hashlib_hash_update(hashlib_hash_obj_t *self, const uint8_t *data, size_t datalen) {
     psa_hash_update(&self->hash_op, data, datalen);
 }

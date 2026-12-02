@@ -56,7 +56,7 @@
 //|         timeout: float = 1,
 //|         receiver_buffer_size: int = 64,
 //|     ) -> None:
-//|         """A common bidirectional serial protocol that uses an an agreed upon speed
+//|         """A common bidirectional serial protocol that uses an agreed upon speed
 //|         rather than a shared clock line.
 //|
 //|         :param ~microcontroller.Pin tx: the pin to transmit with, or ``None`` if this ``UART`` is receive-only.

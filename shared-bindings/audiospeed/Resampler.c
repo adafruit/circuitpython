@@ -20,6 +20,8 @@
 //|     def __init__(self) -> None:
 //|         """Create a Resampler that wraps ``source``.
 //|
+//|         The value of each frame is computed using linear interpolation.
+//|
 //|         :param audiosample source: The audio source to resample.
 //|
 //|         Playing a wave file through a mixer with half the sample rate::

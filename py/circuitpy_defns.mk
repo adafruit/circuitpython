@@ -1241,6 +1241,7 @@ $(addprefix lib/,\
 	libm/fmodf.c \
 	libm/nearbyintf.c \
 	libm/ef_sqrt.c \
+	libm/thumb_vfp_sqrtf.c \
 	libm/kf_rem_pio2.c \
 	libm/kf_sin.c \
 	libm/kf_cos.c \

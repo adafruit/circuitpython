@@ -1638,6 +1638,7 @@ def zephyr_dts_to_cp_board(board_id, portdir, builddir, zephyrbuilddir, mpconfig
     zephyr_binding_objects = []
     zephyr_binding_labels = []
     i2sout_instance_names = []
+    spi_instance_names = []
     for driver, instances in active_zephyr_devices.items():
         # Determine if this is busio or audiobusio
         if driver in BUSIO_CLASSES:
@@ -1704,6 +1705,8 @@ def zephyr_dts_to_cp_board(board_id, portdir, builddir, zephyrbuilddir, mpconfig
 
             if driver == "i2s":
                 i2sout_instance_names.append(instance_name)
+            elif driver == "spi":
+                spi_instance_names.append(instance_name)
 
             zephyr_binding_objects.append(
                 f"""{buffer_decl}
@@ -1942,6 +1945,16 @@ void i2sout_gc_collect(void) {{
     {collect_calls}
 }}"""
 
+    # And reset_board(): the board's SPI objects are static and outlive the program, so deinit
+    # them (which leaves them usable) to release a lock the program left.
+    spi_deinit_calls = "\n    ".join(
+        f"common_hal_busio_spi_deinit(&{name}_obj);" for name in spi_instance_names
+    )
+    spi_reset_func = f"""
+void reset_board(void) {{
+    {spi_deinit_calls}
+}}"""
+
     zephyr_display_header = ""
     zephyr_display_init = ""
     zephyr_display_board_entry = ""
@@ -2133,6 +2146,8 @@ void board_init(void) {{
 }}
 
 {i2sout_reset_func}
+
+{spi_reset_func}
 
 static const mp_rom_map_elem_t mcu_pin_globals_table[] = {{
 {mcu_pin_mapping}

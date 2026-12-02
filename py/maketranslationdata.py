@@ -517,8 +517,6 @@ def compute_huffman_coding(qstrs, translation_name, translations, f, compression
         if any(ord(c) >= RARE_IDX_BASE for c in text):
             raise ValueError(f"Translation contains private-use character: {text!r}")
 
-    max_translation_encoded_length = max(len(t.encode("utf-8")) for t in original_texts)
-    encoded_length_bits = max_translation_encoded_length.bit_length()
     use_qstrs = compression_level > 3
 
     # Non-ASCII characters by decreasing frequency. The most frequent ones are
@@ -615,11 +613,8 @@ def compute_huffman_coding(qstrs, translation_name, translations, f, compression
             used_symbols = set().union(*counts.values())
             used_words = sorted((w for w in words if w in used_symbols), key=len)
             size = table_bytes(class_map, counts, used_words) + sum(
-                (
-                    encoded_length_bits
-                    + encoded_bits(t, tokens[t], lens, class_map, est_qstr_bits, rare_index_bits)
-                    + 7
-                )
+                1  # the blob's size byte
+                + (encoded_bits(t, tokens[t], lens, class_map, est_qstr_bits, rare_index_bits) + 7)
                 // 8
                 for t in texts
             )
@@ -656,7 +651,8 @@ def compute_huffman_coding(qstrs, translation_name, translations, f, compression
         for tok in toks:
             if is_qstr(tok):
                 used_qstr = max(used_qstr, qstrs[tok[1]])
-    translation_qstr_bits = used_qstr.bit_length()
+    # At least 8 bits, so that a qstr escape can always pad a message's last byte.
+    translation_qstr_bits = max(used_qstr.bit_length(), 8)
 
     word_end = word_start + len(words) - 1
     word_code = {w: chr(word_start + i) for i, w in enumerate(words)}
@@ -665,6 +661,27 @@ def compute_huffman_coding(qstrs, translation_name, translations, f, compression
         return ord(word_code.get(sym, sym))
 
     nclasses = max(class_map) + 1
+
+    # compress() pads the last byte of a message (up to 7 bits) with the start
+    # of a longer code, so every table needs a code longer than 7 bits. A qstr
+    # escape counts its index bits too. If a table has no such code, split its
+    # longest code in two and give one half to a qstr escape.
+    def padding_bits(sym, length):
+        return length + (translation_qstr_bits if sym == SYMBOL_QSTR else 0)
+
+    for cls in range(nclasses):
+        table = lens.setdefault(cls, {})
+        if any(padding_bits(s, l) > 7 for s, l in table.items()):
+            continue
+        assert SYMBOL_QSTR not in table
+        if len(table) > 1:
+            longest = max(table, key=lambda s: table[s])
+            table[longest] += 1
+            table[SYMBOL_QSTR] = table[longest]
+        else:
+            # A lone symbol has a 1-bit code; the escape takes the other one.
+            table[SYMBOL_QSTR] = 1
+
     values = []
     lengths_rows = []
     canonical = []
@@ -695,7 +712,6 @@ def compute_huffman_coding(qstrs, translation_name, translations, f, compression
     minlen = len(words[0]) if words else 0
     wlencount = [len([None for w in words if len(w) == l]) for l in range(minlen, maxlen + 1)]
 
-    f.write("#define compress_max_length_bits ({})\n".format(encoded_length_bits))
     f.write("#define TRANSLATION_CLASSES {}\n".format(nclasses))
     f.write("#define LENGTHS_ROW {}\n".format(lengths_row))
     f.write(
@@ -763,18 +779,21 @@ def compute_huffman_coding(qstrs, translation_name, translations, f, compression
     )
 
 
-def decompress(encoding_table, encoded, encoded_length_bits):
+def decompress(encoding_table, encoded):
     """Decode as the C decoder does (translate.c). Returns the original text."""
     et = encoding_table
     alphabet_size = len(et.alphabet)
     word_end = et.word_start + len(et.words) - 1
+    end = len(encoded) * 8
+    pos = 0
 
-    def bititer():
-        for byte in encoded:
-            for bit in (0x80, 0x40, 0x20, 0x10, 0x8, 0x4, 0x2, 0x1):
-                yield bool(byte & bit)
-
-    nextbit = bititer().__next__
+    def nextbit():
+        nonlocal pos
+        # Bits past the data only finish the padding symbol, which is dropped.
+        bit = bool(encoded[pos >> 3] & (0x80 >> (pos & 7))) if pos < end else True
+        pos += 1
+        assert pos < end + 64, "runaway decode"
+        return bit
 
     def getnbits(n):
         bits = 0
@@ -784,13 +803,10 @@ def decompress(encoding_table, encoded, encoded_length_bits):
 
     dec = []
     last = None
-    length = getnbits(encoded_length_bits)
-    decoded = 0
 
     def emit_char(c):
-        nonlocal last, decoded
+        nonlocal last
         dec.append(c)
-        decoded += len(c.encode("utf-8"))
         last = c[-1]
 
     def emit(u):
@@ -799,7 +815,7 @@ def decompress(encoding_table, encoded, encoded_length_bits):
         else:
             emit_char(chr(u))
 
-    while decoded < length:
+    while pos < end:
         cls = et.class_map[base_class(last)]
         lengths = et.lengths[cls]
         bits = 0
@@ -814,13 +830,21 @@ def decompress(encoding_table, encoded, encoded_length_bits):
             max_code = (max_code << 1) + lengths[bit_length]
             searched_length += lengths[bit_length]
         v = et.values[cls][searched_length + bits - max_code]
+        extra = 0
         if v == 1:
-            qstr_idx = getnbits(et.translation_qstr_bits)
-            emit_char(et.qstrs_inv[qstr_idx])
+            extra = getnbits(et.translation_qstr_bits)
         elif v == 2:
-            emit_char(et.rare_idx_chars[getnbits(et.rare_index_bits)])
+            extra = getnbits(et.rare_index_bits)
         elif v == 3:
-            emit_char(chr(getnbits(16)))
+            extra = getnbits(16)
+        if pos > end:
+            break
+        if v == 1:
+            emit_char(et.qstrs_inv[extra])
+        elif v == 2:
+            emit_char(et.rare_idx_chars[extra])
+        elif v == 3:
+            emit_char(chr(extra))
         elif et.word_start <= v <= word_end:
             for c in et.words[v - et.word_start]:
                 emit(ord(c))
@@ -829,7 +853,7 @@ def decompress(encoding_table, encoded, encoded_length_bits):
     return "".join(dec)
 
 
-def compress(encoding_table, decompressed, encoded_length_bits, len_translation_encoded):
+def compress(encoding_table, decompressed):
     """Encode a translation using the tokenization chosen in compute_huffman_coding()."""
     if not isinstance(decompressed, str):
         raise TypeError()
@@ -853,8 +877,6 @@ def compress(encoding_table, decompressed, encoded_length_bits, len_translation_
             enc = put_bit(enc, b == "1")
         return enc
 
-    enc = put_bits(enc, len_translation_encoded, encoded_length_bits)
-
     pos = 0
     for tok in tokens:
         cls = et.class_map[base_class(text[pos - 1] if pos else None)]
@@ -868,8 +890,20 @@ def compress(encoding_table, decompressed, encoded_length_bits, len_translation_
                 enc = put_bits(enc, ord(tok) - RARE_IDX_BASE, et.rare_index_bits)
         pos += token_len(tok)
 
-    while enc.bit_length() % 8 != 1:
-        enc = put_bit(enc, 0)
+    # Mark the end of the message: pad the last byte with the start of a code
+    # longer than the padding, from the table the decoder uses next. The
+    # decoder then reads a symbol that runs past the data and stops. Zero
+    # padding could decode as one more character.
+    pad = -(enc.bit_length() - 1) % 8
+    if pad:
+        cls = et.class_map[base_class(text[pos - 1] if pos else None)]
+        canon = et.canonical[cls]
+        longest = max(canon.values(), key=len)
+        if len(longest) <= pad:
+            longest = canon[SYMBOL_QSTR] + "0" * et.translation_qstr_bits
+        assert len(longest) > pad, "no code is long enough to pad with"
+        for b in longest[:pad]:
+            enc = put_bit(enc, b == "1")
 
     r = enc.to_bytes((enc.bit_length() + 7) // 8, "big")
     return r[1:]
@@ -955,33 +989,27 @@ def output_translation_data(encoding_table, i18ns, out):
 
     total_text_size = 0
     total_text_compressed_size = 0
-    max_translation_encoded_length = max(
-        len(translation.encode("utf-8")) for original, translation in i18ns
-    )
-    encoded_length_bits = max_translation_encoded_length.bit_length()
     for i, translation in enumerate(i18ns):
         original, translation = translation
-        translation_encoded = translation.encode("utf-8")
-        compressed = compress(
-            encoding_table, translation, encoded_length_bits, len(translation_encoded)
-        )
-        total_text_compressed_size += len(compressed)
-        decompressed = decompress(encoding_table, compressed, encoded_length_bits)
+        compressed = compress(encoding_table, translation)
+        total_text_compressed_size += len(compressed) + 1
+        decompressed = decompress(encoding_table, compressed)
         assert decompressed == translation, (decompressed, translation)
         for c, replacement in C_ESCAPES.items():
             decompressed = decompressed.replace(c, replacement)
         formatted = ["{:d}".format(x) for x in compressed]
+        # The blob stores the compressed size in one byte.
+        assert len(compressed) < 256
+        if i == 0:
+            out.write("const uint8_t translation_blob[] = {\n")
         out.write(
-            "const struct compressed_string translation{} = {{ .data = {}, .tail = {{ {} }} }}; // {}\n".format(
-                i,
-                formatted[0],
-                ", ".join(formatted[1:]),
-                original,
-            )
+            "    {}, // {}\n".format(", ".join([str(len(compressed))] + formatted), original)
         )
         total_text_size += len(translation.encode("utf-8"))
 
-    out.write("\n")
+    # The decoder may read one code and its fixed bits past the end of the last message.
+    longest = max(len(c) for table in encoding_table.canonical for c in table.values())
+    out.write("    {}\n}};\n\n".format(", ".join(["0"] * ((longest + 16 + 7) // 8))))
     out.write("// {} bytes worth of translations\n".format(total_text_size))
     out.write("// {} bytes worth of translations compressed\n".format(total_text_compressed_size))
     out.write("// {} bytes saved\n".format(total_text_size - total_text_compressed_size))

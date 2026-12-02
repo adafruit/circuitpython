@@ -109,7 +109,7 @@ void common_hal_digitalio_digitalinout_set_value(
     #endif
     if (self->open_drain && value) {
         // If true and open-drain, set the direction -before- setting
-        // the pin value, to to avoid a high glitch on the pin before
+        // the pin value, to avoid a high glitch on the pin before
         // switching from output to input for open-drain.
         gpio_set_dir(pin, GPIO_IN);
         gpio_put(pin, value);

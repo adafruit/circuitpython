@@ -78,6 +78,11 @@ CFLAGS += \
 	-mcpu=cortex-m4 \
 	-mfpu=fpv4-sp-d16
 
+# CircuitPython has smaller replacements for libgcc's routines that convert
+# to and from double. Fail the build if any libgcc double routines are
+# linked in. See tools/check_unwanted_libcalls.py.
+CHECK_DOUBLE_LIBCALLS ?= 1
+
 # TODO: check this
 CFLAGS += -D__START=main
 
@@ -201,6 +206,10 @@ $(BUILD)/firmware.elf: $(OBJ) $(GENERATED_LD_FILE)
 	$(Q)echo $(OBJ) > $(BUILD)/firmware.objs
 	$(Q)$(CC) -o $@ $(LDFLAGS) @$(BUILD)/firmware.objs -Wl,--print-memory-usage -Wl,--start-group $(LIBS) -Wl,--end-group
 	$(Q)$(PYTHON) $(TOP)/tools/build_memory_info.py $@.map $(BUILD) --elf $@
+ifeq ($(CHECK_DOUBLE_LIBCALLS),1)
+	$(STEPECHO) "CHECK double libcalls"
+	$(Q)$(PYTHON) $(TOP)/tools/check_unwanted_libcalls.py --double $@
+endif
 endif
 
 $(BUILD)/firmware.bin: $(BUILD)/firmware.elf

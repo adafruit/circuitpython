@@ -6,6 +6,8 @@
 //
 // picogame3d: perspective and 3D drawing for picogame canvases.
 
+#include <string.h>
+
 #include "py/runtime.h"
 #include "shared-module/picogame/pg_compat.h"
 #include "shared-bindings/picogame/Bitmap.h"
@@ -17,8 +19,9 @@
 //|
 //| The `picogame3d` module draws pseudo-3D views into a :py:class:`picogame.Canvas`,
 //| including a `picogame.StripDraw` view: a perspective floor (`mode7`), a racing
-//| road (`road_edges` and `road`) and grid-map wall rays (`raycast`). `project`
-//| batch-projects 3D points for :py:class:`picogame.Triangles` and
+//| road (`road_edges` and `road`) and grid-map wall rays (`raycast`, textured by
+//| `tcolumns`). `project` batch-projects 3D points, and `project_mesh` projects,
+//| culls and sorts a whole triangle mesh, for :py:class:`picogame.Triangles` and
 //| :py:meth:`picogame.Canvas.fill_triangles`.
 //|
 //| These are low-level interfaces. The ``picogame_mode7``, ``picogame_road`` and
@@ -45,10 +48,11 @@ static picogame_canvas_obj_t *pg3d_canvas(mp_obj_t o) {
 //|     rsy: int,
 //|     cam_x: int,
 //|     cam_y: int,
+//|     up: bool = False,
 //| ) -> None:
-//|     """Fill rows of ``canvas`` below ``horizon`` with a perspective projection of
-//|     ``texture``. The ``picogame_mode7`` helper computes the camera terms from an
-//|     angle, position and field of view.
+//|     """Fill rows of ``canvas`` below ``horizon``, or above it when ``up`` is true,
+//|     with a perspective projection of ``texture``. The ``picogame_mode7`` helper
+//|     computes the camera terms from an angle, position and field of view.
 //|
 //|     :param picogame.Canvas canvas: surface to draw into
 //|     :param picogame.Bitmap texture: texture whose width and height are powers of two
@@ -60,7 +64,9 @@ static picogame_canvas_obj_t *pg3d_canvas(mp_obj_t o) {
 //|     :param int rsx: per-column ray step x (signed 16.16 fixed-point)
 //|     :param int rsy: per-column ray step y (signed 16.16 fixed-point)
 //|     :param int cam_x: camera x position (signed 16.16 fixed-point)
-//|     :param int cam_y: camera y position (signed 16.16 fixed-point)"""
+//|     :param int cam_y: camera y position (signed 16.16 fixed-point)
+//|     :param bool up: draw a ceiling above ``horizon`` instead of a floor below it;
+//|         ``z`` then sets the height of the ceiling above the camera"""
 //|     ...
 //|
 static mp_obj_t picogame3d_mode7_fn(size_t n, const mp_obj_t *a) {
@@ -70,10 +76,11 @@ static mp_obj_t picogame3d_mode7_fn(size_t n, const mp_obj_t *a) {
     picogame3d_mode7(cv, tex,
         mp_obj_get_int(a[2]), mp_obj_get_int(a[3]), mp_obj_get_int(a[4]),
         mp_obj_get_int(a[5]), mp_obj_get_int(a[6]), mp_obj_get_int(a[7]),
-        mp_obj_get_int(a[8]), mp_obj_get_int(a[9]), mp_obj_get_int(a[10]));
+        mp_obj_get_int(a[8]), mp_obj_get_int(a[9]), mp_obj_get_int(a[10]),
+        n > 11 && mp_obj_is_true(a[11]));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(picogame3d_mode7_obj, 11, 11, picogame3d_mode7_fn);
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(picogame3d_mode7_obj, 11, 12, picogame3d_mode7_fn);
 
 //| def road(
 //|     canvas: picogame.Canvas,
@@ -137,6 +144,67 @@ static __attribute__((noinline)) int32_t pg_fmul_basis(int32_t a, int32_t b) {
 }
 #endif
 
+#if CIRCUITPY_PICOGAME3D_FLOAT
+typedef float pg_num_t;
+#else
+typedef int32_t pg_num_t;
+#endif
+
+// Project n points for project and project_mesh. Screen x and y advance by `step` int16 slots and
+// the view depth by `zstep` slots, so the outputs can be separate arrays or fields of a struct.
+// A point behind the near plane gets x = y = -32768.
+static __attribute__((noinline)) void pg_project_points(const pg_num_t *cam, const pg_num_t *pts, int n,
+    int16_t *sx, int16_t *sy, int step, pg_num_t *sz, int zstep) {
+    pg_num_t ex = cam[0], ey = cam[1], ez = cam[2];
+    pg_num_t rx = cam[3], rz = cam[4];
+    pg_num_t ux = cam[5], uy = cam[6], uz = cam[7];
+    pg_num_t fx = cam[8], fy = cam[9], fz = cam[10];
+    pg_num_t focal = cam[11], cx0 = cam[12], cy0 = cam[13], near = cam[14];
+    #if !CIRCUITPY_PICOGAME3D_FLOAT
+    // Full-precision Q16 dot products (int64 mul per term). A Q8-prescaled-basis/MULS variant was
+    // ~30% faster, but its error grows with |coord| (~0.2%/axis) and k = focal/cz AMPLIFIES it near
+    // the near plane - host-measured 23-34 px warps on close fly-bys at a file-browser world scale
+    // (walls visibly broke). Correctness first: Q16 keeps the worst error a few px at any cz >= near,
+    // for coords up to +-32k units; still ~4-5x faster than the same math in Python on the M0+.
+    // FMULB: same result as FMUL for |b| <= 65536 (every basis component), without
+    // __aeabi_lmul. The products by k keep FMUL because k is not bounded.
+    #define FMUL(a, b) ((int32_t)(((int64_t)(a) * (b)) >> 16))
+    #define FMULB(a, b) pg_fmul_basis((a), (b))
+    #endif
+    for (int i = 0; i < n; i++) {
+        pg_num_t X = pts[i * 3] - ex, Y = pts[i * 3 + 1] - ey, Z = pts[i * 3 + 2] - ez;
+        int16_t x = -32768, y = -32768;
+        #if CIRCUITPY_PICOGAME3D_FLOAT
+        float cz = X * fx + Y * fy + Z * fz;
+        if (cz >= near) {
+            float k = focal / cz;                   // hardware divide on an FPU part
+            x = (int16_t)(cx0 + (X * rx + Z * rz) * k);
+            y = (int16_t)(cy0 - (X * ux + Y * uy + Z * uz) * k);
+        }
+        #else
+        int32_t cz = FMULB(X, fx) + FMULB(Y, fy) + FMULB(Z, fz);
+        if (cz >= near) {
+            // focal/cz in 16.16. A 32-bit divide (focal<<8 = Q24, cz>>8 = Q8 -> Q16) is ~4x cheaper
+            // than an int64 divide on the M0+ (no HW divide) and the lost cz precision costs <0.02 px
+            // (host-measured). Needs FOCAL < ~250 (focal<<8 in uint32) and near >= 1/256 (cz>>8 nonzero).
+            int32_t k = (int32_t)(((uint32_t)focal << 8) / (uint32_t)(cz >> 8));
+            int32_t rr = FMULB(X, rx) + FMULB(Z, rz);
+            int32_t uu = FMULB(X, ux) + FMULB(Y, uy) + FMULB(Z, uz);
+            x = (int16_t)((cx0 + FMUL(rr, k)) >> 16);
+            y = (int16_t)((cy0 - FMUL(uu, k)) >> 16);
+        }
+        #endif
+        *sx = x;
+        *sy = y;
+        *sz = cz;
+        sx += step;
+        sy += step;
+        sz += zstep;
+    }
+#undef FMUL
+#undef FMULB
+}
+
 //| def project(
 //|     cam: ReadableBuffer,
 //|     pts: ReadableBuffer,
@@ -183,66 +251,194 @@ static mp_obj_t picogame3d_project(size_t n_args, const mp_obj_t *args) {
     // Never read or write past any buffer: 3 four-byte coordinates per point, one int16 per output.
     n = picogame_imin(n, (int)(pi.len / 12));
     n = picogame_imin(n, (int)(picogame_imin(xi.len, yi.len) >> 1));
-    #if CIRCUITPY_PICOGAME3D_FLOAT
-    const float *cam = ci.buf;
-    const float *pts = pi.buf;
-    float ex = cam[0], ey = cam[1], ez = cam[2];
-    float rx = cam[3], rz = cam[4];
-    float ux = cam[5], uy = cam[6], uz = cam[7];
-    float fx = cam[8], fy = cam[9], fz = cam[10];
-    float focal = cam[11], cx0 = cam[12], cy0 = cam[13], near = cam[14];
-    for (int i = 0; i < n; i++) {
-        float X = pts[i * 3] - ex, Y = pts[i * 3 + 1] - ey, Z = pts[i * 3 + 2] - ez;
-        float cz = X * fx + Y * fy + Z * fz;
-        if (cz < near) {
-            osx[i] = -32768;
-            osy[i] = -32768;
-            continue;
-        }
-        float k = focal / cz;                       // hardware divide on an FPU part
-        osx[i] = (int16_t)(cx0 + (X * rx + Z * rz) * k);
-        osy[i] = (int16_t)(cy0 - (X * ux + Y * uy + Z * uz) * k);
-    }
-    #else
-    const int32_t *cam = ci.buf;                    // all values 16.16
-    const int32_t *pts = pi.buf;
-    int32_t ex = cam[0], ey = cam[1], ez = cam[2];
-    int32_t rx = cam[3], rz = cam[4];
-    int32_t ux = cam[5], uy = cam[6], uz = cam[7];
-    int32_t fx = cam[8], fy = cam[9], fz = cam[10];
-    int32_t focal = cam[11], cx0 = cam[12], cy0 = cam[13], near = cam[14];
-    // Full-precision Q16 dot products (int64 mul per term). A Q8-prescaled-basis/MULS variant was
-    // ~30% faster, but its error grows with |coord| (~0.2%/axis) and k = focal/cz AMPLIFIES it near
-    // the near plane - host-measured 23-34 px warps on close fly-bys at a file-browser world scale
-    // (walls visibly broke). Correctness first: Q16 keeps the worst error a few px at any cz >= near,
-    // for coords up to +-32k units; still ~4-5x faster than the same math in Python on the M0+.
-    // FMULB: same result as FMUL for |b| <= 65536 (every basis component), without
-    // __aeabi_lmul. The products by k keep FMUL because k is not bounded.
-    #define FMUL(a, b) ((int32_t)(((int64_t)(a) * (b)) >> 16))
-    #define FMULB(a, b) pg_fmul_basis((a), (b))
-    for (int i = 0; i < n; i++) {
-        int32_t X = pts[i * 3] - ex, Y = pts[i * 3 + 1] - ey, Z = pts[i * 3 + 2] - ez;
-        int32_t cz = FMULB(X, fx) + FMULB(Y, fy) + FMULB(Z, fz);
-        if (cz < near) {
-            osx[i] = -32768;
-            osy[i] = -32768;
-            continue;
-        }
-        // focal/cz in 16.16. A 32-bit divide (focal<<8 = Q24, cz>>8 = Q8 -> Q16) is ~4x cheaper than
-        // an int64 divide on the M0+ (no HW divide) and the lost cz precision costs <0.02 px (host-
-        // measured). Needs FOCAL < ~250 (focal<<8 in uint32) and near >= 1/256 (cz>>8 nonzero).
-        int32_t k = (int32_t)(((uint32_t)focal << 8) / (uint32_t)(cz >> 8));
-        int32_t rr = FMULB(X, rx) + FMULB(Z, rz);
-        int32_t uu = FMULB(X, ux) + FMULB(Y, uy) + FMULB(Z, uz);
-        osx[i] = (int16_t)((cx0 + FMUL(rr, k)) >> 16);
-        osy[i] = (int16_t)((cy0 - FMUL(uu, k)) >> 16);
-    }
-#undef FMUL
-#undef FMULB
-    #endif
+    pg_num_t depth;                                 // not wanted here
+    pg_project_points(ci.buf, pi.buf, n, osx, osy, 1, &depth, 0);
     return mp_const_none;
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(picogame3d_project_obj, 5, 5, picogame3d_project);
+
+//| def project_mesh(
+//|     cam: ReadableBuffer,
+//|     pts: ReadableBuffer,
+//|     n: int,
+//|     colors: ReadableBuffer,
+//|     out_verts: WriteableBuffer,
+//|     out_colors: WriteableBuffer,
+//|     scratch: WriteableBuffer,
+//|     indices: ReadableBuffer,
+//| ) -> int:
+//|     """Project a triangle mesh and prepare it for :py:meth:`picogame.Canvas.fill_triangles`
+//|     or :py:class:`picogame.Triangles`.
+//|
+//|     Triangles that cross the near plane or face away from the camera are dropped. The rest
+//|     are written far to near, so drawing them in order hides the parts behind. ``cam`` and
+//|     ``pts`` use the same element types as `project`.
+//|
+//|     :param ~circuitpython_typing.ReadableBuffer cam: 15 camera parameters, as for
+//|         `project`
+//|     :param ~circuitpython_typing.ReadableBuffer pts: world coordinates, x, y, z per point
+//|     :param int n: number of triangles
+//|     :param ~circuitpython_typing.ReadableBuffer colors: ``n`` ``uint16`` colors, one per triangle
+//|     :param ~circuitpython_typing.WriteableBuffer out_verts: ``int16`` screen coordinates, six
+//|         per output triangle. It may hold fewer than ``n`` triangles, because only the ones
+//|         facing the camera are written
+//|     :param ~circuitpython_typing.WriteableBuffer out_colors: ``uint16`` colors, one per output
+//|         triangle
+//|     :param ~circuitpython_typing.WriteableBuffer scratch: working space: 8 bytes per output
+//|         triangle plus 8 bytes per point
+//|     :param ~circuitpython_typing.ReadableBuffer indices: ``uint16`` point indices, three per
+//|         triangle; each point is projected once, however many triangles share it
+//|     :return: the number of triangles written
+//|     :raises ValueError: if a buffer is too small, including when more triangles face the
+//|         camera than ``out_verts`` or ``out_colors`` can hold, or if an index is past the
+//|         last point"""
+//|     ...
+//|
+typedef struct {
+    int16_t x, y;
+    pg_num_t z;                                     // view depth; below near = behind the camera
+} pg_vertex_t;
+
+// Sort the m output triangles by key (depth rank << 16 | slot) and reorder verts/colors to match.
+static void pg_mesh_order(uint32_t *key, uint32_t *tmp, int m, int16_t *verts, uint16_t *colors) {
+    uint16_t count[256];
+    // The slot in the low half makes every key unique, so only the two rank bytes need a pass.
+    for (int shift = 16; shift < 32; shift += 8) {
+        memset(count, 0, sizeof(count));
+        for (int i = 0; i < m; i++) {
+            count[(key[i] >> shift) & 255]++;
+        }
+        uint16_t pos = 0;
+        for (int b = 0; b < 256; b++) {
+            uint16_t c = count[b];
+            count[b] = pos;
+            pos += c;
+        }
+        for (int i = 0; i < m; i++) {
+            tmp[count[(key[i] >> shift) & 255]++] = key[i];
+        }
+        uint32_t *swap = key;
+        key = tmp;
+        tmp = swap;
+    }
+    // Two passes leave the result back in key. Apply the permutation in place, one cycle at a
+    // time; 0xffffffff marks a finished slot (m <= 65535 keeps real keys below it).
+    for (int i = 0; i < m; i++) {
+        if (key[i] == 0xffffffff) {
+            continue;
+        }
+        int16_t v[6];
+        memcpy(v, verts + i * 6, sizeof(v));
+        uint16_t c = colors[i];
+        int j = i;
+        for (;;) {
+            int k = key[j] & 0xffff;
+            key[j] = 0xffffffff;
+            if (k == i) {
+                break;
+            }
+            memcpy(verts + j * 6, verts + k * 6, sizeof(v));
+            colors[j] = colors[k];
+            j = k;
+        }
+        memcpy(verts + j * 6, v, sizeof(v));
+        colors[j] = c;
+    }
+}
+
+static mp_obj_t picogame3d_project_mesh(size_t n_args, const mp_obj_t *args) {
+    mp_buffer_info_t cam_info, pts_info, colors_info, verts_info, out_colors_info, scratch_info;
+    mp_buffer_info_t indices_info;
+    mp_get_buffer_raise(args[0], &cam_info, MP_BUFFER_READ);
+    mp_get_buffer_raise(args[1], &pts_info, MP_BUFFER_READ);
+    int n = mp_obj_get_int(args[2]);
+    mp_get_buffer_raise(args[3], &colors_info, MP_BUFFER_READ);
+    mp_get_buffer_raise(args[4], &verts_info, MP_BUFFER_WRITE);
+    mp_get_buffer_raise(args[5], &out_colors_info, MP_BUFFER_WRITE);
+    mp_get_buffer_raise(args[6], &scratch_info, MP_BUFFER_WRITE);
+    mp_get_buffer_raise(args[7], &indices_info, MP_BUFFER_READ);
+    int point_count = (int)(pts_info.len / (3 * sizeof(pg_num_t)));
+    int capacity = (int)MIN(verts_info.len / 12, out_colors_info.len / 2);
+    capacity = MIN(capacity, n);
+    size_t scratch_needed = (size_t)capacity * 8 + (size_t)point_count * sizeof(pg_vertex_t);
+    if (n < 0 || n > 65535 || cam_info.len < 15 * sizeof(pg_num_t) || colors_info.len < (size_t)n * 2
+        || scratch_info.len < scratch_needed
+        || indices_info.len < (size_t)n * 6) {
+        mp_raise_ValueError(MP_ERROR_TEXT("buffer too small"));
+    }
+    pg_num_t cam[15];                               // a local copy, so the output stores cannot alias it
+    memcpy(cam, cam_info.buf, sizeof(cam));
+    const uint16_t *indices = indices_info.buf;
+    const uint16_t *colors = colors_info.buf;
+    int16_t *verts = verts_info.buf;
+    uint16_t *out_colors = out_colors_info.buf;
+    uint32_t *key = scratch_info.buf;
+    // Every point is projected once, after the 8 bytes per triangle that the sort needs.
+    pg_vertex_t *projected = (pg_vertex_t *)(key + 2 * capacity);
+    pg_project_points(cam, pts_info.buf, point_count, &projected->x, &projected->y,
+        sizeof(pg_vertex_t) / 2, &projected->z, sizeof(pg_vertex_t) / sizeof(pg_num_t));
+    // First pass: keep the visible triangles and their summed depth, then rank the depths.
+    pg_num_t *depth = (pg_num_t *)key;
+    pg_num_t nearest = 0, farthest = 0;
+    int m = 0;
+    for (int t = 0; t < n; t++) {
+        const pg_vertex_t *v[3];
+        pg_num_t d = 0;
+        int j;
+        for (j = 0; j < 3; j++) {
+            int i = indices[t * 3 + j];
+            if (i >= point_count) {
+                mp_raise_ValueError(MP_ERROR_TEXT("index out of range"));
+            }
+            v[j] = projected + i;
+            if (v[j]->z < cam[14]) {
+                break;
+            }
+            #if CIRCUITPY_PICOGAME3D_FLOAT
+            d += v[j]->z;
+            #else
+            d += v[j]->z >> 2;                      // three depths summed without overflow
+            #endif
+        }
+        // Skip a triangle that crosses the near plane or faces away (screen y grows downward).
+        if (j < 3 || (int32_t)(v[1]->x - v[0]->x) * (v[2]->y - v[0]->y)
+            >= (int32_t)(v[1]->y - v[0]->y) * (v[2]->x - v[0]->x)) {
+            continue;
+        }
+        if (m == capacity) {
+            mp_raise_ValueError(MP_ERROR_TEXT("buffer too small"));
+        }
+        for (j = 0; j < 3; j++) {
+            verts[m * 6 + j * 2] = v[j]->x;
+            verts[m * 6 + j * 2 + 1] = v[j]->y;
+        }
+        if (m == 0 || d < nearest) {
+            nearest = d;
+        }
+        if (m == 0 || d > farthest) {
+            farthest = d;
+        }
+        depth[m] = d;
+        out_colors[m++] = colors[t];
+    }
+    #if CIRCUITPY_PICOGAME3D_FLOAT
+    float scale = farthest > nearest ? 65535.0f / (farthest - nearest) : 0;
+    for (int i = 0; i < m; i++) {
+        key[i] = (uint32_t)((farthest - depth[i]) * scale) << 16 | i;
+    }
+    #else
+    int shift = 0;
+    while ((uint32_t)(farthest - nearest) >> shift > 65535) {
+        shift++;
+    }
+    for (int i = 0; i < m; i++) {
+        key[i] = ((uint32_t)(farthest - depth[i]) >> shift) << 16 | i;
+    }
+    #endif
+    pg_mesh_order(key, key + capacity, m, verts, out_colors);
+    return MP_OBJ_NEW_SMALL_INT(m);
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(picogame3d_project_mesh_obj, 8, 8, picogame3d_project_mesh);
 
 //| def raycast(
 //|     map: ReadableBuffer,
@@ -263,6 +459,7 @@ static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(picogame3d_project_obj, 5, 5, picogam
 //|     col: WriteableBuffer,
 //|     dist: WriteableBuffer,
 //|     runs: Optional[WriteableBuffer] = None,
+//|     wallx: Optional[WriteableBuffer] = None,
 //| ) -> Optional[int]:
 //|     """Cast one frame of wall-finding rays across the screen columns of a
 //|     grid-map view. A low-level interface used by the ``picogame_ray`` helper,
@@ -299,7 +496,11 @@ static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(picogame3d_project_obj, 5, 5, picogam
 //|         ``5 * ncols`` ``uint16`` values, laid out as five ``ncols``-long planes
 //|         (x0s, x1s, tops, bots, colors). When given, adjacent equal columns are
 //|         merged into wall runs suitable for :py:meth:`picogame.Canvas.vspans` and the
-//|         run count is returned; otherwise `None` is returned."""
+//|         run count is returned; otherwise `None` is returned.
+//|     :param ~circuitpython_typing.WriteableBuffer wallx: optional; at least ``ncols``
+//|         ``uint16`` values; receives where along the wall face each ray landed, as a
+//|         16.16 fraction of one cell. This is the texture coordinate `tcolumns` needs,
+//|         already mirrored so that a texture reads the same way round on every face."""
 //|     ...
 //|
 // C DDA wall raycaster for picogame_ray.Raycaster - INTEGER ONLY (16.16 fixed-point, no FPU; the paint,
@@ -343,7 +544,14 @@ static mp_obj_t picogame3d_raycast(size_t n_args, const mp_obj_t *args) {
     mp_get_buffer_raise(args[15], &ci, MP_BUFFER_WRITE);
     mp_get_buffer_raise(args[16], &di, MP_BUFFER_WRITE);
     uint16_t *r0 = NULL, *r1 = NULL, *rt = NULL, *rb = NULL, *rcol = NULL;
-    if (n_args >= 18) {                            // run outputs requested
+    uint16_t *wallx = NULL;
+    if (n_args >= 19 && args[18] != mp_const_none) {   // texture coordinate requested
+        mp_buffer_info_t q;
+        mp_get_buffer_raise(args[18], &q, MP_BUFFER_WRITE);
+        ncols = picogame_imin(ncols, (int)(q.len >> 1));
+        wallx = q.buf;
+    }
+    if (n_args >= 18 && args[17] != mp_const_none) {   // run outputs requested
         mp_buffer_info_t q;
         mp_get_buffer_raise(args[17], &q, MP_BUFFER_WRITE);
         int cap = (int)(q.len / 10);               // five uint16 planes
@@ -444,6 +652,18 @@ static mp_obj_t picogame3d_raycast(size_t n_args, const mp_obj_t *args) {
         int ct = (cell < wc_types) ? cell : 1;     // unknown type -> type 1 (matches Python default)
         col[c] = wc[ct * 2 + side];
         dist_out[c] = perp;
+        if (wallx != NULL) {
+            // The fraction of the coordinate that runs along the face (y for an x-side hit, x for
+            // a y-side one) is the texture coordinate; mirror the faces seen from behind.
+            int32_t w = (side == 0)
+                ? posy + (int32_t)(((int64_t)perp * rdy) >> 16)
+                : posx + (int32_t)(((int64_t)perp * rdx) >> 16);
+            uint16_t frac = (uint16_t)(w & 0xffff);
+            if ((side == 0 && rdx > 0) || (side == 1 && rdy < 0)) {
+                frac = (uint16_t)(65535 - frac);
+            }
+            wallx[c] = frac;
+        }
         rdx += srx;                                // accumulate ray direction for the next column (no overflow)
         rdy += sry;
     }
@@ -466,7 +686,85 @@ static mp_obj_t picogame3d_raycast(size_t n_args, const mp_obj_t *args) {
     }
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(picogame3d_raycast_obj, 17, 18, picogame3d_raycast);
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(picogame3d_raycast_obj, 17, 19, picogame3d_raycast);
+
+//| def tcolumns(
+//|     canvas: picogame.Canvas,
+//|     dists: ReadableBuffer,
+//|     wallx: ReadableBuffer,
+//|     kinds: ReadableBuffer,
+//|     n: int,
+//|     texture: picogame.Bitmap,
+//|     colormap: ReadableBuffer,
+//|     sh: int,
+//|     stride: int = 1,
+//|     tex_cols: int = 64,
+//|     nlights: int = 32,
+//|     light_shift: int = 15,
+//|     x_off: int = 0,
+//|     y_off: int = 0,
+//|     mode: int = 0,
+//|     tex_id: int = 0,
+//| ) -> None:
+//|     """Paint the textured wall columns of one `raycast` frame into ``canvas``.
+//|
+//|     Column ``i`` is ``stride`` pixels wide at ``i * stride + x_off``. Its height comes
+//|     from ``dists``, not from the clipped ``top`` and ``bot`` of `raycast`, so a wall does
+//|     not stretch when the camera is close to it.
+//|
+//|     :param picogame.Canvas canvas: surface to draw into
+//|     :param ~circuitpython_typing.ReadableBuffer dists: ``n`` ``int32`` distances, the
+//|         ``dist`` output of `raycast`
+//|     :param ~circuitpython_typing.ReadableBuffer wallx: ``n`` ``uint16`` texture
+//|         coordinates, the ``wallx`` output of `raycast`
+//|     :param ~circuitpython_typing.ReadableBuffer kinds: ``n`` ``uint16`` values of
+//|         ``type * 2 + side``: the ``col`` output of `raycast` given ``wcolors`` that map
+//|         every entry to its own index. Type 0 draws nothing
+//|     :param int n: number of columns; limited to what the buffers hold
+//|     :param picogame.Bitmap texture: PAL8 bitmap with a palette, stored transposed: row
+//|         ``r`` holds texture column ``r``. Its width is the texels per column, and wall
+//|         type ``t`` uses rows from ``(t - 1) * tex_cols``. Width and ``tex_cols`` must be
+//|         powers of two
+//|     :param ~circuitpython_typing.ReadableBuffer colormap: ``nlights * 256`` bytes; a
+//|         texel ``v`` at light level ``l`` is drawn as ``palette[colormap[l * 256 + v]]``,
+//|         so every value must be a valid palette index
+//|     :param int sh: screen height given to `raycast`
+//|     :param int stride: pixel width of one column
+//|     :param int tex_cols: texture columns per wall type
+//|     :param int nlights: light levels in ``colormap``
+//|     :param int light_shift: the light level is ``(distance >> light_shift) + side``,
+//|         at most ``nlights - 1``
+//|     :param int x_off: added to every column x
+//|     :param int y_off: added to every column y; for a `picogame.StripDraw` view, the
+//|         negated strip origin
+//|     :param int mode: ``1`` draws step risers instead of walls: the face of a raised
+//|         floor cell standing on the floor line, as high as the cell type in eighths of a cell
+//|     :param int tex_id: texture of the risers in the atlas"""
+//|     ...
+//|
+static mp_obj_t picogame3d_tcolumns_fn(size_t n, const mp_obj_t *a) {
+    mp_buffer_info_t di, wi, ki, ci;
+    mp_get_buffer_raise(a[1], &di, MP_BUFFER_READ);
+    mp_get_buffer_raise(a[2], &wi, MP_BUFFER_READ);
+    mp_get_buffer_raise(a[3], &ki, MP_BUFFER_READ);
+    picogame_bitmap_obj_t *tex = MP_OBJ_TO_PTR(
+        mp_arg_validate_type(a[5], &picogame_bitmap_type, MP_QSTR_texture));
+    mp_get_buffer_raise(a[6], &ci, MP_BUFFER_READ);
+    // sh onward are plain ints with these defaults: sh, stride, tex_cols, nlights, light_shift,
+    // x_off, y_off, mode, tex_id.
+    static const int8_t defaults[] = { 0, 1, 64, 32, 15, 0, 0, 0, 0 };
+    picogame3d_tcolumns_args_t p;
+    for (size_t i = 0; i < MP_ARRAY_SIZE(defaults); i++) {
+        p.v[i] = 7 + i < n ? mp_obj_get_int(a[7 + i]) : defaults[i];
+    }
+    // Never read past the shortest plane, nor past the colormap's light rows.
+    int cols = picogame_imin(mp_obj_get_int(a[4]), (int)(di.len >> 2));
+    cols = picogame_imin(cols, (int)(picogame_imin(wi.len, ki.len) >> 1));
+    p.nlights = picogame_imin(p.nlights, (int)(ci.len >> 8));
+    picogame3d_tcolumns(pg3d_canvas(a[0]), tex, di.buf, wi.buf, ki.buf, cols, ci.buf, &p);
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(picogame3d_tcolumns_obj, 8, 16, picogame3d_tcolumns_fn);
 
 //| def road_edges(
 //|     rl: WriteableBuffer,
@@ -530,7 +828,9 @@ static const mp_rom_map_elem_t picogame3d_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_road), MP_ROM_PTR(&picogame3d_road_obj) },
     { MP_ROM_QSTR(MP_QSTR_road_edges), MP_ROM_PTR(&picogame3d_road_edges_obj) },
     { MP_ROM_QSTR(MP_QSTR_raycast), MP_ROM_PTR(&picogame3d_raycast_obj) },
+    { MP_ROM_QSTR(MP_QSTR_tcolumns), MP_ROM_PTR(&picogame3d_tcolumns_obj) },
     { MP_ROM_QSTR(MP_QSTR_project), MP_ROM_PTR(&picogame3d_project_obj) },
+    { MP_ROM_QSTR(MP_QSTR_project_mesh), MP_ROM_PTR(&picogame3d_project_mesh_obj) },
     { MP_ROM_QSTR(MP_QSTR_FLOAT), MP_ROM_INT(CIRCUITPY_PICOGAME3D_FLOAT) },
 };
 static MP_DEFINE_CONST_DICT(picogame3d_module_globals, picogame3d_module_globals_table);

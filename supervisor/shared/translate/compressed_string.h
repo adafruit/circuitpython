@@ -11,15 +11,9 @@
 #include <string.h>
 
 // The format of the compressed data is:
-// - the size of the uncompressed string in UTF-8 bytes, encoded as a
-//   (compress_max_length_bits)-bit number.  compress_max_length_bits is
-//   computed during dictionary generation time, and is 8 for all
-//   current translations except ru, which needs 9.  This length excludes
-//   the trailing NUL, though notably decompress_length includes it.
-//
-// - followed by the huffman encoding of the symbols that make up the
-//   string.  The trailing "\0" is not represented by a huffman code, but
-//   is implied by the length.
+// - the huffman encoding of the symbols that make up the string. The last
+//   byte is padded with the start of a code longer than the padding, so the
+//   symbol that runs past the end of the data marks the end of the string.
 //
 // - Each symbol is coded with one of TRANSLATION_CLASSES canonical Huffman
 //   tables, chosen by the class of the previously decoded byte: start of
@@ -65,20 +59,9 @@
 //   parser, which picks the tokenization of each string that takes the
 //   fewest bits.)
 //
-// The "data" / "tail" construct is so that the struct's last member is a
-// "flexible array".  However, the _only_ member is not permitted to be
-// a flexible member, so we have to declare the first byte as a separate
-// member of the structure.
-//
-// For translations where length needs 8 bits, this saves about 1.5
-// bytes per string on average compared to a structure of {uint16_t,
-// flexible array}, but is also future-proofed against strings with
-// UTF-8 length above 256, with a savings of about 1.375 bytes per
-// string.
-typedef struct compressed_string {
-    uint8_t data;
-    const uint8_t tail[];
-} const *mp_rom_error_text_t;
+// MP_ERROR_TEXT() returns a 1-based message index cast to this pointer type.
+// It is never dereferenced.
+typedef const struct compressed_string *mp_rom_error_text_t;
 
 // Class of the previously decoded byte, which selects the Huffman table for
 // the next symbol. Must match base_class() in py/maketranslationdata.py.
@@ -100,9 +83,9 @@ typedef enum {
     SYMBOL_RARE_RAW = 3,    // followed by a 16-bit code point
 } translation_symbol_t;
 
-// Return the compressed, translated version of a source string
-// Usually, due to LTO, this is optimized into a load of a constant
-// pointer.
+// Return the compressed, translated version of a source string.
+// Usually, due to LTO, this is optimized into a load of a small
+// constant (the message index).
 // mp_rom_error_text_t MP_ERROR_TEXT(const char *c);
 void serial_write_compressed(mp_rom_error_text_t compressed);
 char *decompress(mp_rom_error_text_t compressed, char *decompressed);

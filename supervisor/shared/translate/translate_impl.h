@@ -12,16 +12,6 @@
 
 #include "supervisor/shared/translate/compressed_string.h"
 
-#ifndef NO_QSTR
-#define QDEF0(id, hash, len, offset, str)
-#define QDEF1(id, hash, len, offset, str)
-#define TRANSLATION(english_id, number) extern struct compressed_string translation##number;
-#include "genhdr/qstrdefs.generated.h"
-#undef QDEF0
-#undef QDEF1
-#undef TRANSLATION
-#endif
-
 #if CIRCUITPY_TRANSLATE_OBJECT == 0
 static
 #endif
@@ -36,7 +26,8 @@ __attribute__((no_instrument_function)) mp_rom_error_text_t MP_COMPRESSED_ROM_TE
     #ifndef NO_QSTR
     #define QDEF0(id, hash, len, offset, str)
     #define QDEF1(id, hash, len, offset, str)
-    #define TRANSLATION(english_id, number) if (strcmp(original, english_id) == 0) { return (mp_rom_error_text_t)&translation##number; } else
+    // Translations are numbered from 1 so that NULL still means no message.
+    #define TRANSLATION(english_id, number) if (strcmp(original, english_id) == 0) { return (mp_rom_error_text_t)(uintptr_t)(number + 1); } else
     #include "genhdr/qstrdefs.generated.h"
 #undef TRANSLATION
 #undef QDEF0

@@ -149,7 +149,7 @@ static bool page_erased(uint32_t sector_address) {
 // need! Also note, sector_address is really 24 bits.
 static bool erase_sector(uint32_t sector_address) {
     // Before we erase the sector we need to wait for any writes to finish and
-    // and then enable the write again.
+    // then enable the write again.
     if (flash_device->no_erase_cmd) {
         // skip this if device doesn't have an erase command.
         return true;

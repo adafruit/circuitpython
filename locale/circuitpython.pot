@@ -2594,6 +2594,10 @@ msgid "%q must be of type %q, not %q"
 msgstr ""
 
 #: py/argcheck.c
+msgid "%q must be %g-%g"
+msgstr ""
+
+#: py/argcheck.c
 msgid "%q length must be %d-%d"
 msgstr ""
 
@@ -4986,6 +4990,10 @@ msgstr ""
 
 #: supervisor/shared/safe_mode.c
 msgid "Stack overflow. Increase stack size."
+msgstr ""
+
+#: ports/espressif/common-hal/usb_host/Port.c
+msgid "USB is a device. Create usb_host.Port in boot.py to make it a host."
 msgstr ""
 
 #: supervisor/shared/safe_mode.c

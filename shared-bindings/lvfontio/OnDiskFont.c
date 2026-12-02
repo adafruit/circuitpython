@@ -24,7 +24,7 @@
 //|        The format is documented here: https://github.com/lvgl/lv_font_conv/tree/master/doc"""
 //|
 //|     def __init__(self, file_path: str, max_glyphs: int = 100) -> None:
-//|         """Create a OnDiskFont by loading an LVGL font file from the filesystem.
+//|         """Create an OnDiskFont by loading an LVGL font file from the filesystem.
 //|
 //|         :param str file_path: The path to the font file
 //|         :param int max_glyphs: Maximum number of glyphs to cache at once
