@@ -177,6 +177,18 @@ SECTIONS
     _ld_itcm_flash_copy = LOADADDR(.itcm);
     _ld_itcm_size = SIZEOF(.itcm);
 
+    /* First in DTCM, largest alignment first, so the 4 KiB aligned USB host data needs no padding. */
+    .dtcm_bss :
+    {
+        . = ALIGN(4);
+
+        *(SORT_BY_ALIGNMENT(.dtcm_bss.*))
+
+        . = ALIGN(4);
+    } > DTCM AT> DTCM
+    _ld_dtcm_bss_start = ADDR(.dtcm_bss);
+    _ld_dtcm_bss_size = SIZEOF(.dtcm_bss);
+
     .dtcm_data :
     {
         . = ALIGN(4);
@@ -193,17 +205,6 @@ SECTIONS
     _ld_dtcm_data_size = SIZEOF(.dtcm_data);
 
     _flashimagelen = _ld_dtcm_data_flash_copy + _ld_dtcm_data_size - flash_config_location;
-
-    .dtcm_bss :
-    {
-        . = ALIGN(4);
-
-        *(.dtcm_bss.*)
-
-        . = ALIGN(4);
-    } > DTCM AT> DTCM
-    _ld_dtcm_bss_start = ADDR(.dtcm_bss);
-    _ld_dtcm_bss_size = SIZEOF(.dtcm_bss);
 
     .stack (NOLOAD) :
     {

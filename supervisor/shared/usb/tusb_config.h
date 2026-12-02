@@ -202,9 +202,10 @@ extern "C" {
 
 // Size of buffer to hold descriptors and other data used for enumeration
 // CircuitPython itself is 284 bytes of configuration descriptor when both CDC endpoints are
-// enabled, plus 4 bytes for alignment.
+// enabled. Rounded up to a multiple of 64 because some host controllers (SAMD, DWC2 DMA)
+// write the last packet in full.
 #ifndef CFG_TUH_ENUMERATION_BUFSIZE
-#define CFG_TUH_ENUMERATION_BUFSIZE (284 + 4)
+#define CFG_TUH_ENUMERATION_BUFSIZE 320
 #endif
 
 #if CIRCUITPY_USB_KEYBOARD_WORKFLOW
