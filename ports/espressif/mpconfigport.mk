@@ -596,10 +596,8 @@ endif
 endif
 
 # microcontroller.internal_memory, where the heap is in PSRAM
-ifeq ($(IDF_TARGET),esp32s3)
 ifneq ($(CIRCUITPY_ESP_PSRAM_SIZE),0)
 CIRCUITPY_INTERNAL_MEMORY ?= 1
-endif
 endif
 
 CIRCUITPY_BLE_FILE_SERVICE ?= $(CIRCUITPY_BLEIO_NATIVE)
