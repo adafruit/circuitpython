@@ -153,7 +153,7 @@ const mp_obj_module_t mcu_pin_module = {
 //|         ...
 //|
 //|
-//| internal_memory: InternalMemory
+//| internal_memory: Optional[InternalMemory]
 //| """A context manager. Everything allocated inside its ``with`` block is placed in internal
 //| RAM, or raises ``MemoryError`` when internal RAM has no room.
 //|
@@ -166,7 +166,11 @@ const mp_obj_module_t mcu_pin_module = {
 //|
 //| An object stays in internal RAM until it is no longer used and has been collected.
 //|
-//| Not every board has it."""
+//| The block is global: it also applies to code that runs while a generator or a coroutine is
+//| suspended inside it.
+//|
+//| It is ``None`` on a board that does not have it. Where the heap is in internal RAM already,
+//| the block changes nothing."""
 //|
 #if CIRCUITPY_INTERNAL_MEMORY
 static mp_obj_t mcu_internal_memory_enter(mp_obj_t self) {
@@ -202,6 +206,8 @@ static const mp_rom_map_elem_t mcu_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_cpu),  MP_ROM_PTR(&common_hal_mcu_processor_obj) },
     #if CIRCUITPY_INTERNAL_MEMORY
     { MP_ROM_QSTR(MP_QSTR_internal_memory),  MP_ROM_PTR(&mcu_internal_memory_obj) },
+    #else
+    { MP_ROM_QSTR(MP_QSTR_internal_memory),  MP_ROM_NONE },
     #endif
     #if CIRCUITPY_PROCESSOR_COUNT > 1
     { MP_ROM_QSTR(MP_QSTR_cpus),  MP_ROM_PTR(&common_hal_multi_processor_obj) },
