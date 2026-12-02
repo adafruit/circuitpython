@@ -645,4 +645,8 @@ CFLAGS += -DLV_CONF_INCLUDE_SIMPLE
 ifeq ($(filter esp32p4 esp32s31,$(IDF_TARGET)),)
 CFLAGS += -DMICROPY_BYTES_PER_GC_BLOCK=64
 endif
+# LVGL does not fit in the S3's 2 MB app partition at -O2.
+ifeq ($(IDF_TARGET),esp32s3)
+OPTIMIZATION_FLAGS ?= -Os
+endif
 endif
