@@ -10,7 +10,7 @@ manifest:
       path: modules/bsim_hw_models/nrf_hw_models
     - name: mcuboot
       url: https://github.com/adafruit/adaboot
-      revision: 587d61102408c6dc0cef1db180b9516d16d59e68
+      revision: eafef11932a555350fcd84882fd3dd5b5a283e13
       path: bootloader/mcuboot
     - name: zephyr
       url: https://github.com/adafruit/zephyr
