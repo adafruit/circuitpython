@@ -31,6 +31,9 @@ CFLAGS += -ftree-vrp -DNDEBUG
 
 # TinyUSB defines
 CFLAGS += -DCFG_TUSB_MCU=OPT_MCU_MIMXRT10XX -DCFG_TUD_CDC_RX_BUFSIZE=640 -DCFG_TUD_CDC_TX_BUFSIZE=512
+# USB controller descriptors must not be cached. OCRAM is cached, DTCM never is.
+CFLAGS += -DCFG_TUD_UNCACHED_MEM_SECTION='__attribute__((section(".dtcm_bss.usbd")))'
+CFLAGS += -DCFG_TUH_UNCACHED_MEM_SECTION='__attribute__((section(".dtcm_bss.usbh")))'
 ifeq ($(CHIP_FAMILY),$(filter $(CHIP_FAMILY),MIMXRT1011 MIMXRT1015))
 CFLAGS += -DCFG_TUD_MIDI_RX_BUFSIZE=512 -DCFG_TUD_MIDI_TX_BUFSIZE=64 -DCFG_TUD_MSC_BUFSIZE=512
 else
