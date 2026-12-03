@@ -1,4 +1,4 @@
-"""tools/measure.py and the measuring build: python3 test_measure.py DIRECTORY_OF_THE_PROGRAMS"""
+"""tools/measure.py and the measuring build: python3 check_measure.py DIRECTORY_OF_THE_PROGRAMS"""
 
 import os, sys, tempfile
 
@@ -10,7 +10,12 @@ PROGRAMS = sys.argv[1]
 PROFILES = os.path.join(T, "..", "boards", "profiles")
 
 
+failed = []
+
+
 def check(name, ok, detail=""):
+    if not ok:
+        failed.append(name)
     print(("PASS " if ok else "FAIL ") + name + ("" if ok else "  " + str(detail)[-500:]))
 
 
@@ -45,3 +50,4 @@ with tempfile.TemporaryDirectory() as d:
             {},
         )
         check(board + ": runs", names and names["n"] > 0, names)
+sys.exit(1 if failed else 0)

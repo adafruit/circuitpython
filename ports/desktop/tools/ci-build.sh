@@ -46,6 +46,13 @@ pack_both() {
     tarball "$BOTH-debug"
 }
 
+# The files of a measuring package beside its two programs: measure.py and the profiles, in OUT/NAME.
+measure_files() {
+    rm -rf "${OUT:?}/$1" && mkdir -p "$OUT/$1"
+    cp "$HERE/tools/measure.py" "$OUT/$1/"
+    cp -R "$HERE/boards/profiles" "$OUT/$1/profiles"
+}
+
 case "$1" in
 linux)
     sh "$HERE/tools/bootstrap.sh" --submodules
@@ -58,6 +65,16 @@ linux-i386)
     make -C "$HERE" -j"$JOBS" BUILD=build-linux-i386 CC="gcc -m32" \
         SDL_CFLAGS="$(pkg-config --cflags sdl2)" SDL_LIBS="$(pkg-config --libs sdl2)"
     pack_both circuitpython-linux-i386 build-linux-i386 strip
+    # The programs that measure RAM as a board has it.
+    M=circuitpython-measure-linux
+    measure_files $M
+    for V in 1 samd21; do
+        make -C "$HERE" -j"$JOBS" MEASURE=$V BUILD=build-measure-linux-$V CC="gcc -m32" \
+            SDL_CFLAGS="$(pkg-config --cflags sdl2)" SDL_LIBS="$(pkg-config --libs sdl2)"
+        if [ $V = 1 ]; then P=circuitpython-measure; else P=circuitpython-measure-$V; fi
+        strip -o "$OUT/$M/$P" "$HERE/build-measure-linux-$V/circuitpython"
+    done
+    tarball $M
     ;;
 windows)
     sh "$HERE/tools/bootstrap.sh" "$TOOLS"
@@ -66,6 +83,18 @@ windows)
     export PATH="$LLVM_MINGW/bin:$PATH"
     make -C "$HERE" -j"$JOBS" BUILD=build-windows CROSS_COMPILE=x86_64-w64-mingw32- SDL_DIR="$SDL_DIR"
     LIBUSB_DLL="$TOOLS/libusb-1.0.dll" sh "$HERE/tools/package-windows.sh" "$OUT" "$SDL_DIR"
+    # The programs that measure RAM as a board has it, 32-bit.
+    SDL_DIR=$(ls -d "$TOOLS"/SDL2-*/i686-w64-mingw32 | tail -1)
+    M=circuitpython-measure-windows
+    measure_files $M
+    for V in 1 samd21; do
+        make -C "$HERE" -j"$JOBS" MEASURE=$V BUILD=build-measure-windows-$V CROSS_COMPILE=i686-w64-mingw32- SDL_DIR="$SDL_DIR"
+        if [ $V = 1 ]; then P=circuitpython-measure; else P=circuitpython-measure-$V; fi
+        i686-w64-mingw32-strip -o "$OUT/$M/$P.exe" "$HERE/build-measure-windows-$V/circuitpython.exe"
+    done
+    cp "$SDL_DIR/bin/SDL2.dll" "$OUT/$M/"
+    (cd "$OUT" && rm -f $M.zip && zip -qr $M.zip $M)
+    ls -la "$OUT/$M.zip"
     ;;
 macos)
     sh "$HERE/tools/bootstrap.sh" --submodules

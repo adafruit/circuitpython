@@ -1211,18 +1211,20 @@ file. `CIRCUITPY_SDL_KEYS` names a file or FIFO of panel lines (above; `down Z`,
 
 ## RAM an import takes on a board
 
-A 32-bit build measures what importing a library takes on a board, without the board
-(Windows only so far):
+A 32-bit build measures what importing a library takes on a board, without the board. The
+packages `circuitpython-measure-windows.zip` and `circuitpython-measure-linux.tar.gz` have it (on
+Linux install `libsdl2-2.0-0:i386`). To build it:
 
 ```
 make MEASURE=1 BUILD=build-measure CROSS_COMPILE=i686-w64-mingw32- SDL_DIR=.../i686-w64-mingw32
 make MEASURE=samd21 BUILD=build-measure-samd21 ...   # boards whose profile has no qstr hashes
+make MEASURE=1 BUILD=build-measure CC="gcc -m32" ...     # on Linux, see tools/ci-build.sh
 python tools/measure.py adafruit_scd30 --lib BUNDLE/lib --board pybadge --programs DIR
 python tools/measure.py adafruit_scd30 --lib BUNDLE/lib --device L:
 ```
 
-`DIR` has the programs as `circuitpython-measure.exe` and `circuitpython-measure-samd21.exe`, with
-SDL2.dll. `--device` runs the same code on a connected board and leaves its drive as it was. A
+`DIR` has the programs as `circuitpython-measure` and `circuitpython-measure-samd21` (`.exe` and
+SDL2.dll on Windows); in a package they are beside `measure.py`. `--device` runs the same code on a connected board and leaves its drive as it was. A
 profile in `boards/profiles` is `csnug profile BOARD -o FILE`. Checked on ten libraries: within 3 %
 of a Circuit Playground Express, a PyBadge and a Fruit Jam, and nine of the ten within 2 % of a
 Feather ESP32-S3 TFT (a board can keep garbage after an import, 370 bytes there); a small module

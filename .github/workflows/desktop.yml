@@ -100,6 +100,9 @@ jobs:
         run: |
           sudo apt-get install -yq socat ffmpeg
           sh ports/desktop/tools/ci-test.sh ports/desktop/build-${{ matrix.target }}/circuitpython
+      - name: The measuring programs (Linux)
+        if: matrix.target == 'linux-i386'
+        run: python3 ports/desktop/tests/check_measure.py dist/circuitpython-measure-linux
       - name: Tests (macOS)
         if: matrix.target == 'macos'
         run: sh ports/desktop/tools/ci-test.sh ports/desktop/build-macos/circuitpython
@@ -127,6 +130,8 @@ jobs:
         run: |
           7z x -y circuitpython-windows-x64.zip > /dev/null
           PYTHON=python sh ports/desktop/tools/ci-test.sh circuitpython-windows-x64/circuitpython.exe
+          7z x -y circuitpython-measure-windows.zip > /dev/null
+          python ports/desktop/tests/check_measure.py circuitpython-measure-windows
 
   hci-bridge:
     # The Pico W and Pico 2 W Bluetooth controllers for --ble PORT (ports/desktop/tools/hci-bridge), on the
