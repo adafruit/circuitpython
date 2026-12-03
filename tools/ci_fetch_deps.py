@@ -58,6 +58,7 @@ PORT_DEPS = {
     "espressif": [
         "extmod/ulab/",
         "lib/certificates/",
+        "lib/lvgl/",
         "lib/mp3/",
         "lib/protomatter/",
         "lib/quirc/",
