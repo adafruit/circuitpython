@@ -78,6 +78,28 @@ reset and the program's directory (`/proc/self/exe`; `_NSGetExecutablePath`), th
 GPIO character device is Linux's and stays refused elsewhere; `tools/cpapi.py`'s parent-death
 signal and the tests' `/proc` checks are Linux-only too.
 
+## The measuring programs
+
+`tools/measure.py` runs a 32-bit build of the port. There are two, for boards whose profile has the
+qstr hashes and for those without (SAMD21):
+
+```
+make MEASURE=1 BUILD=build-measure CROSS_COMPILE=i686-w64-mingw32- SDL_DIR=.../i686-w64-mingw32
+make MEASURE=samd21 BUILD=build-measure-samd21 ...
+make MEASURE=1 BUILD=build-measure CC="gcc -m32" ...     # Linux
+```
+
+`tools/ci-build.sh` has the whole commands and packs them. `measure.py --programs DIR` takes them from
+a directory, as `circuitpython-measure` and `circuitpython-measure-samd21` (`.exe` and SDL2.dll on
+Windows).
+
+A profile in `boards/profiles` is a board's built-in names and settings, read from its firmware by
+[circsnug](https://github.com/MakerClassCZ/circsnug): `csnug profile BOARD -o FILE`. Codespell must
+leave them alone. `tests/check_measure.py` checks the programs against known costs.
+
+The build counts what the variables and modules hold, without the stacks, where stale values look
+like pointers (`gc_measure_reachable`).
+
 ## Things that bit
 
 - **A reset on Windows is a new process the old one waits for.** A crash at start-up restarted

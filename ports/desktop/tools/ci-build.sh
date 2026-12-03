@@ -51,6 +51,7 @@ measure_files() {
     rm -rf "${OUT:?}/$1" && mkdir -p "$OUT/$1"
     cp "$HERE/tools/measure.py" "$HERE/tools/measure_parts.py" "$HERE/tools/measure_page.html" "$OUT/$1/"
     cp -R "$HERE/boards/profiles" "$OUT/$1/profiles"
+    cp "$HERE/tools/README-measure.txt" "$OUT/$1/README.txt"
 }
 
 case "$1" in

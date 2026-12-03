@@ -1178,6 +1178,66 @@ console ring.
 Real hardware runs in real time: `--fast-time` is refused on the `ft232h`, `mcp2221` and `gpiochip`
 boards, with `--uart` and with the computer's microphone (`[mic]` `"mic"`).
 
+## Measuring the RAM of a library
+
+How much RAM does `import adafruit_scd30` take on a PyBadge? `measure.py` tells, with or without the
+board.
+
+**1. Download** `circuitpython-measure-windows.zip` or `circuitpython-measure-linux.tar.gz` from the
+[releases](https://github.com/MakerClassCZ/cp-desktop-lab/releases) and unpack it. You need Python
+3.9 or newer; on Linux also `libsdl2-2.0-0:i386`. There is no package for macOS.
+
+**2. Get the libraries as `.mpy` files**, as they are on a board: the `lib` folder of an unpacked
+[library bundle](https://circuitpython.org/libraries), or your own library compiled with `mpy-cross`
+(`mpy-cross my_library.py`).
+
+**3. Measure**, in the unpacked folder:
+
+```
+python measure.py adafruit_scd30 adafruit_hts221 --lib path/to/bundle/lib --board pybadge
+```
+
+```
+module                           own  in this program  with its imports
+adafruit_scd30                  4073             4320              4320
+adafruit_hts221                 4236             3936              8592  adafruit_register ...
+```
+
+Bytes of RAM:
+
+- **own**: the library alone. Use it to compare two versions of a library.
+- **in this program**: what the import added in this test. It can jump by hundreds of bytes with the
+  number of names a program has, because the table of names grows in big steps.
+- **with its imports**: also the libraries it imports, which are listed after it.
+
+Boards: `circuitplayground_express`, `pybadge`, `adafruit_fruit_jam`, `adafruit_feather_esp32s3_tft`.
+A warning tells when the board has a library in its firmware, where it takes less.
+
+**4. See what takes the RAM:**
+
+```
+python measure.py adafruit_scd30 --lib path/to/bundle/lib --board pybadge --parts
+python measure.py adafruit_scd30 --lib path/to/bundle/lib --board pybadge --html scd30.html
+```
+
+`--parts` lists the classes, functions, names and texts. `--html` draws them as a map; open the file
+in a browser.
+
+**5. Check on a board** (any CircuitPython board, also one not listed above):
+
+```
+pip install pyserial
+python measure.py adafruit_scd30 --lib path/to/bundle/lib --device E:
+```
+
+`--device` is the CIRCUITPY drive. Close the serial monitor first. Your `code.py` is not changed. A
+board cannot tell `own`, and its number can be some hundred bytes too high. If a run is interrupted,
+the next one cleans up.
+
+How exact it is: with 12 libraries the Lab gave the same number as a Feather ESP32-S3 TFT for 11,
+was within 16 bytes of a Circuit Playground Express and within 128 bytes of a PyBadge. Whether a
+whole program fits, only the board can say. `--json` prints the results for a script.
+
 ## Sleep and the watchdog
 
 `alarm` sleeps as a board does. `alarm.light_sleep_until_alarms()` waits in the program for a
@@ -1208,29 +1268,3 @@ file. `CIRCUITPY_SDL_KEYS` names a file or FIFO of panel lines (above; `down Z`,
   only; `usb` (USB host) and `espcamera` not at all; `alarm` without touch alarms.
 - Builds and packages for handhelds: the port needs a cross compiler with the device's SDL2
   (PortMaster for Anbernic and others, the OnionOS toolchain for the Miyoo Mini).
-
-## RAM an import takes on a board
-
-A 32-bit build measures what importing a library takes on a board, without the board. The
-packages `circuitpython-measure-windows.zip` and `circuitpython-measure-linux.tar.gz` have it (on
-Linux install `libsdl2-2.0-0:i386`). To build it:
-
-```
-make MEASURE=1 BUILD=build-measure CROSS_COMPILE=i686-w64-mingw32- SDL_DIR=.../i686-w64-mingw32
-make MEASURE=samd21 BUILD=build-measure-samd21 ...   # boards whose profile has no qstr hashes
-make MEASURE=1 BUILD=build-measure CC="gcc -m32" ...     # on Linux, see tools/ci-build.sh
-python tools/measure.py adafruit_scd30 --lib BUNDLE/lib --board pybadge --programs DIR
-python tools/measure.py adafruit_scd30 --lib BUNDLE/lib --board pybadge --parts --html scd30.html
-python tools/measure.py adafruit_scd30 --lib BUNDLE/lib --device L:
-```
-
-`DIR` has the programs as `circuitpython-measure` and `circuitpython-measure-samd21` (`.exe` and
-SDL2.dll on Windows); in a package they are beside `measure.py`. `--parts` lists what each class, function and text takes, `--html`
-writes it as a page with a map. `--device` runs the same code on a connected board: in a directory of
-its own and once, code.py is not touched. A
-profile in `boards/profiles` is `csnug profile BOARD -o FILE`. The table of names
-grows in steps of hundreds of bytes, so what an import takes depends on the program; the column `own`
-leaves the steps out: compare versions of a library by it (in the Lab only). `--device` can be some
-hundred bytes too high, when the collector takes stale values for pointers. Checked with twelve
-libraries against a Feather ESP32-S3 TFT (eleven equal), a Circuit Playground Express (all within
-16 bytes) and a PyBadge (within 128 bytes).
