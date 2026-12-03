@@ -35,8 +35,13 @@
 // adds frames of its own above every call of the user's.
 #define CIRCUITPY_PYSTACK_SIZE                  (256 * 1024)
 
-// sys.settrace, the hook a debugger steps and inspects with; a host can afford its cost.
-#define MICROPY_PY_SYS_SETTRACE                 (1)
+// sys.settrace, the hook a debugger steps and inspects with; a host can afford its cost. It makes
+// functions larger, so the measuring build has none.
+#define MICROPY_PY_SYS_SETTRACE                 (!CIRCUITPY_MEASURE)
+#if CIRCUITPY_MEASURE && CIRCUITPY_MEASURE_SAMD21
+#define MICROPY_QSTR_BYTES_IN_HASH              (0)
+#define MICROPY_PY_FUNCTION_ATTRS               (0)
+#endif
 // sys.platform as CPython names the host; libraries read it to tell boards apart.
 #ifdef _WIN32
 #define MICROPY_PY_SYS_PLATFORM                 "win32"

@@ -10,6 +10,10 @@
 BOARD ?= desktop
 CROSS_COMPILE ?=
 
+# MEASURE=1 builds the program that measures RAM use as a board has it (32-bit, see measure.h);
+# MEASURE=samd21 has that chip's settings.
+MEASURE ?= 0
+
 # The build directory is named by the system the program is for.
 ifneq (,$(findstring mingw,$(CROSS_COMPILE))$(findstring Windows_NT,$(OS)))
 BUILD ?= build-windows
@@ -69,6 +73,7 @@ SRC_C += \
 	host/ble_watch.c \
 	host/bus_trace.c \
 	host/control_api.c \
+	host/measure.c \
 	host/debug_hook.c \
 	host/fault.c \
 	host/gamepad.c \
@@ -192,11 +197,22 @@ endif
 CFLAGS += '-D__packed=__attribute__((__packed__))'
 ifeq ($(WINDOWS),1)
 CFLAGS += -D_WIN32_WINNT=0x0A00
+ifneq ($(MEASURE),0)
+# Structures laid out as GCC does on ARM.
+CFLAGS += -mno-ms-bitfields
+endif
 else
 # A 64-bit time_t and file offsets on a 32-bit Linux too (glibc 2.34+), so dates past 2038 work.
 CFLAGS += -D_TIME_BITS=64 -D_FILE_OFFSET_BITS=64
 endif
 CFLAGS += -D_GNU_SOURCE -fno-common
+ifneq ($(MEASURE),0)
+CFLAGS += -DCIRCUITPY_MEASURE=1 -DCIRCUITPY_MEASURE_SAMD21=$(if $(filter samd21,$(MEASURE)),1,0)
+# Without a frame pointer more stale values stay on the stack, and the collector keeps what they point to.
+CFLAGS += -fno-omit-frame-pointer -fno-optimize-sibling-calls
+else
+CFLAGS += -DCIRCUITPY_MEASURE=0
+endif
 # The MP3 decoder names the x86 hosts it has assembly for; any other (a Pi's aarch64) takes its C.
 CFLAGS += -DMP3DEC_GENERIC
 # The shared code is written for 32-bit MCUs; these warnings fire on a 64-bit host only.

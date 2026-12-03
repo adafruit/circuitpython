@@ -30,6 +30,9 @@
 
 #include "py/mpstate.h"
 #include "py/qstr.h"
+#if CIRCUITPY_MEASURE
+#include "measure.h"
+#endif
 #include "py/gc.h"
 #include "py/runtime.h"
 
@@ -221,6 +224,13 @@ extern const qstr_pool_t MICROPY_QSTR_EXTRA_POOL;
 // CIRCUITPY-CHANGE: provide separate reset function
 void qstr_reset(void) {
     MP_STATE_VM(last_pool) = (qstr_pool_t *)&CONST_POOL; // we won't modify the const_pool since it has no allocated room left
+    // CIRCUITPY-CHANGE: the desktop port's measuring build has a board's names
+    #if CIRCUITPY_MEASURE
+    qstr_pool_t *extra = measure_names_pool(&CONST_POOL);
+    if (extra != NULL) {
+        MP_STATE_VM(last_pool) = extra;
+    }
+    #endif
     MP_STATE_VM(qstr_last_chunk) = NULL;
 }
 
@@ -335,7 +345,15 @@ qstr qstr_find_strn(const char *str, size_t str_len) {
     #endif
 
     // search pools for the data
+    #if CIRCUITPY_MEASURE
+    bool hidden = measure_name_hidden(str, str_len);
+    #endif
     for (const qstr_pool_t *pool = MP_STATE_VM(last_pool); pool != NULL; pool = pool->prev) {
+        #if CIRCUITPY_MEASURE
+        if (hidden && pool == &CONST_POOL) {
+            continue;
+        }
+        #endif
         size_t low = 0;
         size_t high = pool->len - 1;
 

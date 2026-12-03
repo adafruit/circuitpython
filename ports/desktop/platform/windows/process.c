@@ -62,6 +62,7 @@ static LONG WINAPI _on_exception(EXCEPTION_POINTERS *info) {
     EXCEPTION_RECORD *record = info->ExceptionRecord;
     fprintf(stderr, "\r\ncircuitpython: hard fault, exception 0x%lx; backtrace for addr2line -f -e circuitpython.exe:\r\n",
         (unsigned long)record->ExceptionCode);
+    #ifdef _WIN64
     // The stack, unwound frame by frame from the faulting context.
     CONTEXT context = *info->ContextRecord;
     for (int i = 0; i < 24 && context.Rip != 0; i++) {
@@ -83,6 +84,9 @@ static LONG WINAPI _on_exception(EXCEPTION_POINTERS *info) {
             RtlVirtualUnwind(UNW_FLAG_NHANDLER, image_base, context.Rip, function, &context, &handler_data, &establisher, NULL);
         }
     }
+    #else
+    fprintf(stderr, "  0x%llx\r\n", _linked((uintptr_t)info->ContextRecord->Eip));
+    #endif
     _restart();
     return EXCEPTION_EXECUTE_HANDLER;
 }
