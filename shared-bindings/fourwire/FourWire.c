@@ -88,6 +88,12 @@ static mp_obj_t fourwire_fourwire_make_new(const mp_obj_type_t *type, size_t n_a
     return displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
+static void check_for_deinit(fourwire_fourwire_obj_t *self) {
+    if (common_hal_fourwire_fourwire_is_deinited(self)) {
+        raise_deinited_error();
+    }
+}
+
 //|     def reset(self) -> None:
 //|         """Performs a hardware reset via the reset pin. Raises an exception if called when no reset pin
 //|         is available."""
@@ -95,6 +101,7 @@ static mp_obj_t fourwire_fourwire_make_new(const mp_obj_type_t *type, size_t n_a
 //|
 static mp_obj_t fourwire_fourwire_obj_reset(mp_obj_t self_in) {
     fourwire_fourwire_obj_t *self = displayio_proxy_native(self_in, &fourwire_fourwire_type);
+    check_for_deinit(self);
 
     if (!common_hal_fourwire_fourwire_reset(self)) {
         mp_raise_RuntimeError_varg(MP_ERROR_TEXT("No %q pin"), MP_QSTR_reset);
@@ -124,6 +131,7 @@ static mp_obj_t fourwire_fourwire_obj_send(size_t n_args, const mp_obj_t *pos_ar
     mp_int_t command_int = mp_arg_validate_int_range(args[ARG_command].u_int, 0, 255, MP_QSTR_command);
 
     fourwire_fourwire_obj_t *self = displayio_proxy_native(pos_args[0], &fourwire_fourwire_type);
+    check_for_deinit(self);
     uint8_t command = command_int;
     mp_buffer_info_t bufinfo;
     mp_get_buffer_raise(args[ARG_data].u_obj, &bufinfo, MP_BUFFER_READ);

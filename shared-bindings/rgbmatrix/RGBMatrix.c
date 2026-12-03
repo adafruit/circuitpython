@@ -217,6 +217,10 @@ static void rgbmatrix_protocol_deinit(void *self) {
     common_hal_rgbmatrix_rgbmatrix_deinit(self);
 }
 
+static bool rgbmatrix_protocol_is_deinited(void *self) {
+    return common_hal_rgbmatrix_rgbmatrix_is_deinited(self);
+}
+
 static void *rgbmatrix_protocol_on_vm_start(void *self) {
     return rgbmatrix_rgbmatrix_on_vm_start(self);
 }
@@ -234,7 +238,7 @@ static bool rgbmatrix_protocol_on_vm_stop(void *self_in) {
 #endif
 
 static void check_for_deinit(rgbmatrix_rgbmatrix_obj_t *self) {
-    if (!self->protomatter.rgbPins) {
+    if (common_hal_rgbmatrix_rgbmatrix_is_deinited(self)) {
         raise_deinited_error();
     }
 }
@@ -364,6 +368,7 @@ static const framebuffer_p_t rgbmatrix_rgbmatrix_proto = {
     .displayio = {
         MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
         .deinit = rgbmatrix_protocol_deinit,
+        .is_deinited = rgbmatrix_protocol_is_deinited,
         .on_vm_start = rgbmatrix_protocol_on_vm_start,
         #if CIRCUITPY_PERSIST_USER_DISPLAY
         .on_vm_stop = rgbmatrix_protocol_on_vm_stop,
@@ -383,6 +388,7 @@ static const framebuffer_p_t rgbmatrix_rgbmatrix_proto = {
 
 static mp_int_t rgbmatrix_rgbmatrix_get_buffer(mp_obj_t self_in, mp_buffer_info_t *bufinfo, mp_uint_t flags) {
     rgbmatrix_rgbmatrix_obj_t *self = displayio_proxy_native(self_in, &rgbmatrix_RGBMatrix_type);
+    check_for_deinit(self);
     // a readonly framebuffer would be unusual but not impossible
     if ((flags & MP_BUFFER_WRITE) && !(self->bufinfo.typecode & MP_OBJ_ARRAY_TYPECODE_FLAG_RW)) {
         return 1;

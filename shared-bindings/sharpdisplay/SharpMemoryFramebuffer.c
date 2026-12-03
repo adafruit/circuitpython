@@ -10,6 +10,7 @@
 #include "shared-bindings/busio/SPI.h"
 #include "shared-bindings/microcontroller/Pin.h"
 #include "shared-bindings/sharpdisplay/SharpMemoryFramebuffer.h"
+#include "shared-bindings/util.h"
 #include "shared-module/displayio/__init__.h"
 #include "shared-module/sharpdisplay/SharpMemoryFramebuffer.h"
 
@@ -67,8 +68,15 @@ static mp_obj_t sharpdisplay_framebuffer_make_new(const mp_obj_type_t *type, siz
 }
 
 
+static void check_for_deinit(sharpdisplay_framebuffer_obj_t *self) {
+    if (common_hal_sharpdisplay_framebuffer_is_deinited(self)) {
+        raise_deinited_error();
+    }
+}
+
 static mp_int_t sharpdisplay_framebuffer_get_buffer(mp_obj_t self_in, mp_buffer_info_t *bufinfo, mp_uint_t flags) {
     sharpdisplay_framebuffer_obj_t *self = displayio_proxy_native(self_in, &sharpdisplay_framebuffer_type);
+    check_for_deinit(self);
     // a readonly framebuffer would be unusual but not impossible
     if ((flags & MP_BUFFER_WRITE) && !(self->bufinfo.typecode & MP_OBJ_ARRAY_TYPECODE_FLAG_RW)) {
         return 1;

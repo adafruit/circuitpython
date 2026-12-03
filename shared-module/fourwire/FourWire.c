@@ -20,6 +20,7 @@ void common_hal_fourwire_fourwire_construct(fourwire_fourwire_obj_t *self,
     mp_obj_t chip_select, mp_obj_t reset, uint32_t baudrate,
     uint8_t polarity, uint8_t phase) {
 
+    self->deinited = false;
     self->bus = spi;
 
     self->frequency = baudrate;
@@ -48,7 +49,14 @@ void common_hal_fourwire_fourwire_construct(fourwire_fourwire_obj_t *self,
     displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
+bool common_hal_fourwire_fourwire_is_deinited(fourwire_fourwire_obj_t *self) {
+    return self->deinited;
+}
+
 void common_hal_fourwire_fourwire_deinit(fourwire_fourwire_obj_t *self) {
+    if (common_hal_fourwire_fourwire_is_deinited(self)) {
+        return;
+    }
     if (self->bus == &self->inline_bus) {
         common_hal_busio_spi_deinit(self->bus);
     }
@@ -66,10 +74,15 @@ void common_hal_fourwire_fourwire_deinit(fourwire_fourwire_obj_t *self) {
         digitalinout_protocol_deinit(self->reset);
         circuitpy_free_obj(self->reset);
     }
+    self->deinited = true;
 }
 
 static void fourwire_protocol_deinit(void *self) {
     common_hal_fourwire_fourwire_deinit(self);
+}
+
+static bool fourwire_protocol_is_deinited(void *self) {
+    return common_hal_fourwire_fourwire_is_deinited(self);
 }
 
 #if CIRCUITPY_PERSIST_USER_DISPLAY
@@ -110,6 +123,7 @@ static bool fourwire_protocol_on_vm_stop(void *self_in) {
 const displayio_protocol_t fourwire_fourwire_protocol = {
     MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
     .deinit = fourwire_protocol_deinit,
+    .is_deinited = fourwire_protocol_is_deinited,
     #if CIRCUITPY_PERSIST_USER_DISPLAY
     .on_vm_start = fourwire_protocol_on_vm_start,
     .on_vm_stop = fourwire_protocol_on_vm_stop,

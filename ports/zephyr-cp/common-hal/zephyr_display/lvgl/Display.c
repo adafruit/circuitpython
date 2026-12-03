@@ -698,6 +698,10 @@ uint16_t common_hal_zephyr_display_display_get_rotation(zephyr_display_display_o
     return self->core.rotation;
 }
 
+bool common_hal_zephyr_display_display_is_deinited(zephyr_display_display_obj_t *self) {
+    return self->core.deinited;
+}
+
 bool common_hal_zephyr_display_display_refresh(zephyr_display_display_obj_t *self,
     uint32_t target_ms_per_frame,
     uint32_t maximum_ms_per_real_frame) {
@@ -750,6 +754,9 @@ void zephyr_display_display_background(zephyr_display_display_obj_t *self) {
 }
 
 void release_zephyr_display(zephyr_display_display_obj_t *self) {
+    if (common_hal_zephyr_display_display_is_deinited(self)) {
+        return;
+    }
     common_hal_zephyr_display_display_set_auto_refresh(self, false);
     nlr_jump_callback_node_t cleanup;
     displayio_lvgl_lock_with_cleanup(&cleanup);
@@ -758,7 +765,7 @@ void release_zephyr_display(zephyr_display_display_obj_t *self) {
         lv_display_delete(self->lv_display);
         self->lv_display = NULL;
     }
-    release_display_core(&self->core);
+    displayio_display_core_deinit(&self->core);
     self->device = NULL;
     displayio_lvgl_unlock_with_cleanup();
 }

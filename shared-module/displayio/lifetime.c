@@ -149,7 +149,7 @@ mp_obj_t displayio_register(mp_obj_t native) {
     mp_obj_t *head = protocol_is_bus(displayio_get_protocol(native)) ? &buses : &displays;
     bool registered = list_contains(*head, native);
     // Set up VM state before publishing the object in case setup raises.
-    mp_obj_t proxy = displayio_proxy(native);
+    mp_obj_t proxy = displayio_proxy_init(native);
     if (!registered) {
         list_append(head, native);
     }
@@ -180,11 +180,16 @@ mp_obj_t displayio_find_registered_bus(mp_obj_t obj) {
 
 void displayio_on_vm_start(void) {
     displayio_proxy_set_vm_active(true);
+    // Recreate bus proxies first because display VM-reference initialization
+    // looks up the existing bus proxy.
+    for (mp_obj_t bus = buses; bus != MP_OBJ_NULL; bus = native_link(bus)->next) {
+        displayio_proxy_init(bus);
+    }
     // Give surviving displays new VM references. Static board objects keep their
     // original storage; only their references are allocated in the new heap.
     for (mp_obj_t native = displays; native != MP_OBJ_NULL; native = native_link(native)->next) {
         if (display_survives(native)) {
-            displayio_proxy(native);
+            displayio_proxy_init(native);
         }
     }
 }
@@ -207,11 +212,7 @@ mp_obj_t displayio_bus_next(mp_obj_t bus) {
 
 static void deinit_native_with_protocol(mp_obj_t native, const displayio_protocol_t *protocol) {
     displayio_native_link_t *link = native_link(native);
-    if (link->deinited) {
-        return;
-    }
     protocol->deinit(MP_OBJ_TO_PTR(native));
-    link->deinited = true;
     #if CIRCUITPY_PERSIST_USER_DISPLAY
     if (!link->static_allocation && link->vm_root != MP_OBJ_NULL) {
         // Keep the native allocation until the proxy is finalized, but drop
@@ -314,11 +315,9 @@ void displayio_display_finalise(void *obj) {
     }
     #else
     mp_obj_t native = MP_OBJ_FROM_PTR(obj);
-    if (!native_link(native)->deinited) {
-        // The last display can be collected while its bus is still in use
-        // by Python. Only the bus's own finalizer should collect it.
-        display_deinit(native, false);
-    }
+    // The last display can be collected while its bus is still in use
+    // by Python. Only the bus's own finalizer should collect it.
+    display_deinit(native, false);
     #endif
 }
 
@@ -342,11 +341,9 @@ void displayio_bus_finalise(void *obj) {
     }
     #else
     mp_obj_t native = MP_OBJ_FROM_PTR(obj);
-    if (!native_link(native)->deinited) {
-        // If the bus is finalized first, tear down its attached displays
-        // before releasing the hardware they may still need for cleanup.
-        bus_deinit(native);
-    }
+    // If the bus is finalized first, tear down its attached displays
+    // before releasing the hardware they may still need for cleanup.
+    bus_deinit(native);
     #endif
 }
 
@@ -440,7 +437,19 @@ void displayio_gc_collect(void) {
     for (mp_obj_t native = displays; native != MP_OBJ_NULL; native = native_link(native)->next) {
         displayio_native_link_t *link = native_link(native);
         if (link->static_allocation || display_survives(native)) {
+            #if CIRCUITPY_PERSIST_USER_DISPLAY
             gc_collect_root(&link->vm_root, 1);
+            #else
+            if (link->static_allocation) {
+                // Static board objects are outside the GC heap, so trace their
+                // separately allocated VM references.
+                gc_collect_root(&link->vm_root, 1);
+            } else {
+                // Dynamic native objects are GC allocations in this mode.
+                // Marking one also traces the pointers in its native area.
+                gc_collect_root(&native, 1);
+            }
+            #endif
         }
         #if CIRCUITPY_PERSIST_USER_DISPLAY
         // Keep the bus alive until its displays have finished finalizing.

@@ -26,6 +26,7 @@ void common_hal_zephyr_display_display_construct_from_device(zephyr_display_disp
 bool common_hal_zephyr_display_display_refresh(zephyr_display_display_obj_t *self,
     uint32_t target_ms_per_frame,
     uint32_t maximum_ms_per_real_frame);
+bool common_hal_zephyr_display_display_is_deinited(zephyr_display_display_obj_t *self);
 
 bool common_hal_zephyr_display_display_get_auto_refresh(zephyr_display_display_obj_t *self);
 void common_hal_zephyr_display_display_set_auto_refresh(zephyr_display_display_obj_t *self, bool auto_refresh);

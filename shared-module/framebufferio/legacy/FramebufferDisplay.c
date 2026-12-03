@@ -343,8 +343,11 @@ void framebufferio_framebufferdisplay_background(framebufferio_framebufferdispla
 }
 
 void release_framebufferdisplay(framebufferio_framebufferdisplay_obj_t *self) {
+    if (common_hal_framebufferio_framebufferdisplay_is_deinited(self)) {
+        return;
+    }
     common_hal_framebufferio_framebufferdisplay_set_auto_refresh(self, false);
-    release_display_core(&self->core);
+    displayio_display_core_deinit(&self->core);
     // The central bus release operation deinitializes and frees the framebuffer.
 }
 

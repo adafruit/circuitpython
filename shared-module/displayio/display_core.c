@@ -33,6 +33,7 @@ void displayio_display_core_construct(displayio_display_core_t *self,
     self->current_group = NULL;
     self->vm = NULL;
     self->last_refresh = 0;
+    self->deinited = false;
 
     supervisor_start_terminal(width, height);
 
@@ -204,7 +205,8 @@ void displayio_display_core_finish_refresh(displayio_display_core_t *self) {
 
 #endif
 
-void release_display_core(displayio_display_core_t *self) {
+void displayio_display_core_deinit(displayio_display_core_t *self) {
     displayio_display_core_set_root_group(self, NULL);
     displayio_display_core_on_vm_stop(self);
+    self->deinited = true;
 }

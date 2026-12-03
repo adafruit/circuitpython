@@ -25,6 +25,10 @@ static uint8_t bitrev(uint8_t n) {
     return r;
 }
 
+bool common_hal_sharpdisplay_framebuffer_is_deinited(sharpdisplay_framebuffer_obj_t *self) {
+    return self->bufinfo.buf == NULL;
+}
+
 int common_hal_sharpdisplay_framebuffer_get_width(sharpdisplay_framebuffer_obj_t *self) {
     return self->width;
 }
@@ -234,6 +238,9 @@ static void sharpdisplay_framebuffer_swapbuffers(mp_obj_t self_in, uint8_t *dirt
 }
 
 static void sharpdisplay_protocol_deinit(void *self);
+static bool sharpdisplay_protocol_is_deinited(void *self) {
+    return common_hal_sharpdisplay_framebuffer_is_deinited(self);
+}
 static void *sharpdisplay_protocol_on_vm_start(void *self);
 #if CIRCUITPY_PERSIST_USER_DISPLAY
 static bool sharpdisplay_protocol_on_vm_stop(void *self);
@@ -243,6 +250,7 @@ const framebuffer_p_t sharpdisplay_framebuffer_proto = {
     .displayio = {
         MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
         .deinit = sharpdisplay_protocol_deinit,
+        .is_deinited = sharpdisplay_protocol_is_deinited,
         .on_vm_start = sharpdisplay_protocol_on_vm_start,
         #if CIRCUITPY_PERSIST_USER_DISPLAY
         .on_vm_stop = sharpdisplay_protocol_on_vm_stop,

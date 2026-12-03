@@ -414,7 +414,7 @@ void common_hal_qspibus_qspibus_deinit(qspibus_qspibus_obj_t *self) {
     self->reset_pin = -1;
 }
 
-bool common_hal_qspibus_qspibus_deinited(qspibus_qspibus_obj_t *self) {
+bool common_hal_qspibus_qspibus_is_deinited(qspibus_qspibus_obj_t *self) {
     return !self->bus_initialized;
 }
 

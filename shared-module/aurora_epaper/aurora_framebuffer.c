@@ -39,6 +39,10 @@
 #define AURORA_EPAPER_WHITE_PIXEL (0x02)
 #define AURORA_EPAPER_BLACK_PIXEL (0x03)
 
+bool common_hal_aurora_epaper_framebuffer_is_deinited(aurora_epaper_framebuffer_obj_t *self) {
+    return self->deinited;
+}
+
 void common_hal_aurora_epaper_framebuffer_construct(
     aurora_epaper_framebuffer_obj_t *self,
     busio_spi_obj_t *spi,
@@ -51,6 +55,7 @@ void common_hal_aurora_epaper_framebuffer_construct(
     int height,
     bool free_bus) {
 
+    self->deinited = false;
     // Pervasive Displays only makes Aurora CoG drivers of specific size
     if (width == 128 && height == 96) {
         self->type = SMALL_1_44;
@@ -526,6 +531,9 @@ void common_hal_aurora_epaper_framebuffer_draw_line(aurora_epaper_framebuffer_ob
 
 void common_hal_aurora_epaper_framebuffer_deinit(aurora_epaper_framebuffer_obj_t *self) {
 
+    if (common_hal_aurora_epaper_framebuffer_is_deinited(self)) {
+        return;
+    }
     // Only deinit bus if it is static / or being used by other display
     if (self->free_bus) {
         common_hal_busio_spi_deinit(self->bus);
@@ -539,6 +547,9 @@ void common_hal_aurora_epaper_framebuffer_deinit(aurora_epaper_framebuffer_obj_t
 
     port_free(self->bufinfo.buf);
     port_free(self->pframe.buf);
+    self->bufinfo.buf = NULL;
+    self->pframe.buf = NULL;
+    self->deinited = true;
 }
 
 void common_hal_aurora_epaper_framebuffer_collect_ptrs(aurora_epaper_framebuffer_obj_t *self) {
@@ -562,6 +573,10 @@ aurora_epaper_framebuffer_gc_heap_pointers_t *aurora_epaper_framebuffer_on_vm_st
 
 static void aurora_protocol_deinit(void *self) {
     common_hal_aurora_epaper_framebuffer_deinit(self);
+}
+
+static bool aurora_protocol_is_deinited(void *self) {
+    return common_hal_aurora_epaper_framebuffer_is_deinited(self);
 }
 
 static void *aurora_protocol_on_vm_start(void *self) {
@@ -652,6 +667,7 @@ const framebuffer_p_t aurora_epaper_framebuffer_proto = {
     .displayio = {
         MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
         .deinit = aurora_protocol_deinit,
+        .is_deinited = aurora_protocol_is_deinited,
         .on_vm_start = aurora_protocol_on_vm_start,
         #if CIRCUITPY_PERSIST_USER_DISPLAY
         .on_vm_stop = aurora_protocol_on_vm_stop,

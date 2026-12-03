@@ -19,7 +19,12 @@
 #include "shared-bindings/busio/I2C.h"
 #include "supervisor/port.h"
 
+bool common_hal_is31fl3741_framebuffer_is_deinited(is31fl3741_framebuffer_obj_t *self) {
+    return self->deinited || self->framebuffer == NULL || common_hal_is31fl3741_IS31FL3741_deinited(self->is31fl3741);
+}
+
 void common_hal_is31fl3741_framebuffer_construct(is31fl3741_framebuffer_obj_t *self, int width, int height, mp_obj_t framebuffer, is31fl3741_IS31FL3741_obj_t *is31, mp_obj_t mapping) {
+    self->deinited = false;
     self->width = width;
     self->height = height;
 
@@ -94,6 +99,9 @@ void common_hal_is31fl3741_framebuffer_reconstruct(is31fl3741_framebuffer_obj_t 
 }
 
 void common_hal_is31fl3741_framebuffer_deinit(is31fl3741_framebuffer_obj_t *self) {
+    if (self->deinited) {
+        return;
+    }
     common_hal_is31fl3741_IS31FL3741_deinit(self->is31fl3741);
 
     if (self->mapping != NULL) {
@@ -110,6 +118,7 @@ void common_hal_is31fl3741_framebuffer_deinit(is31fl3741_framebuffer_obj_t *self
     // If a framebuffer was passed in to the constructor, NULL the reference
     // here so that it will become GC'able
     self->framebuffer = NULL;
+    self->deinited = true;
 }
 
 void common_hal_is31fl3741_framebuffer_set_paused(is31fl3741_framebuffer_obj_t *self, bool paused) {

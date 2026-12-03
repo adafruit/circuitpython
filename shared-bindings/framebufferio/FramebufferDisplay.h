@@ -24,6 +24,7 @@ void common_hal_framebufferio_framebufferdisplay_construct(framebufferio_framebu
     bool auto_refresh);
 
 bool common_hal_framebufferio_framebufferdisplay_refresh(framebufferio_framebufferdisplay_obj_t *self, uint32_t target_ms_per_frame, uint32_t maximum_ms_per_real_frame);
+bool common_hal_framebufferio_framebufferdisplay_is_deinited(framebufferio_framebufferdisplay_obj_t *self);
 
 bool common_hal_framebufferio_framebufferdisplay_get_auto_refresh(framebufferio_framebufferdisplay_obj_t *self);
 void common_hal_framebufferio_framebufferdisplay_set_auto_refresh(framebufferio_framebufferdisplay_obj_t *self, bool auto_refresh);

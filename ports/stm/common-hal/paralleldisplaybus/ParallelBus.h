@@ -19,4 +19,5 @@ typedef struct {
     digitalio_digitalinout_obj_t command;
     digitalio_digitalinout_obj_t chip_select;
     digitalio_digitalinout_obj_t reset;
+    bool deinited;
 } paralleldisplaybus_parallelbus_obj_t;

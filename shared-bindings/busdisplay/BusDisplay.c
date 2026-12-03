@@ -251,6 +251,12 @@ static busdisplay_busdisplay_obj_t *native_display(mp_obj_t display_obj) {
     return displayio_proxy_native(display_obj, &busdisplay_busdisplay_type);
 }
 
+static void check_for_deinit(busdisplay_busdisplay_obj_t *self) {
+    if (common_hal_busdisplay_busdisplay_is_deinited(self)) {
+        raise_deinited_error();
+    }
+}
+
 //|     def deinit(self) -> None:
 //|         """Release the display and its display bus, so their pins can be used again.
 //|         The display bus is not released if another display still uses it.
@@ -278,6 +284,10 @@ MP_DEFINE_CONST_FUN_OBJ_1(busdisplay_busdisplay___del___obj, busdisplay_busdispl
 
 static void busdisplay_protocol_deinit(void *self) {
     release_busdisplay(self);
+}
+
+static bool busdisplay_protocol_is_deinited(void *self) {
+    return common_hal_busdisplay_busdisplay_is_deinited(self);
 }
 
 static void *busdisplay_protocol_on_vm_start(void *self) {
@@ -308,6 +318,7 @@ static void busdisplay_protocol_background(void *self) {
 const displayio_protocol_t busdisplay_busdisplay_protocol = {
     MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
     .deinit = busdisplay_protocol_deinit,
+    .is_deinited = busdisplay_protocol_is_deinited,
     .on_vm_start = busdisplay_protocol_on_vm_start,
     .on_vm_stop = busdisplay_protocol_on_vm_stop,
     #if !CIRCUITPY_DISPLAYIO_LVGL
@@ -362,9 +373,7 @@ static mp_obj_t busdisplay_busdisplay_obj_refresh(size_t n_args, const mp_obj_t 
     mp_arg_parse_all(n_args - 1, pos_args + 1, kw_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
 
     busdisplay_busdisplay_obj_t *self = native_display(pos_args[0]);
-    if (common_hal_busdisplay_busdisplay_is_deinited(self)) {
-        raise_deinited_error();
-    }
+    check_for_deinit(self);
     uint32_t maximum_ms_per_real_frame = NO_FPS_LIMIT;
     mp_int_t minimum_frames_per_second = args[ARG_minimum_frames_per_second].u_int;
     if (minimum_frames_per_second > 0) {
@@ -387,6 +396,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(busdisplay_busdisplay_refresh_obj, 1, busdisplay_busd
 //|     """True when the display is refreshed automatically."""
 static mp_obj_t busdisplay_busdisplay_obj_get_auto_refresh(mp_obj_t self_in) {
     busdisplay_busdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     return mp_obj_new_bool(common_hal_busdisplay_busdisplay_get_auto_refresh(self));
 }
 MP_DEFINE_CONST_FUN_OBJ_1(busdisplay_busdisplay_get_auto_refresh_obj, busdisplay_busdisplay_obj_get_auto_refresh);
@@ -394,6 +404,7 @@ MP_DEFINE_CONST_FUN_OBJ_1(busdisplay_busdisplay_get_auto_refresh_obj, busdisplay
 static mp_obj_t busdisplay_busdisplay_obj_set_auto_refresh(mp_obj_t self_in, mp_obj_t auto_refresh) {
     busdisplay_busdisplay_obj_t *self = native_display(self_in);
 
+    check_for_deinit(self);
     common_hal_busdisplay_busdisplay_set_auto_refresh(self, mp_obj_is_true(auto_refresh));
 
     return mp_const_none;
@@ -424,6 +435,7 @@ MP_PROPERTY_GETTER(busdisplay_busdisplay_backlight_obj,
 //|     """The brightness of the display as a float. 0.0 is off and 1.0 is full brightness."""
 static mp_obj_t busdisplay_busdisplay_obj_get_brightness(mp_obj_t self_in) {
     busdisplay_busdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     mp_float_t brightness = common_hal_busdisplay_busdisplay_get_brightness(self);
     if (brightness < 0) {
         mp_raise_RuntimeError(MP_ERROR_TEXT("Brightness not adjustable"));
@@ -434,6 +446,7 @@ MP_DEFINE_CONST_FUN_OBJ_1(busdisplay_busdisplay_get_brightness_obj, busdisplay_b
 
 static mp_obj_t busdisplay_busdisplay_obj_set_brightness(mp_obj_t self_in, mp_obj_t brightness_obj) {
     busdisplay_busdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     mp_float_t brightness = mp_obj_get_float(brightness_obj);
     if (brightness < 0 || brightness > 1.0) {
         mp_raise_ValueError_varg(MP_ERROR_TEXT("%q must be %d-%d"), MP_QSTR_brightness, 0, 1);
@@ -454,6 +467,7 @@ MP_PROPERTY_GETSET(busdisplay_busdisplay_brightness_obj,
 //|     """Gets the width of the board"""
 static mp_obj_t busdisplay_busdisplay_obj_get_width(mp_obj_t self_in) {
     busdisplay_busdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_busdisplay_busdisplay_get_width(self));
 }
 MP_DEFINE_CONST_FUN_OBJ_1(busdisplay_busdisplay_get_width_obj, busdisplay_busdisplay_obj_get_width);
@@ -465,6 +479,7 @@ MP_PROPERTY_GETTER(busdisplay_busdisplay_width_obj,
 //|     """Gets the height of the board"""
 static mp_obj_t busdisplay_busdisplay_obj_get_height(mp_obj_t self_in) {
     busdisplay_busdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_busdisplay_busdisplay_get_height(self));
 }
 MP_DEFINE_CONST_FUN_OBJ_1(busdisplay_busdisplay_get_height_obj, busdisplay_busdisplay_obj_get_height);
@@ -476,11 +491,13 @@ MP_PROPERTY_GETTER(busdisplay_busdisplay_height_obj,
 //|     """The rotation of the display as an int in degrees."""
 static mp_obj_t busdisplay_busdisplay_obj_get_rotation(mp_obj_t self_in) {
     busdisplay_busdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_busdisplay_busdisplay_get_rotation(self));
 }
 MP_DEFINE_CONST_FUN_OBJ_1(busdisplay_busdisplay_get_rotation_obj, busdisplay_busdisplay_obj_get_rotation);
 static mp_obj_t busdisplay_busdisplay_obj_set_rotation(mp_obj_t self_in, mp_obj_t value) {
     busdisplay_busdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     common_hal_busdisplay_busdisplay_set_rotation(self, mp_obj_get_int(value));
     return mp_const_none;
 }
@@ -495,6 +512,7 @@ MP_PROPERTY_GETSET(busdisplay_busdisplay_rotation_obj,
 //|     """The bus being used by the display"""
 static mp_obj_t busdisplay_busdisplay_obj_get_bus(mp_obj_t self_in) {
     busdisplay_busdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     return common_hal_busdisplay_busdisplay_get_bus(self);
 }
 MP_DEFINE_CONST_FUN_OBJ_1(busdisplay_busdisplay_get_bus_obj, busdisplay_busdisplay_obj_get_bus);
@@ -510,12 +528,14 @@ MP_PROPERTY_GETTER(busdisplay_busdisplay_bus_obj,
 //|
 static mp_obj_t busdisplay_busdisplay_obj_get_root_group(mp_obj_t self_in) {
     busdisplay_busdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     return common_hal_busdisplay_busdisplay_get_root_group(self);
 }
 MP_DEFINE_CONST_FUN_OBJ_1(busdisplay_busdisplay_get_root_group_obj, busdisplay_busdisplay_obj_get_root_group);
 
 static mp_obj_t busdisplay_busdisplay_obj_set_root_group(mp_obj_t self_in, mp_obj_t group_in) {
     busdisplay_busdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     displayio_group_t *group = NULL;
     if (group_in != mp_const_none) {
         group = MP_OBJ_TO_PTR(native_group(group_in));
@@ -555,6 +575,7 @@ static mp_obj_t busdisplay_busdisplay_obj_fill_row(size_t n_args, const mp_obj_t
     mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
     mp_arg_parse_all(n_args - 1, pos_args + 1, kw_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
     busdisplay_busdisplay_obj_t *self = native_display(pos_args[0]);
+    check_for_deinit(self);
     mp_int_t y = args[ARG_y].u_int;
     mp_obj_t *result = args[ARG_buffer].u_obj;
 

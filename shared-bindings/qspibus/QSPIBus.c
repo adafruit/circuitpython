@@ -15,7 +15,7 @@
 #include "py/runtime.h"
 
 static void check_for_deinit(qspibus_qspibus_obj_t *self) {
-    if (common_hal_qspibus_qspibus_deinited(self)) {
+    if (common_hal_qspibus_qspibus_is_deinited(self)) {
         raise_deinited_error();
     }
 }
@@ -196,9 +196,14 @@ static void qspibus_protocol_deinit(void *self) {
     common_hal_qspibus_qspibus_deinit(self);
 }
 
+static bool qspibus_protocol_is_deinited(void *self) {
+    return common_hal_qspibus_qspibus_is_deinited(self);
+}
+
 const displayio_protocol_t qspibus_qspibus_protocol = {
     MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
     .deinit = qspibus_protocol_deinit,
+    .is_deinited = qspibus_protocol_is_deinited,
 };
 
 static const mp_rom_map_elem_t qspibus_qspibus_locals_dict_table[] = {

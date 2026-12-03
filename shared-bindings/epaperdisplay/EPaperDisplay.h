@@ -106,6 +106,7 @@ void common_hal_epaperdisplay_epaperdisplay_construct(epaperdisplay_epaperdispla
     const epaperdisplay_construct_args_t *args);
 
 bool common_hal_epaperdisplay_epaperdisplay_refresh(epaperdisplay_epaperdisplay_obj_t *self);
+bool common_hal_epaperdisplay_epaperdisplay_is_deinited(epaperdisplay_epaperdisplay_obj_t *self);
 
 #if CIRCUITPY_EPAPERDISPLAY_FAST
 // Lag drive only. Brings every pixel to white with balanced drive. When full, sends the clean

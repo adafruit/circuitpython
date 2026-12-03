@@ -106,6 +106,12 @@ static mp_obj_t paralleldisplaybus_parallelbus_make_new(const mp_obj_type_t *typ
     return displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
+static void check_for_deinit(paralleldisplaybus_parallelbus_obj_t *self) {
+    if (common_hal_paralleldisplaybus_parallelbus_is_deinited(self)) {
+        raise_deinited_error();
+    }
+}
+
 //|     def reset(self) -> None:
 //|         """Performs a hardware reset via the reset pin. Raises an exception if called when no reset pin
 //|         is available."""
@@ -114,6 +120,7 @@ static mp_obj_t paralleldisplaybus_parallelbus_make_new(const mp_obj_type_t *typ
 
 static mp_obj_t paralleldisplaybus_parallelbus_obj_reset(mp_obj_t self_in) {
     paralleldisplaybus_parallelbus_obj_t *self = displayio_proxy_native(self_in, &paralleldisplaybus_parallelbus_type);
+    check_for_deinit(self);
 
     if (!common_hal_paralleldisplaybus_parallelbus_reset(self)) {
         mp_raise_RuntimeError_varg(MP_ERROR_TEXT("No %q pin"), MP_QSTR_reset);
@@ -130,6 +137,7 @@ MP_DEFINE_CONST_FUN_OBJ_1(paralleldisplaybus_parallelbus_reset_obj, paralleldisp
 //|
 static mp_obj_t paralleldisplaybus_parallelbus_obj_send(mp_obj_t self, mp_obj_t command_obj, mp_obj_t data_obj) {
     paralleldisplaybus_parallelbus_obj_t *native = displayio_proxy_native(self, &paralleldisplaybus_parallelbus_type);
+    check_for_deinit(native);
     mp_int_t command_int = mp_arg_validate_int_range(mp_obj_get_int(command_obj), 0, 255, MP_QSTR_command);
 
     uint8_t command = command_int;
@@ -163,9 +171,14 @@ static void parallelbus_protocol_deinit(void *self) {
     common_hal_paralleldisplaybus_parallelbus_deinit(self);
 }
 
+static bool parallelbus_protocol_is_deinited(void *self) {
+    return common_hal_paralleldisplaybus_parallelbus_is_deinited(self);
+}
+
 const displayio_protocol_t paralleldisplaybus_parallelbus_protocol = {
     MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
     .deinit = parallelbus_protocol_deinit,
+    .is_deinited = parallelbus_protocol_is_deinited,
 };
 
 static const mp_rom_map_elem_t paralleldisplaybus_parallelbus_locals_dict_table[] = {

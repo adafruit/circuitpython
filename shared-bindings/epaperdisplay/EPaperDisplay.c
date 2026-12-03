@@ -369,6 +369,12 @@ static epaperdisplay_epaperdisplay_obj_t *native_display(mp_obj_t display_obj) {
     return displayio_proxy_native(display_obj, &epaperdisplay_epaperdisplay_type);
 }
 
+static void check_for_deinit(epaperdisplay_epaperdisplay_obj_t *self) {
+    if (common_hal_epaperdisplay_epaperdisplay_is_deinited(self)) {
+        raise_deinited_error();
+    }
+}
+
 //|     def deinit(self) -> None:
 //|         """Release the display and its display bus, so their pins can be used again.
 //|         The display bus is not released if another display still uses it.
@@ -441,6 +447,7 @@ static mp_obj_t epaperdisplay_epaperdisplay_update_refresh_mode(size_t n_args, c
         #endif
     };
     epaperdisplay_epaperdisplay_obj_t *self = native_display(pos_args[0]);
+    check_for_deinit(self);
     mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
     mp_arg_parse_all(n_args - 1, pos_args + 1, kw_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
 
@@ -481,6 +488,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(epaperdisplay_epaperdisplay_update_refresh_mode_obj, 
 //|
 static mp_obj_t epaperdisplay_epaperdisplay_obj_refresh(mp_obj_t self_in) {
     epaperdisplay_epaperdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     bool ok = common_hal_epaperdisplay_epaperdisplay_refresh(self);
     if (!ok) {
         #if CIRCUITPY_EPAPERDISPLAY_FAST
@@ -516,6 +524,7 @@ static mp_obj_t epaperdisplay_epaperdisplay_clean(size_t n_args, const mp_obj_t 
         { MP_QSTR_full, MP_ARG_KW_ONLY | MP_ARG_BOOL, {.u_bool = false} },
     };
     epaperdisplay_epaperdisplay_obj_t *self = native_display(pos_args[0]);
+    check_for_deinit(self);
     mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
     mp_arg_parse_all(n_args - 1, pos_args + 1, kw_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
     if (!common_hal_epaperdisplay_epaperdisplay_has_lag_frames(self)) {
@@ -536,6 +545,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(epaperdisplay_epaperdisplay_clean_obj, 1, epaperdispl
 //|     """Time, in fractional seconds, until the ePaper display can be refreshed."""
 static mp_obj_t epaperdisplay_epaperdisplay_obj_get_time_to_refresh(mp_obj_t self_in) {
     epaperdisplay_epaperdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     uint32_t refresh_ms = common_hal_epaperdisplay_epaperdisplay_get_time_to_refresh(self);
     if (refresh_ms == 0) {
         return mp_obj_new_float(0.0);
@@ -554,6 +564,7 @@ MP_PROPERTY_GETTER(epaperdisplay_epaperdisplay_time_to_refresh_obj,
 //|        given up on, so this goes False and the next ``refresh()`` resets the panel and cleans it."""
 static mp_obj_t epaperdisplay_epaperdisplay_obj_get_busy(mp_obj_t self_in) {
     epaperdisplay_epaperdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     return mp_obj_new_bool(common_hal_epaperdisplay_epaperdisplay_get_busy(self));
 }
 MP_DEFINE_CONST_FUN_OBJ_1(epaperdisplay_epaperdisplay_get_busy_obj, epaperdisplay_epaperdisplay_obj_get_busy);
@@ -565,6 +576,7 @@ MP_PROPERTY_GETTER(epaperdisplay_epaperdisplay_busy_obj,
 //|     """Gets the width of the display in pixels"""
 static mp_obj_t epaperdisplay_epaperdisplay_obj_get_width(mp_obj_t self_in) {
     epaperdisplay_epaperdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_epaperdisplay_epaperdisplay_get_width(self));
 }
 MP_DEFINE_CONST_FUN_OBJ_1(epaperdisplay_epaperdisplay_get_width_obj, epaperdisplay_epaperdisplay_obj_get_width);
@@ -576,6 +588,7 @@ MP_PROPERTY_GETTER(epaperdisplay_epaperdisplay_width_obj,
 //|     """Gets the height of the display in pixels"""
 static mp_obj_t epaperdisplay_epaperdisplay_obj_get_height(mp_obj_t self_in) {
     epaperdisplay_epaperdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_epaperdisplay_epaperdisplay_get_height(self));
 }
 MP_DEFINE_CONST_FUN_OBJ_1(epaperdisplay_epaperdisplay_get_height_obj, epaperdisplay_epaperdisplay_obj_get_height);
@@ -587,11 +600,13 @@ MP_PROPERTY_GETTER(epaperdisplay_epaperdisplay_height_obj,
 //|     """The rotation of the display as an int in degrees."""
 static mp_obj_t epaperdisplay_epaperdisplay_obj_get_rotation(mp_obj_t self_in) {
     epaperdisplay_epaperdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_epaperdisplay_epaperdisplay_get_rotation(self));
 }
 MP_DEFINE_CONST_FUN_OBJ_1(epaperdisplay_epaperdisplay_get_rotation_obj, epaperdisplay_epaperdisplay_obj_get_rotation);
 static mp_obj_t epaperdisplay_epaperdisplay_obj_set_rotation(mp_obj_t self_in, mp_obj_t value) {
     epaperdisplay_epaperdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     common_hal_epaperdisplay_epaperdisplay_set_rotation(self, mp_obj_get_int(value));
     return mp_const_none;
 }
@@ -607,6 +622,7 @@ MP_PROPERTY_GETSET(epaperdisplay_epaperdisplay_rotation_obj,
 //|
 static mp_obj_t epaperdisplay_epaperdisplay_obj_get_bus(mp_obj_t self_in) {
     epaperdisplay_epaperdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     return common_hal_epaperdisplay_epaperdisplay_get_bus(self);
 }
 MP_DEFINE_CONST_FUN_OBJ_1(epaperdisplay_epaperdisplay_get_bus_obj, epaperdisplay_epaperdisplay_obj_get_bus);
@@ -623,12 +639,14 @@ MP_PROPERTY_GETTER(epaperdisplay_epaperdisplay_bus_obj,
 //|
 static mp_obj_t epaperdisplay_epaperdisplay_obj_get_root_group(mp_obj_t self_in) {
     epaperdisplay_epaperdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     return common_hal_epaperdisplay_epaperdisplay_get_root_group(self);
 }
 MP_DEFINE_CONST_FUN_OBJ_1(epaperdisplay_epaperdisplay_get_root_group_obj, epaperdisplay_epaperdisplay_obj_get_root_group);
 
 static mp_obj_t epaperdisplay_epaperdisplay_obj_set_root_group(mp_obj_t self_in, mp_obj_t group_in) {
     epaperdisplay_epaperdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     displayio_group_t *group = NULL;
     if (group_in != mp_const_none) {
         group = MP_OBJ_TO_PTR(native_group(group_in));

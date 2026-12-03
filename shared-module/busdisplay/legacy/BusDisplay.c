@@ -379,11 +379,17 @@ void busdisplay_busdisplay_background(busdisplay_busdisplay_obj_t *self) {
     }
 }
 
+bool common_hal_busdisplay_busdisplay_is_deinited(busdisplay_busdisplay_obj_t *self) {
+    return self->core.deinited;
+}
+
 void release_busdisplay(busdisplay_busdisplay_obj_t *self) {
+    if (common_hal_busdisplay_busdisplay_is_deinited(self)) {
+        return;
+    }
     common_hal_busdisplay_busdisplay_set_auto_refresh(self, false);
-    release_display_core(&self->core);
+    displayio_display_core_deinit(&self->core);
     busdisplay_backlight_deinit(&self->backlight);
-    self->deinited = true;
 }
 
 void reset_busdisplay(busdisplay_busdisplay_obj_t *self) {

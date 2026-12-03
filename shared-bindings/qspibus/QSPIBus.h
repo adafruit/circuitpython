@@ -30,7 +30,7 @@ void common_hal_qspibus_qspibus_construct(
     uint32_t frequency);
 
 void common_hal_qspibus_qspibus_deinit(qspibus_qspibus_obj_t *self);
-bool common_hal_qspibus_qspibus_deinited(qspibus_qspibus_obj_t *self);
+bool common_hal_qspibus_qspibus_is_deinited(qspibus_qspibus_obj_t *self);
 
 void common_hal_qspibus_qspibus_write_command(
     qspibus_qspibus_obj_t *self,

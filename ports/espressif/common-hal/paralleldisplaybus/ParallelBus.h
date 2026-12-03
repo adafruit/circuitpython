@@ -22,4 +22,5 @@ typedef struct {
     esp_lcd_i80_bus_handle_t bus_handle;
     esp_lcd_panel_io_handle_t panel_io_handle;
     bool transfer_done;
+    bool deinited;
 } paralleldisplaybus_parallelbus_obj_t;

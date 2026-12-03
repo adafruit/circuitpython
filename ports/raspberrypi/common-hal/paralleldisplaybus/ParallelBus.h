@@ -22,4 +22,5 @@ typedef struct {
     uint8_t write;
     uint8_t data0_pin;
     rp2pio_statemachine_obj_t state_machine;
+    bool deinited;
 } paralleldisplaybus_parallelbus_obj_t;

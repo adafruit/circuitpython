@@ -189,7 +189,7 @@ void common_hal_dotclockframebuffer_framebuffer_construct(dotclockframebuffer_fr
 
 
 void common_hal_dotclockframebuffer_framebuffer_deinit(dotclockframebuffer_framebuffer_obj_t *self) {
-    if (common_hal_dotclockframebuffer_framebuffer_deinitialized(self)) {
+    if (common_hal_dotclockframebuffer_framebuffer_is_deinited(self)) {
         return;
     }
 
@@ -199,7 +199,7 @@ void common_hal_dotclockframebuffer_framebuffer_deinit(dotclockframebuffer_frame
     self->panel_handle = NULL;
 }
 
-bool common_hal_dotclockframebuffer_framebuffer_deinitialized(dotclockframebuffer_framebuffer_obj_t *self) {
+bool common_hal_dotclockframebuffer_framebuffer_is_deinited(dotclockframebuffer_framebuffer_obj_t *self) {
     return self->used_pins_mask == 0;
 }
 

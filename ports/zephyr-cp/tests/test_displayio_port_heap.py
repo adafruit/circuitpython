@@ -16,12 +16,42 @@ import supervisor
 import time
 from microcontroller import pin
 
+def check_deinited(operation):
+    try:
+        operation()
+    except ValueError:
+        return
+    raise AssertionError('released object used')
+
 board_display_type = type(board.DISPLAY)
 board_display = board.DISPLAY
+board_bus = getattr(board_display, 'bus', None)
 assert board_display
 displayio.release_displays()
 assert not board_display
 assert not board.DISPLAY
+operations = (
+    lambda: board_display.refresh(),
+    lambda: board_display.auto_refresh,
+    lambda: setattr(board_display, 'auto_refresh', False),
+    lambda: board_display.brightness,
+    lambda: setattr(board_display, 'brightness', 1.0),
+    lambda: board_display.width,
+    lambda: board_display.height,
+    lambda: board_display.rotation,
+    lambda: setattr(board_display, 'rotation', 0),
+    lambda: board_display.root_group,
+    lambda: setattr(board_display, 'root_group', None),
+)
+if board_bus is not None:
+    operations += (
+        lambda: board_display.bus,
+        lambda: board_display.fill_row(0, bytearray(2)),
+        lambda: board_bus.reset(),
+        lambda: board_bus.send(0, b''),
+    )
+for operation in operations:
+    check_deinited(operation)
 assert type(board.DISPLAY) is board_display_type
 board.DISPLAY.deinit()
 assert supervisor.runtime.display is None

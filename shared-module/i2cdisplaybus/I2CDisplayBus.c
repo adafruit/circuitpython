@@ -44,6 +44,10 @@ void common_hal_i2cdisplaybus_i2cdisplaybus_construct(i2cdisplaybus_i2cdisplaybu
     displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
+bool common_hal_i2cdisplaybus_i2cdisplaybus_is_deinited(i2cdisplaybus_i2cdisplaybus_obj_t *self) {
+    return self->bus == NULL;
+}
+
 void common_hal_i2cdisplaybus_i2cdisplaybus_deinit(i2cdisplaybus_i2cdisplaybus_obj_t *self) {
     if (self->bus == &self->inline_bus) {
         common_hal_busio_i2c_deinit(self->bus);
@@ -58,6 +62,10 @@ void common_hal_i2cdisplaybus_i2cdisplaybus_deinit(i2cdisplaybus_i2cdisplaybus_o
 
 static void i2cdisplaybus_protocol_deinit(void *self) {
     common_hal_i2cdisplaybus_i2cdisplaybus_deinit(self);
+}
+
+static bool i2cdisplaybus_protocol_is_deinited(void *self) {
+    return common_hal_i2cdisplaybus_i2cdisplaybus_is_deinited(self);
 }
 
 #if CIRCUITPY_PERSIST_USER_DISPLAY
@@ -92,6 +100,7 @@ static bool i2cdisplaybus_protocol_on_vm_stop(void *self_in) {
 const displayio_protocol_t i2cdisplaybus_i2cdisplaybus_protocol = {
     MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
     .deinit = i2cdisplaybus_protocol_deinit,
+    .is_deinited = i2cdisplaybus_protocol_is_deinited,
     #if CIRCUITPY_PERSIST_USER_DISPLAY
     .on_vm_start = i2cdisplaybus_protocol_on_vm_start,
     .on_vm_stop = i2cdisplaybus_protocol_on_vm_stop,

@@ -145,6 +145,10 @@ static void is31fl3741_protocol_deinit(void *self) {
     common_hal_is31fl3741_framebuffer_deinit(self);
 }
 
+static bool is31fl3741_protocol_is_deinited(void *self) {
+    return common_hal_is31fl3741_framebuffer_is_deinited(self);
+}
+
 static void *is31fl3741_protocol_on_vm_start(void *self) {
     return is31fl3741_framebuffer_on_vm_start(self);
 }
@@ -187,7 +191,7 @@ static bool is31fl3741_protocol_on_vm_stop(void *self_in) {
 #endif
 
 static void check_for_deinit(is31fl3741_framebuffer_obj_t *self) {
-    if (self->framebuffer == NULL || common_hal_is31fl3741_IS31FL3741_deinited(self->is31fl3741)) {
+    if (common_hal_is31fl3741_framebuffer_is_deinited(self)) {
         raise_deinited_error();
     }
 }
@@ -323,6 +327,7 @@ static const framebuffer_p_t is31fl3741_framebuffer_proto = {
     .displayio = {
         MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
         .deinit = is31fl3741_protocol_deinit,
+        .is_deinited = is31fl3741_protocol_is_deinited,
         .on_vm_start = is31fl3741_protocol_on_vm_start,
         #if CIRCUITPY_PERSIST_USER_DISPLAY
         .on_vm_stop = is31fl3741_protocol_on_vm_stop,
@@ -342,6 +347,7 @@ static const framebuffer_p_t is31fl3741_framebuffer_proto = {
 
 static mp_int_t is31fl3741_framebuffer_get_buffer(mp_obj_t self_in, mp_buffer_info_t *bufinfo, mp_uint_t flags) {
     is31fl3741_framebuffer_obj_t *self = displayio_proxy_native(self_in, &is31fl3741_framebuffer_type);
+    check_for_deinit(self);
     // a readonly framebuffer would be unusual but not impossible
     if ((flags & MP_BUFFER_WRITE) && !(self->bufinfo.typecode & MP_OBJ_ARRAY_TYPECODE_FLAG_RW)) {
         return 1;

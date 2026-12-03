@@ -257,6 +257,9 @@ static void common_hal_rgbmatrix_rgbmatrix_deinit1(rgbmatrix_rgbmatrix_obj_t *se
 }
 
 void common_hal_rgbmatrix_rgbmatrix_deinit(rgbmatrix_rgbmatrix_obj_t *self) {
+    if (common_hal_rgbmatrix_rgbmatrix_is_deinited(self)) {
+        return;
+    }
     common_hal_rgbmatrix_rgbmatrix_deinit1(self);
     if (self->timer) {
         common_hal_rgbmatrix_timer_free(self->timer);

@@ -161,7 +161,7 @@ static dotclockframebuffer_framebuffer_obj_t *native_framebuffer(mp_obj_t obj) {
 }
 
 static void check_for_deinit(dotclockframebuffer_framebuffer_obj_t *self) {
-    if (common_hal_dotclockframebuffer_framebuffer_deinitialized(self)) {
+    if (common_hal_dotclockframebuffer_framebuffer_is_deinited(self)) {
         raise_deinited_error();
     }
 }
@@ -268,6 +268,7 @@ MP_PROPERTY_GETTER(dotclockframebuffer_framebuffer_first_pixel_offset_obj,
 
 static mp_int_t dotclockframebuffer_framebuffer_get_buffer(mp_obj_t self_in, mp_buffer_info_t *bufinfo, mp_uint_t flags) {
     dotclockframebuffer_framebuffer_obj_t *self = native_framebuffer(self_in);
+    check_for_deinit(self);
     // a readonly framebuffer would be unusual but not impossible
     if ((flags & MP_BUFFER_WRITE) && !(self->bufinfo.typecode & MP_OBJ_ARRAY_TYPECODE_FLAG_RW)) {
         return 1;
@@ -335,10 +336,15 @@ static int dotclockframebuffer_framebuffer_get_first_pixel_offset_proto(mp_obj_t
 
 static void dotclock_protocol_deinit(void *self);
 
+static bool dotclock_protocol_is_deinited(void *self) {
+    return common_hal_dotclockframebuffer_framebuffer_is_deinited(self);
+}
+
 static const framebuffer_p_t dotclockframebuffer_framebuffer_proto = {
     .displayio = {
         MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
         .deinit = dotclock_protocol_deinit,
+        .is_deinited = dotclock_protocol_is_deinited,
     },
     .get_bufinfo = dotclockframebuffer_framebuffer_get_bufinfo,
     .set_brightness = dotclockframebuffer_framebuffer_set_brightness_proto,

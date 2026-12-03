@@ -411,7 +411,14 @@ void busdisplay_busdisplay_background(busdisplay_busdisplay_obj_t *self) {
     // guarantees LVGL only renders on its own tick, a frame boundary, or display.refresh().
     (void)self;
 }
+bool common_hal_busdisplay_busdisplay_is_deinited(busdisplay_busdisplay_obj_t *self) {
+    return self->deinited;
+}
+
 void release_busdisplay(busdisplay_busdisplay_obj_t *self) {
+    if (common_hal_busdisplay_busdisplay_is_deinited(self)) {
+        return;
+    }
     nlr_jump_callback_node_t cleanup;
     displayio_lvgl_lock_with_cleanup(&cleanup);
     displayio_lvgl_detach_display(self->lv_display);

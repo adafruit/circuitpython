@@ -18,6 +18,7 @@ void common_hal_i2cdisplaybus_i2cdisplaybus_construct(i2cdisplaybus_i2cdisplaybu
     busio_i2c_obj_t *i2c, uint16_t device_address, const mcu_pin_obj_t *reset);
 
 void common_hal_i2cdisplaybus_i2cdisplaybus_deinit(i2cdisplaybus_i2cdisplaybus_obj_t *self);
+bool common_hal_i2cdisplaybus_i2cdisplaybus_is_deinited(i2cdisplaybus_i2cdisplaybus_obj_t *self);
 
 bool common_hal_i2cdisplaybus_i2cdisplaybus_reset(mp_obj_t self);
 bool common_hal_i2cdisplaybus_i2cdisplaybus_bus_free(mp_obj_t self);

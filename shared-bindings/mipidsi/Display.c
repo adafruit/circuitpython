@@ -179,12 +179,16 @@ static void mipidsi_protocol_deinit(void *self) {
     common_hal_mipidsi_display_deinit(self);
 }
 
+static bool mipidsi_protocol_is_deinited(void *self) {
+    return common_hal_mipidsi_display_is_deinited(self);
+}
+
 static void *mipidsi_protocol_on_vm_start(void *self) {
     return mipidsi_display_on_vm_start(self);
 }
 
 static void check_for_deinit(mipidsi_display_obj_t *self) {
-    if (common_hal_mipidsi_display_deinited(self)) {
+    if (common_hal_mipidsi_display_is_deinited(self)) {
         raise_deinited_error();
     }
 }
@@ -252,7 +256,9 @@ static const mp_rom_map_elem_t mipidsi_display_locals_dict_table[] = {
 static MP_DEFINE_CONST_DICT(mipidsi_display_locals_dict, mipidsi_display_locals_dict_table);
 
 static void mipidsi_display_get_bufinfo(mp_obj_t self_in, mp_buffer_info_t *bufinfo) {
-    common_hal_mipidsi_display_get_buffer(native_display(self_in), bufinfo, 0);
+    mipidsi_display_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
+    common_hal_mipidsi_display_get_buffer(self, bufinfo, 0);
 }
 
 static float mipidsi_display_get_brightness_proto(mp_obj_t self_in) {
@@ -314,6 +320,7 @@ static const framebuffer_p_t mipidsi_display_proto = {
     .displayio = {
         MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
         .deinit = mipidsi_protocol_deinit,
+        .is_deinited = mipidsi_protocol_is_deinited,
         .on_vm_start = mipidsi_protocol_on_vm_start,
     },
     .get_bufinfo = mipidsi_display_get_bufinfo,
@@ -333,7 +340,9 @@ static const framebuffer_p_t mipidsi_display_proto = {
 };
 
 static mp_int_t mipidsi_display_get_buffer(mp_obj_t self_in, mp_buffer_info_t *bufinfo, mp_uint_t flags) {
-    return common_hal_mipidsi_display_get_buffer(native_display(self_in), bufinfo, flags);
+    mipidsi_display_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
+    return common_hal_mipidsi_display_get_buffer(self, bufinfo, flags);
 }
 
 MP_DEFINE_CONST_OBJ_TYPE(

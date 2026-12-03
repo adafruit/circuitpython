@@ -22,6 +22,7 @@ void common_hal_fourwire_fourwire_construct(fourwire_fourwire_obj_t *self,
     uint8_t polarity, uint8_t phase);
 
 void common_hal_fourwire_fourwire_deinit(fourwire_fourwire_obj_t *self);
+bool common_hal_fourwire_fourwire_is_deinited(fourwire_fourwire_obj_t *self);
 
 bool common_hal_fourwire_fourwire_reset(mp_obj_t self);
 bool common_hal_fourwire_fourwire_bus_free(mp_obj_t self);

@@ -17,6 +17,7 @@ void common_hal_paralleldisplaybus_parallelbus_construct(paralleldisplaybus_para
     const mcu_pin_obj_t *data0, const mcu_pin_obj_t *command, const mcu_pin_obj_t *chip_select,
     const mcu_pin_obj_t *write, const mcu_pin_obj_t *read, const mcu_pin_obj_t *reset, uint32_t frequency) {
 
+    self->deinited = false;
     uint8_t data_pin = data0->number;
     if (data_pin % 8 != 0) {
         mp_raise_ValueError(MP_ERROR_TEXT("Data 0 pin must be byte aligned"));
@@ -78,6 +79,9 @@ void common_hal_paralleldisplaybus_parallelbus_construct(paralleldisplaybus_para
 }
 
 void common_hal_paralleldisplaybus_parallelbus_deinit(paralleldisplaybus_parallelbus_obj_t *self) {
+    if (common_hal_paralleldisplaybus_parallelbus_is_deinited(self)) {
+        return;
+    }
     // The bus lives in a supervisor-allocated slot and may be deinited when it
     // was never constructed, so guard on the always-present command pin.
     if (self->command.base.type == NULL || self->command.base.type == &mp_type_NoneType) {
@@ -99,6 +103,7 @@ void common_hal_paralleldisplaybus_parallelbus_deinit(paralleldisplaybus_paralle
         common_hal_digitalio_digitalinout_deinit(&self->reset);
     }
     self->command.base.type = &mp_type_NoneType;
+    self->deinited = true;
 }
 
 bool common_hal_paralleldisplaybus_parallelbus_reset(mp_obj_t obj) {

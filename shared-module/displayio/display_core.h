@@ -28,6 +28,7 @@ typedef struct {
     uint16_t height;
     uint16_t rotation;
     _displayio_colorspace_t colorspace;
+    bool deinited;
 
     #if !CIRCUITPY_DISPLAYIO_LVGL
     // Scanline-compositor refresh state. LVGL invalidates its own objects.
@@ -56,7 +57,7 @@ bool displayio_display_core_get_dither(displayio_display_core_t *self);
 
 void displayio_display_core_set_rotation(displayio_display_core_t *self, int rotation);
 
-void release_display_core(displayio_display_core_t *self);
+void displayio_display_core_deinit(displayio_display_core_t *self);
 
 #if !CIRCUITPY_DISPLAYIO_LVGL
 void displayio_display_core_set_rotation_and_update(displayio_display_core_t *self, int rotation,

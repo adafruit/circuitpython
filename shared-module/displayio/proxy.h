@@ -47,5 +47,8 @@ void *displayio_proxy_native(mp_obj_t obj, const mp_obj_type_t *type);
 // Non-raising conversion: return MP_OBJ_NULL if the type does not match or
 // there is no native object to unwrap.
 mp_obj_t displayio_native_obj(mp_obj_t obj, const mp_obj_type_t *type);
-// Return the Python object for a native object, creating a proxy as needed.
+// Allocate and initialize the Python proxy and its VM references at native
+// registration or VM start.
+mp_obj_t displayio_proxy_init(mp_obj_t native);
+// Return the existing Python object for a native object. Does not allocate.
 mp_obj_t displayio_proxy(mp_obj_t native);

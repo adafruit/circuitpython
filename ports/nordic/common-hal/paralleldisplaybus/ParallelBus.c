@@ -16,6 +16,7 @@
 void common_hal_paralleldisplaybus_parallelbus_construct(paralleldisplaybus_parallelbus_obj_t *self,
     const mcu_pin_obj_t *data0, const mcu_pin_obj_t *command, const mcu_pin_obj_t *chip_select,
     const mcu_pin_obj_t *write, const mcu_pin_obj_t *read, const mcu_pin_obj_t *reset, uint32_t frequency) {
+    self->deinited = false;
     // Ensure the bus starts in its deinit state, so deinit() does nothing if
     // this raises. The bus lives in a display bus slot, which
     // release_displays() deinits even if construct never finished.
@@ -95,7 +96,7 @@ void common_hal_paralleldisplaybus_parallelbus_construct(paralleldisplaybus_para
 }
 
 void common_hal_paralleldisplaybus_parallelbus_deinit(paralleldisplaybus_parallelbus_obj_t *self) {
-    if (self->bus == NULL) {
+    if (common_hal_paralleldisplaybus_parallelbus_is_deinited(self) || self->bus == NULL) {
         return;
     }
     for (uint8_t i = 0; i < 8; i++) {
@@ -111,6 +112,7 @@ void common_hal_paralleldisplaybus_parallelbus_deinit(paralleldisplaybus_paralle
     common_hal_digitalio_digitalinout_deinit(&self->read);
     common_hal_digitalio_digitalinout_deinit(&self->reset);
     self->bus = NULL;
+    self->deinited = true;
 }
 
 bool common_hal_paralleldisplaybus_parallelbus_reset(mp_obj_t obj) {

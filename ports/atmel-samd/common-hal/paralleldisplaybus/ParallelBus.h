@@ -25,4 +25,5 @@ typedef struct {
     uint8_t data0_pin;
     PortGroup *write_group;
     uint32_t write_mask;
+    bool deinited;
 } paralleldisplaybus_parallelbus_obj_t;

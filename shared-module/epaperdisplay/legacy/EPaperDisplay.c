@@ -476,6 +476,9 @@ bool common_hal_epaperdisplay_epaperdisplay_refresh(epaperdisplay_epaperdisplay_
 }
 
 void release_epaperdisplay(epaperdisplay_epaperdisplay_obj_t *self) {
+    if (common_hal_epaperdisplay_epaperdisplay_is_deinited(self)) {
+        return;
+    }
     #if CIRCUITPY_EPAPERDISPLAY_FAST
     epaperdisplay_lag_shutdown(&self->epaper);
     epaperdisplay_lag_free(&self->epaper);
@@ -506,7 +509,7 @@ void release_epaperdisplay(epaperdisplay_epaperdisplay_obj_t *self) {
     epaperdisplay_lag_release_interrupts(&self->epaper);
     #endif // CIRCUITPY_EPAPERDISPLAY_FAST
 
-    release_display_core(&self->epaper.core);
+    displayio_display_core_deinit(&self->epaper.core);
     if (self->epaper.busy.base.type == &digitalio_digitalinout_type) {
         common_hal_digitalio_digitalinout_deinit(&self->epaper.busy);
     }

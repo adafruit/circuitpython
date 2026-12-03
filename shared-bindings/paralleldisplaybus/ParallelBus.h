@@ -24,6 +24,7 @@ void common_hal_paralleldisplaybus_parallelbus_construct_nonsequential(paralleld
     const mcu_pin_obj_t *write, const mcu_pin_obj_t *read, const mcu_pin_obj_t *reset, uint32_t frequency);
 
 void common_hal_paralleldisplaybus_parallelbus_deinit(paralleldisplaybus_parallelbus_obj_t *self);
+bool common_hal_paralleldisplaybus_parallelbus_is_deinited(paralleldisplaybus_parallelbus_obj_t *self);
 
 bool common_hal_paralleldisplaybus_parallelbus_reset(mp_obj_t self);
 bool common_hal_paralleldisplaybus_parallelbus_bus_free(mp_obj_t self);

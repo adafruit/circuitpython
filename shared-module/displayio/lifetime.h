@@ -18,6 +18,8 @@ typedef struct {
     // may wait for hardware, but must not raise. The gc_heap_pointers must
     // not be used after deinit.
     void (*deinit)(void *self);
+    // Return the object's own teardown state. Does not raise.
+    bool (*is_deinited)(void *self);
     // Allocate VM-owned references for a new VM and return a pointer to them.
     void *(*on_vm_start)(void *self);
     // Stop the current VM for an object that survives: detach VM-owned
@@ -39,9 +41,6 @@ typedef struct {
     mp_obj_t next;
     // The static object's VM references, or the dynamic object's proxy.
     mp_obj_t vm_root;
-    // Native teardown state, not proxy state. Unlinked objects may be
-    // partially constructed or already released, so membership isn't enough.
-    bool deinited;
     // Storage supplied by the board, rather than allocated here. The port
     // heap API has no ownership query (and the VM heap may live inside it).
     bool static_allocation;

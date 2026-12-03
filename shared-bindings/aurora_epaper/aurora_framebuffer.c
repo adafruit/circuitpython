@@ -27,6 +27,7 @@
 #include "shared-module/aurora_epaper/aurora_framebuffer.h"
 #include "shared-bindings/busio/SPI.h"
 #include "shared-bindings/microcontroller/Pin.h"
+#include "shared-bindings/util.h"
 #include "shared-module/displayio/__init__.h"
 
 //| class AuroraMemoryFramebuffer:
@@ -110,8 +111,15 @@ static mp_obj_t aurora_epaper_framebuffer_make_new(const mp_obj_type_t *type, si
     return displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
+static void check_for_deinit(aurora_epaper_framebuffer_obj_t *self) {
+    if (common_hal_aurora_epaper_framebuffer_is_deinited(self)) {
+        raise_deinited_error();
+    }
+}
+
 static mp_int_t aurora_epaper_framebuffer_get_buffer(mp_obj_t self_in, mp_buffer_info_t *bufinfo, mp_uint_t flags) {
     aurora_epaper_framebuffer_obj_t *self = displayio_proxy_native(self_in, &aurora_framebuffer_type);
+    check_for_deinit(self);
     if ((flags & MP_BUFFER_WRITE) && !(self->bufinfo.typecode & MP_OBJ_ARRAY_TYPECODE_FLAG_RW)) {
         return 1;
     }
@@ -145,6 +153,7 @@ MP_DEFINE_CONST_FUN_OBJ_1(aurora_epaper_framebuffer___del___obj, aurora_epaper_f
 //|
 static mp_obj_t aurora_epaper_frambuffer_set_temperature(mp_obj_t self_in, mp_obj_t temperature) {
     aurora_epaper_framebuffer_obj_t *self = displayio_proxy_native(self_in, &aurora_framebuffer_type);
+    check_for_deinit(self);
 
     common_hal_aurora_epaper_framebuffer_set_temperature(self, mp_obj_get_float(temperature));
 
@@ -160,6 +169,7 @@ static MP_DEFINE_CONST_FUN_OBJ_2(aurora_epaper_frambuffer_set_temperature_obj, a
 //|
 static mp_obj_t aurora_epaper_framebuffer_get_free_bus(mp_obj_t self_in) {
     aurora_epaper_framebuffer_obj_t *self = displayio_proxy_native(self_in, &aurora_framebuffer_type);
+    check_for_deinit(self);
     return mp_obj_new_bool(self->free_bus);
 }
 static MP_DEFINE_CONST_FUN_OBJ_1(aurora_epaper_framebuffer_get_free_bus_obj, aurora_epaper_framebuffer_get_free_bus);
@@ -167,6 +177,7 @@ static MP_DEFINE_CONST_FUN_OBJ_1(aurora_epaper_framebuffer_get_free_bus_obj, aur
 
 static mp_obj_t aurora_epaper_framebuffer_set_free_bus(mp_obj_t self_in, mp_obj_t free_bus) {
     aurora_epaper_framebuffer_obj_t *self = displayio_proxy_native(self_in, &aurora_framebuffer_type);
+    check_for_deinit(self);
     common_hal_aurora_epaper_framebuffer_set_free_bus(self, mp_obj_is_true(free_bus));
     return mp_const_none;
 }

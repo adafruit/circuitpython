@@ -14,6 +14,11 @@
 
 static bool vm_active;
 
+static bool native_is_deinited(mp_obj_t native) {
+    const displayio_protocol_t *protocol = displayio_get_protocol(native);
+    return protocol == NULL || protocol->is_deinited == NULL || protocol->is_deinited(MP_OBJ_TO_PTR(native));
+}
+
 #if CIRCUITPY_PERSIST_USER_DISPLAY
 displayio_proxy_t *displayio_proxy_new(const mp_obj_type_t *type) {
     if (!vm_active) {
@@ -62,7 +67,7 @@ mp_obj_t displayio_native_obj(mp_obj_t obj, const mp_obj_type_t *type) {
     return base == MP_OBJ_NULL ? MP_OBJ_NULL : unwrap_native_base(base, type);
 }
 
-mp_obj_t displayio_proxy(mp_obj_t native) {
+mp_obj_t displayio_proxy_init(mp_obj_t native) {
     if (native == MP_OBJ_NULL) {
         return mp_const_none;
     }
@@ -70,7 +75,7 @@ mp_obj_t displayio_proxy(mp_obj_t native) {
     if (link->static_allocation) {
         // The board object is its own Python object. Only its references
         // to the current VM need GC storage.
-        if (vm_active && !link->deinited && link->vm_root == MP_OBJ_NULL) {
+        if (vm_active && !native_is_deinited(native) && link->vm_root == MP_OBJ_NULL) {
             const displayio_protocol_t *protocol = displayio_get_protocol(native);
             if (protocol->on_vm_start != NULL) {
                 link->vm_root = MP_OBJ_FROM_PTR(protocol->on_vm_start(MP_OBJ_TO_PTR(native)));
@@ -87,14 +92,27 @@ mp_obj_t displayio_proxy(mp_obj_t native) {
     if (proxy == NULL) {
         proxy = displayio_proxy_new(mp_obj_get_type(native));
     }
-    // Keep the proxy visible to the conservative GC while the driver's VM
-    // state is allocated. Do not publish a half-created lazy proxy.
     const displayio_protocol_t *protocol = displayio_get_protocol(native);
     if (proxy->gc_heap_pointers == NULL && protocol->on_vm_start != NULL) {
         proxy->gc_heap_pointers = protocol->on_vm_start(MP_OBJ_TO_PTR(native));
     }
     displayio_proxy_attach(native, proxy);
     return MP_OBJ_FROM_PTR(proxy);
+    #else
+    return native;
+    #endif
+}
+
+mp_obj_t displayio_proxy(mp_obj_t native) {
+    if (native == MP_OBJ_NULL) {
+        return mp_const_none;
+    }
+    displayio_native_link_t *link = displayio_native_get_link(native);
+    if (link->static_allocation) {
+        return native;
+    }
+    #if CIRCUITPY_PERSIST_USER_DISPLAY
+    return link->vm_root;
     #else
     return native;
     #endif
@@ -126,7 +144,7 @@ mp_obj_t displayio_unary_op(mp_unary_op_t op, mp_obj_t obj) {
         obj = proxy->native;
     }
     #endif
-    return mp_obj_new_bool(!displayio_native_get_link(obj)->deinited);
+    return mp_obj_new_bool(!native_is_deinited(obj));
 }
 
 void *displayio_proxy_gc_heap_pointers(mp_obj_t native) {

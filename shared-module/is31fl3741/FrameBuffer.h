@@ -26,6 +26,7 @@ typedef struct {
     bool paused;
     bool scale;
     bool auto_gamma;
+    bool deinited;
 } is31fl3741_framebuffer_obj_t;
 
 typedef struct {

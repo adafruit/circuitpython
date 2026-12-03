@@ -250,7 +250,7 @@ static void framebufferdisplay_construct_abort(void *ctx) {
     }
     if (self->core.current_group != NULL) {
         displayio_lvgl_set_root_group(NULL);
-        release_display_core(&self->core);
+        displayio_display_core_deinit(&self->core);
     }
     if (self->lv_display != NULL) {
         lv_display_delete(self->lv_display);
@@ -550,6 +550,9 @@ void framebufferio_framebufferdisplay_background(framebufferio_framebufferdispla
 }
 
 void release_framebufferdisplay(framebufferio_framebufferdisplay_obj_t *self) {
+    if (common_hal_framebufferio_framebufferdisplay_is_deinited(self)) {
+        return;
+    }
     common_hal_framebufferio_framebufferdisplay_set_auto_refresh(self, false);
     if (self->framebuffer_protocol->set_frame_callback != NULL) {
         self->framebuffer_protocol->set_frame_callback(self->framebuffer, NULL, NULL);
@@ -571,7 +574,7 @@ void release_framebufferdisplay(framebufferio_framebufferdisplay_obj_t *self) {
         self->lv_dirty_row_bitmask = NULL;
         self->lv_dirty_row_bitmask_size = 0;
     }
-    release_display_core(&self->core);
+    displayio_display_core_deinit(&self->core);
     // The central bus release operation deinitializes and frees the framebuffer.
 }
 

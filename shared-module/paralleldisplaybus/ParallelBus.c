@@ -7,6 +7,10 @@
 #include "shared-bindings/paralleldisplaybus/ParallelBus.h"
 #include "py/runtime.h"
 
+bool common_hal_paralleldisplaybus_parallelbus_is_deinited(paralleldisplaybus_parallelbus_obj_t *self) {
+    return self->deinited;
+}
+
 // If non-sequential pins aren't supported, then this default (weak)
 // implementation will raise an exception for you.
 MP_WEAK void common_hal_paralleldisplaybus_parallelbus_construct_nonsequential(paralleldisplaybus_parallelbus_obj_t *self,

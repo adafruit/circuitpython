@@ -258,7 +258,7 @@ void common_hal_mipidsi_display_construct(mipidsi_display_obj_t *self,
 }
 
 void common_hal_mipidsi_display_deinit(mipidsi_display_obj_t *self) {
-    if (common_hal_mipidsi_display_deinited(self)) {
+    if (common_hal_mipidsi_display_is_deinited(self)) {
         return;
     }
 
@@ -282,7 +282,7 @@ void common_hal_mipidsi_display_deinit(mipidsi_display_obj_t *self) {
     self->framebuffer = NULL;
 }
 
-bool common_hal_mipidsi_display_deinited(mipidsi_display_obj_t *self) {
+bool common_hal_mipidsi_display_is_deinited(mipidsi_display_obj_t *self) {
     return self->dpi_panel_handle == NULL;
 }
 

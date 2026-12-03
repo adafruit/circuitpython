@@ -53,6 +53,7 @@ typedef struct {
     enum AuroraType type;
 
     bool free_bus;
+    bool deinited;
 } aurora_epaper_framebuffer_obj_t;
 
 typedef struct {
@@ -72,6 +73,7 @@ bool common_hal_aurora_epaper_framebuffer_get_pixels_in_byte_share_row(aurora_ep
 void common_hal_aurora_epaper_framebuffer_get_bufinfo(aurora_epaper_framebuffer_obj_t *self, mp_buffer_info_t *bufinfo);
 void common_hal_aurora_epaper_framebuffer_swapbuffers(aurora_epaper_framebuffer_obj_t *self, uint8_t *dirty_row_bitmask);
 void common_hal_aurora_epaper_framebuffer_deinit(aurora_epaper_framebuffer_obj_t *self);
+bool common_hal_aurora_epaper_framebuffer_is_deinited(aurora_epaper_framebuffer_obj_t *self);
 
 void common_hal_aurora_epaper_framebuffer_set_temperature(aurora_epaper_framebuffer_obj_t *self, double celsius);
 void common_hal_aurora_epaper_framebuffer_set_free_bus(aurora_epaper_framebuffer_obj_t *self, bool val);

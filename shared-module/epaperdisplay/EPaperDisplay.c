@@ -9,6 +9,10 @@
 #include "shared-module/displayio/__init__.h"
 #include "supervisor/shared/display.h"
 
+bool common_hal_epaperdisplay_epaperdisplay_is_deinited(epaperdisplay_epaperdisplay_obj_t *self) {
+    return self->epaper.core.deinited;
+}
+
 #if CIRCUITPY_EPAPERDISPLAY_FAST
 bool common_hal_epaperdisplay_epaperdisplay_has_lag_frames(epaperdisplay_epaperdisplay_obj_t *self) {
     return self->epaper.lag.frames > 0;
@@ -45,6 +49,10 @@ epaperdisplay_epaperdisplay_gc_heap_pointers_t *epaperdisplay_epaperdisplay_on_v
     return vm;
 }
 
+static bool epaper_protocol_is_deinited(void *self) {
+    return common_hal_epaperdisplay_epaperdisplay_is_deinited(self);
+}
+
 static void epaper_protocol_deinit(void *self) {
     #if CIRCUITPY_EPAPERDISPLAY_FAST
     // The VM is ending, so whatever holds the bus can never let it go.
@@ -78,6 +86,7 @@ static bool epaper_protocol_on_vm_stop(void *self_in) {
 const displayio_protocol_t epaperdisplay_epaperdisplay_protocol = {
     MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
     .deinit = epaper_protocol_deinit,
+    .is_deinited = epaper_protocol_is_deinited,
     .on_vm_start = epaper_protocol_on_vm_start,
     .on_vm_stop = epaper_protocol_on_vm_stop,
     .background = epaper_protocol_background,
