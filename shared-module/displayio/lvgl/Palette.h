@@ -41,8 +41,9 @@ void displayio_lvgl_mirror_gc(void);
 void displayio_lvgl_palette_fill(displayio_palette_t *palette, lv_color32_t *colors,
     uint32_t count);
 
-// The shared LVGL palette of `pixel_shader`, allocated and filled on first use. It lives in
-// the shader's registry entry, so it is shared by every image drawing with the Palette and
-// released when the last of them unregisters. Returns NULL for a non-Palette shader or when
-// there is no memory. Call after registering a user.
+// The shared LVGL palette of `pixel_shader`, a Palette or a ColorConverter, allocated and
+// filled on first use. It lives in the shader's registry entry, so it is shared by every
+// image drawing with the shader and released when the last of them unregisters. Returns
+// NULL when the shader has no registry entry or there is no memory. Call after registering
+// a user.
 const lv_color32_t *displayio_lvgl_shader_palette(mp_obj_t pixel_shader);
