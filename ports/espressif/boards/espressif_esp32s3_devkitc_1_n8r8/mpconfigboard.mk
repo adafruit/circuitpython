@@ -12,3 +12,6 @@ CIRCUITPY_ESP_FLASH_FREQ = 80m
 CIRCUITPY_ESP_PSRAM_SIZE = 8MB
 CIRCUITPY_ESP_PSRAM_MODE = opi
 CIRCUITPY_ESP_PSRAM_FREQ = 80m
+
+# USB host on the native USB port, selected at startup from boot.py (device mode stays the default).
+CIRCUITPY_USB_HOST = 1
