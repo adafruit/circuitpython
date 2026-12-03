@@ -324,7 +324,10 @@ class Lab:
             if parts and result and os.path.exists(listing):
                 with open(listing, encoding="utf-8", errors="replace") as fh:
                     before, after = measure_parts.snapshots(fh.read())
-                result["parts"] = measure_parts.parts(before, after, set(result["new"]))
+                mods = set(result["new"])
+                rows = measure_parts.parts(before, after, mods)
+                result["parts"] = measure_parts.split_names(before, after, rows)
+                result["imported_by"] = measure_parts.importers(after, mods)
             return result
 
 
@@ -459,7 +462,7 @@ def measure(where, libraries, module, parts=False):
         return r
 
     while True:
-        first = run([])
+        first = run([], *([True] if parts else []))
         m = re.search(r"no module named '([\w.]+)'", first["err"] or "")
         more = libraries.files(m.group(1)) if m else None
         if not more or set(more) <= set(files):
@@ -528,6 +531,18 @@ def main(argv=None):
     else:
         with Device(a.device, a.port) as where:
             rows = [(m, *measure(where, libraries, m)) for m in a.module]
+    if a.board:
+        frozen = {x.split("/")[0].removesuffix(".py") for x in where.profile["frozen"]}
+        for m, f, _, _ in rows:
+            tops = {m.split(".")[0]} | {x.split(".")[0] for x in f["new"]}
+            missing = re.search(r"no module named '(\w+)", f["err"] or "")
+            if missing:
+                tops.add(missing.group(1))
+            for x in sorted(tops & frozen):
+                print(
+                    f"warning: {x} is in this board's firmware, where it takes less RAM than from a file",
+                    file=sys.stderr,
+                )
     if a.json:
         print(
             json.dumps(
@@ -568,10 +583,10 @@ def main(argv=None):
             print(
                 "depend on the program; own leaves the steps out: compare versions of a library by it."
             )
-    for m, _, o, _ in rows:
+    for m, f, o, _ in rows:
         if o and o.get("parts") and a.html:
             with open(a.html, "w", encoding="utf-8") as fh:
-                fh.write(measure_parts.html(m, where.name, o["own"], o["parts"]))
+                fh.write(measure_parts.html(m, where.name, o["own"], f["parts"], f["imported_by"]))
             print("wrote", a.html, file=sys.stderr)
         if o and o.get("parts") and a.parts and not a.json:
             print(f"\n{m}:")

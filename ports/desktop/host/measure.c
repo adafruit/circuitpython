@@ -170,7 +170,7 @@ size_t measure_list(void) {
         fprintf(_list, "@@N %u %s\n", (unsigned)q, strchr(qstr_str(q), '\n') == NULL ? qstr_str(q) : "?");
     }
     for (const qstr_pool_t *pool = MP_STATE_VM(last_pool); gc_ptr_on_heap((void *)pool); pool = pool->prev) {
-        fprintf(_list, "@@P %x\n", (unsigned)(uintptr_t)pool);
+        fprintf(_list, "@@P %x pool%s\n", (unsigned)(uintptr_t)pool, MICROPY_QSTR_BYTES_IN_HASH ? " hashes" : "");
         for (size_t i = 0; i < pool->len; i++) {
             if (gc_ptr_on_heap((void *)pool->qstrs[i]) && ((uintptr_t)pool->qstrs[i] & (MICROPY_BYTES_PER_GC_BLOCK - 1)) == 0) {
                 fprintf(_list, "@@P %x\n", (unsigned)(uintptr_t)pool->qstrs[i]);

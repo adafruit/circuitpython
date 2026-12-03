@@ -8,6 +8,7 @@ import os
 class Snapshot:
     def __init__(self, lines):
         self.blocks, self.types, self.qstr, self.table = {}, {}, {}, set()
+        self.pools, self.hashes = set(), ()
         for line in lines:
             tag, _, rest = line.partition(" ")
             if tag == "@@B":
@@ -20,7 +21,12 @@ class Snapshot:
                 n, _, text = rest.partition(" ")
                 self.qstr[int(n)] = text
             elif tag == "@@P":
-                self.table.add(int(rest, 16))
+                a, _, what = rest.partition(" ")
+                self.table.add(int(a, 16))
+                if what.startswith("pool"):
+                    self.pools.add(int(a, 16))
+                    if what.endswith("hashes"):
+                        self.hashes = (1,)
 
     def kind(self, addr):
         w = self.blocks.get(addr)
@@ -168,12 +174,176 @@ def parts(before, after, modules):
     return sorted(((p, k, n) for (p, k), n in total.items()), key=lambda x: -x[2])
 
 
-def html(module, where, own, rows):
-    """A page with a map and a table of the parts, on its own."""
+def new_names(before, after):
+    """[(name, bytes)] of the names made meanwhile: the slot in the table, and the text unless it
+    stayed in a mapped .mpy."""
+    per_slot = 4 + 1 + (1 if len(after.hashes) else 0)
+    texts = set()
+    for a in after.table:
+        w = after.blocks.get(a)
+        if w and a not in after.pools:
+            texts.update(b"".join(x.to_bytes(4, "little") for x in w).split(b"\0"))
+    out = []
+    for n, text in after.qstr.items():
+        if n not in before.qstr:
+            raw = text.encode("utf-8")
+            out.append((text, per_slot + (len(raw) + 1 if raw in texts else 0)))
+    return sorted(out, key=lambda x: -x[1])
+
+
+def split_names(before, after, rows):
+    """The rows with the names one by one; what is left is room in the table."""
+    total = sum(n for path, _, n in rows if path == ("names",))
+    names = new_names(before, after)
+    if total <= 0 or not names:
+        return rows
+    out = [r for r in rows if r[0] != ("names",)]
+    need = sum(n for _, n in names)
+    if need > total:
+        # Some fitted in room that was there; each gets its share of what was added.
+        shares, done, acc = [], 0, 0
+        for t, n in names:
+            acc += n
+            shares.append((t, acc * total // need - done))
+            done = acc * total // need
+        names = shares
+    out += [(("names", t), "name", n) for t, n in names]
+    if need < total:
+        out.append((("names", "free room in the name table"), "room", total - need))
+    return out
+
+
+def importers(after, modules):
+    """{module: modules whose names hold it or something of it}."""
+    where, dicts = {}, {}
+    for a in after.blocks:
+        if after.kind(a) == "module" and after.blocks[a][1] in after.blocks:
+            d = after.blocks[a][1]
+            own = next(
+                (after.name(v) for k, v in after.entries(d) if after.name(k) == "__name__"), None
+            )
+            if own in modules:
+                where[a] = own
+                dicts[own] = d
+    for a in after.blocks:
+        # A function's or class's module: a function points to its context, the module object.
+        if after.kind(a) in ("fun_bc", "gen") and after.blocks[a][1] in where:
+            where[a] = where[after.blocks[a][1]]
+    for m, d in dicts.items():
+        for k, v in after.entries(d):
+            if after.kind(v) == "type":
+                for w in after.blocks[v]:
+                    if after.kind(w) == "dict":
+                        for _, f in after.entries(w):
+                            if f in where:
+                                where.setdefault(v, where[f])
+    out = {m: [] for m in modules}
+    for m, d in dicts.items():
+        for k, v in after.entries(d):
+            o = where.get(v)
+            if o and o != m and m not in out[o]:
+                out[o].append(m)
+    return out
+
+
+def page_data(module, where, own, rows, imported_by):
+    """The data of the page: modules hold classes and those functions, by path."""
+    files, file_id, syms, edges, node, kids = [], {}, [], [], {}, {}
+
+    def add(path, size, kind, up):
+        f = "/".join(path[:-1]) or path[0]
+        if f not in file_id:
+            file_id[f] = len(files)
+            files.append(f)
+        syms.append(
+            [path[-1], max(0, size), kind, 0, file_id[f], 0, 0, up, 1 if up < 0 else 0, path[-1]]
+        )
+        i = len(syms) - 1
+        if up >= 0:
+            edges.append([up, i, 0])
+            kids.setdefault(up, []).append(i)
+        return i
+
+    def group(path):
+        if path not in node:
+            node[path] = add(path, 0, "object", group(path[:-1]) if len(path) > 1 else -1)
+        return node[path]
+
+    groups = {path[:k] for path, _, _ in rows for k in range(1, len(path))}
+    for path, kind, n in rows:
+        if path in groups:
+            add(path + ("[itself]",), n, kind, group(path))
+        else:
+            add(path, n, kind, group(path[:-1]) if len(path) > 1 else -1)
+    roots = {path[0] for path, _, _ in rows}
+    tops = {m: node[(m,)] for m in imported_by if (m,) in node}
+    for m, by in imported_by.items():
+        if m not in tops:
+            continue
+        for b in by:
+            if b in tops:
+                edges.append([tops[b], tops[m], 0])
+        # Only one importer: it goes with that one.
+        one = [b for b in by if b in tops]
+        if len(one) == 1 and len(roots) > 1:
+            top = tops[one[0]]
+            up, seen = top, set()
+            while up >= 0 and up not in seen:
+                seen.add(up)
+                up = syms[up][7]
+            if tops[m] not in seen:
+                syms[tops[m]][7], syms[tops[m]][8] = top, 0
+                kids.setdefault(top, []).append(tops[m])
+
+    def retained(i):
+        syms[i][6] = syms[i][1] + sum(retained(k) for k in kids.get(i, ()))
+        return syms[i][6]
+
+    for i, x in enumerate(syms):
+        if x[7] < 0:
+            retained(i)
+    inner = {
+        m: sum(syms[k][6] for k in kids.get(i, ()) if k in tops.values()) for m, i in tops.items()
+    }
+    lib = [
+        [i, m, syms[i][6], syms[i][6] - inner[m], 0, ", ".join(imported_by[m]) or "your code"]
+        for m, i in tops.items()
+    ]
+    total = sum(x[1] for x in syms)
+    ref = where + (
+        ""
+        if own is None
+        else f"  ·  own cost of {module}, without the steps of the name table: {own:,} B"
+    )
+    return {
+        "meta": {"board": "import " + module, "lang": "", "ref": ref},
+        "sections": [{"name": "heap", "flash": 0, "region": "ram"}],
+        "files": files,
+        "syms": syms,
+        "gaps": {},
+        "edges": edges,
+        "regions": ["ram"],
+        "totals": {"ram": total},
+        "leads": {"flash": [], "ram": [], "slow_in_loops": [], "big_frames": []},
+        "modules": [],
+        "lib_modules": sorted(lib, key=lambda r: -r[2]),
+        "lines": {},
+        "code": {},
+        "inl": {},
+        "smell": {},
+        "flags": None,
+        "iram": None,
+        "repo": None,
+        "subs": [],
+    }
+
+
+def html(module, where, own, rows, imported_by):
+    """circsnug's page with the map, the details of every part and the modules."""
     with open(
         os.path.join(os.path.dirname(os.path.abspath(__file__)), "measure_page.html"),
         encoding="utf-8",
     ) as fh:
         page = fh.read()
-    data = json.dumps({"module": module, "where": where, "own": own, "parts": rows})
-    return page.replace("/*DATA*/null", data.replace("<", "\\u003c"), 1)
+    data = json.dumps(page_data(module, where, own, rows, imported_by), separators=(",", ":"))
+    return page.replace("__DATA__", data.replace("<", "\\u003c"), 1)
