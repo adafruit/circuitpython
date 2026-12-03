@@ -1095,6 +1095,9 @@ int __attribute__((used)) main(void) {
     external_flash_setup();
     #endif
 
+    // Error messages about settings.toml are printed before the VM starts, and they use qstrs.
+    qstr_reset();
+
     // Create a new filesystem only if we're not in a safe mode.
     // A power brownout here could make it appear as if there's
     // no SPI flash filesystem, and we might erase the existing one.
