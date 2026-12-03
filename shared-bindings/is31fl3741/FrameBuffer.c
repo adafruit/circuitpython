@@ -146,7 +146,7 @@ static void is31fl3741_protocol_deinit(void *self) {
 }
 
 static void *is31fl3741_protocol_on_vm_start(void *self) {
-    return is31fl3741_framebuffer_start_vm(self);
+    return is31fl3741_framebuffer_on_vm_start(self);
 }
 
 #if CIRCUITPY_PERSIST_USER_DISPLAY

@@ -292,7 +292,7 @@ void rgbmatrix_rgbmatrix_collect_ptrs(rgbmatrix_rgbmatrix_obj_t *self) {
     gc_collect_ptr(self->framebuffer);
 }
 
-rgbmatrix_rgbmatrix_gc_heap_pointers_t *rgbmatrix_rgbmatrix_start_vm(rgbmatrix_rgbmatrix_obj_t *self) {
+rgbmatrix_rgbmatrix_gc_heap_pointers_t *rgbmatrix_rgbmatrix_on_vm_start(rgbmatrix_rgbmatrix_obj_t *self) {
     rgbmatrix_rgbmatrix_gc_heap_pointers_t *vm = m_new_obj(rgbmatrix_rgbmatrix_gc_heap_pointers_t);
     vm->framebuffer = self->framebuffer;
     return vm;

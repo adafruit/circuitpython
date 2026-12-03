@@ -348,7 +348,7 @@ void release_framebufferdisplay(framebufferio_framebufferdisplay_obj_t *self) {
     // The central bus release operation deinitializes and frees the framebuffer.
 }
 
-framebufferio_framebufferdisplay_gc_heap_pointers_t *framebufferio_framebufferdisplay_start_vm(framebufferio_framebufferdisplay_obj_t *self) {
+framebufferio_framebufferdisplay_gc_heap_pointers_t *framebufferio_framebufferdisplay_on_vm_start(framebufferio_framebufferdisplay_obj_t *self) {
     framebufferio_framebufferdisplay_gc_heap_pointers_t *vm = m_new_obj(framebufferio_framebufferdisplay_gc_heap_pointers_t);
     vm->framebuffer = self->link.bus == MP_OBJ_NULL ? self->framebuffer : displayio_proxy(self->link.bus);
     displayio_display_core_on_vm_start(&self->core, &vm->core);

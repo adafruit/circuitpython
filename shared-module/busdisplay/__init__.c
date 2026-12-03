@@ -139,7 +139,7 @@ void busdisplay_backlight_adopt(busdisplay_backlight_t *self) {
     #endif
 }
 
-mp_obj_t busdisplay_backlight_start_vm(busdisplay_backlight_t *self) {
+mp_obj_t busdisplay_backlight_on_vm_start(busdisplay_backlight_t *self) {
     #if CIRCUITPY_FULL_BUILD
     if (self->adopted) {
         void *native = MP_OBJ_TO_PTR(self->object);

@@ -158,7 +158,7 @@ static void picodvi_protocol_deinit(void *self) {
 
 #if !PICO_RP2040 && CIRCUITPY_PICODVI_AUDIOOUT
 static void *picodvi_protocol_on_vm_start(void *self) {
-    return picodvi_framebuffer_start_vm(self);
+    return picodvi_framebuffer_on_vm_start(self);
 }
 #endif
 

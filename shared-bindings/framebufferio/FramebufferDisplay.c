@@ -134,7 +134,7 @@ static void framebuffer_protocol_deinit(void *self_in) {
 }
 
 static void *framebuffer_protocol_on_vm_start(void *self) {
-    return framebufferio_framebufferdisplay_start_vm(self);
+    return framebufferio_framebufferdisplay_on_vm_start(self);
 }
 
 static bool framebuffer_protocol_on_vm_stop(void *self_in) {

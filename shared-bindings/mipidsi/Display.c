@@ -180,7 +180,7 @@ static void mipidsi_protocol_deinit(void *self) {
 }
 
 static void *mipidsi_protocol_on_vm_start(void *self) {
-    return mipidsi_display_start_vm(self);
+    return mipidsi_display_on_vm_start(self);
 }
 
 static void check_for_deinit(mipidsi_display_obj_t *self) {

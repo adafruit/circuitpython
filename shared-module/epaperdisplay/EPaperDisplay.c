@@ -35,7 +35,7 @@ size_t maybe_refresh_epaperdisplay(void) {
     return 0;
 }
 
-epaperdisplay_epaperdisplay_gc_heap_pointers_t *epaperdisplay_epaperdisplay_start_vm(epaperdisplay_epaperdisplay_obj_t *self) {
+epaperdisplay_epaperdisplay_gc_heap_pointers_t *epaperdisplay_epaperdisplay_on_vm_start(epaperdisplay_epaperdisplay_obj_t *self) {
     epaperdisplay_epaperdisplay_gc_heap_pointers_t *vm = m_new_obj(epaperdisplay_epaperdisplay_gc_heap_pointers_t);
     #if CIRCUITPY_EPAPERDISPLAY_FAST
     vm->held_exception = self->epaper.lag.held_exception;
@@ -54,7 +54,7 @@ static void epaper_protocol_deinit(void *self) {
 }
 
 static void *epaper_protocol_on_vm_start(void *self) {
-    return epaperdisplay_epaperdisplay_start_vm(self);
+    return epaperdisplay_epaperdisplay_on_vm_start(self);
 }
 
 static void epaper_protocol_background(void *self) {

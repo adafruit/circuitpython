@@ -113,7 +113,7 @@ picodvi_framebuffer_obj_t *active_picodvi = NULL;
 #if CIRCUITPY_PICODVI_AUDIOOUT
 #include "common-hal/picodvi/AudioOut.h"
 
-picodvi_framebuffer_gc_heap_pointers_t *picodvi_framebuffer_start_vm(picodvi_framebuffer_obj_t *self) {
+picodvi_framebuffer_gc_heap_pointers_t *picodvi_framebuffer_on_vm_start(picodvi_framebuffer_obj_t *self) {
     picodvi_framebuffer_gc_heap_pointers_t *vm = m_new_obj(picodvi_framebuffer_gc_heap_pointers_t);
     vm->audioout = self->audioout;
     vm->sample = self->audioout == MP_OBJ_NULL ? MP_OBJ_NULL :

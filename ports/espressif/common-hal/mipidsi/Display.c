@@ -20,7 +20,7 @@
 // Cache write-back function (should be from rom/cache.h but it's not always available)
 extern int Cache_WriteBack_Addr(uint32_t addr, uint32_t size);
 
-mipidsi_display_gc_heap_pointers_t *mipidsi_display_start_vm(mipidsi_display_obj_t *self) {
+mipidsi_display_gc_heap_pointers_t *mipidsi_display_on_vm_start(mipidsi_display_obj_t *self) {
     mipidsi_display_gc_heap_pointers_t *vm = m_new_obj(mipidsi_display_gc_heap_pointers_t);
     vm->bus = MP_OBJ_FROM_PTR(self->bus);
     return vm;

@@ -281,7 +281,7 @@ static void busdisplay_protocol_deinit(void *self) {
 }
 
 static void *busdisplay_protocol_on_vm_start(void *self) {
-    return busdisplay_busdisplay_start_vm(self);
+    return busdisplay_busdisplay_on_vm_start(self);
 }
 
 static bool busdisplay_protocol_on_vm_stop(void *self_in) {

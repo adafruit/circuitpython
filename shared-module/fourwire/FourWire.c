@@ -74,7 +74,7 @@ static void fourwire_protocol_deinit(void *self) {
 
 #if CIRCUITPY_PERSIST_USER_DISPLAY
 static void *fourwire_protocol_on_vm_start(void *self) {
-    return fourwire_fourwire_start_vm(self);
+    return fourwire_fourwire_on_vm_start(self);
 }
 
 static bool fourwire_can_move(void *self_in) {
@@ -254,7 +254,7 @@ void common_hal_fourwire_fourwire_end_transaction(mp_obj_t obj) {
 }
 
 #if CIRCUITPY_PERSIST_USER_DISPLAY
-fourwire_fourwire_gc_heap_pointers_t *fourwire_fourwire_start_vm(fourwire_fourwire_obj_t *self) {
+fourwire_fourwire_gc_heap_pointers_t *fourwire_fourwire_on_vm_start(fourwire_fourwire_obj_t *self) {
     if (self->bus == &self->inline_bus) {
         busio_spi_obj_t *heap_bus = mp_obj_malloc_with_finaliser(busio_spi_obj_t, &busio_spi_type);
         if (!common_hal_busio_spi_move(self->bus, heap_bus)) {

@@ -40,4 +40,4 @@ typedef struct {
     mp_obj_t reset;
 } fourwire_fourwire_gc_heap_pointers_t;
 
-fourwire_fourwire_gc_heap_pointers_t *fourwire_fourwire_start_vm(fourwire_fourwire_obj_t *self);
+fourwire_fourwire_gc_heap_pointers_t *fourwire_fourwire_on_vm_start(fourwire_fourwire_obj_t *self);

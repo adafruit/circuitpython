@@ -178,7 +178,7 @@ mp_obj_t displayio_find_registered_bus(mp_obj_t obj) {
     return MP_OBJ_NULL;
 }
 
-void displayio_start_vm(void) {
+void displayio_on_vm_start(void) {
     displayio_proxy_set_vm_active(true);
     // Give surviving displays new VM references. Static board objects keep their
     // original storage; only their references are allocated in the new heap.
@@ -388,7 +388,7 @@ static bool stop_vm_display(mp_obj_t native) {
     return true;
 }
 
-void displayio_stop_vm(void) {
+void displayio_on_vm_stop(void) {
     #if CIRCUITPY_PERSIST_USER_DISPLAY
     // Finish non-surviving displays before moving or releasing their buses.
     for (mp_obj_t *cursor = &displays; *cursor != MP_OBJ_NULL;) {

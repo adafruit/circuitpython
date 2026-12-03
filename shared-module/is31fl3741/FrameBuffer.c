@@ -202,7 +202,7 @@ void is31fl3741_framebuffer_collect_ptrs(is31fl3741_framebuffer_obj_t *self) {
     gc_collect_ptr(self->is31fl3741);
 }
 
-is31fl3741_framebuffer_gc_heap_pointers_t *is31fl3741_framebuffer_start_vm(is31fl3741_framebuffer_obj_t *self) {
+is31fl3741_framebuffer_gc_heap_pointers_t *is31fl3741_framebuffer_on_vm_start(is31fl3741_framebuffer_obj_t *self) {
     is31fl3741_framebuffer_gc_heap_pointers_t *vm = m_new_obj(is31fl3741_framebuffer_gc_heap_pointers_t);
     if (self->is31fl3741 == &self->inline_is31fl3741) {
         is31fl3741_IS31FL3741_obj_t *heap_is31 = mp_obj_malloc_with_finaliser(is31fl3741_IS31FL3741_obj_t, &is31fl3741_IS31FL3741_type);

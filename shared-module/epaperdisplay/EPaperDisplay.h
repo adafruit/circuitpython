@@ -32,7 +32,7 @@ typedef struct {
 } epaperdisplay_epaperdisplay_gc_heap_pointers_t;
 
 // Allocate the VM references for a new VM.
-epaperdisplay_epaperdisplay_gc_heap_pointers_t *epaperdisplay_epaperdisplay_start_vm(epaperdisplay_epaperdisplay_obj_t *self);
+epaperdisplay_epaperdisplay_gc_heap_pointers_t *epaperdisplay_epaperdisplay_on_vm_start(epaperdisplay_epaperdisplay_obj_t *self);
 void epaperdisplay_epaperdisplay_change_refresh_mode_parameters(epaperdisplay_epaperdisplay_obj_t *self,
     mp_buffer_info_t *start_sequence, mp_buffer_info_t *refresh_sequence, float seconds_per_frame);
 void epaperdisplay_epaperdisplay_background(epaperdisplay_epaperdisplay_obj_t *self);

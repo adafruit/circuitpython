@@ -218,7 +218,7 @@ static void rgbmatrix_protocol_deinit(void *self) {
 }
 
 static void *rgbmatrix_protocol_on_vm_start(void *self) {
-    return rgbmatrix_rgbmatrix_start_vm(self);
+    return rgbmatrix_rgbmatrix_on_vm_start(self);
 }
 
 #if CIRCUITPY_PERSIST_USER_DISPLAY

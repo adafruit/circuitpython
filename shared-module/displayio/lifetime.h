@@ -71,8 +71,8 @@ void *displayio_native_init(void *native, const mp_obj_type_t *type,
     size_t size, mp_obj_t bus, bool board);
 mp_obj_t displayio_register(mp_obj_t native);
 // At teardown release non-survivors and detach the surviving VM proxies.
-void displayio_start_vm(void);
-void displayio_stop_vm(void);
+void displayio_on_vm_start(void);
+void displayio_on_vm_stop(void);
 
 // Look up a bus or framebuffer managed by displayio and return its native
 // object. A framebuffer owned elsewhere (e.g., usb_video's singleton) has

@@ -34,6 +34,6 @@ typedef struct {
 
 extern const framebuffer_p_t sharpdisplay_framebuffer_proto;
 
-sharpdisplay_framebuffer_gc_heap_pointers_t *sharpdisplay_framebuffer_start_vm(sharpdisplay_framebuffer_obj_t *self);
+sharpdisplay_framebuffer_gc_heap_pointers_t *sharpdisplay_framebuffer_on_vm_start(sharpdisplay_framebuffer_obj_t *self);
 
 void common_hal_sharpdisplay_framebuffer_collect_ptrs(sharpdisplay_framebuffer_obj_t *);

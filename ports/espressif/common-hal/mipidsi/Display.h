@@ -48,4 +48,4 @@ typedef struct {
     mp_obj_t bus;
 } mipidsi_display_gc_heap_pointers_t;
 
-mipidsi_display_gc_heap_pointers_t *mipidsi_display_start_vm(mipidsi_display_obj_t *self);
+mipidsi_display_gc_heap_pointers_t *mipidsi_display_on_vm_start(mipidsi_display_obj_t *self);

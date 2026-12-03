@@ -224,7 +224,7 @@ static void start_mp(safe_mode_t safe_mode) {
 
     _vm_is_running = true;
     #if CIRCUITPY_DISPLAYIO
-    displayio_start_vm();
+    displayio_on_vm_start();
     #endif
 }
 
@@ -407,7 +407,7 @@ static void cleanup_after_vm(mp_obj_t exception) {
 
     // Release or preserve displays while their drivers and the VM still exist.
     #if CIRCUITPY_DISPLAYIO
-    displayio_stop_vm();
+    displayio_on_vm_stop();
     #endif
 
     #if CIRCUITPY_MEMORYMONITOR

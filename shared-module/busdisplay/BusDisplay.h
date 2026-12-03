@@ -44,7 +44,7 @@ void busdisplay_backlight_construct(busdisplay_backlight_t *self, mp_obj_t backl
     uint16_t pwm_frequency);
 #if CIRCUITPY_PERSIST_USER_DISPLAY
 void busdisplay_backlight_adopt(busdisplay_backlight_t *self);
-mp_obj_t busdisplay_backlight_start_vm(busdisplay_backlight_t *self);
+mp_obj_t busdisplay_backlight_on_vm_start(busdisplay_backlight_t *self);
 #endif
 bool busdisplay_backlight_set(busdisplay_backlight_t *self, mp_float_t brightness);
 void busdisplay_backlight_deinit(busdisplay_backlight_t *self);

@@ -452,12 +452,12 @@ void reset_busdisplay(busdisplay_busdisplay_obj_t *self) {
     displayio_lvgl_unlock_with_cleanup();
 }
 
-busdisplay_busdisplay_gc_heap_pointers_t *busdisplay_busdisplay_start_vm(busdisplay_busdisplay_obj_t *self) {
+busdisplay_busdisplay_gc_heap_pointers_t *busdisplay_busdisplay_on_vm_start(busdisplay_busdisplay_obj_t *self) {
     busdisplay_busdisplay_gc_heap_pointers_t *vm = m_new_obj(busdisplay_busdisplay_gc_heap_pointers_t);
     vm->root_group = self->root_group == NULL ? mp_const_none : MP_OBJ_FROM_PTR(self->root_group);
     vm->bus = displayio_proxy(self->link.bus);
     #if CIRCUITPY_PERSIST_USER_DISPLAY
-    vm->backlight = busdisplay_backlight_start_vm(&self->backlight);
+    vm->backlight = busdisplay_backlight_on_vm_start(&self->backlight);
     #else
     vm->backlight = self->backlight.object;
     #endif

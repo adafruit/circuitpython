@@ -24,4 +24,4 @@ typedef struct {
     mp_obj_t bus;
 } i2cdisplaybus_i2cdisplaybus_gc_heap_pointers_t;
 
-i2cdisplaybus_i2cdisplaybus_gc_heap_pointers_t *i2cdisplaybus_i2cdisplaybus_start_vm(i2cdisplaybus_i2cdisplaybus_obj_t *self);
+i2cdisplaybus_i2cdisplaybus_gc_heap_pointers_t *i2cdisplaybus_i2cdisplaybus_on_vm_start(i2cdisplaybus_i2cdisplaybus_obj_t *self);

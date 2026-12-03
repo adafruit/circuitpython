@@ -62,7 +62,7 @@ static void i2cdisplaybus_protocol_deinit(void *self) {
 
 #if CIRCUITPY_PERSIST_USER_DISPLAY
 static void *i2cdisplaybus_protocol_on_vm_start(void *self) {
-    return i2cdisplaybus_i2cdisplaybus_start_vm(self);
+    return i2cdisplaybus_i2cdisplaybus_on_vm_start(self);
 }
 
 static bool i2cdisplaybus_can_move(void *self_in) {
@@ -148,7 +148,7 @@ void common_hal_i2cdisplaybus_i2cdisplaybus_end_transaction(mp_obj_t obj) {
 }
 
 #if CIRCUITPY_PERSIST_USER_DISPLAY
-i2cdisplaybus_i2cdisplaybus_gc_heap_pointers_t *i2cdisplaybus_i2cdisplaybus_start_vm(i2cdisplaybus_i2cdisplaybus_obj_t *self) {
+i2cdisplaybus_i2cdisplaybus_gc_heap_pointers_t *i2cdisplaybus_i2cdisplaybus_on_vm_start(i2cdisplaybus_i2cdisplaybus_obj_t *self) {
     if (self->bus == &self->inline_bus) {
         busio_i2c_obj_t *heap_bus = mp_obj_malloc_with_finaliser(busio_i2c_obj_t, &busio_i2c_type);
         if (!common_hal_busio_i2c_move(self->bus, heap_bus)) {
