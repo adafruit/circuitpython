@@ -1836,13 +1836,11 @@ static bool supervisor_filesystem_access_could_block(void) {
         // Assume that the CIRCUITPY root is not sharing a SPI bus with the display SPI bus
         return false;
     }
-    // Only the preserved primary bus's bus survives VM teardown. Check its
-    // underlying SPI state directly rather than enumerating display buses.
-    mp_obj_t primary = displayio_primary_display_native();
-    mp_obj_t bus = displayio_display_bus_native(primary);
-    if (bus != MP_OBJ_NULL && mp_obj_get_type(bus) == &fourwire_fourwire_type &&
-        !common_hal_fourwire_fourwire_bus_free(bus)) {
-        return true;
+    for (mp_obj_t bus = displayio_bus_next(MP_OBJ_NULL); bus != MP_OBJ_NULL; bus = displayio_bus_next(bus)) {
+        if (mp_obj_get_type(bus) == &fourwire_fourwire_type &&
+            !common_hal_fourwire_fourwire_bus_free(bus)) {
+            return true;
+        }
     }
     #endif
     return false;
