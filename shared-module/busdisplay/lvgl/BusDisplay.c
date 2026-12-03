@@ -432,6 +432,7 @@ void release_busdisplay(busdisplay_busdisplay_obj_t *self) {
     self->lv_rotation_buf_size = 0;
     self->root_group = NULL;
     busdisplay_backlight_deinit(&self->backlight);
+    self->deinited = true;
 }
 void reset_busdisplay(busdisplay_busdisplay_obj_t *self) {
     common_hal_busdisplay_busdisplay_set_auto_refresh(self, true);

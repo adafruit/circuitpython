@@ -15,7 +15,8 @@ typedef struct {
     // These hooks run in native code. Only on_vm_start may allocate on the
     // GC heap. The other hooks must not run Python or trigger collection.
     // Permanently release the hardware, including from a GC finalizer. It
-    // may wait for hardware, but must not raise.
+    // may wait for hardware, but must not raise. The gc_heap_pointers must
+    // not be used after deinit.
     void (*deinit)(void *self);
     // Allocate VM-owned references for a new VM and return a pointer to them.
     void *(*on_vm_start)(void *self);

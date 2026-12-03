@@ -33,6 +33,7 @@ typedef struct {
     bool auto_refresh;
     bool first_manual_refresh;
     bool backlight_on_high;
+    bool deinited;
 } busdisplay_busdisplay_obj_t;
 
 typedef struct {

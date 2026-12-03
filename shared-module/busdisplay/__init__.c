@@ -38,6 +38,10 @@ mp_obj_t common_hal_busdisplay_busdisplay_get_backlight(busdisplay_busdisplay_ob
     return self->backlight.object;
 }
 
+bool common_hal_busdisplay_busdisplay_is_deinited(busdisplay_busdisplay_obj_t *self) {
+    return self->deinited;
+}
+
 void busdisplay_backlight_construct(busdisplay_backlight_t *self, mp_obj_t backlight,
     uint16_t pwm_frequency) {
     self->object = mp_const_none;

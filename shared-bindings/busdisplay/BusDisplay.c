@@ -247,13 +247,8 @@ static mp_obj_t busdisplay_busdisplay_make_new(const mp_obj_type_t *type, size_t
 }
 
 // Helper to ensure we have the native super class instead of a subclass.
-// Raises if the display has been released.
 static busdisplay_busdisplay_obj_t *native_display(mp_obj_t display_obj) {
-    busdisplay_busdisplay_obj_t *self = displayio_proxy_native(display_obj, &busdisplay_busdisplay_type);
-    if (displayio_native_get_link(MP_OBJ_FROM_PTR(self))->deinited) {
-        raise_deinited_error();
-    }
-    return self;
+    return displayio_proxy_native(display_obj, &busdisplay_busdisplay_type);
 }
 
 //|     def deinit(self) -> None:
@@ -367,6 +362,9 @@ static mp_obj_t busdisplay_busdisplay_obj_refresh(size_t n_args, const mp_obj_t 
     mp_arg_parse_all(n_args - 1, pos_args + 1, kw_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
 
     busdisplay_busdisplay_obj_t *self = native_display(pos_args[0]);
+    if (common_hal_busdisplay_busdisplay_is_deinited(self)) {
+        raise_deinited_error();
+    }
     uint32_t maximum_ms_per_real_frame = NO_FPS_LIMIT;
     mp_int_t minimum_frames_per_second = args[ARG_minimum_frames_per_second].u_int;
     if (minimum_frames_per_second > 0) {

@@ -212,6 +212,14 @@ static void deinit_native_with_protocol(mp_obj_t native, const displayio_protoco
     }
     protocol->deinit(MP_OBJ_TO_PTR(native));
     link->deinited = true;
+    #if CIRCUITPY_PERSIST_USER_DISPLAY
+    if (!link->static_allocation && link->vm_root != MP_OBJ_NULL) {
+        // Keep the native allocation until the proxy is finalized, but drop
+        // its VM references so owned resources can be collected immediately.
+        displayio_proxy_t *proxy = MP_OBJ_TO_PTR(link->vm_root);
+        proxy->gc_heap_pointers = NULL;
+    }
+    #endif
     if (link->static_allocation) {
         displayio_proxy_invalidate(native);
     }
