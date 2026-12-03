@@ -12,6 +12,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "py/gc.h"
+#include "py/mpstate.h"
 #include "measure.h"
 
 static const char **_names;
@@ -93,6 +95,32 @@ static void _load(const char *path, const qstr_pool_t *const_pool) {
     }
     _names = names;
     _count = count;
+}
+
+size_t measure_names_bytes(bool exact) {
+    size_t total = 0;
+    for (const qstr_pool_t *pool = MP_STATE_VM(last_pool); pool != NULL; pool = pool->prev) {
+        if (!gc_ptr_on_heap((void *)pool)) {
+            break; // the board's names
+        }
+        if (!exact) {
+            total += gc_nbytes(pool);
+        }
+        for (size_t i = 0; i < pool->len; i++) {
+            const char *str = pool->qstrs[i];
+            bool on_heap = gc_ptr_on_heap((void *)str); // not in a mapped .mpy
+            if (exact) {
+                total += sizeof(char *) + sizeof(qstr_len_t) + (on_heap ? pool->lengths[i] + 1u : 0u);
+                #if MICROPY_QSTR_BYTES_IN_HASH
+                total += sizeof(qstr_hash_t);
+                #endif
+            } else if (on_heap && ((uintptr_t)str & (MICROPY_BYTES_PER_GC_BLOCK - 1)) == 0) {
+                // Strings share a chunk; only its first one starts a block that has a size.
+                total += gc_nbytes(str);
+            }
+        }
+    }
+    return total;
 }
 
 qstr_pool_t *measure_names_pool(const qstr_pool_t *const_pool) {

@@ -762,6 +762,37 @@ static void MP_NO_INSTRUMENT PLACE_IN_ITCM(gc_mark_subtree)(size_t block)
     }
 }
 
+// CIRCUITPY-CHANGE: the desktop port's measuring build. The bytes the variables and modules hold:
+// marks from the VM's root pointers without the stacks, where stale values look like pointers,
+// counts and takes the marks away. Frees nothing.
+#if CIRCUITPY_MEASURE
+size_t gc_measure_reachable(void) {
+    gc_collect_start_common();
+    void **ptrs = (void **)(void *)&mp_state_ctx;
+    size_t root_start = offsetof(mp_state_ctx_t, thread.dict_locals);
+    size_t root_end = offsetof(mp_state_ctx_t, vm.qstr_last_chunk);
+    gc_collect_root(ptrs + root_start / sizeof(void *), (root_end - root_start) / sizeof(void *));
+    gc_deal_with_stack_overflow();
+    size_t blocks = 0;
+    for (mp_state_mem_area_t *area = &MP_STATE_MEM(area); area != NULL; area = NEXT_AREA(area)) {
+        bool counted = false;
+        for (size_t block = 0; block < area->gc_alloc_table_byte_len * BLOCKS_PER_ATB; block++) {
+            size_t kind = ATB_GET_KIND(area, block);
+            if (kind == AT_MARK) {
+                ATB_MARK_TO_HEAD(area, block);
+                counted = true;
+            } else if (kind != AT_TAIL) {
+                counted = false;
+            }
+            blocks += counted;
+        }
+    }
+    MP_STATE_THREAD(gc_lock_depth) &= ~GC_COLLECT_FLAG;
+    GC_EXIT();
+    return blocks * BYTES_PER_BLOCK;
+}
+#endif
+
 void gc_sweep_all(void) {
     gc_collect_start_common();
     gc_collect_end();

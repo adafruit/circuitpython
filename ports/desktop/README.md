@@ -1225,7 +1225,9 @@ python tools/measure.py adafruit_scd30 --lib BUNDLE/lib --device L:
 
 `DIR` has the programs as `circuitpython-measure` and `circuitpython-measure-samd21` (`.exe` and
 SDL2.dll on Windows); in a package they are beside `measure.py`. `--device` runs the same code on a connected board and leaves its drive as it was. A
-profile in `boards/profiles` is `csnug profile BOARD -o FILE`. Checked on ten libraries: within 3 %
-of a Circuit Playground Express, a PyBadge and a Fruit Jam, and nine of the ten within 2 % of a
-Feather ESP32-S3 TFT (a board can keep garbage after an import, 370 bytes there); a small module
-can be 100 bytes off.
+profile in `boards/profiles` is `csnug profile BOARD -o FILE`. The table of names
+grows in steps of hundreds of bytes, so what an import takes depends on the program; the column `own`
+leaves the steps out: compare versions of a library by it (in the Lab only). `--device` can be some
+hundred bytes too high, when the collector takes stale values for pointers. Checked with twelve
+libraries against a Feather ESP32-S3 TFT (eleven equal), a Circuit Playground Express (all within
+16 bytes) and a PyBadge (within 128 bytes).

@@ -26,19 +26,59 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LIB = "measure_lib"
 BACKUP = "code.py.measure-backup"
 
+# The measuring build tells what the variables and modules hold (mem_alloc(2)) and the table of names
+# (0: what it holds, 1: what its names need); own leaves the table's growth in steps out. A board has
+# neither: there the import runs deeper on the stack than the readings, whose calls overwrite what it
+# left there, for the collector takes stale values for pointers.
 PROBE = """import gc, sys
 sys.path.insert(0, "/%(lib)s")
 %(deps)s
-before = set(sys.modules)
-gc.collect()
-a0 = gc.mem_alloc()
-err = None
+def w(n):
+    if n:
+        w(n - 1)
+def settle():
+    best = gc.mem_alloc()
+    still = 0
+    n = 0
+    while still < 3 and n < 12:
+        w(n %% 7)
+        gc.collect()
+        v = gc.mem_alloc()
+        if v < best:
+            best = v
+            still = 0
+        else:
+            still += 1
+        n += 1
+    return best
+def deep(n):
+    if n:
+        deep(n - 1)
+    else:
+        import %(module)s
+names = True
 try:
-    import %(module)s
+    gc.mem_alloc(0)
+except TypeError:
+    names = False
+before = set(sys.modules)
+err = None
+a0 = a1 = t0 = t1 = e0 = e1 = 0
+a0 = settle()
+if names:
+    a0 = gc.mem_alloc(2)
+    t0 = gc.mem_alloc(0)
+    e0 = gc.mem_alloc(1)
+try:
+    deep(2)
 except BaseException as e:
     err = "%%s: %%s" %% (type(e).__name__, e)
-gc.collect()
-print("@@R", repr({"kept": gc.mem_alloc() - a0, "free": gc.mem_free(), "err": err, "new": [m for m in sys.modules if m not in before]}))
+a1 = settle()
+if names:
+    a1 = gc.mem_alloc(2)
+    t1 = gc.mem_alloc(0)
+    e1 = gc.mem_alloc(1)
+print("@@R", repr({"kept": a1 - a0, "own": a1 - a0 - (t1 - t0) + (e1 - e0) if names else None, "err": err, "free": gc.mem_free(), "new": [m for m in sys.modules if m not in before]}))
 print("@@END")
 """
 
@@ -229,10 +269,7 @@ class Lab:
         self.name = f"{self.profile['board'] or os.path.basename(profile)} ({self.profile['version']}), in the Lab"
 
     def run(self, probe, files):
-        content = {
-            "code.py": b"import supervisor\nsupervisor.runtime.autoreload = False\n"
-            + probe.encode()
-        }
+        content = {"code.py": probe.encode()}
         if self.profile["mpy_code"] == "ram":
             content["settings.toml"] = b"CIRCUITPY_STORAGE_MAP_FILE = false\n"
         for rel, host in files.items():
@@ -478,8 +515,9 @@ def main(argv=None):
                     "modules": [
                         {
                             "module": m,
-                            "total": f["kept"],
-                            "own": o["kept"] if o else None,
+                            "with_imports": f["kept"],
+                            "here": o["kept"] if o else None,
+                            "own": o["own"] if o else None,
                             "imports": f["new"],
                             "free": f["free"] if a.device else None,
                             "error": f["err"],
@@ -491,18 +529,22 @@ def main(argv=None):
         )
     else:
         print(where.name)
-        print(f"{'module':28s} {'own':>7s} {'with the modules it imports':>28s}")
+        print(f"{'module':28s} {'own':>7s} {'in this program':>16s} {'with its imports':>17s}")
         for m, f, o, _ in rows:
             if f["err"]:
                 print(f"{m:28s} {f['err']}")
                 continue
             deps = [x for x in f["new"] if x.split(".")[0] != m.split(".")[0]]
-            print(f"{m:28s} {o['kept']:7d} {f['kept']:28d}  {' '.join(deps)}")
+            own = "-" if o["own"] is None else o["own"]
+            print(f"{m:28s} {own:>7} {o['kept']:16d} {f['kept']:17d}  {' '.join(deps)}")
         if a.device:
             print("free after the last import:", rows[-1][1]["free"])
         else:
             print(
-                "Bytes of RAM. The Lab is a few percent off a board; for a small module up to about 100 bytes."
+                "Bytes of RAM. The table of names grows in steps of hundreds of bytes, so the last two columns"
+            )
+            print(
+                "depend on the program; own leaves the steps out: compare versions of a library by it."
             )
     return 1 if any(f["err"] for _, f, _, _ in rows) else 0
 
