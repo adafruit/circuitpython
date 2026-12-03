@@ -19,6 +19,7 @@
 #include "shared-module/displayio/Bitmap.h"
 #include "shared-module/displayio/Palette.h"
 #include "shared-module/displayio/OnDiskBitmap.h"
+#include "shared-module/displayio/display_core.h"
 #include "shared-module/displayio/lvgl/ImageRoot.h"
 #include "shared-module/displayio/lvgl/Palette.h"
 
@@ -70,7 +71,7 @@ void displayio_lvgl_init(void);
 
 // Register displayio's per-display state: the screen background and the refresh hooks, including
 // the compose pass that brings every attached TileGrid's buffer up to date before each refresh
-// draws anything. Called once per LVGL display, after it is created (and made default).
+// draws anything. Called once per LVGL display after it is created.
 void displayio_lvgl_register_display(lv_display_t *display);
 
 // True when the displays the compositor drives still want automatic repaints
@@ -91,8 +92,7 @@ void displayio_lvgl_refresh_paced_displays(void);
 // render steps (TileGrid compose, display flush) run background tasks when it is set.
 extern bool displayio_lvgl_refresh_yield;
 
-// Attach/detach the compositor's root group. Implemented in lvgl/Group.c. NULL detach.
-void displayio_lvgl_set_root_group(displayio_group_t *group);
-void displayio_lvgl_detach_display(lv_display_t *display);
+// Attach/detach one display core's root group. Implemented in lvgl/Group.c. NULL detaches.
+void displayio_lvgl_set_root_group(displayio_display_core_t *core, displayio_group_t *group);
 
 #endif  // CIRCUITPY_DISPLAYIO_LVGL

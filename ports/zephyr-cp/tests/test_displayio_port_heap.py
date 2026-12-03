@@ -84,8 +84,8 @@ assert custom.bus is bus
 supervisor.runtime.display = custom
 assert supervisor.runtime.display is custom
 
-# Each display must keep its root group alive, even when the LVGL compositor
-# switches to a different display's group and Python holds no other reference.
+# Each display must keep its root group alive while another display has its own
+# root group and Python holds no other reference.
 def set_group(display, x):
     display.root_group = displayio.Group(x=x)
 

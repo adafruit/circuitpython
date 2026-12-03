@@ -75,11 +75,6 @@ void common_hal_busdisplay_busdisplay_construct(busdisplay_busdisplay_obj_t *sel
 
     common_hal_busdisplay_busdisplay_set_brightness(self, brightness);
 
-    // Set the group after initialization otherwise we may send pixels while we delay in
-    // initialization.
-    if (!circuitpython_splash.in_group) {
-        common_hal_busdisplay_busdisplay_set_root_group(self, &circuitpython_splash);
-    }
     common_hal_busdisplay_busdisplay_set_auto_refresh(self, auto_refresh);
 
     displayio_register(MP_OBJ_FROM_PTR(self));
@@ -394,16 +389,6 @@ void release_busdisplay(busdisplay_busdisplay_obj_t *self) {
 
 void reset_busdisplay(busdisplay_busdisplay_obj_t *self) {
     common_hal_busdisplay_busdisplay_set_auto_refresh(self, true);
-    displayio_group_t *group = NULL;
-    if (displayio_is_primary_display(self)) {
-        circuitpython_splash.x = 0;
-        circuitpython_splash.y = 0;
-        supervisor_start_terminal(self->core.width, self->core.height);
-        group = &circuitpython_splash;
-    }
-    if (!displayio_display_core_set_root_group(&self->core, group)) {
-        displayio_display_core_set_root_group(&self->core, NULL);
-    }
 }
 
 bool busdisplay_busdisplay_on_vm_stop(busdisplay_busdisplay_obj_t *self) {

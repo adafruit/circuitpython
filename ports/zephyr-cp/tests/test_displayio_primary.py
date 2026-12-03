@@ -25,8 +25,10 @@ print('released:', supervisor.runtime.display is None)
 
 display = zephyr_display.Display()
 print('unassigned:', supervisor.runtime.display is None)
+print('new root empty:', display.root_group is None)
 supervisor.runtime.display = display
 print('assigned:', supervisor.runtime.display is display)
+print('splash attached:', display.root_group is displayio.CIRCUITPYTHON_TERMINAL)
 print('done')
 
 while True:
@@ -44,5 +46,7 @@ def test_board_and_user_display_primary_selection(circuitpython):
     assert "board primary: True" in output
     assert "released: True" in output
     assert "unassigned: True" in output
+    assert "new root empty: True" in output
     assert "assigned: True" in output
+    assert "splash attached: True" in output
     assert "done" in output

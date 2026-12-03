@@ -83,11 +83,21 @@ static bool epaper_protocol_on_vm_stop(void *self_in) {
     return true;
 }
 
+static mp_obj_t epaper_protocol_get_root_group(void *self) {
+    return common_hal_epaperdisplay_epaperdisplay_get_root_group(self);
+}
+
+static bool epaper_protocol_set_root_group(void *self, displayio_group_t *root_group) {
+    return common_hal_epaperdisplay_epaperdisplay_set_root_group(self, root_group);
+}
+
 const displayio_protocol_t epaperdisplay_epaperdisplay_protocol = {
     MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
     .deinit = epaper_protocol_deinit,
     .is_deinited = epaper_protocol_is_deinited,
     .on_vm_start = epaper_protocol_on_vm_start,
     .on_vm_stop = epaper_protocol_on_vm_stop,
+    .get_root_group = epaper_protocol_get_root_group,
+    .set_root_group = epaper_protocol_set_root_group,
     .background = epaper_protocol_background,
 };

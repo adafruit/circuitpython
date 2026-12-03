@@ -48,7 +48,6 @@ static const lvgl_protocol_t *_layer_protocol(mp_obj_t *layer) {
     return protocol;
 }
 
-static displayio_group_t *cp_lvgl_root_group = NULL;
 static bool cp_lvgl_inited = false;
 bool displayio_lvgl_refresh_yield = false;
 
@@ -138,7 +137,8 @@ void displayio_lvgl_register_display(lv_display_t *display) {
     if (display == NULL) {
         return;
     }
-    displayio_lvgl_lock();
+    nlr_jump_callback_node_t cleanup;
+    displayio_lvgl_lock_with_cleanup(&cleanup);
     // Match the legacy compositor, where undrawn pixels are zero (black). LVGL draws its bottom
     // layer -- white, out of the box -- wherever nothing else covers an area, so the screen has to
     // be opaque black. This belongs to each display rather than the one-time init: displays are
@@ -151,7 +151,7 @@ void displayio_lvgl_register_display(lv_display_t *display) {
         lv_obj_clear_flag(screen, LV_OBJ_FLAG_SCROLLABLE);
     }
     lv_display_add_event_cb(display, refresh_start_cb, LV_EVENT_REFR_START, NULL);
-    displayio_lvgl_unlock();
+    displayio_lvgl_unlock_with_cleanup();
 }
 
 // Whether any active display mirrored into LVGL still wants automatic repaints. LVGL's own
@@ -195,8 +195,8 @@ void displayio_lvgl_refresh_unsafe_displays(void) {
     for (lv_display_t *lv = lv_display_get_next(NULL); lv != NULL; lv = lv_display_get_next(lv)) {
         busdisplay_busdisplay_obj_t *busdisplay = lv_display_get_driver_data(lv);
         if (busdisplay != NULL && busdisplay->base.type == &busdisplay_busdisplay_type &&
-            busdisplay->auto_refresh && busdisplay->lv_display != NULL) {
-            lv_refr_now(busdisplay->lv_display);
+            busdisplay->auto_refresh && busdisplay->core.lv_display != NULL) {
+            lv_refr_now(busdisplay->core.lv_display);
         }
     }
     displayio_lvgl_unlock();
@@ -220,8 +220,8 @@ void displayio_lvgl_refresh_paced_displays(void) {
     for (lv_display_t *lv = lv_display_get_next(NULL); lv != NULL; lv = lv_display_get_next(lv)) {
         framebufferio_framebufferdisplay_obj_t *display = lv_display_get_driver_data(lv);
         if (display != NULL && display->base.type == &framebufferio_framebufferdisplay_type &&
-            display->lv_paced && display->auto_refresh && display->lv_display != NULL) {
-            lv_refr_now(display->lv_display);
+            display->lv_paced && display->auto_refresh && display->core.lv_display != NULL) {
+            lv_refr_now(display->core.lv_display);
         }
     }
     displayio_lvgl_unlock();
@@ -668,53 +668,53 @@ void displayio_lvgl_group_detach(displayio_group_t *self) {
     self->lv_obj = NULL;
 }
 
-void displayio_lvgl_set_root_group(displayio_group_t *group) {
+void displayio_lvgl_set_root_group(displayio_display_core_t *core, displayio_group_t *group) {
+    lv_display_t *display = core->lv_display;
+    if (display == NULL) {
+        return;
+    }
     displayio_lvgl_init();
     if (!cp_lvgl_inited) {
-        // The port never created the LVGL screen (no display); nothing to mirror.
+        // The port never created an LVGL screen; nothing to mirror.
         return;
     }
     nlr_jump_callback_node_t cleanup;
     displayio_lvgl_lock_with_cleanup(&cleanup);
-    if (cp_lvgl_root_group == group) {
+    if (core->current_group == group) {
         displayio_lvgl_unlock_with_cleanup();
         return;
     }
-    if (cp_lvgl_root_group != NULL) {
-        displayio_lvgl_group_detach(cp_lvgl_root_group);
+    lv_obj_t *screen = lv_display_get_screen_active(display);
+    if (group != NULL && group->lv_obj != NULL &&
+        (lv_obj_get_display(group->lv_obj) != display || lv_obj_get_parent(group->lv_obj) != screen)) {
+        // A Group has one LVGL mirror, so it cannot be a root on two displays or simultaneously
+        // be a member of another Group. Display cores normally reject this before changing state.
+        displayio_lvgl_unlock_with_cleanup();
+        mp_raise_ValueError(MP_ERROR_TEXT("Group already used"));
     }
-    cp_lvgl_root_group = group;
-    if (cp_lvgl_root_group != NULL) {
+    if (core->current_group != NULL) {
+        displayio_group_t *old_group = core->current_group;
+        displayio_lvgl_group_detach(old_group);
+        old_group->in_group = false;
+    }
+    if (group != NULL && screen != NULL) {
         // The root group's origin is its own position.
         group->lv_scale = LV_SCALE_NONE;
         group->lv_abs_x = group->x;
         group->lv_abs_y = group->y;
-        displayio_lvgl_group_attach(cp_lvgl_root_group, lv_screen_active());
+        displayio_lvgl_group_attach(group, screen);
+        group->in_group = true;
     }
-    // Repaint the whole screen. The incoming tree may not cover everything the outgoing one did
-    // (the terminal leaves the top row for its status bar and logo), so the screen background has
-    // to replace the old content there instead of leaving it on the display.
-    lv_obj_t *screen = lv_screen_active();
+    // Repaint this display's whole screen. The incoming tree may not cover everything the
+    // outgoing one did (the terminal leaves the top row for its status bar and logo), so the
+    // screen background has to replace the old content there instead of leaving it on the display.
     if (screen != NULL) {
         lv_obj_invalidate(screen);
     }
     displayio_lvgl_unlock_with_cleanup();
 }
 
-void displayio_lvgl_detach_display(lv_display_t *display) {
-    // The caller holds the LVGL lock. The compositor mirrors one root group;
-    // do not detach it when destroying a different display.
-    if (display != NULL && cp_lvgl_root_group != NULL && cp_lvgl_root_group->lv_obj != NULL &&
-        lv_obj_get_display(cp_lvgl_root_group->lv_obj) == display) {
-        displayio_lvgl_set_root_group(NULL);
-    }
-}
-
 void displayio_lvgl_gc_collect(void) {
-    void *root_ptrs[1] = { cp_lvgl_root_group };
-    if (root_ptrs[0] != NULL) {
-        gc_collect_root(root_ptrs, 1);
-    }
     // The shader registry holds vectorio pointers in port memory; root them explicitly.
     displayio_lvgl_mirror_gc();
     // So does the compositor's list of attached TileGrids.

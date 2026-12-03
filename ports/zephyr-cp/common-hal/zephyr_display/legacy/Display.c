@@ -158,7 +158,6 @@ void common_hal_zephyr_display_display_construct_from_device(zephyr_display_disp
 
     (void)display_blanking_off(self->device);
 
-    displayio_display_core_set_root_group(&self->core, &circuitpython_splash);
     common_hal_zephyr_display_display_set_auto_refresh(self, auto_refresh);
 
     displayio_register(MP_OBJ_FROM_PTR(self));
@@ -434,10 +433,6 @@ void release_zephyr_display(zephyr_display_display_obj_t *self) {
 void zephyr_display_display_reset(zephyr_display_display_obj_t *self) {
     if (self->device != NULL && device_is_ready(self->device)) {
         common_hal_zephyr_display_display_set_auto_refresh(self, true);
-        displayio_group_t *group = displayio_is_primary_display(self) ? &circuitpython_splash : NULL;
-        if (!displayio_display_core_set_root_group(&self->core, group)) {
-            displayio_display_core_set_root_group(&self->core, NULL);
-        }
         self->core.full_refresh = true;
     } else {
         release_zephyr_display(self);

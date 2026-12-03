@@ -30,7 +30,10 @@ typedef struct {
     _displayio_colorspace_t colorspace;
     bool deinited;
 
-    #if !CIRCUITPY_DISPLAYIO_LVGL
+    #if CIRCUITPY_DISPLAYIO_LVGL
+    // LVGL display mirrored by set_root_group(). Kept in sync by the display implementation.
+    lv_display_t *lv_display;
+    #else
     // Scanline-compositor refresh state. LVGL invalidates its own objects.
     displayio_buffer_transform_t transform;
     displayio_area_t area;

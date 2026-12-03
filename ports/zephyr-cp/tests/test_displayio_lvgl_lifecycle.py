@@ -272,6 +272,80 @@ def test_direct_source_updates_drop_cached_conversion(circuitpython):
     assert _pixel(after, (1, 1)) == (0, 255, 0)
 
 
+SECONDARY_ROOT_GROUP_CODE = """\
+import board
+import busdisplay
+import displayio
+import fourwire
+import time
+from microcontroller import pin
+
+primary = board.DISPLAY
+primary.auto_refresh = False
+primary_palette = displayio.Palette(1)
+primary_palette[0] = 0xff0000
+primary_bitmap = displayio.Bitmap(16, 16, 1)
+primary_bitmap.fill(0)
+primary_group = displayio.Group()
+primary_group.append(displayio.TileGrid(primary_bitmap, pixel_shader=primary_palette))
+primary.root_group = primary_group
+primary.refresh()
+print('primary initial')
+time.sleep(5)
+
+bus = fourwire.FourWire(board.SPI(), command=pin.P_10, chip_select=pin.P_11)
+secondary = busdisplay.BusDisplay(bus, b'', width=64, height=64, auto_refresh=False)
+secondary_palette = displayio.Palette(1)
+secondary_palette[0] = 0x00ff00
+secondary_bitmap = displayio.Bitmap(16, 16, 1)
+secondary_bitmap.fill(0)
+secondary_group = displayio.Group()
+secondary_group.append(displayio.TileGrid(secondary_bitmap, pixel_shader=secondary_palette))
+secondary.root_group = secondary_group
+secondary.refresh()
+assert primary.root_group is primary_group
+assert secondary.root_group is secondary_group
+print('secondary assigned')
+time.sleep(2)
+
+# Clearing, replacing and deleting the secondary display must not detach the primary's mirror.
+secondary.root_group = None
+primary.refresh()
+print('secondary cleared')
+time.sleep(2)
+secondary.root_group = secondary_group
+try:
+    secondary.root_group = primary_group
+    raise AssertionError('a Group cannot be mirrored onto two displays')
+except ValueError:
+    pass
+primary.refresh()
+secondary.deinit()
+primary_bitmap.fill(1)
+primary_bitmap.fill(0)
+primary.refresh()
+assert primary.root_group is primary_group
+print('secondary display kept its own root group')
+while True:
+    time.sleep(1)
+"""
+
+
+@pytest.mark.circuitpy_drive({"code.py": SECONDARY_ROOT_GROUP_CODE})
+@pytest.mark.display(
+    capture_times_ns=[4_000_000_000, 7_000_000_000, 10_000_000_000, 13_000_000_000]
+)
+@pytest.mark.duration(18)
+def test_secondary_display_has_independent_root_group(circuitpython):
+    circuitpython.wait_until_done()
+    output = circuitpython.serial.all_output
+    assert "secondary display kept its own root group" in output
+    assert "Traceback" not in output
+    captures = circuitpython.display_capture_paths()
+    for capture in captures:
+        assert _pixel(capture, (1, 1)) == (255, 0, 0)
+
+
 BUSDISPLAY_CLEANUP_CODE = """\
 import board
 import busdisplay

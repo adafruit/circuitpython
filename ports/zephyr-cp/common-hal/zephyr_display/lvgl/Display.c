@@ -462,7 +462,7 @@ static int zephyr_display_lvgl_recreate_display(zephyr_display_display_obj_t *se
     data->base_flush_cb = lv_display_get_flush_cb(display);
     lv_display_set_flush_cb(display, zephyr_display_lvgl_rotate_flush);
 
-    self->lv_display = display;
+    self->core.lv_display = display;
     return 0;
 }
 
@@ -551,7 +551,7 @@ void common_hal_zephyr_display_display_construct_from_device(zephyr_display_disp
     }
 
     self->auto_refresh = false;
-    self->lv_display = NULL;
+    self->core.lv_display = NULL;
 
     if (device == NULL || !device_is_ready(device)) {
         raise_zephyr_error(-ENODEV);
@@ -590,6 +590,7 @@ void common_hal_zephyr_display_display_construct_from_device(zephyr_display_disp
         &grayscale, &pixels_in_byte_share_row, &reverse_pixels_in_byte,
         &reverse_bytes_in_word);
 
+    lv_display_t *lv_display = self->core.lv_display;
     displayio_display_core_construct(
         &self->core,
         self->capabilities.x_resolution,
@@ -601,6 +602,7 @@ void common_hal_zephyr_display_display_construct_from_device(zephyr_display_disp
         bytes_per_cell,
         reverse_pixels_in_byte,
         reverse_bytes_in_word);
+    self->core.lv_display = lv_display;
 
     self->native_frames_per_second = 60;
     self->native_ms_per_frame = 1000 / self->native_frames_per_second;
@@ -613,10 +615,8 @@ void common_hal_zephyr_display_display_construct_from_device(zephyr_display_disp
     (void)display_blanking_off(self->device);
 
     displayio_lvgl_init();
-    displayio_lvgl_register_display(lv_display_get_default());
+    displayio_lvgl_register_display(self->core.lv_display);
 
-    displayio_display_core_set_root_group(&self->core, &circuitpython_splash);
-    displayio_lvgl_set_root_group(&circuitpython_splash);
     displayio_lvgl_unlock_with_cleanup();
     #if defined(CONFIG_LV_Z_RUN_LVGL_ON_WORKQUEUE)
     // Buffers and flush callbacks now match the panel; let the workqueue render.
@@ -662,7 +662,7 @@ void common_hal_zephyr_display_display_set_rotation(zephyr_display_display_obj_t
     nlr_jump_callback_node_t cleanup;
     displayio_lvgl_lock_with_cleanup(&cleanup);
 
-    if (self->lv_display != NULL) {
+    if (self->core.lv_display != NULL) {
         // LVGL maps the logical (rotated) coordinates to the panel's physical orientation
         // while flushing; the port's rotate flush callback moves the pixels into place.
         // LVGL rotates the opposite way from displayio for the transposed orientations.
@@ -681,8 +681,8 @@ void common_hal_zephyr_display_display_set_rotation(zephyr_display_display_obj_t
                 lv_rotation = LV_DISPLAY_ROTATION_0;
                 break;
         }
-        lv_display_set_rotation(self->lv_display, lv_rotation);
-        lv_display_set_default(self->lv_display);
+        lv_display_set_rotation(self->core.lv_display, lv_rotation);
+        lv_display_set_default(self->core.lv_display);
     }
 
     if (displayio_is_primary_display(self)) {
@@ -690,10 +690,7 @@ void common_hal_zephyr_display_display_set_rotation(zephyr_display_display_obj_t
         supervisor_start_terminal(self->core.width, self->core.height);
     }
 
-    if (self->core.current_group != NULL) {
-        displayio_lvgl_set_root_group(self->core.current_group);
-    }
-    lv_obj_t *screen = lv_screen_active();
+    lv_obj_t *screen = lv_display_get_screen_active(self->core.lv_display);
     if (screen != NULL) {
         lv_obj_invalidate(screen);
     }
@@ -733,7 +730,7 @@ bool common_hal_zephyr_display_display_refresh(zephyr_display_display_obj_t *sel
     // Manual refresh must render immediately, not on LVGL's timer cadence. The
     // workqueue's own handler already holds the lock, so no re-entrancy here.
     lvgl_lock();
-    lv_refr_now(lv_display_get_default());
+    lv_refr_now(self->core.lv_display);
     lvgl_unlock();
     return true;
 }
@@ -767,11 +764,6 @@ void release_zephyr_display(zephyr_display_display_obj_t *self) {
     common_hal_zephyr_display_display_set_auto_refresh(self, false);
     nlr_jump_callback_node_t cleanup;
     displayio_lvgl_lock_with_cleanup(&cleanup);
-    displayio_lvgl_detach_display(self->lv_display);
-    if (self->lv_display != NULL) {
-        lv_display_delete(self->lv_display);
-        self->lv_display = NULL;
-    }
     displayio_display_core_deinit(&self->core);
     self->device = NULL;
     if (active_display == self) {
@@ -785,14 +777,7 @@ void zephyr_display_display_reset(zephyr_display_display_obj_t *self) {
         common_hal_zephyr_display_display_set_auto_refresh(self, true);
         nlr_jump_callback_node_t cleanup;
         displayio_lvgl_lock_with_cleanup(&cleanup);
-        displayio_lvgl_detach_display(self->lv_display);
-        displayio_display_core_set_root_group(&self->core, NULL);
-        if (displayio_is_primary_display(self) && self->lv_display != NULL) {
-            displayio_display_core_set_root_group(&self->core, &circuitpython_splash);
-            lv_display_set_default(self->lv_display);
-            displayio_lvgl_set_root_group(&circuitpython_splash);
-            lv_refr_now(self->lv_display);
-        }
+        lv_refr_now(self->core.lv_display);
         displayio_lvgl_unlock_with_cleanup();
     } else {
         release_zephyr_display(self);
@@ -807,7 +792,5 @@ mp_obj_t common_hal_zephyr_display_display_get_root_group(zephyr_display_display
 }
 
 bool common_hal_zephyr_display_display_set_root_group(zephyr_display_display_obj_t *self, displayio_group_t *root_group) {
-    bool ok = displayio_display_core_set_root_group(&self->core, root_group);
-    displayio_lvgl_set_root_group(ok ? root_group : NULL);
-    return ok;
+    return displayio_display_core_set_root_group(&self->core, root_group);
 }

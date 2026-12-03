@@ -6,14 +6,15 @@
 
 #include "py/obj.h"
 #include "py/proto.h"
+#include "shared-bindings/displayio/Group.h"
 
 // Every display and bus shares this protocol. Display-only methods are NULL
 // for buses; background also identifies a native object as a display.
 typedef struct {
     MP_PROTOCOL_HEAD // MP_QSTR_protocol_displayio, or protocol_framebuffer when embedded
 
-    // These hooks run in native code. Only on_vm_start may allocate on the
-    // GC heap. The other hooks must not run Python or trigger collection.
+    // The lifecycle hooks run in native code. Only on_vm_start may allocate on the
+    // GC heap. deinit, on_vm_stop and background must not run Python or trigger collection.
     // Permanently release the hardware, including from a GC finalizer. It
     // may wait for hardware, but must not raise. The gc_heap_pointers must
     // not be used after deinit.
@@ -27,6 +28,10 @@ typedef struct {
     // Drop any cached pointers into the VM reference block before returning
     // true. Return false to deinitialize instead.
     bool (*on_vm_stop)(void *self);
+    // Get and set the root group on a display. Both are NULL for buses. Primary selection uses
+    // these to attach the splash only when the display returns mp_const_none for its current root.
+    mp_obj_t (*get_root_group)(void *self);
+    bool (*set_root_group)(void *self, displayio_group_t *root_group);
     // Background refresh work. NULL for buses.
     void (*background)(void *self);
 } displayio_protocol_t;

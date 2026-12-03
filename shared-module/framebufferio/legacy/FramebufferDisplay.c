@@ -79,9 +79,6 @@ void common_hal_framebufferio_framebufferdisplay_construct(framebufferio_framebu
         common_hal_framebufferio_framebufferdisplay_set_rotation(self, rotation);
     }
 
-    // Set the group after initialization otherwise we may send pixels while we delay in
-    // initialization.
-    displayio_display_core_set_root_group(&self->core, &circuitpython_splash);
     common_hal_framebufferio_framebufferdisplay_set_auto_refresh(self, auto_refresh);
 
     displayio_register(MP_OBJ_FROM_PTR(self));
@@ -363,10 +360,6 @@ void framebufferio_framebufferdisplay_reset(framebufferio_framebufferdisplay_obj
     const mp_obj_type_t *fb_type = mp_obj_get_type(self->framebuffer);
     if (fb_type != NULL && fb_type != &mp_type_NoneType) {
         common_hal_framebufferio_framebufferdisplay_set_auto_refresh(self, true);
-        displayio_group_t *group = displayio_is_primary_display(self) ? &circuitpython_splash : NULL;
-        if (!displayio_display_core_set_root_group(&self->core, group)) {
-            displayio_display_core_set_root_group(&self->core, NULL);
-        }
         self->core.full_refresh = true;
     } else {
         release_framebufferdisplay(self);

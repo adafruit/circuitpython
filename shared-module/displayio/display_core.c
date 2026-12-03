@@ -10,6 +10,9 @@
 #include "shared-bindings/microcontroller/Pin.h"
 #include "shared-bindings/time/__init__.h"
 #include "shared-module/displayio/__init__.h"
+#if CIRCUITPY_DISPLAYIO_LVGL
+#include "shared-module/displayio/lvgl/lvgl_internal.h"
+#endif
 #include "supervisor/shared/display.h"
 #include "supervisor/shared/tick.h"
 
@@ -34,6 +37,9 @@ void displayio_display_core_construct(displayio_display_core_t *self,
     self->vm = NULL;
     self->last_refresh = 0;
     self->deinited = false;
+    #if CIRCUITPY_DISPLAYIO_LVGL
+    self->lv_display = NULL;
+    #endif
 
     supervisor_start_terminal(width, height);
 
@@ -140,6 +146,16 @@ bool displayio_display_core_set_root_group(displayio_display_core_t *self, displ
     if (root_group != NULL && root_group->in_group) {
         return false;
     }
+    if (root_group == &circuitpython_splash) {
+        circuitpython_splash.x = 0;
+        circuitpython_splash.y = 0;
+        supervisor_start_terminal(self->width, self->height);
+    }
+    #if CIRCUITPY_DISPLAYIO_LVGL
+    // Update the mirror before publishing the new core state so a rejected mirror leaves this
+    // core unchanged.
+    displayio_lvgl_set_root_group(self, root_group);
+    #endif
     if (self->current_group != NULL) {
         // Deactivate the outgoing tree recursively. This clears its transforms
         // and tells layers (such as a VideoBuffer) that they are no longer
@@ -207,6 +223,13 @@ void displayio_display_core_finish_refresh(displayio_display_core_t *self) {
 
 void displayio_display_core_deinit(displayio_display_core_t *self) {
     displayio_display_core_set_root_group(self, NULL);
+    #if CIRCUITPY_DISPLAYIO_LVGL
+    // The caller holds the LVGL lock. No objects refer to the display after this point.
+    if (self->lv_display != NULL) {
+        lv_display_delete(self->lv_display);
+        self->lv_display = NULL;
+    }
+    #endif
     displayio_display_core_on_vm_stop(self);
     self->deinited = true;
 }

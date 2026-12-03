@@ -141,7 +141,7 @@ static bool framebufferio_lvgl_configure_buffers(framebufferio_framebufferdispla
     if (FRAMEBUFFERIO_LVGL_DIRECT && framebufferio_lvgl_can_render_direct(self)) {
         framebufferio_lvgl_free_partial_buf(self);
         uint8_t *framebuffer = (uint8_t *)self->bufinfo.buf + self->first_pixel_offset;
-        lv_display_set_buffers(self->lv_display, framebuffer, NULL,
+        lv_display_set_buffers(self->core.lv_display, framebuffer, NULL,
             self->row_stride * self->core.height, LV_DISPLAY_RENDER_MODE_DIRECT);
         self->lv_direct = true;
         return true;
@@ -150,7 +150,7 @@ static bool framebufferio_lvgl_configure_buffers(framebufferio_framebufferdispla
     if (!framebufferio_lvgl_ensure_partial_buf(self)) {
         return false;
     }
-    lv_display_set_buffers(self->lv_display, self->lv_buf, NULL, self->lv_buf_size,
+    lv_display_set_buffers(self->core.lv_display, self->lv_buf, NULL, self->lv_buf_size,
         LV_DISPLAY_RENDER_MODE_PARTIAL);
     self->lv_direct = false;
     return true;
@@ -167,7 +167,7 @@ static void framebufferio_lvgl_paced_refr_cb(lv_timer_t *timer) {
 // must stay in IRAM on ESP and only hand off to the port hook.
 static void FRAMEBUFFERIO_LVGL_FRAME_CB framebufferio_lvgl_frame_cb(void *user_data) {
     framebufferio_framebufferdisplay_obj_t *self = user_data;
-    if (!self->auto_refresh || self->lv_display == NULL) {
+    if (!self->auto_refresh || self->core.lv_display == NULL) {
         return;
     }
     displayio_lvgl_port_frame_boundary();
@@ -248,13 +248,8 @@ static void framebufferdisplay_construct_abort(void *ctx) {
         self->framebuffer_protocol->set_frame_callback(self->framebuffer, NULL, NULL);
         self->lv_paced = false;
     }
-    if (self->core.current_group != NULL) {
-        displayio_lvgl_set_root_group(NULL);
+    if (self->core.lv_display != NULL) {
         displayio_display_core_deinit(&self->core);
-    }
-    if (self->lv_display != NULL) {
-        lv_display_delete(self->lv_display);
-        self->lv_display = NULL;
     }
     framebufferio_lvgl_free_partial_buf(self);
     port_free(self->lv_dirty_row_bitmask);
@@ -275,7 +270,7 @@ void common_hal_framebufferio_framebufferdisplay_construct(framebufferio_framebu
     self->framebuffer = framebuffer;
     self->framebuffer_protocol = NULL;
     self->core.current_group = NULL;
-    self->lv_display = NULL;
+    self->core.lv_display = NULL;
     self->lv_color_format = LV_COLOR_FORMAT_UNKNOWN;
     self->lv_buf = NULL;
     self->lv_buf_size = 0;
@@ -329,19 +324,19 @@ void common_hal_framebufferio_framebufferdisplay_construct(framebufferio_framebu
     displayio_lvgl_lock();
     cleanup.locked = true;
 
-    self->lv_display = lv_display_create(self->core.width, self->core.height);
-    if (self->lv_display == NULL) {
+    self->core.lv_display = lv_display_create(self->core.width, self->core.height);
+    if (self->core.lv_display == NULL) {
         mp_raise_RuntimeError(MP_ERROR_TEXT("LVGL display create failed"));
     }
-    lv_display_set_user_data(self->lv_display, self);
-    lv_display_set_driver_data(self->lv_display, self);
-    lv_display_set_default(self->lv_display);
-    displayio_lvgl_register_display(self->lv_display);
+    lv_display_set_user_data(self->core.lv_display, self);
+    lv_display_set_driver_data(self->core.lv_display, self);
+    lv_display_set_default(self->core.lv_display);
+    displayio_lvgl_register_display(self->core.lv_display);
     self->lv_color_format = framebufferio_lvgl_color_format(self);
-    lv_display_set_color_format(self->lv_display, self->lv_color_format);
-    lv_display_set_flush_cb(self->lv_display, framebufferio_lvgl_flush_cb);
+    lv_display_set_color_format(self->core.lv_display, self->lv_color_format);
+    lv_display_set_flush_cb(self->core.lv_display, framebufferio_lvgl_flush_cb);
     if (self->framebuffer_protocol->set_frame_callback != NULL) {
-        lv_timer_t *refr_timer = lv_display_get_refr_timer(self->lv_display);
+        lv_timer_t *refr_timer = lv_display_get_refr_timer(self->core.lv_display);
         if (refr_timer != NULL) {
             lv_timer_set_cb(refr_timer, framebufferio_lvgl_paced_refr_cb);
             self->lv_paced = true;
@@ -370,10 +365,6 @@ void common_hal_framebufferio_framebufferdisplay_construct(framebufferio_framebu
         common_hal_framebufferio_framebufferdisplay_set_rotation(self, rotation);
     }
 
-    // Set the group after initialization otherwise we may send pixels while we delay in
-    // initialization.
-    displayio_display_core_set_root_group(&self->core, &circuitpython_splash);
-    displayio_lvgl_set_root_group(&circuitpython_splash);
     nlr_pop_jump_callback(false);
     displayio_lvgl_unlock();
     common_hal_framebufferio_framebufferdisplay_set_auto_refresh(self, auto_refresh);
@@ -434,8 +425,8 @@ void common_hal_framebufferio_framebufferdisplay_set_rotation(framebufferio_fram
     #if CIRCUITPY_VIDEOCORE
     // A framebuffer-target VideoBuffer writes into the framebuffer's physical
     // memory, so it can't follow LVGL's whole-scene rotation.
-    if (self->lv_display != NULL &&
-        !displayio_lvgl_video_can_rotate(self->lv_display, lv_rotation)) {
+    if (self->core.lv_display != NULL &&
+        !displayio_lvgl_video_can_rotate(self->core.lv_display, lv_rotation)) {
         mp_raise_ValueError(MP_ERROR_TEXT("VideoBuffer can't stream into a rotated display"));
     }
     #endif
@@ -447,23 +438,20 @@ void common_hal_framebufferio_framebufferdisplay_set_rotation(framebufferio_fram
         self->core.height = tmp;
     }
     displayio_display_core_set_rotation(&self->core, rotation);
-    if (self->lv_display != NULL) {
+    if (self->core.lv_display != NULL) {
         nlr_jump_callback_node_t cleanup;
         displayio_lvgl_lock_with_cleanup(&cleanup);
-        lv_display_set_rotation(self->lv_display, lv_rotation);
+        lv_display_set_rotation(self->core.lv_display, lv_rotation);
         if (!framebufferio_lvgl_configure_buffers(self)) {
             displayio_lvgl_unlock_with_cleanup();
             mp_raise_msg(&mp_type_MemoryError, MP_ERROR_TEXT("LVGL buffer alloc failed"));
         }
-        lv_display_set_default(self->lv_display);
+        lv_display_set_default(self->core.lv_display);
         if (displayio_is_primary_display(self)) {
             supervisor_stop_terminal();
             supervisor_start_terminal(self->core.width, self->core.height);
         }
-        if (self->core.current_group != NULL) {
-            displayio_lvgl_set_root_group(self->core.current_group);
-        }
-        lv_obj_t *screen = lv_screen_active();
+        lv_obj_t *screen = lv_display_get_screen_active(self->core.lv_display);
         if (screen != NULL) {
             lv_obj_invalidate(screen);
         }
@@ -497,11 +485,11 @@ bool common_hal_framebufferio_framebufferdisplay_refresh(framebufferio_framebuff
         }
     }
     self->first_manual_refresh = false;
-    if (self->lv_display != NULL) {
+    if (self->core.lv_display != NULL) {
         // The renderer refreshes on its own thread too, so this has to exclude it.
         displayio_lvgl_lock();
         displayio_lvgl_refresh_yield = true;
-        lv_refr_now(self->lv_display);
+        lv_refr_now(self->core.lv_display);
         displayio_lvgl_refresh_yield = false;
         displayio_lvgl_unlock();
     }
@@ -525,8 +513,8 @@ void common_hal_framebufferio_framebufferdisplay_set_auto_refresh(framebufferio_
     // unpaced one renders from LVGL's refresh timer whenever something is invalidated, so swap
     // that timer's callback: pause-only while auto_refresh is off (display.refresh() still
     // renders through lv_refr_now()), LVGL's own refresh when it is on.
-    if (self->lv_display != NULL && !self->lv_paced) {
-        lv_timer_t *refr_timer = lv_display_get_refr_timer(self->lv_display);
+    if (self->core.lv_display != NULL && !self->lv_paced) {
+        lv_timer_t *refr_timer = lv_display_get_refr_timer(self->core.lv_display);
         if (refr_timer != NULL) {
             lv_timer_set_cb(refr_timer,
                 auto_refresh ? lv_display_refr_timer : framebufferio_lvgl_paced_refr_cb);
@@ -562,11 +550,7 @@ void release_framebufferdisplay(framebufferio_framebufferdisplay_obj_t *self) {
     nlr_jump_callback_node_t cleanup;
     displayio_lvgl_lock_with_cleanup(&cleanup);
     self->lv_paced = false;
-    displayio_lvgl_detach_display(self->lv_display);
-    if (self->lv_display != NULL) {
-        lv_display_delete(self->lv_display);
-        self->lv_display = NULL;
-    }
+    displayio_display_core_deinit(&self->core);
     displayio_lvgl_unlock_with_cleanup();
     framebufferio_lvgl_free_partial_buf(self);
     if (self->lv_dirty_row_bitmask != NULL) {
@@ -574,7 +558,6 @@ void release_framebufferdisplay(framebufferio_framebufferdisplay_obj_t *self) {
         self->lv_dirty_row_bitmask = NULL;
         self->lv_dirty_row_bitmask_size = 0;
     }
-    displayio_display_core_deinit(&self->core);
     // The central bus release operation deinitializes and frees the framebuffer.
 }
 
@@ -592,18 +575,11 @@ void framebufferio_framebufferdisplay_reset(framebufferio_framebufferdisplay_obj
         common_hal_framebufferio_framebufferdisplay_set_auto_refresh(self, true);
         nlr_jump_callback_node_t cleanup;
         displayio_lvgl_lock_with_cleanup(&cleanup);
-        displayio_lvgl_detach_display(self->lv_display);
-        displayio_display_core_set_root_group(&self->core, NULL);
-        if (displayio_is_primary_display(self) && self->lv_display != NULL) {
-            displayio_display_core_set_root_group(&self->core, &circuitpython_splash);
-            lv_display_set_default(self->lv_display);
-            displayio_lvgl_set_root_group(&circuitpython_splash);
-        }
         // Render the terminal now. The REPL starts next, and the display may not get another
         // background tick before its first writes; make sure the framebuffer already holds the
         // splash rather than whatever the user's code left on screen.
-        if (self->lv_display != NULL) {
-            lv_refr_now(self->lv_display);
+        if (self->core.lv_display != NULL) {
+            lv_refr_now(self->core.lv_display);
         }
         displayio_lvgl_unlock_with_cleanup();
     } else {
@@ -623,10 +599,5 @@ mp_obj_t common_hal_framebufferio_framebufferdisplay_set_root_group(framebufferi
     if (!ok) {
         mp_raise_ValueError(MP_ERROR_TEXT("Group already used"));
     }
-    nlr_jump_callback_node_t cleanup;
-    displayio_lvgl_lock_with_cleanup(&cleanup);
-    lv_display_set_default(self->lv_display);
-    displayio_lvgl_set_root_group(root_group);
-    displayio_lvgl_unlock_with_cleanup();
     return mp_const_none;
 }

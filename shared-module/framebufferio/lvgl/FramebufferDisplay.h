@@ -33,9 +33,8 @@ typedef struct {
     uint16_t row_stride;
     bool auto_refresh;
     bool first_manual_refresh;
-    // The LVGL display renders either directly into the provided framebuffer or into
+    // The LVGL display in core renders either directly into the provided framebuffer or into
     // an aligned partial buffer that the flush callback copies into it.
-    lv_display_t *lv_display;
     lv_color_format_t lv_color_format;
     uint8_t *lv_buf;
     size_t lv_buf_size;

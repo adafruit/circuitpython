@@ -41,10 +41,6 @@ void common_hal_epaperdisplay_epaperdisplay_construct(epaperdisplay_epaperdispla
     }
     #endif // CIRCUITPY_EPAPERDISPLAY_FAST
 
-    // Set the group after initialization otherwise we may send pixels while we delay in
-    // initialization.
-    common_hal_epaperdisplay_epaperdisplay_set_root_group(self, &circuitpython_splash);
-
     displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
@@ -520,10 +516,6 @@ void epaperdisplay_epaperdisplay_reset(epaperdisplay_epaperdisplay_obj_t *self) 
     #if CIRCUITPY_EPAPERDISPLAY_FAST
     epaperdisplay_epaper_core_set_held_exception(&self->epaper, MP_OBJ_NULL);
     #endif
-    displayio_group_t *group = displayio_is_primary_display(self) ? &circuitpython_splash : NULL;
-    if (!displayio_display_core_set_root_group(&self->epaper.core, group)) {
-        displayio_display_core_set_root_group(&self->epaper.core, NULL);
-    }
     self->epaper.core.full_refresh = true;
     #if CIRCUITPY_EPAPERDISPLAY_FAST
     // Let the panel sleep after the next refresh when code isn't running.

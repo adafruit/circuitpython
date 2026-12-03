@@ -93,7 +93,7 @@ static void busdisplay_lvgl_flush_cb(lv_display_t *disp, const lv_area_t *area, 
         .x2 = area->x2 + 1,
         .y2 = area->y2 + 1,
     };
-    displayio_display_bus_set_region_to_update(&self->bus, &self->colorspace, &displayio_area);
+    displayio_display_bus_set_region_to_update(&self->bus, &self->core.colorspace, &displayio_area);
 
     while (!displayio_display_bus_begin_transaction(&self->bus)) {
         port_task_sleep_ms(1);
@@ -137,13 +137,8 @@ static void busdisplay_construct_abort(void *ctx) {
     if (!cleanup->locked) {
         displayio_lvgl_lock();
     }
-    if (self->root_group != NULL) {
-        displayio_lvgl_set_root_group(NULL);
-        self->root_group = NULL;
-    }
-    if (self->lv_display != NULL) {
-        lv_display_delete(self->lv_display);
-        self->lv_display = NULL;
+    if (self->core.lv_display != NULL) {
+        displayio_display_core_deinit(&self->core);
     }
     port_free(self->lv_buf1);
     port_free(self->lv_buf2);
@@ -168,13 +163,12 @@ void common_hal_busdisplay_busdisplay_construct(busdisplay_busdisplay_obj_t *sel
     bool single_byte_bounds, bool data_as_commands, bool auto_refresh, uint16_t native_frames_per_second,
     bool backlight_on_high, bool SH1107_addressing, uint16_t backlight_pwm_frequency) {
 
-    self->lv_display = NULL;
+    self->core.lv_display = NULL;
     self->lv_buf1 = NULL;
     self->lv_buf2 = NULL;
     self->lv_rotation_buf = NULL;
     self->lv_buf_size = 0;
     self->lv_rotation_buf_size = 0;
-    self->root_group = NULL;
     self->backlight.object = mp_const_none;
     self->backlight.kind = BUSDISPLAY_BACKLIGHT_NONE;
     self->backlight.owns = false;
@@ -197,22 +191,15 @@ void common_hal_busdisplay_busdisplay_construct(busdisplay_busdisplay_obj_t *sel
         set_column_command, set_row_command, NO_COMMAND, NO_COMMAND, data_as_commands,
         false /* always_toggle_chip_select */, SH1107_addressing && color_depth == 1,
         false /* address_little_endian */);
-    self->width = width;
-    self->height = height;
-    self->rotation = 0;
+    displayio_display_core_construct(&self->core, width, height, 0, color_depth,
+        grayscale, pixels_in_byte_share_row, bytes_per_cell,
+        reverse_pixels_in_byte, reverse_bytes_in_word);
     self->color_depth = color_depth;
     self->grayscale = grayscale;
     self->pixels_in_byte_share_row = pixels_in_byte_share_row;
     self->bytes_per_cell = bytes_per_cell;
     self->reverse_pixels_in_byte = reverse_pixels_in_byte;
     self->reverse_bytes_in_word = reverse_bytes_in_word;
-    self->colorspace.depth = color_depth;
-    self->colorspace.grayscale = grayscale;
-    self->colorspace.grayscale_bit = 8 - color_depth;
-    self->colorspace.pixels_in_byte_share_row = pixels_in_byte_share_row;
-    self->colorspace.bytes_per_cell = bytes_per_cell;
-    self->colorspace.reverse_pixels_in_byte = reverse_pixels_in_byte;
-    self->colorspace.reverse_bytes_in_word = reverse_bytes_in_word;
     self->write_ram_command = write_ram_command;
     self->brightness_command = brightness_command;
     self->backlight_on_high = backlight_on_high;
@@ -221,7 +208,6 @@ void common_hal_busdisplay_busdisplay_construct(busdisplay_busdisplay_obj_t *sel
     self->native_frames_per_second = native_frames_per_second;
     self->native_ms_per_frame = 1000 / (native_frames_per_second ? native_frames_per_second : 60);
     self->current_brightness = brightness;
-    self->root_group = NULL;
     busdisplay_backlight_construct(&self->backlight, (mp_obj_t)backlight_pin, backlight_pwm_frequency);
     common_hal_busdisplay_busdisplay_set_brightness(self, brightness);
 
@@ -234,14 +220,14 @@ void common_hal_busdisplay_busdisplay_construct(busdisplay_busdisplay_obj_t *sel
     cleanup.locked = true;
 
     // Create LVGL display
-    self->lv_display = lv_display_create(width, height);
-    if (self->lv_display == NULL) {
+    self->core.lv_display = lv_display_create(width, height);
+    if (self->core.lv_display == NULL) {
         mp_raise_RuntimeError(MP_ERROR_TEXT("LVGL display create failed"));
     }
-    lv_display_set_user_data(self->lv_display, self);
-    lv_display_set_driver_data(self->lv_display, self);
+    lv_display_set_user_data(self->core.lv_display, self);
+    lv_display_set_driver_data(self->core.lv_display, self);
     self->lv_color_format = busdisplay_lvgl_color_format(self);
-    lv_display_set_color_format(self->lv_display, self->lv_color_format);
+    lv_display_set_color_format(self->core.lv_display, self->lv_color_format);
 
     // Allocate draw buffers via port_malloc. Displays outlive the VM, so these
     // can't come from the garbage collected heap.
@@ -266,22 +252,19 @@ void common_hal_busdisplay_busdisplay_construct(busdisplay_busdisplay_obj_t *sel
     }
     self->lv_buf_size = buf_size;
     self->lv_rotation_buf_size = buf_size;
-    lv_display_set_buffers(self->lv_display, self->lv_buf1, self->lv_buf2, buf_size, LV_DISPLAY_RENDER_MODE_PARTIAL);
-    lv_display_set_flush_cb(self->lv_display, busdisplay_lvgl_flush_cb);
+    lv_display_set_buffers(self->core.lv_display, self->lv_buf1, self->lv_buf2, buf_size, LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_flush_cb(self->core.lv_display, busdisplay_lvgl_flush_cb);
 
     // BusDisplay's flush drives the display bus and may run background tasks, so ports that
     // render LVGL on a separate task route this display's refresh through a proxy that runs
     // lv_refr_now() on the CircuitPython thread. Ports that render BusDisplay on their own LVGL
     // thread (Zephyr) leave the refresh timer alone.
-    displayio_lvgl_port_install_busdisplay_refresh(self->lv_display);
+    displayio_lvgl_port_install_busdisplay_refresh(self->core.lv_display);
 
     displayio_lvgl_init();
 
-    // Set initial root group to splash - make this display default first
-    self->root_group = &circuitpython_splash;
-    lv_display_set_default(self->lv_display);
-    displayio_lvgl_register_display(self->lv_display);
-    displayio_lvgl_set_root_group(&circuitpython_splash);
+    lv_display_set_default(self->core.lv_display);
+    displayio_lvgl_register_display(self->core.lv_display);
     nlr_pop_jump_callback(false);
     displayio_lvgl_unlock();
 
@@ -296,28 +279,28 @@ void common_hal_busdisplay_busdisplay_construct(busdisplay_busdisplay_obj_t *sel
 
 // Stubs for remaining API - to be implemented
 uint16_t common_hal_busdisplay_busdisplay_get_width(busdisplay_busdisplay_obj_t *self) {
-    return self->width;
+    return displayio_display_core_get_width(&self->core);
 }
 uint16_t common_hal_busdisplay_busdisplay_get_height(busdisplay_busdisplay_obj_t *self) {
-    return self->height;
+    return displayio_display_core_get_height(&self->core);
 }
 uint16_t common_hal_busdisplay_busdisplay_get_rotation(busdisplay_busdisplay_obj_t *self) {
-    return self->rotation;
+    return self->core.rotation;
 }
 void common_hal_busdisplay_busdisplay_set_rotation(busdisplay_busdisplay_obj_t *self, int rotation) {
     rotation %= 360;
-    bool transposed = (self->rotation == 90 || self->rotation == 270);
+    bool transposed = (self->core.rotation == 90 || self->core.rotation == 270);
     bool will_transposed = (rotation == 90 || rotation == 270);
     if (transposed != will_transposed) {
-        int tmp = self->width;
-        self->width = self->height;
-        self->height = tmp;
+        int tmp = self->core.width;
+        self->core.width = self->core.height;
+        self->core.height = tmp;
     }
-    self->rotation = rotation;
+    displayio_display_core_set_rotation(&self->core, rotation);
 
     nlr_jump_callback_node_t cleanup;
     displayio_lvgl_lock_with_cleanup(&cleanup);
-    if (self->lv_display != NULL) {
+    if (self->core.lv_display != NULL) {
         // LVGL rotates the opposite way from displayio for the transposed orientations.
         lv_display_rotation_t lv_rotation;
         switch (rotation) {
@@ -334,18 +317,15 @@ void common_hal_busdisplay_busdisplay_set_rotation(busdisplay_busdisplay_obj_t *
                 lv_rotation = LV_DISPLAY_ROTATION_0;
                 break;
         }
-        lv_display_set_rotation(self->lv_display, lv_rotation);
-        lv_display_set_default(self->lv_display);
+        lv_display_set_rotation(self->core.lv_display, lv_rotation);
+        lv_display_set_default(self->core.lv_display);
     }
 
     if (displayio_is_primary_display(self)) {
         supervisor_stop_terminal();
-        supervisor_start_terminal(self->width, self->height);
+        supervisor_start_terminal(self->core.width, self->core.height);
     }
-    if (self->root_group != NULL) {
-        displayio_lvgl_set_root_group(self->root_group);
-    }
-    lv_obj_t *screen = lv_screen_active();
+    lv_obj_t *screen = lv_display_get_screen_active(self->core.lv_display);
     if (screen != NULL) {
         lv_obj_invalidate(screen);
     }
@@ -358,10 +338,10 @@ void common_hal_busdisplay_busdisplay_set_auto_refresh(busdisplay_busdisplay_obj
     self->auto_refresh = auto_refresh;
 }
 bool common_hal_busdisplay_busdisplay_refresh(busdisplay_busdisplay_obj_t *self, uint32_t target_ms_per_frame, uint32_t maximum_ms_per_real_frame) {
-    if (self->lv_display) {
+    if (self->core.lv_display) {
         // The renderer refreshes on its own thread too, so this has to exclude it.
         displayio_lvgl_lock();
-        lv_refr_now(self->lv_display);
+        lv_refr_now(self->core.lv_display);
         displayio_lvgl_unlock();
     }
     return true;
@@ -370,22 +350,12 @@ mp_obj_t common_hal_busdisplay_busdisplay_get_bus(busdisplay_busdisplay_obj_t *s
     return displayio_proxy(MP_OBJ_FROM_PTR(self->link.bus));
 }
 mp_obj_t common_hal_busdisplay_busdisplay_get_root_group(busdisplay_busdisplay_obj_t *self) {
-    return self->root_group ? self->root_group : mp_const_none;
+    return self->core.current_group ? self->core.current_group : mp_const_none;
 }
 mp_obj_t common_hal_busdisplay_busdisplay_set_root_group(busdisplay_busdisplay_obj_t *self, displayio_group_t *root_group) {
-    self->root_group = root_group;
-    busdisplay_busdisplay_gc_heap_pointers_t *vm = displayio_proxy_gc_heap_pointers(MP_OBJ_FROM_PTR(self));
-    if (vm != NULL) {
-        vm->root_group = root_group == NULL ? mp_const_none : MP_OBJ_FROM_PTR(root_group);
+    if (!displayio_display_core_set_root_group(&self->core, root_group)) {
+        mp_raise_ValueError(MP_ERROR_TEXT("Group already used"));
     }
-    nlr_jump_callback_node_t cleanup;
-    displayio_lvgl_lock_with_cleanup(&cleanup);
-    // Group can only be on one display at a time.
-    if (root_group != NULL) {
-        lv_display_set_default(self->lv_display);
-    }
-    displayio_lvgl_set_root_group(root_group);
-    displayio_lvgl_unlock_with_cleanup();
     return mp_const_none;
 }
 mp_float_t common_hal_busdisplay_busdisplay_get_brightness(busdisplay_busdisplay_obj_t *self) {
@@ -421,11 +391,7 @@ void release_busdisplay(busdisplay_busdisplay_obj_t *self) {
     }
     nlr_jump_callback_node_t cleanup;
     displayio_lvgl_lock_with_cleanup(&cleanup);
-    displayio_lvgl_detach_display(self->lv_display);
-    if (self->lv_display != NULL) {
-        lv_display_delete(self->lv_display);
-        self->lv_display = NULL;
-    }
+    displayio_display_core_deinit(&self->core);
     displayio_lvgl_unlock_with_cleanup();
     // Draw buffers are allocated from the port heap, not LVGL's heap, so free them
     // explicitly after the display that referenced them is gone.
@@ -437,26 +403,11 @@ void release_busdisplay(busdisplay_busdisplay_obj_t *self) {
     self->lv_rotation_buf = NULL;
     self->lv_buf_size = 0;
     self->lv_rotation_buf_size = 0;
-    self->root_group = NULL;
     busdisplay_backlight_deinit(&self->backlight);
     self->deinited = true;
 }
 void reset_busdisplay(busdisplay_busdisplay_obj_t *self) {
     common_hal_busdisplay_busdisplay_set_auto_refresh(self, true);
-    nlr_jump_callback_node_t cleanup;
-    displayio_lvgl_lock_with_cleanup(&cleanup);
-    displayio_lvgl_detach_display(self->lv_display);
-    self->root_group = NULL;
-    if (displayio_is_primary_display(self) && self->lv_display != NULL) {
-        circuitpython_splash.x = 0;
-        circuitpython_splash.y = 0;
-        supervisor_start_terminal(self->width, self->height);
-        lv_display_set_default(self->lv_display);
-        self->root_group = &circuitpython_splash;
-        displayio_lvgl_set_root_group(self->root_group);
-        lv_refr_now(self->lv_display);
-    }
-    displayio_lvgl_unlock_with_cleanup();
 }
 
 bool busdisplay_busdisplay_on_vm_stop(busdisplay_busdisplay_obj_t *self) {
@@ -466,12 +417,13 @@ bool busdisplay_busdisplay_on_vm_stop(busdisplay_busdisplay_obj_t *self) {
     }
     #endif
     reset_busdisplay(self);
+    displayio_display_core_on_vm_stop(&self->core);
     return true;
 }
 
 busdisplay_busdisplay_gc_heap_pointers_t *busdisplay_busdisplay_on_vm_start(busdisplay_busdisplay_obj_t *self) {
     busdisplay_busdisplay_gc_heap_pointers_t *vm = m_new_obj(busdisplay_busdisplay_gc_heap_pointers_t);
-    vm->root_group = self->root_group == NULL ? mp_const_none : MP_OBJ_FROM_PTR(self->root_group);
+    displayio_display_core_on_vm_start(&self->core, &vm->core);
     vm->bus = displayio_proxy(self->link.bus);
     #if CIRCUITPY_PERSIST_USER_DISPLAY
     vm->backlight = busdisplay_backlight_on_vm_start(&self->backlight);

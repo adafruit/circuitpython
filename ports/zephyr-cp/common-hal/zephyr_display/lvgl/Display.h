@@ -19,7 +19,6 @@ typedef struct {
     mp_obj_base_t base;
     displayio_display_link_t link;
     displayio_display_core_t core;
-    lv_display_t *lv_display;
     const struct device *device;
     struct display_capabilities capabilities;
     enum display_pixel_format pixel_format;

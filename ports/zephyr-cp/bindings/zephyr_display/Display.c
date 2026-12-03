@@ -131,12 +131,22 @@ static void zephyr_protocol_background(void *self) {
 }
 #endif
 
+static mp_obj_t zephyr_protocol_get_root_group(void *self) {
+    return common_hal_zephyr_display_display_get_root_group(self);
+}
+
+static bool zephyr_protocol_set_root_group(void *self, displayio_group_t *root_group) {
+    return common_hal_zephyr_display_display_set_root_group(self, root_group);
+}
+
 const displayio_protocol_t zephyr_display_display_protocol = {
     MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
     .deinit = zephyr_protocol_deinit,
     .is_deinited = zephyr_protocol_is_deinited,
     .on_vm_start = zephyr_protocol_on_vm_start,
     .on_vm_stop = zephyr_protocol_on_vm_stop,
+    .get_root_group = zephyr_protocol_get_root_group,
+    .set_root_group = zephyr_protocol_set_root_group,
     #if !CIRCUITPY_DISPLAYIO_LVGL
     .background = zephyr_protocol_background,
     #else

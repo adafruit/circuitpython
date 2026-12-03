@@ -305,12 +305,24 @@ static void busdisplay_protocol_background(void *self) {
 #endif
 
 
+static mp_obj_t busdisplay_protocol_get_root_group(void *self) {
+    return common_hal_busdisplay_busdisplay_get_root_group(self);
+}
+
+static bool busdisplay_protocol_set_root_group(void *self, displayio_group_t *root_group) {
+    common_hal_busdisplay_busdisplay_set_root_group(self, root_group);
+    return true;
+}
+
+
 const displayio_protocol_t busdisplay_busdisplay_protocol = {
     MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
     .deinit = busdisplay_protocol_deinit,
     .is_deinited = busdisplay_protocol_is_deinited,
     .on_vm_start = busdisplay_protocol_on_vm_start,
     .on_vm_stop = busdisplay_protocol_on_vm_stop,
+    .get_root_group = busdisplay_protocol_get_root_group,
+    .set_root_group = busdisplay_protocol_set_root_group,
     #if !CIRCUITPY_DISPLAYIO_LVGL
     .background = busdisplay_protocol_background,
     #else

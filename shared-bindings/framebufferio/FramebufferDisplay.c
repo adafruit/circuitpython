@@ -164,12 +164,24 @@ static void framebuffer_protocol_background(void *self) {
 #endif
 
 
+static mp_obj_t framebuffer_protocol_get_root_group(void *self) {
+    return common_hal_framebufferio_framebufferdisplay_get_root_group(self);
+}
+
+static bool framebuffer_protocol_set_root_group(void *self, displayio_group_t *root_group) {
+    common_hal_framebufferio_framebufferdisplay_set_root_group(self, root_group);
+    return true;
+}
+
+
 const displayio_protocol_t framebufferio_framebufferdisplay_protocol = {
     MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
     .deinit = framebuffer_protocol_deinit,
     .is_deinited = framebuffer_protocol_is_deinited,
     .on_vm_start = framebuffer_protocol_on_vm_start,
     .on_vm_stop = framebuffer_protocol_on_vm_stop,
+    .get_root_group = framebuffer_protocol_get_root_group,
+    .set_root_group = framebuffer_protocol_set_root_group,
     #if !CIRCUITPY_DISPLAYIO_LVGL
     .background = framebuffer_protocol_background,
     #else
