@@ -1220,11 +1220,14 @@ make MEASURE=1 BUILD=build-measure CROSS_COMPILE=i686-w64-mingw32- SDL_DIR=.../i
 make MEASURE=samd21 BUILD=build-measure-samd21 ...   # boards whose profile has no qstr hashes
 make MEASURE=1 BUILD=build-measure CC="gcc -m32" ...     # on Linux, see tools/ci-build.sh
 python tools/measure.py adafruit_scd30 --lib BUNDLE/lib --board pybadge --programs DIR
+python tools/measure.py adafruit_scd30 --lib BUNDLE/lib --board pybadge --parts --html scd30.html
 python tools/measure.py adafruit_scd30 --lib BUNDLE/lib --device L:
 ```
 
 `DIR` has the programs as `circuitpython-measure` and `circuitpython-measure-samd21` (`.exe` and
-SDL2.dll on Windows); in a package they are beside `measure.py`. `--device` runs the same code on a connected board and leaves its drive as it was. A
+SDL2.dll on Windows); in a package they are beside `measure.py`. `--parts` lists what each class, function and text takes, `--html`
+writes it as a page with a map. `--device` runs the same code on a connected board: in a directory of
+its own and once, code.py is not touched. A
 profile in `boards/profiles` is `csnug profile BOARD -o FILE`. The table of names
 grows in steps of hundreds of bytes, so what an import takes depends on the program; the column `own`
 leaves the steps out: compare versions of a library by it (in the Lab only). `--device` can be some

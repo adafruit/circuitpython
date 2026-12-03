@@ -49,7 +49,7 @@ pack_both() {
 # The files of a measuring package beside its two programs: measure.py and the profiles, in OUT/NAME.
 measure_files() {
     rm -rf "${OUT:?}/$1" && mkdir -p "$OUT/$1"
-    cp "$HERE/tools/measure.py" "$OUT/$1/"
+    cp "$HERE/tools/measure.py" "$HERE/tools/measure_parts.py" "$HERE/tools/measure_page.html" "$OUT/$1/"
     cp -R "$HERE/boards/profiles" "$OUT/$1/profiles"
 }
 

@@ -22,9 +22,11 @@ import tempfile
 import threading
 import time
 
+import measure_parts
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 LIB = "measure_lib"
-BACKUP = "code.py.measure-backup"
+CODE = LIB + "/probe.py"
 
 # The measuring build tells what the variables and modules hold (mem_alloc(2)) and the table of names
 # (0: what it holds, 1: what its names need); own leaves the table's growth in steps out. A board has
@@ -66,7 +68,7 @@ err = None
 a0 = a1 = t0 = t1 = e0 = e1 = 0
 a0 = settle()
 if names:
-    a0 = gc.mem_alloc(2)
+    a0 = gc.mem_alloc(3)
     t0 = gc.mem_alloc(0)
     e0 = gc.mem_alloc(1)
 try:
@@ -75,7 +77,7 @@ except BaseException as e:
     err = "%%s: %%s" %% (type(e).__name__, e)
 a1 = settle()
 if names:
-    a1 = gc.mem_alloc(2)
+    a1 = gc.mem_alloc(3)
     t1 = gc.mem_alloc(0)
     e1 = gc.mem_alloc(1)
 print("@@R", repr({"kept": a1 - a0, "own": a1 - a0 - (t1 - t0) + (e1 - e0) if names else None, "err": err, "free": gc.mem_free(), "new": [m for m in sys.modules if m not in before]}))
@@ -268,8 +270,8 @@ class Lab:
             raise SystemExit(f"{exe} not found in: " + ", ".join(programs))
         self.name = f"{self.profile['board'] or os.path.basename(profile)} ({self.profile['version']}), in the Lab"
 
-    def run(self, probe, files):
-        content = {"code.py": probe.encode()}
+    def run(self, probe, files, parts=False):
+        content = {CODE: probe.encode()}
         if self.profile["mpy_code"] == "ram":
             content["settings.toml"] = b"CIRCUITPY_STORAGE_MAP_FILE = false\n"
         for rel, host in files.items():
@@ -291,8 +293,11 @@ class Lab:
                 SDL_AUDIODRIVER="dummy",
                 CIRCUITPY_MEASURE_NAMES=names,
             )
+            listing = os.path.join(d, "list")
+            if parts:
+                env["CIRCUITPY_MEASURE_LIST"] = listing
             p = subprocess.Popen(
-                [self.program, "--drive", image],
+                [self.program, "--drive", image, "--code", CODE],
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
@@ -315,17 +320,22 @@ class Lab:
             p.kill()
             p.wait()
             t.join(2)
-            return parse(b"".join(out).decode("utf-8", "replace"))
+            result = parse(b"".join(out).decode("utf-8", "replace"))
+            if parts and result and os.path.exists(listing):
+                with open(listing, encoding="utf-8", errors="replace") as fh:
+                    before, after = measure_parts.snapshots(fh.read())
+                result["parts"] = measure_parts.parts(before, after, set(result["new"]))
+            return result
 
 
 class Device:
-    """A board's CIRCUITPY drive and serial port; left as it was, also after an interrupted run."""
+    """A board's CIRCUITPY drive and serial port. The probe and the libraries go in a directory of
+    their own and run once; code.py is not touched, and a reset runs it as before."""
 
     def __init__(self, drive, port):
         self.drive = drive if not re.fullmatch(r"[A-Za-z]:", drive) else drive + "\\"
-        self.code, self.backup, self.lib = (
-            os.path.join(self.drive, n) for n in ("code.py", BACKUP, LIB)
-        )
+        self.lib = os.path.join(self.drive, LIB)
+        self.probe = os.path.join(self.drive, *CODE.split("/"))
         try:
             with open(
                 os.path.join(self.drive, "boot_out.txt"), encoding="utf-8", errors="replace"
@@ -337,14 +347,10 @@ class Device:
         if not self.port:
             raise SystemExit("which serial port? (--port)")
         self.name = first.replace("Adafruit CircuitPython ", "") + ", on the board"
-        self.had_code = os.path.exists(self.code)
         self.written = []
-        if os.path.exists(self.backup):
-            print("restoring code.py from a run that did not finish", file=sys.stderr)
-            shutil.copyfile(self.backup, self.code)
-            os.remove(self.backup)
-            self.had_code = True
-            shutil.rmtree(self.lib, ignore_errors=True)  # that run's, as the backup is
+        if os.path.exists(self.probe):
+            print("removing what a run that did not finish left", file=sys.stderr)
+            shutil.rmtree(self.lib)
         elif os.path.exists(self.lib):
             raise SystemExit(f"{self.lib} is there already; it is not this program's")
 
@@ -367,17 +373,10 @@ class Device:
         return ports[0].device if ports else None
 
     def __enter__(self):
-        if self.had_code:
-            shutil.copyfile(self.code, self.backup)
         self._sigterm = signal.signal(signal.SIGTERM, lambda *a: sys.exit(1))
         return self
 
     def __exit__(self, *exc):
-        if self.had_code:
-            shutil.copyfile(self.backup, self.code)
-            os.remove(self.backup)
-        elif os.path.exists(self.code):
-            os.remove(self.code)
         self._clear()
         signal.signal(signal.SIGTERM, self._sigterm)
 
@@ -398,23 +397,28 @@ class Device:
     def run(self, probe, files):
         import serial
 
-        self._clear()
-        for rel, host in files.items():
-            p = os.path.join(self.lib, *rel.split("/"))
-            os.makedirs(os.path.dirname(p), exist_ok=True)
-            self.written.append(p)
-            shutil.copyfile(host, p)
-        result = None
         for _ in range(4):  # now and then a run comes back empty
             with serial.Serial(self.port, 115200, timeout=0.2) as s:
                 s.write(b"\x03")
                 time.sleep(0.4)
                 s.write(b"\x03\r")  # the REPL, where autoreload waits
                 time.sleep(0.6)
-                with open(self.code, "w", encoding="utf-8", newline="\n") as fh:
-                    fh.write(probe)
-                    fh.flush()
-                    os.fsync(fh.fileno())
+                self._clear()
+                os.makedirs(self.lib, exist_ok=True)
+                # The probe first: it marks the directory as this program's.
+                self._write(self.probe, probe.encode())
+                for rel, host in files.items():
+                    p = os.path.join(self.lib, *rel.split("/"))
+                    os.makedirs(os.path.dirname(p), exist_ok=True)
+                    with open(host, "rb") as fh:
+                        self._write(p, fh.read())
+                time.sleep(0.5)
+                # Kept in RAM and for one run: a reset or the next run goes back to code.py.
+                s.write(
+                    b"import supervisor\r"
+                    b"supervisor.set_next_code_file('/%s', sticky_on_reload=True)\r"
+                    % CODE.encode()
+                )
                 time.sleep(0.5)
                 s.reset_input_buffer()
                 s.write(b"\x04")
@@ -423,24 +427,32 @@ class Device:
                     out += s.read(4096)
             result = parse(out.decode("utf-8", "replace"))
             if result:
-                break
-        return result
+                return result
+        return None
+
+    def _write(self, path, content):
+        self.written.append(path)
+        with open(path, "wb") as fh:
+            fh.write(content)
+            fh.flush()
+            os.fsync(fh.fileno())
 
 
 # ---- measuring ----
 
 
-def measure(where, libraries, module):
+def measure(where, libraries, module, parts=False):
     """(result of a plain import, result with the dependencies imported first, library files)."""
     files = libraries.files(module)
     if files is None:
         raise SystemExit(f"{module}.mpy not found in: " + ", ".join(libraries.dirs))
     files = dict(files)
 
-    def run(deps):
+    def run(deps, *more):
         r = where.run(
             PROBE % {"lib": LIB, "deps": "\n".join("import " + d for d in deps), "module": module},
             files,
+            *more,
         )
         if r is None:
             raise SystemExit(f"{module}: the program printed no result")
@@ -457,7 +469,7 @@ def measure(where, libraries, module):
         return first, None, files
     top = module.split(".")[0]
     deps = [m for m in first["new"] if m.split(".")[0] != top]
-    return first, run(deps) if deps else first, files
+    return first, run(deps, *([True] if parts else [])) if deps or parts else first, files
 
 
 def main(argv=None):
@@ -483,8 +495,17 @@ def main(argv=None):
         metavar="DIR",
         help="where the measuring programs are (default: beside this file)",
     )
+    ap.add_argument(
+        "--parts", action="store_true", help="what each class and function takes (--board only)"
+    )
+    ap.add_argument("--html", metavar="FILE", help="the same as a page with a map, for one module")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
+    parts = a.parts or a.html is not None
+    if parts and a.device:
+        ap.error("--parts and --html need --board")
+    if a.html and len(a.module) != 1:
+        ap.error("--html is for one module")
     libraries = Libraries(a.lib or ["lib", "."])
     if a.board:
         profile = a.board
@@ -503,7 +524,7 @@ def main(argv=None):
             if profile is None:
                 raise SystemExit(f"no profile named {a.board}")
         where = Lab(profile, a.programs or [HERE])
-        rows = [(m, *measure(where, libraries, m)) for m in a.module]
+        rows = [(m, *measure(where, libraries, m, parts)) for m in a.module]
     else:
         with Device(a.device, a.port) as where:
             rows = [(m, *measure(where, libraries, m)) for m in a.module]
@@ -521,6 +542,7 @@ def main(argv=None):
                             "imports": f["new"],
                             "free": f["free"] if a.device else None,
                             "error": f["err"],
+                            "parts": o.get("parts") if o else None,
                         }
                         for m, f, o, _ in rows
                     ],
@@ -546,6 +568,15 @@ def main(argv=None):
             print(
                 "depend on the program; own leaves the steps out: compare versions of a library by it."
             )
+    for m, _, o, _ in rows:
+        if o and o.get("parts") and a.html:
+            with open(a.html, "w", encoding="utf-8") as fh:
+                fh.write(measure_parts.html(m, where.name, o["own"], o["parts"]))
+            print("wrote", a.html, file=sys.stderr)
+        if o and o.get("parts") and a.parts and not a.json:
+            print(f"\n{m}:")
+            for path, kind, n in o["parts"]:
+                print(f"{n:7d}  {kind:12s} {' / '.join(x[:50] for x in path)}")
     return 1 if any(f["err"] for _, f, _, _ in rows) else 0
 
 

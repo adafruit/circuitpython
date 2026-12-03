@@ -64,7 +64,7 @@ def check(name, ok, detail=""):
 
 
 probe = """import os
-out = {"top": sorted(os.listdir("/")), "lib": sorted(os.listdir("/measure_lib/pkg")), "big": None}
+out = {"top": sorted(os.listdir("/measure_lib")), "lib": sorted(os.listdir("/measure_lib/pkg")), "big": None}
 data = open("/measure_lib/pkg/a_rather_long_file_name.bin", "rb").read()
 out["big"] = (len(data), sum(data) & 0xffff)
 print("@@R", repr(out))
@@ -84,7 +84,7 @@ with tempfile.TemporaryDirectory() as d:
         r = lab.run(probe, {"pkg/a_rather_long_file_name.bin": big, "pkg/x.mpy": big})
         check(
             board + ": files on the image",
-            r and r["lib"] == ["a_rather_long_file_name.bin", "x.mpy"] and "code.py" in r["top"],
+            r and r["lib"] == ["a_rather_long_file_name.bin", "x.mpy"] and "probe.py" in r["top"],
             r,
         )
         check(
@@ -101,4 +101,10 @@ with tempfile.TemporaryDirectory() as d:
                 r = lab.run(p, libraries.files(name))
                 own.append(r and r["own"])
             check(f"{board}: {name}", set(own) == {cost[board]}, (own, cost[board]))
+            r = measure.measure(lab, libraries, name, parts=True)[1]
+            check(
+                f"{board}: the parts of {name}",
+                r and r.get("parts") and sum(n for _, _, n in r["parts"]) == r["kept"],
+                r,
+            )
 sys.exit(1 if failed else 0)

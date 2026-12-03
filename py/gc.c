@@ -764,9 +764,9 @@ static void MP_NO_INSTRUMENT PLACE_IN_ITCM(gc_mark_subtree)(size_t block)
 
 // CIRCUITPY-CHANGE: the desktop port's measuring build. The bytes the variables and modules hold:
 // marks from the VM's root pointers without the stacks, where stale values look like pointers,
-// counts and takes the marks away. Frees nothing.
+// counts and takes the marks away. Frees nothing. Calls each (not NULL) for every block.
 #if CIRCUITPY_MEASURE
-size_t gc_measure_reachable(void) {
+size_t gc_measure_reachable(void (*each)(const void *ptr, size_t bytes)) {
     gc_collect_start_common();
     void **ptrs = (void **)(void *)&mp_state_ctx;
     size_t root_start = offsetof(mp_state_ctx_t, thread.dict_locals);
@@ -781,6 +781,13 @@ size_t gc_measure_reachable(void) {
             if (kind == AT_MARK) {
                 ATB_MARK_TO_HEAD(area, block);
                 counted = true;
+                if (each != NULL) {
+                    size_t n = 1;
+                    while (block + n < area->gc_alloc_table_byte_len * BLOCKS_PER_ATB && ATB_GET_KIND(area, block + n) == AT_TAIL) {
+                        n++;
+                    }
+                    each((void *)PTR_FROM_BLOCK(area, block), n * BYTES_PER_BLOCK);
+                }
             } else if (kind != AT_TAIL) {
                 counted = false;
             }

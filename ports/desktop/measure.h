@@ -20,5 +20,8 @@ qstr_pool_t *measure_names_pool(const qstr_pool_t *const_pool);
 // The names made at run time: the heap bytes their table and strings hold, or (exact) need.
 size_t measure_names_bytes(bool exact);
 
+// Writes the blocks the program can reach, their words and what it takes to read them, to a file.
+size_t measure_list(void);
+
 // True for a name of this program's own that the board does not have.
 bool measure_name_hidden(const char *str, size_t len);

@@ -75,13 +75,17 @@ MP_DEFINE_CONST_FUN_OBJ_0(gc_mem_free_obj, gc_mem_free);
 
 // mem_alloc(): return the number of bytes of heap RAM that are allocated
 // CIRCUITPY-CHANGE: in the desktop port's measuring build, mem_alloc(0) is what the table of names
-// made at run time holds, mem_alloc(1) what its names need and mem_alloc(2) what the program can reach
+// made at run time holds, mem_alloc(1) what its names need, mem_alloc(2) what the program can reach
+// and mem_alloc(3) the same, listed in a file
 #if CIRCUITPY_MEASURE
 #include "measure.h"
 static mp_obj_t gc_mem_alloc(size_t n_args, const mp_obj_t *args) {
     if (n_args == 1) {
         mp_int_t what = mp_obj_get_int(args[0]);
-        return MP_OBJ_NEW_SMALL_INT(what == 2 ? gc_measure_reachable() : measure_names_bytes(what == 1));
+        if (what >= 2) {
+            return MP_OBJ_NEW_SMALL_INT(what == 2 ? gc_measure_reachable(NULL) : measure_list());
+        }
+        return MP_OBJ_NEW_SMALL_INT(measure_names_bytes(what == 1));
     }
     gc_info_t info;
     gc_info(&info);

@@ -14,6 +14,8 @@
 
 #include "py/gc.h"
 #include "py/mpstate.h"
+#include "py/obj.h"
+#include "py/objproperty.h"
 #include "measure.h"
 
 static const char **_names;
@@ -132,6 +134,53 @@ qstr_pool_t *measure_names_pool(const qstr_pool_t *const_pool) {
         }
     }
     return _extra;
+}
+
+// CIRCUITPY_MEASURE_LIST: the file the list is added to.
+static FILE *_list;
+
+static void _list_block(const void *ptr, size_t bytes) {
+    fprintf(_list, "@@B %x", (unsigned)(uintptr_t)ptr);
+    for (size_t i = 0; i < bytes / sizeof(uint32_t); i++) {
+        fprintf(_list, " %x", (unsigned)((const uint32_t *)ptr)[i]);
+    }
+    fprintf(_list, "\n");
+}
+
+size_t measure_list(void) {
+    const char *path = getenv("CIRCUITPY_MEASURE_LIST");
+    _list = path != NULL ? fopen(path, "ab") : NULL;
+    if (_list == NULL) {
+        return gc_measure_reachable(NULL);
+    }
+    static const struct {
+        const char *name;
+        const mp_obj_type_t *type;
+    } types[] = {
+        { "dict", &mp_type_dict }, { "module", &mp_type_module }, { "type", &mp_type_type },
+        { "fun_bc", &mp_type_fun_bc }, { "gen", &mp_type_gen_wrap }, { "property", &mp_type_property },
+        { "staticmethod", &mp_type_staticmethod }, { "classmethod", &mp_type_classmethod },
+        { "str", &mp_type_str }, { "bytes", &mp_type_bytes }, { "tuple", &mp_type_tuple }, { "list", &mp_type_list },
+    };
+    fprintf(_list, "@@LIST\n");
+    for (size_t i = 0; i < MP_ARRAY_SIZE(types); i++) {
+        fprintf(_list, "@@T %s %x\n", types[i].name, (unsigned)(uintptr_t)types[i].type);
+    }
+    for (qstr q = 1; q < QSTR_TOTAL(); q++) {
+        fprintf(_list, "@@N %u %s\n", (unsigned)q, strchr(qstr_str(q), '\n') == NULL ? qstr_str(q) : "?");
+    }
+    for (const qstr_pool_t *pool = MP_STATE_VM(last_pool); gc_ptr_on_heap((void *)pool); pool = pool->prev) {
+        fprintf(_list, "@@P %x\n", (unsigned)(uintptr_t)pool);
+        for (size_t i = 0; i < pool->len; i++) {
+            if (gc_ptr_on_heap((void *)pool->qstrs[i]) && ((uintptr_t)pool->qstrs[i] & (MICROPY_BYTES_PER_GC_BLOCK - 1)) == 0) {
+                fprintf(_list, "@@P %x\n", (unsigned)(uintptr_t)pool->qstrs[i]);
+            }
+        }
+    }
+    size_t total = gc_measure_reachable(_list_block);
+    fprintf(_list, "@@LISTEND\n");
+    fclose(_list);
+    return total;
 }
 
 #endif

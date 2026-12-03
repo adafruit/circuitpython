@@ -71,7 +71,7 @@ bool gc_alloc_possible(void);
 // Use this function to sweep the whole heap and run all finalisers
 void gc_sweep_all(void);
 #if CIRCUITPY_MEASURE
-size_t gc_measure_reachable(void);
+size_t gc_measure_reachable(void (*each)(const void *ptr, size_t bytes));
 #endif
 
 // These functions are used to manage weakrefs.

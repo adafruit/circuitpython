@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAM of an import</title>
+<style>
+:root { --bg:#fff; --ink:#1c2430; --dim:#5b6675; --line:#d9dee5; --box:#2f6f9f; --shade:8%; }
+@media (prefers-color-scheme: dark) { :root { --bg:#14181e; --ink:#e6eaf0; --dim:#9aa5b3; --line:#2e3640; --box:#5c9cc9; } }
+* { box-sizing:border-box }
+body { margin:0; padding:16px; background:var(--bg); color:var(--ink); font:14px/1.45 system-ui,sans-serif }
+h1 { font-size:18px; margin:0 0 2px }
+p { margin:0 0 12px; color:var(--dim) }
+nav { margin:0 0 8px; min-height:22px }
+nav button, td button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; text-decoration:underline }
+#map { position:relative; width:100%; height:62vh; min-height:320px; border:1px solid var(--line) }
+#map div { position:absolute; overflow:hidden; padding:3px 5px; border:1px solid var(--bg); cursor:pointer; font-size:12px; line-height:1.25;
+  background:color-mix(in srgb, var(--box) var(--mix), var(--bg)); color:var(--ink) }
+#map div:focus-visible, #map div:hover { outline:2px solid var(--ink); outline-offset:-2px }
+table { border-collapse:collapse; width:100%; margin-top:14px }
+td, th { padding:3px 8px; border-bottom:1px solid var(--line); text-align:left; overflow-wrap:anywhere }
+td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap }
+td.k { color:var(--dim); white-space:nowrap }
+</style></head><body>
+<h1 id="title"></h1><p id="sub"></p><nav id="nav"></nav><div id="map"></div>
+<table><thead><tr><th>part</th><th>kind</th><th class="n">bytes</th><th class="n">share</th></tr></thead><tbody id="rows"></tbody></table>
+<script>
+const DATA = /*DATA*/null;
+const root = { name: DATA.module, kind: "import", size: 0, kids: [] };
+for (const [path, kind, bytes] of DATA.parts) {
+  let at = root; root.size += bytes;
+  for (const p of path) {
+    let k = at.kids.find(x => x.name === p);
+    if (!k) { k = { name: p, kind: "", size: 0, kids: [], up: at }; at.kids.push(k); }
+    k.size += bytes; at = k;
+  }
+  at.kind = kind; at.self = (at.self || 0) + bytes;
+}
+(function own(n) {
+  n.kids.forEach(own);
+  if (n.kids.length && n.self) n.kids.push({ name: "itself", kind: n.kind, size: n.self, kids: [], up: n });
+  n.kids.sort((a, b) => b.size - a.size);
+})(root);
+let here = root;
+const el = id => document.getElementById(id);
+function layout(items, x, y, w, h, out) {
+  items = items.filter(i => i.size > 0);
+  let total = items.reduce((s, i) => s + i.size, 0);
+  while (items.length) {
+    const side = Math.min(w, h), scale = w * h / total;
+    let row = [], sum = 0, worst = Infinity;
+    while (items.length) {
+      const s = (sum + items[0].size) * scale, t = s / side;
+      const r = Math.max(...row.concat(items[0]).map(i => { const l = i.size * scale / t; return Math.max(l / t, t / l); }));
+      if (r > worst) break;
+      worst = r; sum += items[0].size; row.push(items.shift());
+    }
+    const t = sum * scale / side; let o = 0;
+    for (const i of row) {
+      const l = i.size * scale / t;
+      out.push(w >= h ? [i, x, y + o, t, l] : [i, x + o, y, l, t]); o += l;
+    }
+    if (w >= h) { x += t; w -= t; } else { y += t; h -= t; }
+    total -= sum;
+  }
+}
+function go(n) { here = n.kids.length ? n : here; draw(); }
+function draw() {
+  const nav = el("nav"); nav.replaceChildren();
+  const up = []; for (let n = here; n; n = n.up) up.unshift(n);
+  up.forEach((n, i) => {
+    if (i) nav.append(" / ");
+    if (n === here) { nav.append(n.name + " – " + n.size + " B"); return; }
+    const b = document.createElement("button"); b.textContent = n.name; b.onclick = () => go(n); nav.append(b);
+  });
+  const map = el("map"); map.replaceChildren();
+  // Groups have their parts inside, so that functions show at once.
+  const leaves = []; (function all(n) { n.kids.length ? n.kids.forEach(all) : leaves.push(n.size); })(here);
+  const top = Math.max(...leaves);
+  function put(n, x, y, w, h) {
+    const inside = n.kids.length && w > 90 && h > 60;
+    const d = document.createElement("div");
+    d.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;--mix:${inside ? 6 : n.kids.length ? 30 : 14 + 40 * n.size / top}%`;
+    d.title = `${n.name}: ${n.size} B`;
+    if (w > 44 && h > 18) d.textContent = inside || h < 36 ? `${n.name} ${n.size} B` : `${n.name}
+${n.size} B`;
+    d.style.whiteSpace = inside || h < 36 ? "nowrap" : "pre-line"; d.tabIndex = 0;
+    d.onclick = () => go(n.kids.length ? n : n.up); d.onkeydown = e => { if (e.key === "Enter") d.onclick(); };
+    map.append(d);
+    if (!inside) return;
+    const out = []; layout(n.kids.slice(), x + 3, y + 20, w - 6, h - 23, out);
+    out.forEach(o => put(...o));
+  }
+  const first = []; layout(here.kids.slice(), 0, 0, map.clientWidth - 2, map.clientHeight - 2, first);
+  first.forEach(o => put(...o));
+  const rows = el("rows"); rows.replaceChildren();
+  for (const n of here.kids) {
+    const tr = document.createElement("tr"), td = document.createElement("td");
+    if (n.kids.length) { const b = document.createElement("button"); b.textContent = n.name; b.onclick = () => go(n); td.append(b); } else td.textContent = n.name;
+    tr.append(td);
+    for (const [c, t] of [["k", n.kind], ["n", n.size], ["n", (100 * n.size / here.size).toFixed(1) + " %"]]) {
+      const x = document.createElement("td"); x.className = c; x.textContent = t; tr.append(x);
+    }
+    rows.append(tr);
+  }
+}
+el("title").textContent = "import " + DATA.module + ": " + root.size + " B of RAM";
+el("sub").textContent = DATA.where + (DATA.own === null ? "" : ". The library's own cost, without the steps of the name table: " + DATA.own + " B.");
+document.title = DATA.module + " – RAM";
+addEventListener("resize", draw); draw();
+</script></body></html>
