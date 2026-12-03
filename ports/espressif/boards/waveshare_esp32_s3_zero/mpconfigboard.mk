@@ -15,3 +15,6 @@ CIRCUITPY_ESP_PSRAM_FREQ = 80m
 
 # Include these Python libraries in firmware.
 FROZEN_MPY_DIRS += $(TOP)/frozen/Adafruit_CircuitPython_NeoPixel
+
+# USB host on the native USB port, selected at startup from boot.py (device mode stays the default).
+CIRCUITPY_USB_HOST = 1
