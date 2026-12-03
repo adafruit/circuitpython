@@ -16,6 +16,8 @@
 #include "supervisor/shared/display.h"
 #include "supervisor/shared/tick.h"
 
+static zephyr_display_display_obj_t *active_display;
+
 static const displayio_area_t *zephyr_display_get_refresh_areas(zephyr_display_display_obj_t *self) {
     if (self->core.full_refresh) {
         self->core.area.next = NULL;
@@ -104,6 +106,10 @@ void common_hal_zephyr_display_display_construct_from_device(zephyr_display_disp
     const struct device *device,
     uint16_t rotation,
     bool auto_refresh) {
+    if (active_display != NULL) {
+        mp_raise_ValueError_varg(MP_ERROR_TEXT("%q in use"), MP_QSTR_Display);
+    }
+
     self->auto_refresh = false;
 
     if (device == NULL || !device_is_ready(device)) {
@@ -156,6 +162,7 @@ void common_hal_zephyr_display_display_construct_from_device(zephyr_display_disp
     common_hal_zephyr_display_display_set_auto_refresh(self, auto_refresh);
 
     displayio_register(MP_OBJ_FROM_PTR(self));
+    active_display = self;
 }
 
 uint16_t common_hal_zephyr_display_display_get_width(zephyr_display_display_obj_t *self) {
@@ -419,6 +426,9 @@ void release_zephyr_display(zephyr_display_display_obj_t *self) {
     common_hal_zephyr_display_display_set_auto_refresh(self, false);
     displayio_display_core_deinit(&self->core);
     self->device = NULL;
+    if (active_display == self) {
+        active_display = NULL;
+    }
 }
 
 void zephyr_display_display_reset(zephyr_display_display_obj_t *self) {

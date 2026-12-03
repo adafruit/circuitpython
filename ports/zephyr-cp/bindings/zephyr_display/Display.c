@@ -23,8 +23,8 @@
 //|     There is no display bus argument because the device comes from the
 //|     ``zephyr,display`` chosen devicetree node.
 //|
-//|     Creating a `Display` releases the display built during startup
-//|     (``supervisor.runtime.display``), as with other display classes."""
+//|     Only one instance can be initialized at a time. Deinitialize the existing
+//|     instance, including ``supervisor.runtime.display``, before creating another."""
 //|
 // The current implementation composites with LVGL, which drives only one display and draws
 // from its own fixed-size heap (CONFIG_LV_Z_MEM_POOL_SIZE). Those are implementation details,
@@ -61,8 +61,6 @@ static mp_obj_t zephyr_display_display_make_new(const mp_obj_type_t *type,
         raise_zephyr_error(-ENODEV);
     }
 
-    // The display device is a singleton and LVGL drives only one display at a time, so the one
-    // board_init() made has to be released first (as with any other display class).
     zephyr_display_display_obj_t *self = displayio_native_init(NULL, &zephyr_display_display_type, sizeof(*self), MP_OBJ_NULL, false);
     common_hal_zephyr_display_display_construct_from_device(self, display_dev, rotation,
         args[ARG_auto_refresh].u_bool);

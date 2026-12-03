@@ -33,6 +33,8 @@
 // Display objects live in displayio's static slot registry. Each slot owns its LVGL
 // display and buffers until release_displays(); soft reload keeps the primary slot.
 
+static zephyr_display_display_obj_t *active_display;
+
 #if defined(CONFIG_LV_Z_RUN_LVGL_ON_WORKQUEUE)
 // The Zephyr LVGL glue creates its display during SYS_INIT from the driver's current
 // pixel format. If that format is monochrome, the glue's flush callback expects a
@@ -544,6 +546,10 @@ void common_hal_zephyr_display_display_construct_from_device(zephyr_display_disp
     const struct device *device,
     uint16_t rotation,
     bool auto_refresh) {
+    if (active_display != NULL) {
+        mp_raise_ValueError_varg(MP_ERROR_TEXT("%q in use"), MP_QSTR_Display);
+    }
+
     self->auto_refresh = false;
     self->lv_display = NULL;
 
@@ -619,6 +625,7 @@ void common_hal_zephyr_display_display_construct_from_device(zephyr_display_disp
     common_hal_zephyr_display_display_set_auto_refresh(self, auto_refresh);
 
     displayio_register(MP_OBJ_FROM_PTR(self));
+    active_display = self;
 }
 
 uint16_t common_hal_zephyr_display_display_get_width(zephyr_display_display_obj_t *self) {
@@ -767,6 +774,9 @@ void release_zephyr_display(zephyr_display_display_obj_t *self) {
     }
     displayio_display_core_deinit(&self->core);
     self->device = NULL;
+    if (active_display == self) {
+        active_display = NULL;
+    }
     displayio_lvgl_unlock_with_cleanup();
 }
 
