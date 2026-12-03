@@ -26,6 +26,8 @@ rest of the tree is CircuitPython as it is upstream.
 - **The computer's network** as `socketpool`, `wifi` and `ssl`; a serial port as `busio.UART`.
 - **Debugging:** a VS Code extension with breakpoints and stepping, `--trace-bus` for the I2C and
   SPI traffic, a control API and an MCP server for AI assistants.
+- **Measuring libraries:** how much RAM an import takes on a board, without the board, and which
+  functions take it: [the guide](../ports/desktop/README.md#measuring-the-ram-of-a-library).
 
 ![The board panel: a slider as a potentiometer, an encoder, a servo and a NeoPixel strip](../ports/desktop/docs/images/panel.gif)
 
@@ -35,6 +37,8 @@ Builds for Linux (x86_64, aarch64), Windows and macOS (Apple silicon) are on the
 [Releases](https://github.com/MakerClassCZ/cp-desktop-lab/releases) page. On Linux, SDL2 must be
 installed (`libsdl2-2.0-0` on Debian and Ubuntu). The macOS program is not signed by Apple: after
 unpacking, `xattr -dr com.apple.quarantine circuitpython-macos-arm64` once.
+
+The `circuitpython-measure` packages (Windows, Linux) are the tool that measures libraries.
 
 ```
 ./circuitpython                       # ./CIRCUITPY is created on the first start
