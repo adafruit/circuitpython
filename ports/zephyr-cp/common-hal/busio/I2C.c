@@ -117,8 +117,14 @@ bool common_hal_busio_i2c_move(busio_i2c_obj_t *self, busio_i2c_obj_t *destinati
     if (!common_hal_busio_i2c_is_moveable(self)) {
         return false;
     }
+    // A Zephyr mutex contains internal pointers, so it cannot be moved with
+    // a structure copy. Exclude other users while copying, initialize a new
+    // mutex at the destination, and then release the old one.
+    k_mutex_lock(&self->mutex, K_FOREVER);
     *destination = *self;
+    k_mutex_init(&destination->mutex);
     common_hal_busio_i2c_mark_deinit(self);
+    k_mutex_unlock(&self->mutex);
     return true;
 }
 
