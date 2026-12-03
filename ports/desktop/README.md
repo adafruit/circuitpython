@@ -1208,3 +1208,20 @@ file. `CIRCUITPY_SDL_KEYS` names a file or FIFO of panel lines (above; `down Z`,
   only; `usb` (USB host) and `espcamera` not at all; `alarm` without touch alarms.
 - Builds and packages for handhelds: the port needs a cross compiler with the device's SDL2
   (PortMaster for Anbernic and others, the OnionOS toolchain for the Miyoo Mini).
+
+## RAM an import takes on a board
+
+A 32-bit build measures what importing a library takes on a board, without the board
+(Windows only so far):
+
+```
+make MEASURE=1 BUILD=build-measure CROSS_COMPILE=i686-w64-mingw32- SDL_DIR=.../i686-w64-mingw32
+make MEASURE=samd21 BUILD=build-measure-samd21 ...   # boards whose profile has no qstr hashes
+python tools/measure.py adafruit_scd30 --lib BUNDLE/lib --board pybadge --programs DIR
+python tools/measure.py adafruit_scd30 --lib BUNDLE/lib --device L:
+```
+
+`DIR` has the programs as `circuitpython-measure.exe` and `circuitpython-measure-samd21.exe`, with
+SDL2.dll. `--device` runs the same code on a connected board and leaves its drive as it was. A
+profile in `boards/profiles` is `csnug profile BOARD -o FILE`. Checked on ten libraries: within 3 %
+of a Circuit Playground Express, a PyBadge and a Fruit Jam; a small module can be 100 bytes off.

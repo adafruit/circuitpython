@@ -35,6 +35,7 @@ repos:
         args: [-w]
         exclude: |
           (?x)^(
+            ports/desktop/boards/profiles/|
             locale/|
             lib/|
             tests/unicode/data/utf-8_invalid.txt|
