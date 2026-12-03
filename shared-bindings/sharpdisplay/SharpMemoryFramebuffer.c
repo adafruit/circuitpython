@@ -107,6 +107,7 @@ MP_DEFINE_CONST_OBJ_TYPE(
     MP_QSTR_SharpMemoryFramebuffer,
     MP_TYPE_FLAG_NONE,
     make_new, sharpdisplay_framebuffer_make_new,
+    unary_op, displayio_unary_op,
     locals_dict, &sharpdisplay_framebuffer_locals_dict,
     buffer, sharpdisplay_framebuffer_get_buffer,
     protocol, &sharpdisplay_framebuffer_proto

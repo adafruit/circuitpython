@@ -668,6 +668,7 @@ MP_DEFINE_CONST_OBJ_TYPE(
     MP_QSTR_EPaperDisplay,
     MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS,
     make_new, epaperdisplay_epaperdisplay_make_new,
+    unary_op, displayio_unary_op,
     locals_dict, &epaperdisplay_epaperdisplay_locals_dict,
     protocol, &epaperdisplay_epaperdisplay_protocol
     );

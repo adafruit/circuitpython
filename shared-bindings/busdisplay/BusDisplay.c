@@ -636,6 +636,7 @@ MP_DEFINE_CONST_OBJ_TYPE(
     MP_QSTR_BusDisplay,
     MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS,
     make_new, busdisplay_busdisplay_make_new,
+    unary_op, displayio_unary_op,
     locals_dict, &busdisplay_busdisplay_locals_dict,
     protocol, &busdisplay_busdisplay_protocol
     );

@@ -348,5 +348,6 @@ MP_DEFINE_CONST_OBJ_TYPE(
     MP_QSTR_Display,
     MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS,
     make_new, zephyr_display_display_make_new,
+    unary_op, displayio_unary_op,
     locals_dict, &zephyr_display_display_locals_dict,
     protocol, &zephyr_display_display_protocol);

@@ -388,6 +388,7 @@ MP_DEFINE_CONST_OBJ_TYPE(
     MP_QSTR_DotClockFramebuffer,
     MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS,
     make_new, dotclockframebuffer_framebuffer_make_new,
+    unary_op, displayio_unary_op,
     locals_dict, &dotclockframebuffer_framebuffer_locals_dict,
     buffer, dotclockframebuffer_framebuffer_get_buffer,
     protocol, &dotclockframebuffer_framebuffer_proto

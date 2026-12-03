@@ -169,6 +169,7 @@ MP_DEFINE_CONST_OBJ_TYPE(
     MP_QSTR_FourWire,
     MP_TYPE_FLAG_NONE,
     make_new, fourwire_fourwire_make_new,
+    unary_op, displayio_unary_op,
     locals_dict, &fourwire_fourwire_locals_dict,
     protocol, &fourwire_fourwire_protocol
     );

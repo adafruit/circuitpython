@@ -17,14 +17,20 @@ import time
 from microcontroller import pin
 
 board_display_type = type(board.DISPLAY)
+board_display = board.DISPLAY
+assert board_display
 displayio.release_displays()
+assert not board_display
+assert not board.DISPLAY
 assert type(board.DISPLAY) is board_display_type
 board.DISPLAY.deinit()
 assert supervisor.runtime.display is None
 
 bus = fourwire.FourWire(board.SPI(), command=pin.P_10, chip_select=pin.P_11, reset=pin.P_12)
+assert bus
 displays = [busdisplay.BusDisplay(bus, b'', width=64, height=64, auto_refresh=False)
     for _ in range(4)]
+assert all(displays)
 assert all(display.bus is bus for display in displays)
 assert supervisor.runtime.display is None
 assert all(type(display) is busdisplay.BusDisplay for display in displays)
@@ -42,6 +48,7 @@ class CustomDisplay(busdisplay.BusDisplay):
     pass
 
 custom = CustomDisplay(bus, b'', width=64, height=64, auto_refresh=False)
+assert custom
 assert isinstance(custom, busdisplay.BusDisplay)
 assert custom.bus is bus
 supervisor.runtime.display = custom
@@ -64,6 +71,9 @@ custom.root_group = None
 # Removing one display does not release a shared owner.
 displays[0].deinit()
 displays[0].deinit()
+assert not displays[0]
+assert displays[1]
+assert bus
 bus.reset()
 assert displays[1].width == 64
 try:
@@ -75,7 +85,9 @@ except ValueError:
 # Owner-first release invalidates every attached display and is idempotent.
 bus.deinit()
 bus.deinit()
+assert not bus
 for display in displays[1:] + [custom]:
+    assert not display
     display.deinit()
     try:
         _ = display.width
@@ -377,7 +389,9 @@ secondary.update_refresh_mode(memoryview(bytearray([0xff, 0, 0x80, 80]))[1:],
     seconds_per_frame=0)
 check_refresh_delay()
 displayio.release_displays()
+assert not bus
 for display in (primary, secondary):
+    assert not display
     try:
         _ = display.width
         raise AssertionError('display still live')

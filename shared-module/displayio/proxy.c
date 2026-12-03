@@ -104,6 +104,31 @@ void displayio_proxy_set_vm_active(bool active) {
     vm_active = active;
 }
 
+mp_obj_t displayio_unary_op(mp_unary_op_t op, mp_obj_t obj) {
+    if (op != MP_UNARY_OP_BOOL) {
+        return MP_OBJ_NULL;
+    }
+
+    if (mp_obj_is_instance_type(mp_obj_get_type(obj))) {
+        obj = ((mp_obj_instance_t *)MP_OBJ_TO_PTR(obj))->subobj[0];
+    }
+    if (displayio_get_protocol(obj) == NULL) {
+        // Preserve the default truth value of a subclass whose native base
+        // constructor has not run yet.
+        return mp_const_true;
+    }
+    #if CIRCUITPY_PERSIST_USER_DISPLAY
+    if (gc_ptr_on_heap(MP_OBJ_TO_PTR(obj))) {
+        displayio_proxy_t *proxy = MP_OBJ_TO_PTR(obj);
+        if (proxy->native == MP_OBJ_NULL) {
+            return mp_const_false;
+        }
+        obj = proxy->native;
+    }
+    #endif
+    return mp_obj_new_bool(!displayio_native_get_link(obj)->deinited);
+}
+
 void *displayio_proxy_gc_heap_pointers(mp_obj_t native) {
     displayio_native_link_t *link = displayio_native_get_link(native);
     #if CIRCUITPY_PERSIST_USER_DISPLAY

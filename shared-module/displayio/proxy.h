@@ -34,6 +34,9 @@ void displayio_proxy_attach(mp_obj_t native, displayio_proxy_t *proxy);
 #endif
 
 void displayio_proxy_set_vm_active(bool active);
+// Displays and display buses are true until deinitialized. Also handles
+// Python subclasses and detached proxies without raising.
+mp_obj_t displayio_unary_op(mp_unary_op_t op, mp_obj_t obj);
 // Drop the VM references and detach the proxy, if there is one.
 void displayio_proxy_invalidate(mp_obj_t native);
 void *displayio_proxy_gc_heap_pointers(mp_obj_t native);

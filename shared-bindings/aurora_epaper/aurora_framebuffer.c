@@ -189,6 +189,7 @@ MP_DEFINE_CONST_OBJ_TYPE(
     MP_QSTR_AuroraEpaperFramebuffer,
     MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS,
     make_new, aurora_epaper_framebuffer_make_new,
+    unary_op, displayio_unary_op,
     locals_dict, &aurora_epaper_framebuffer_locals_dict,
     buffer, aurora_epaper_framebuffer_get_buffer,
     protocol, &aurora_epaper_framebuffer_proto

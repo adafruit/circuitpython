@@ -340,6 +340,7 @@ MP_DEFINE_CONST_OBJ_TYPE(
     mipidsi_display_type,
     MP_QSTR_Display,
     MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS,
+    unary_op, displayio_unary_op,
     locals_dict, &mipidsi_display_locals_dict,
     make_new, mipidsi_display_make_new,
     buffer, mipidsi_display_get_buffer,

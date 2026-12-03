@@ -355,6 +355,7 @@ MP_DEFINE_CONST_OBJ_TYPE(
     is31fl3741_framebuffer_type,
     MP_QSTR_is31fl3741,
     MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS,
+    unary_op, displayio_unary_op,
     locals_dict, &is31fl3741_framebuffer_locals_dict,
     make_new, is31fl3741_framebuffer_make_new,
     buffer, is31fl3741_framebuffer_get_buffer,

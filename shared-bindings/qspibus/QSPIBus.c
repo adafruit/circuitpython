@@ -216,6 +216,7 @@ MP_DEFINE_CONST_OBJ_TYPE(
     MP_QSTR_QSPIBus,
     MP_TYPE_FLAG_NONE,
     make_new, qspibus_qspibus_make_new,
+    unary_op, displayio_unary_op,
     locals_dict, &qspibus_qspibus_locals_dict,
     protocol, &qspibus_qspibus_protocol
     );

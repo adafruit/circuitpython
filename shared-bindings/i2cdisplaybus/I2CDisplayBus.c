@@ -135,6 +135,7 @@ MP_DEFINE_CONST_OBJ_TYPE(
     MP_QSTR_I2CDisplayBus,
     MP_TYPE_FLAG_NONE,
     make_new, i2cdisplaybus_i2cdisplaybus_make_new,
+    unary_op, displayio_unary_op,
     locals_dict, &i2cdisplaybus_i2cdisplaybus_locals_dict,
     protocol, &i2cdisplaybus_i2cdisplaybus_protocol
     );

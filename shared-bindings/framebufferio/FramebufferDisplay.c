@@ -466,6 +466,7 @@ MP_DEFINE_CONST_OBJ_TYPE(
     MP_QSTR_FramebufferDisplay,
     MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS,
     make_new, framebufferio_framebufferdisplay_make_new,
+    unary_op, displayio_unary_op,
     locals_dict, &framebufferio_framebufferdisplay_locals_dict,
     protocol, &framebufferio_framebufferdisplay_protocol
     );

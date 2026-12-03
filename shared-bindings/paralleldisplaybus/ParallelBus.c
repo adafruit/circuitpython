@@ -181,6 +181,7 @@ MP_DEFINE_CONST_OBJ_TYPE(
     MP_QSTR_ParallelBus,
     MP_TYPE_FLAG_NONE,
     make_new, paralleldisplaybus_parallelbus_make_new,
+    unary_op, displayio_unary_op,
     locals_dict, &paralleldisplaybus_parallelbus_locals_dict,
     protocol, &paralleldisplaybus_parallelbus_protocol
     );
