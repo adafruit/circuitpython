@@ -501,9 +501,9 @@ const table = (title, head, body, note = "") => body.length ? `<h3>${title}</h3>
 (function () {
   if (D.lib_modules) {  // libsnug: library modules
     const el = document.getElementById("t-mods"), total = D.totals.ram || 1;
-    el.innerHTML = table("Modules", ["goes with it", "adds", ".mpy", "share", "module", "imported by"],
-      D.lib_modules.map(([i, name, ret, own, mpy, by]) => `<tr ${goRow(descendants(i), "goes with " + name)}><td class="n">${fmt(ret)}</td>` +
-        `<td class="n">${fmt(own)}</td><td class="n">${fmt(mpy)}</td><td class="n">${(100 * ret / total).toFixed(1)} %</td><td>${esc(name)}</td><td>${esc(by)}</td></tr>`),
+    el.innerHTML = table("Modules", ["goes with it", "adds", "share", "module", "imported by"],
+      D.lib_modules.map(([i, name, ret, own, by]) => `<tr ${goRow(descendants(i), "goes with " + name)}><td class="n">${fmt(ret)}</td>` +
+        `<td class="n">${fmt(own)}</td><td class="n">${(100 * ret / total).toFixed(1)} %</td><td>${esc(name)}</td><td>${esc(by)}</td></tr>`),
       `<p class="muted">RAM on the board. <b>adds</b>: what the module itself keeps, imported after its dependencies. ` +
       `<b>goes with it</b>: that plus the modules only it imports, so what dropping the import saves. Click a row to see it on the map.</p>`);
     return;

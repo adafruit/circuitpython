@@ -306,7 +306,7 @@ def page_data(module, where, own, rows, imported_by):
         m: sum(syms[k][6] for k in kids.get(i, ()) if k in tops.values()) for m, i in tops.items()
     }
     lib = [
-        [i, m, syms[i][6], syms[i][6] - inner[m], 0, ", ".join(imported_by[m]) or "your code"]
+        [i, m, syms[i][6], syms[i][6] - inner[m], ", ".join(imported_by[m]) or "your code"]
         for m, i in tops.items()
     ]
     total = sum(x[1] for x in syms)
