@@ -1092,10 +1092,20 @@ bool gc_alloc_possible(void) {
 
 // CIRCUITPY-CHANGE: allocations that ask for internal RAM
 #if MICROPY_GC_INTERNAL_AREAS
+// A buffer of this size or more gets an area of its own size. An area goes back to the port
+// only when it is empty, so a shared one would stay for the last buffer in it.
+#define GC_INTERNAL_BUFFER_BYTES (4096)
+// Smaller objects share areas. There is a collection before each new area, so every next one
+// in the same block is twice as big, up to the maximum.
+#define GC_INTERNAL_SHARED_AREA_MIN_BYTES (16384)
+#define GC_INTERNAL_SHARED_AREA_MAX_BYTES (65536)
+
 void gc_internal_memory_enter(void) {
     // Where the heap itself is in internal RAM there is nothing to do differently.
     if (!MP_PLAT_PTR_IS_INTERNAL(MP_STATE_MEM(area).gc_pool_start)) {
-        MP_STATE_MEM(gc_internal_depth)++;
+        if (MP_STATE_MEM(gc_internal_depth)++ == 0) {
+            MP_STATE_MEM(gc_internal_shared_area_bytes) = GC_INTERNAL_SHARED_AREA_MIN_BYTES;
+        }
     }
 }
 
@@ -1105,21 +1115,23 @@ void gc_internal_memory_exit(void) {
     }
 }
 
-// Adds an area in internal RAM. A buffer gets an area of its own size: an area goes back to
-// the port only when it is empty, so a shared one would stay for the last buffer in it. Small
-// objects share areas. Other allocations may use the free blocks of these areas too.
-#define GC_INTERNAL_BUFFER_BYTES (1024)
-#define GC_INTERNAL_SHARED_AREA_BYTES (16384)
+// Adds an area in internal RAM. Other allocations may use its free blocks too.
 static bool gc_try_add_internal_area(size_t failed_alloc) {
     size_t needed = compute_heap_size((failed_alloc + BYTES_PER_BLOCK - 1) / BYTES_PER_BLOCK);
-    size_t to_alloc = failed_alloc < GC_INTERNAL_BUFFER_BYTES ? GC_INTERNAL_SHARED_AREA_BYTES : needed;
-    mp_state_mem_area_t *new_heap = MP_PLAT_ALLOC_HEAP_INTERNAL(to_alloc);
-    if (new_heap == NULL && to_alloc != needed) {
-        to_alloc = needed;
-        new_heap = MP_PLAT_ALLOC_HEAP_INTERNAL(to_alloc);
+    size_t to_alloc = needed;
+    if (failed_alloc < GC_INTERNAL_BUFFER_BYTES) {
+        to_alloc = MP_STATE_MEM(gc_internal_shared_area_bytes);
+        if (to_alloc < GC_INTERNAL_SHARED_AREA_MAX_BYTES) {
+            MP_STATE_MEM(gc_internal_shared_area_bytes) = to_alloc * 2;
+        }
     }
-    if (new_heap == NULL) {
-        return false;
+    mp_state_mem_area_t *new_heap;
+    while ((new_heap = MP_PLAT_ALLOC_HEAP_INTERNAL(to_alloc)) == NULL) {
+        if (to_alloc == needed) {
+            return false;
+        }
+        // Internal RAM has no room for a shared area that big: try half.
+        to_alloc = MAX(to_alloc / 2, needed);
     }
     gc_add(new_heap, (byte *)new_heap + to_alloc);
     return true;
