@@ -459,6 +459,16 @@ void reset_busdisplay(busdisplay_busdisplay_obj_t *self) {
     displayio_lvgl_unlock_with_cleanup();
 }
 
+bool busdisplay_busdisplay_on_vm_stop(busdisplay_busdisplay_obj_t *self) {
+    #if CIRCUITPY_PERSIST_USER_DISPLAY
+    if (displayio_is_primary_display(self)) {
+        busdisplay_backlight_on_vm_stop(&self->backlight);
+    }
+    #endif
+    reset_busdisplay(self);
+    return true;
+}
+
 busdisplay_busdisplay_gc_heap_pointers_t *busdisplay_busdisplay_on_vm_start(busdisplay_busdisplay_obj_t *self) {
     busdisplay_busdisplay_gc_heap_pointers_t *vm = m_new_obj(busdisplay_busdisplay_gc_heap_pointers_t);
     vm->root_group = self->root_group == NULL ? mp_const_none : MP_OBJ_FROM_PTR(self->root_group);

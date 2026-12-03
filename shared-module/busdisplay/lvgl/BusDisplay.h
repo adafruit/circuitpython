@@ -67,3 +67,4 @@ void busdisplay_busdisplay_background(busdisplay_busdisplay_obj_t *self);
 void release_busdisplay(busdisplay_busdisplay_obj_t *self);
 void reset_busdisplay(busdisplay_busdisplay_obj_t *self);
 busdisplay_busdisplay_gc_heap_pointers_t *busdisplay_busdisplay_on_vm_start(busdisplay_busdisplay_obj_t *self);
+bool busdisplay_busdisplay_on_vm_stop(busdisplay_busdisplay_obj_t *self);

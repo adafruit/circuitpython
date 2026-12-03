@@ -406,6 +406,17 @@ void reset_busdisplay(busdisplay_busdisplay_obj_t *self) {
     }
 }
 
+bool busdisplay_busdisplay_on_vm_stop(busdisplay_busdisplay_obj_t *self) {
+    #if CIRCUITPY_PERSIST_USER_DISPLAY
+    if (displayio_is_primary_display(self)) {
+        busdisplay_backlight_on_vm_stop(&self->backlight);
+    }
+    #endif
+    reset_busdisplay(self);
+    displayio_display_core_on_vm_stop(&self->core);
+    return true;
+}
+
 busdisplay_busdisplay_gc_heap_pointers_t *busdisplay_busdisplay_on_vm_start(busdisplay_busdisplay_obj_t *self) {
     busdisplay_busdisplay_gc_heap_pointers_t *vm = m_new_obj(busdisplay_busdisplay_gc_heap_pointers_t);
     vm->bus = displayio_proxy(self->link.bus);

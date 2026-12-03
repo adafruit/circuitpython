@@ -95,7 +95,7 @@ void busdisplay_backlight_construct(busdisplay_backlight_t *self, mp_obj_t backl
 static void deinit_backlight(busdisplay_backlight_kind_t kind, mp_obj_t object);
 
 #if CIRCUITPY_PERSIST_USER_DISPLAY
-void busdisplay_backlight_adopt(busdisplay_backlight_t *self) {
+void busdisplay_backlight_on_vm_stop(busdisplay_backlight_t *self) {
     #if CIRCUITPY_FULL_BUILD
     bool has_object = self->object != NULL && self->object != mp_const_none;
     bool on_heap = has_object && gc_ptr_on_heap(MP_OBJ_TO_PTR(self->object));

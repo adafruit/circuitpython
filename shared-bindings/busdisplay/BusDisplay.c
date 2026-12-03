@@ -294,18 +294,8 @@ static void *busdisplay_protocol_on_vm_start(void *self) {
     return busdisplay_busdisplay_on_vm_start(self);
 }
 
-static bool busdisplay_protocol_on_vm_stop(void *self_in) {
-    busdisplay_busdisplay_obj_t *self = self_in;
-    #if CIRCUITPY_PERSIST_USER_DISPLAY
-    if (displayio_is_primary_display(self)) {
-        busdisplay_backlight_adopt(&self->backlight);
-    }
-    #endif
-    reset_busdisplay(self);
-    #if !CIRCUITPY_DISPLAYIO_LVGL
-    displayio_display_core_on_vm_stop(&self->core);
-    #endif
-    return true;
+static bool busdisplay_protocol_on_vm_stop(void *self) {
+    return busdisplay_busdisplay_on_vm_stop(self);
 }
 
 #if !CIRCUITPY_DISPLAYIO_LVGL
