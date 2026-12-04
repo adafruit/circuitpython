@@ -978,7 +978,9 @@ static MP_DEFINE_CONST_DICT(espcamera_camera_locals_dict, espcamera_camera_local
 MP_DEFINE_CONST_OBJ_TYPE(
     espcamera_camera_type,
     MP_QSTR_Camera,
-    MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS,
+    // Finalise early, so the camera releases its device on the I2C bus before the bus is
+    // deinited. ESP-IDF won't delete a bus that still has devices.
+    MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS | MP_TYPE_FLAG_FINALISER_FIRST,
     make_new, espcamera_camera_make_new,
     locals_dict, &espcamera_camera_locals_dict
     );
