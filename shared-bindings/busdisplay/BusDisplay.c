@@ -418,7 +418,9 @@ MP_PROPERTY_GETSET(busdisplay_busdisplay_auto_refresh_obj,
     (mp_obj_t)&busdisplay_busdisplay_set_auto_refresh_obj);
 
 //|     backlight: Optional[Union[digitalio.DigitalInOut, pwmio.PWMOut]]
-//|     """The display's backlight object, or None when it has no backlight object or is deinitialized.
+//|     """The backlight object passed as ``backlight``, or None when there is none or the display is
+//|     deinitialized. It is also None when the display created its own backlight from
+//|     ``backlight_pin``. Use `brightness` to control that backlight.
 //|
 //|     A primary display's adopted backlight object persists after the VM is stopped, and is restored
 //|     to the VM heap when a new VM starts. It can be supplied to another display as ``backlight``."""
