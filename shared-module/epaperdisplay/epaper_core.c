@@ -94,8 +94,11 @@ static void epaperdisplay_store_sequences(epaperdisplay_epaper_core_t *self,
 }
 
 void epaperdisplay_epaper_core_release_sequences(epaperdisplay_epaper_core_t *self) {
-    port_free(self->sequence_storage);
-    self->sequence_storage = NULL;
+    epaperdisplay_store_sequences(self, NULL, 0, NULL, 0, NULL, 0,
+        #if CIRCUITPY_EPAPERDISPLAY_FAST
+        NULL, 0,
+        #endif
+        false);
 }
 
 void epaperdisplay_epaper_core_construct(epaperdisplay_epaper_core_t *self,
