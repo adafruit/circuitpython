@@ -174,8 +174,6 @@ typedef struct _mp_state_mem_t {
     #if MICROPY_GC_INTERNAL_AREAS
     // Above zero while allocations have to come from internal RAM.
     uint16_t gc_internal_depth;
-    // The size of the next area that small objects will share.
-    size_t gc_internal_shared_area_bytes;
     // Like gc_last_free_area, for allocations that have to come from internal RAM.
     struct _mp_state_mem_area_t *gc_last_free_internal_area;
     #endif
