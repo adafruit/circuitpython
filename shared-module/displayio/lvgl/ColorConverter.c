@@ -8,6 +8,7 @@
 
 #include "py/misc.h"
 #include "py/runtime.h"
+#include "shared-module/displayio/lvgl/Palette.h"
 
 #define NO_TRANSPARENT_COLOR (0x1000000)
 
@@ -224,12 +225,14 @@ void common_hal_displayio_colorconverter_make_transparent(displayio_colorconvert
         mp_raise_RuntimeError(MP_ERROR_TEXT("Only one color can be transparent at a time"));
     }
     self->transparent_color = transparent_color;
+    displayio_lvgl_shader_notify(MP_OBJ_FROM_PTR(self));
 }
 
 void common_hal_displayio_colorconverter_make_opaque(displayio_colorconverter_t *self, uint32_t transparent_color) {
     (void)transparent_color;
     // NO_TRANSPARENT_COLOR will never equal a valid color
     self->transparent_color = NO_TRANSPARENT_COLOR;
+    displayio_lvgl_shader_notify(MP_OBJ_FROM_PTR(self));
 }
 
 
