@@ -12,6 +12,7 @@
 #include "bindings/picodvi/AudioOut.h"
 #include "bindings/picodvi/Framebuffer.h"
 #include "shared-bindings/util.h"
+#include "shared-module/displayio/proxy.h"
 
 //| class AudioOut:
 //|     """Plays audio through the DVI cable of a `Framebuffer`, on displays
@@ -69,8 +70,8 @@ static mp_obj_t picodvi_audioout_make_new(const mp_obj_type_t *type, size_t n_ar
     mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
     mp_arg_parse_all_kw_array(n_args, n_kw, all_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
 
-    picodvi_framebuffer_obj_t *framebuffer = MP_OBJ_TO_PTR(
-        mp_arg_validate_type(args[ARG_framebuffer].u_obj, &picodvi_framebuffer_type, MP_QSTR_framebuffer));
+    // Unwrap the proxy of a framebuffer that survives a soft reload.
+    picodvi_framebuffer_obj_t *framebuffer = displayio_proxy_native(args[ARG_framebuffer].u_obj, &picodvi_framebuffer_type);
 
     picodvi_audioout_obj_t *self = mp_obj_malloc_with_finaliser(picodvi_audioout_obj_t, &picodvi_audioout_type);
     common_hal_picodvi_audioout_construct(self, framebuffer);

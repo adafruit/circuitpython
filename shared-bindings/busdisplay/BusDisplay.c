@@ -217,8 +217,7 @@ static mp_obj_t busdisplay_busdisplay_make_new(const mp_obj_type_t *type, size_t
     }
 
     // Resolve the proxy before allocation; the native bus owns the new display.
-    displayio_display_bus_validate(display_bus);
-    mp_obj_t native_bus = MP_OBJ_FROM_PTR(displayio_proxy_native(display_bus, mp_obj_get_type(display_bus)));
+    mp_obj_t native_bus = displayio_display_bus_validate(display_bus);
     busdisplay_busdisplay_obj_t *self = displayio_native_init(NULL, &busdisplay_busdisplay_type, sizeof(*self), native_bus, false);
 
     common_hal_busdisplay_busdisplay_construct(

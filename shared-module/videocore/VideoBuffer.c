@@ -8,6 +8,7 @@
 
 #include "shared-module/videocore/VideoBuffer.h"
 #include "shared-module/displayio/lifetime.h"
+#include "shared-module/displayio/proxy.h"
 
 #include "py/runtime.h"
 
@@ -651,16 +652,15 @@ void videocore_videobuffer_validate_framebuffer_target(videocore_videobuffer_obj
     if (rotation != 0) {
         mp_raise_ValueError(MP_ERROR_TEXT("VideoBuffer can't stream into a rotated display"));
     }
-    if (display == self->framebuffer) {
-        return;
-    }
     #if CIRCUITPY_FRAMEBUFFERIO
     // A FramebufferDisplay renders the framebuffer it wraps. That is the only
-    // kind of display a framebuffer-target VideoBuffer can be shown on.
-    mp_obj_t native_display = mp_obj_cast_to_native_base(display, &framebufferio_framebufferdisplay_type);
+    // kind of display a framebuffer-target VideoBuffer can be shown on. Compare
+    // native objects: the display may be a Python subclass or a proxy of the
+    // surviving native display.
+    mp_obj_t native_display = displayio_native_obj(display, &framebufferio_framebufferdisplay_type);
     if (native_display != MP_OBJ_NULL) {
         framebufferio_framebufferdisplay_obj_t *fd = MP_OBJ_TO_PTR(native_display);
-        if (fd->framebuffer == self->framebuffer) {
+        if (fd->framebuffer == videocore_videobuffer_framebuffer_native(self)) {
             return;
         }
     }

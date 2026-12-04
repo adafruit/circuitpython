@@ -16,13 +16,19 @@
 
 typedef struct {
     mp_obj_base_t base;
-    busdisplay_busdisplay_obj_t *display;
+    // The BusDisplay's Python object: a subclass's native base, which is the
+    // proxy of a display that survives a soft reload. Holding it keeps the
+    // native display alive; unwrap it with picogame_display_native().
+    mp_obj_t display;
     bool async_send;  // the display bus sends a strip asynchronously, so a blit overlaps a send
     bool rgb444;      // pack strips to 12-bit RGB444 before sending (~25% less SPI traffic)
 } picogame_display_obj_t;
 
+// The native BusDisplay behind a fast display. Raises if it was released.
+busdisplay_busdisplay_obj_t *picogame_display_native(picogame_display_obj_t *self);
+
 void common_hal_picogame_display_construct(picogame_display_obj_t *self,
-    busdisplay_busdisplay_obj_t *display, bool rgb444);
+    mp_obj_t display, bool rgb444);
 
 void common_hal_picogame_display_render(picogame_display_obj_t *self,
     mp_obj_t *items, uint8_t *kinds, size_t n,

@@ -47,9 +47,11 @@ typedef struct {
     bool address_little_endian;
 } displayio_display_bus_t;
 
-// Raise ValueError if bus isn't a supported display bus type. Call it before allocating a
-// display, so a bad bus doesn't leave a partially constructed native display.
-void displayio_display_bus_validate(mp_obj_t bus);
+// Resolve bus to the native object behind a Python subclass or the proxy of a
+// bus that survives a soft reload, raising ValueError if it isn't a supported
+// display bus type. Call it before allocating a display, so a bad bus doesn't
+// leave a partially constructed native display.
+mp_obj_t displayio_display_bus_validate(mp_obj_t bus);
 
 void displayio_display_bus_construct(displayio_display_bus_t *self,
     mp_obj_t bus, uint16_t ram_width, uint16_t ram_height, int16_t colstart, int16_t rowstart,
