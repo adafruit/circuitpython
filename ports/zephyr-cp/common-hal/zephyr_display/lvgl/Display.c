@@ -326,8 +326,10 @@ static void zephyr_display_lvgl_flush_luma(lv_display_t *display, const lv_area_
 // Recreate the default LVGL display for the (possibly newly selected) driver pixel format,
 // mirroring the glue's lvgl_init() display setup. The caller holds the LVGL lock.
 static int zephyr_display_lvgl_recreate_display(zephyr_display_display_obj_t *self) {
+    // Delete only the display Zephyr's LVGL glue created at boot. CircuitPython
+    // displays all set driver data; the glue's display does not.
     lv_display_t *old = lv_display_get_default();
-    if (old != NULL) {
+    if (old != NULL && lv_display_get_driver_data(old) == NULL) {
         lv_display_delete(old);
     }
 
