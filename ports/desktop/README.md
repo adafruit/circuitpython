@@ -765,6 +765,8 @@ address is the computer's. TXT records are sent, up to 32, as on a raspberrypi b
 services at most. `find()` asks the network and returns what answered, other labs included, not
 the program's own services. With the web workflow on, `Server(wifi.radio)` is the workflow's,
 which also answers `circuitpython.local` and advertises `_circuitpython._tcp`, as on a board.
+On macOS 15 and later the system asks once whether the app that started the program (Terminal,
+VS Code) may use the local network; without that, stderr says the computer refused to send.
 `--mdns off` (or `[board] mdns = "off"` in a board file) sends no names or services:
 `advertise_service()` is accepted and stderr says so once; `find()` still works. The trace has
 `MDNS advertise _http._tcp 8080` and `MDNS find _http._tcp: 2`.

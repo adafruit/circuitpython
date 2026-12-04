@@ -196,6 +196,17 @@ print("find done")
     % TAG
 )
 
+# A computer that refuses to send to the group (macOS 15 without the Local Network permission, as
+# on GitHub's macOS runners) can't run this test.
+try:
+    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    multicast(probe)
+    probe.sendto(struct.pack(">6H", 0, 0, 0, 0, 0, 0), (GROUP, 5353))
+    probe.close()
+except OSError as e:
+    print("SKIP the computer refuses to send to the mDNS group:", e)
+    sys.exit(0)
+
 # A program advertises _http._tcp; a raw client asks for it; a second program finds it.
 listener = Listener()
 with launch(ADVERTISE % (HOST, INSTANCE, PORT)) as b:

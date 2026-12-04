@@ -221,10 +221,16 @@ static int _write(packet_t *p, const selection_t *s, bool one_shot, bool goodbye
 }
 
 static void _send(int fd, const packet_t *p, const struct sockaddr_in *to) {
+    static bool told;
     struct sockaddr_in group = { .sin_family = AF_INET, .sin_port = htons(MDNS_PORT) };
     inet_pton(AF_INET, MDNS_GROUP, &group.sin_addr);
-    if (fd >= 0 && !p->full) {
-        sendto(fd, HOST_SOCK_CBUF(p->data), (int)p->len, 0, (const struct sockaddr *)(to != NULL ? to : &group), sizeof(group));
+    if (fd >= 0 && !p->full &&
+        sendto(fd, HOST_SOCK_CBUF(p->data), (int)p->len, 0, (const struct sockaddr *)(to != NULL ? to : &group), sizeof(group)) < 0 &&
+        !told) {
+        told = true;
+        // macOS 15 refuses the local network to a program not allowed it (EHOSTUNREACH).
+        fprintf(stderr, "circuitpython: mDNS: the computer refused to send (%s); on macOS allow the app that "
+            "started the program in System Settings > Privacy & Security > Local Network\n", strerror(host_sock_errno()));
     }
 }
 
