@@ -10,6 +10,7 @@
 #include "py/runtime.h"
 #include "shared-bindings/ipaddress/IPv4Address.h"
 #include "shared-bindings/ipaddress/__init__.h"
+#include "shared-bindings/socketpool/SocketPool.h"
 #include "shared-bindings/wifi/Network.h"
 #include "shared-bindings/wifi/Radio.h"
 #include "shared-bindings/wifi/ScannedNetworks.h"
@@ -19,6 +20,7 @@
 #include "bus_trace.h"
 #include "fault.h"
 #include "host_net.h"
+#include "host_socket.h"
 #include "net_fault.h"
 
 // A board with CIRCUITPY_WIFI_SSID in settings.toml is online when the program starts.
@@ -324,9 +326,22 @@ void common_hal_wifi_radio_set_ipv4_address_ap(wifi_radio_obj_t *self, mp_obj_t 
 
 mp_int_t common_hal_wifi_radio_ping(wifi_radio_obj_t *self, mp_obj_t ip_address, mp_float_t timeout) {
     (void)self;
-    mp_buffer_info_t packed;
-    mp_get_buffer_raise(common_hal_ipaddress_ipv4address_get_packed(MP_OBJ_TO_PTR(ip_address)), &packed, MP_BUFFER_READ);
     uint32_t address;
-    memcpy(&address, packed.buf, 4);
+    if (mp_obj_is_str(ip_address)) {
+        // A name or a dotted address, as the boards take it.
+        const struct addrinfo hints = { .ai_family = AF_INET };
+        struct addrinfo *res = NULL;
+        int error = getaddrinfo(mp_obj_str_get_str(ip_address), NULL, &hints, &res);
+        if (error != 0 || res == NULL) {
+            common_hal_socketpool_socketpool_raise_gaierror(error != 0 ? error : EAI_NONAME);
+        }
+        address = ((struct sockaddr_in *)res->ai_addr)->sin_addr.s_addr;
+        freeaddrinfo(res);
+    } else {
+        mp_arg_validate_type(ip_address, &ipaddress_ipv4address_type, MP_QSTR_ip);
+        mp_buffer_info_t packed;
+        mp_get_buffer_raise(common_hal_ipaddress_ipv4address_get_packed(MP_OBJ_TO_PTR(ip_address)), &packed, MP_BUFFER_READ);
+        memcpy(&address, packed.buf, 4);
+    }
     return host_ping_ms(address, (int)(timeout * 1000));
 }
