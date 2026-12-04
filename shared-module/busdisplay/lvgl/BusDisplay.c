@@ -185,6 +185,12 @@ void common_hal_busdisplay_busdisplay_construct(busdisplay_busdisplay_obj_t *sel
     if (color_depth < 8) {
         mp_raise_NotImplementedError(MP_ERROR_TEXT("Format not supported"));
     }
+    // width and height are after rotation. Start from the panel's own size; set_rotation swaps back.
+    if (rotation % 180 != 0) {
+        uint16_t tmp = width;
+        width = height;
+        height = tmp;
+    }
 
     uint16_t ram_width = 0x100;
     uint16_t ram_height = 0x100;
