@@ -26,10 +26,10 @@
 //|     Only one instance can be initialized at a time. Deinitialize the existing
 //|     instance, including ``supervisor.runtime.display``, before creating another."""
 //|
-// The current implementation composites with LVGL, which drives only one display and draws
-// from its own fixed-size heap (CONFIG_LV_Z_MEM_POOL_SIZE). Those are implementation details,
-// so they stay out of the docs above, but they explain why only one Display can exist and why
-// complex scenes can fail inside the draw code instead of raising MemoryError.
+// The current implementation composites with LVGL, which draws from its own fixed-size heap
+// (CONFIG_LV_Z_MEM_POOL_SIZE). That is an implementation detail, so it stays out of the docs
+// above, but it explains why complex scenes can fail inside the draw code instead of raising
+// MemoryError. Only one Display can exist because there is only one ``zephyr,display`` device.
 //|     def __init__(self, *, rotation: int = 0, auto_refresh: bool = True) -> None:
 //|         """Create a `Display` for the ``zephyr,display`` device.
 //|
