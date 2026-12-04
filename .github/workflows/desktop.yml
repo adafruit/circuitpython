@@ -69,6 +69,8 @@ jobs:
           sudo apt-mark hold python3
           sudo apt-get install -yq gcc-arm-linux-gnueabihf libsdl2-dev:armhf qemu-user-static
           echo "PKG_CONFIG_LIBDIR=/usr/lib/arm-linux-gnueabihf/pkgconfig:/usr/share/pkgconfig" >> $GITHUB_ENV
+          # On an arm64 host the package leaves 32-bit ARM to the CPU, which some runners lack.
+          [ -e /proc/sys/fs/binfmt_misc/qemu-arm ] || printf '%s' ':qemu-arm:M::\x7fELF\x01\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\x28\x00:\xff\xff\xff\xff\xff\xff\xff\x00\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xff\xff\xff:/usr/bin/qemu-arm-static:F' | sudo tee /proc/sys/fs/binfmt_misc/register > /dev/null
       - name: Packages (macOS)
         if: matrix.target == 'macos'
         run: |
