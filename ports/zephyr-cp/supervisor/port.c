@@ -75,6 +75,13 @@ extern const uint32_t *const ram_bounds[];
 extern const size_t circuitpy_max_ram_size;
 
 static pool_t pools[CIRCUITPY_RAM_DEVICE_COUNT];
+
+#if CIRCUITPY_INTERNAL_MEMORY
+// native_sim has one kind of RAM. This piece of it stands in for a board's internal RAM, so
+// that microcontroller.internal_memory can be tested.
+static uint32_t internal_ram[96 * 1024 / sizeof(uint32_t)];
+static tlsf_t internal_heap;
+#endif
 static uint8_t valid_pool_count = 0;
 static bool zephyr_malloc_active = false;
 static void *zephyr_malloc_top = NULL;
@@ -522,6 +529,12 @@ void port_free(void *ptr) {
     if (ptr == NULL) {
         return;
     }
+    #if CIRCUITPY_INTERNAL_MEMORY
+    if (port_heap_ptr_is_internal(ptr)) {
+        tlsf_free(internal_heap, ptr);
+        return;
+    }
+    #endif
     if (valid_pool_count > 0 && !(ptr >= zephyr_malloc_bottom && ptr < zephyr_malloc_top)) {
         tlsf_heap_used -= tlsf_block_size(ptr);
         tlsf_free(heap, ptr);
@@ -532,6 +545,19 @@ void port_free(void *ptr) {
     }
     perfetto_emit_outer_heap_stats();
 }
+
+#if CIRCUITPY_INTERNAL_MEMORY
+bool port_heap_ptr_is_internal(const void *ptr) {
+    return (const uint32_t *)ptr >= internal_ram && (const uint32_t *)ptr < internal_ram + MP_ARRAY_SIZE(internal_ram);
+}
+
+void *port_heap_grow_internal(size_t size) {
+    if (internal_heap == NULL) {
+        internal_heap = tlsf_create_with_pool(internal_ram, sizeof(internal_ram), sizeof(internal_ram));
+    }
+    return tlsf_malloc(internal_heap, size);
+}
+#endif
 
 void *port_realloc(void *ptr, size_t size, bool dma_capable) {
     if (ptr == NULL) {

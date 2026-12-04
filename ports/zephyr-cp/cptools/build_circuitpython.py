@@ -469,6 +469,10 @@ async def build_circuitpython():  # noqa: C901
         # The command runs through a shell, so escape the quotes for it.
         circuitpython_flags.append(f'-DLV_CONF_PATH=\\"{lv_conf_path}\\"')
     circuitpython_flags.append(f"-DCIRCUITPY_USB_HOST={1 if usb_host else 0}")
+    # native_sim has one kind of RAM. The port sets a piece of it aside as "internal RAM"
+    # so that microcontroller.internal_memory can be tested there.
+    internal_memory = "native_sim" in board
+    circuitpython_flags.append(f"-DCIRCUITPY_INTERNAL_MEMORY={1 if internal_memory else 0}")
     circuitpython_flags.append(f"-DCIRCUITPY_BOARD_ID='\"{board}\"'")
     circuitpython_flags.append(f"-DCIRCUITPY_TRANSLATE_OBJECT={1 if lto else 0}")
     circuitpython_flags.append("-DINTERNAL_FLASH_FILESYSTEM")
