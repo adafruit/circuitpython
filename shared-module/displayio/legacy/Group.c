@@ -116,20 +116,30 @@ bool displayio_group_get_previous_area(displayio_group_t *self, displayio_area_t
     for (size_t i = 0; i < self->members->len; i++) {
         mp_obj_t layer;
         displayio_area_t layer_area;
+        bool has_area = false;
         layer = mp_obj_cast_to_native_base(
             self->members->items[i], &displayio_tilegrid_type);
         if (layer != MP_OBJ_NULL) {
-            if (!displayio_tilegrid_get_previous_area(layer, &layer_area)) {
-                continue;
-            }
+            has_area = displayio_tilegrid_get_previous_area(layer, &layer_area);
         } else {
             layer = mp_obj_cast_to_native_base(
                 self->members->items[i], &displayio_group_type);
             if (layer != MP_OBJ_NULL) {
-                if (!displayio_group_get_previous_area(layer, &layer_area)) {
-                    continue;
+                has_area = displayio_group_get_previous_area(layer, &layer_area);
+            }
+            #if CIRCUITPY_VECTORIO || CIRCUITPY_VIDEOCORE
+            else {
+                // Draw protocol layers (vectorio shapes, videocore buffers), as in _remove_layer().
+                const vectorio_draw_protocol_t *draw_protocol = mp_proto_get(MP_QSTR_protocol_draw, self->members->items[i]);
+                if (draw_protocol != NULL) {
+                    layer = draw_protocol->draw_get_protocol_self(self->members->items[i]);
+                    has_area = draw_protocol->draw_protocol_impl->draw_get_dirty_area(layer, &layer_area);
                 }
             }
+            #endif
+        }
+        if (!has_area) {
+            continue;
         }
         if (first) {
             displayio_area_copy(&layer_area, area);
