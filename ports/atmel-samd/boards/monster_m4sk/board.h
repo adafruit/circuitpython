@@ -9,4 +9,3 @@
 #include "shared-module/busdisplay/BusDisplay.h"
 
 extern busdisplay_busdisplay_obj_t board_display;
-extern busdisplay_busdisplay_obj_t board_right_display;

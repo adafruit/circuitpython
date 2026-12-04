@@ -26,10 +26,8 @@ uint8_t display_init_sequence[] = {
     0x29, 0 | DELAY, 255                // _DISPON
 };
 
-static fourwire_fourwire_obj_t left_display_bus;
-static fourwire_fourwire_obj_t right_display_bus;
+static fourwire_fourwire_obj_t display_bus;
 busdisplay_busdisplay_obj_t board_display;
-busdisplay_busdisplay_obj_t board_right_display;
 
 static void init_display(fourwire_fourwire_obj_t *bus, busdisplay_busdisplay_obj_t *display,
     const mcu_pin_obj_t *sck, const mcu_pin_obj_t *mosi,
@@ -37,6 +35,7 @@ static void init_display(fourwire_fourwire_obj_t *bus, busdisplay_busdisplay_obj
     mp_obj_t reset, const mcu_pin_obj_t *backlight) {
     displayio_native_init(bus, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
     busio_spi_obj_t *spi = &bus->inline_bus;
+    spi->base.type = &busio_spi_type;
     common_hal_busio_spi_construct(spi, sck, mosi, NULL, false);
 
     common_hal_fourwire_fourwire_construct(bus,
@@ -80,13 +79,10 @@ static void init_display(fourwire_fourwire_obj_t *bus, busdisplay_busdisplay_obj
 }
 
 void board_init(void) {
-    // The left display has no directly connected reset or backlight pin.
-    init_display(&left_display_bus, &board_display,
-        &pin_PB03, &pin_PB02, &pin_PB22, &pin_PB23, mp_const_none, NULL);
-    init_display(&right_display_bus, &board_right_display,
+    // Use the right display because its reset and backlight pins are directly connected.
+    init_display(&display_bus, &board_display,
         &pin_PA13, &pin_PA12, &pin_PA07, &pin_PA06, MP_OBJ_FROM_PTR(&pin_PA04), &pin_PA23);
 
-    // The left display is the primary; the right display remains secondary.
     common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(&board_display), false);
 }
 

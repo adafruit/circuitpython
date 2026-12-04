@@ -270,6 +270,7 @@ void common_hal_fourwire_fourwire_end_transaction(mp_obj_t obj) {
 #if CIRCUITPY_PERSIST_USER_DISPLAY
 fourwire_fourwire_gc_heap_pointers_t *fourwire_fourwire_on_vm_start(fourwire_fourwire_obj_t *self) {
     if (self->bus == &self->inline_bus) {
+        assert(self->bus->base.type == &busio_spi_type);
         busio_spi_obj_t *heap_bus = mp_obj_malloc_with_finaliser(busio_spi_obj_t, &busio_spi_type);
         if (!common_hal_busio_spi_move(self->bus, heap_bus)) {
             m_free(heap_bus);

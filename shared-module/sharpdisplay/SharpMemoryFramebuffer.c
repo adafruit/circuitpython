@@ -276,6 +276,7 @@ void common_hal_sharpdisplay_framebuffer_collect_ptrs(sharpdisplay_framebuffer_o
 
 sharpdisplay_framebuffer_gc_heap_pointers_t *sharpdisplay_framebuffer_on_vm_start(sharpdisplay_framebuffer_obj_t *self) {
     if (self->bus == &self->inline_bus) {
+        assert(self->bus->base.type == &busio_spi_type);
         busio_spi_obj_t *heap_bus = mp_obj_malloc_with_finaliser(busio_spi_obj_t, &busio_spi_type);
         if (!common_hal_busio_spi_move(self->bus, heap_bus)) {
             m_free(heap_bus);
