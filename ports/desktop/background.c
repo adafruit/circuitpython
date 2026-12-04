@@ -17,6 +17,9 @@
 #if CIRCUITPY_SDL
 #include "sdl_host.h"
 #endif
+#if CIRCUITPY_DISPLAYIO_LVGL
+#include "supervisor/lvgl_port.h"
+#endif
 #if CIRCUITPY_WATCHDOG
 #include "common-hal/watchdog/WatchDogTimer.h"
 #endif
@@ -32,6 +35,9 @@ void port_background_tick(void) {
     #endif
     #if CIRCUITPY_AUDIOIO
     audioout_background();
+    #endif
+    #if CIRCUITPY_DISPLAYIO_LVGL
+    desktop_lvgl_tick();
     #endif
     record_task(false);
 }

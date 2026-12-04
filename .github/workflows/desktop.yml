@@ -140,6 +140,32 @@ jobs:
           7z x -y circuitpython-measure-windows.zip > /dev/null
           python ports/desktop/tests/check_measure.py circuitpython-measure-windows
 
+  lvgl:
+    # make LVGL=1, the experimental build on the LVGL display core: it builds and test_lvgl passes.
+    # Not in the releases, so the release job does not wait for it.
+    if: ${{ !startsWith(github.ref, 'refs/tags/vscode-v') }}
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          show-progress: false
+          fetch-depth: 1
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Packages
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq libsdl2-dev
+          pip install -q -r requirements-dev.txt
+      - name: Build
+        run: |
+          sh ports/desktop/tools/bootstrap.sh --submodules
+          git submodule update --init --depth 1 lib/lvgl
+          make -C ports/desktop -j4 LVGL=1
+      - name: Tests
+        run: sh ports/desktop/tools/ci-test.sh ports/desktop/build-linux-lvgl/circuitpython test_lvgl.py
+
   pico-bridge:
     # A Pico, Pico W, Pico 2 or Pico 2 W as the pins of --board pico (ports/desktop/tools/pico-bridge).
     if: ${{ !startsWith(github.ref, 'refs/tags/vscode-v') }}

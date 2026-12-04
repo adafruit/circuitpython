@@ -51,6 +51,13 @@ static void epaperdisplay_lvgl_free_buffers(epaperdisplay_epaperdisplay_obj_t *s
     #endif
 }
 
+// CIRCUITPY-CHANGE: a port can attach a model of the panel to the bus, as in legacy/EPaperDisplay.c.
+void epaperdisplay_port_attach(epaperdisplay_epaperdisplay_obj_t *self, const epaperdisplay_construct_args_t *args);
+MP_WEAK void epaperdisplay_port_attach(epaperdisplay_epaperdisplay_obj_t *self, const epaperdisplay_construct_args_t *args) {
+    (void)self;
+    (void)args;
+}
+
 void common_hal_epaperdisplay_epaperdisplay_construct(epaperdisplay_epaperdisplay_obj_t *self,
     const epaperdisplay_construct_args_t *args) {
     #if CIRCUITPY_EPAPERDISPLAY_FAST
@@ -88,6 +95,9 @@ void common_hal_epaperdisplay_epaperdisplay_construct(epaperdisplay_epaperdispla
         epaperdisplay_lag_construct(&self->epaper, &self->base, args->lag_frames);
     }
     #endif // CIRCUITPY_EPAPERDISPLAY_FAST
+
+    // CIRCUITPY-CHANGE: the port's model of the panel, if any (legacy/EPaperDisplay.c).
+    epaperdisplay_port_attach(self, args);
 
     size_t canvas_size = (size_t)self->canvas_stride * self->canvas_height;
     self->black_buf = port_malloc(canvas_size, false);

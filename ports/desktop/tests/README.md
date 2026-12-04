@@ -49,6 +49,9 @@ Each script takes the program and works in its own directory, so run them from a
   the colours at their times and the tone where it played, in fast and real time, a long sleep in
   fast time, a board file's display as a GIF, `cpapi run --record`; without ffmpeg only the
   refusal to start (status 2).
+- `test_lvgl.py`: the `make LVGL=1` build (skips on others): board.DISPLAY, an ST7789, two
+  displays at once and reloads, picodvi at 8 bits, a 1-bit display; what does not work yet (the LVGL
+  core or the lab's glue) is a SKIP line, a PASS once it does.
 - `test_closed_file.py`: a closed file on a directory drive fails as on FAT, and a refresh survives it.
 - `test_dap.py`: the debugger over the Debug Adapter Protocol, like an editor: first what the
   debug port refuses (an HTTP POST, other headers, requests before `initialize` or `launch`, a

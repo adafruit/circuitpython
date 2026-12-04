@@ -40,4 +40,21 @@ make BUILD=build-macos
 make BUILD=build-macos SDL_FRAMEWORK_DIR=/path/to/dir/with/SDL2.framework
 ```
 
+## The LVGL build (experimental)
+
+CircuitPython has two cores that compose what displayio shows: the scanline core most boards
+use, and one built on [LVGL](https://lvgl.io) (`CIRCUITPY_DISPLAYIO_LVGL`), which the ESP32-P4
+boards and the Zephyr port use. The Python API is the same. The lab uses the scanline core;
+`LVGL=1` builds it on the LVGL core instead, to try displayio code or a change to that core
+without such a board:
+
+```
+git -C ../.. submodule update --init --depth 1 lib/lvgl
+make LVGL=1                 # build-linux-lvgl/circuitpython; build-windows-lvgl, build-macos-lvgl likewise
+```
+
+The releases don't have this build. It has no `picogame` and no `tilepalettemapper`, and the LVGL
+core draws no display of fewer than 8 bits per pixel (an SSD1306, for example). `tests/test_lvgl.py`
+checks it; what does not work yet is a SKIP line there.
+
 Next: [Debugging](debugging.md)

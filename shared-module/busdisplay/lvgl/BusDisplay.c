@@ -157,6 +157,14 @@ static void busdisplay_construct_abort(void *ctx) {
     displayio_lvgl_unlock();
 }
 
+// CIRCUITPY-CHANGE: as in legacy/BusDisplay.c.
+MP_WEAK void busdisplay_port_attach(mp_obj_t bus, uint16_t width, uint16_t height, uint16_t rotation) {
+    (void)bus;
+    (void)width;
+    (void)height;
+    (void)rotation;
+}
+
 void common_hal_busdisplay_busdisplay_construct(busdisplay_busdisplay_obj_t *self,
     mp_obj_t bus, uint16_t width, uint16_t height, int16_t colstart, int16_t rowstart,
     uint16_t rotation, uint16_t color_depth, bool grayscale, bool pixels_in_byte_share_row,
@@ -197,6 +205,8 @@ void common_hal_busdisplay_busdisplay_construct(busdisplay_busdisplay_obj_t *sel
         ram_width = 0xff;
         ram_height = 0xff;
     }
+    // CIRCUITPY-CHANGE: the port's model of the display, as in legacy/BusDisplay.c.
+    busdisplay_port_attach(bus, width, height, rotation);
     displayio_display_bus_construct(&self->bus, bus, ram_width, ram_height, colstart, rowstart,
         set_column_command, set_row_command, NO_COMMAND, NO_COMMAND, data_as_commands,
         false /* always_toggle_chip_select */, SH1107_addressing && color_depth == 1,

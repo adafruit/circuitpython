@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `make LVGL=1` builds the lab on CircuitPython's LVGL display core, as the ESP32-P4 boards have
+  it (experimental, not in the releases; [Building the lab](docs/building.md#the-lvgl-build-experimental)).
+
 ## 1.0.0
 
 Built on CircuitPython 11.0.0. 1.0 freezes the lab's interfaces: the command line, the board

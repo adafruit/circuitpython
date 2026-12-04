@@ -101,9 +101,11 @@ CIRCUITPY_SHARPDISPLAY = 0
 # 32-bit only.
 CIRCUITPY_LIB_TLSF = 0
 
-# picogame draws straight into the SDL framebuffer.
+# picogame draws straight into the SDL framebuffer; it knows the legacy BusDisplay only (LVGL=1).
+ifneq ($(CIRCUITPY_DISPLAYIO_LVGL),1)
 CIRCUITPY_PICOGAME = 1
 CIRCUITPY_PICOGAME_FRAMEBUFFER = 1
+endif
 
 # CIRCUITPY is memory mapped, so files can be read in place.
 CIRCUITPY_STORAGE_MAP_FILE = 1

@@ -14,13 +14,23 @@ CROSS_COMPILE ?=
 # MEASURE=samd21 has that chip's settings.
 MEASURE ?= 0
 
+# LVGL=1: displayio on CircuitPython's LVGL core (CIRCUITPY_DISPLAYIO_LVGL), experimental.
+LVGL ?= 0
+ifeq ($(LVGL),1)
+ifeq (,$(wildcard ../../lib/lvgl/lvgl.h))
+$(error LVGL=1 needs lib/lvgl: git -C ../.. submodule update --init --depth 1 lib/lvgl)
+endif
+CIRCUITPY_DISPLAYIO_LVGL = 1
+BUILD_VARIANT = -lvgl
+endif
+
 # The build directory is named by the system the program is for.
 ifneq (,$(findstring mingw,$(CROSS_COMPILE))$(findstring Windows_NT,$(OS)))
-BUILD ?= build-windows
+BUILD ?= build-windows$(BUILD_VARIANT)
 else ifeq ($(shell uname -s),Darwin)
-BUILD ?= build-macos
+BUILD ?= build-macos$(BUILD_VARIANT)
 else
-BUILD ?= build-linux
+BUILD ?= build-linux$(BUILD_VARIANT)
 endif
 
 # The version comes from CircuitPython's own tags (numbers), never from the port's release tags
@@ -179,6 +189,18 @@ SRC_C += \
 	bindings/picodvi/__init__.c \
 	bindings/picodvi/Framebuffer.c \
 	common-hal/picodvi/Framebuffer.c
+endif
+
+# LVGL is compiled with the program, as on espressif; it is not warning-clean.
+ifeq ($(CIRCUITPY_DISPLAYIO_LVGL),1)
+INC += -I../../lib/lvgl -I../../lib/lvgl/include -I../../lib/lvgl/src -Ilvgl
+CFLAGS += -DLV_CONF_INCLUDE_SIMPLE
+LVGL_SRC = $(patsubst $(TOP)/%,%,$(shell find $(TOP)/lib/lvgl/src -name '*.c'))
+SRC_MOD += $(LVGL_SRC)
+SRC_C += supervisor/lvgl_port.c
+$(addprefix $(BUILD)/, $(LVGL_SRC:.c=.o)): CFLAGS += -w
+# It calls mp_hal_is_interrupted() without its header, which espressif's headers bring in.
+$(BUILD)/shared-module/epaperdisplay/lvgl/EPaperDisplay.o: CFLAGS += -include shared/runtime/interrupt_char.h
 endif
 
 ifeq ($(DEBUG),1)
@@ -368,9 +390,9 @@ SRC_MOD := $(filter-out lib/protomatter/src/core.c,$(SRC_MOD))
 OBJ += $(addprefix $(BUILD)/, $(SRC_MOD:.c=.o))
 OBJ += $(OBJ_MBEDTLS)
 
-# mbedtls has no qstrs, and its headers do not take the qstr preprocessing flags.
+# mbedtls and LVGL have no qstrs, and mbedtls's headers do not take the qstr preprocessing flags.
 SRC_QSTR += $(filter-out $(SRC_MBEDTLS),$(SRC_C)) $(SRC_SUPERVISOR) $(SRC_CIRCUITPY_COMMON) \
-	$(SRC_COMMON_HAL_SHARED_MODULE_EXPANDED) $(SRC_MOD)
+	$(SRC_COMMON_HAL_SHARED_MODULE_EXPANDED) $(filter-out lib/lvgl/%,$(SRC_MOD))
 SRC_QSTR_PREPROCESSOR +=
 
 all: $(BUILD)/circuitpython$(EXE) $(BUILD)/debugadapter.py
