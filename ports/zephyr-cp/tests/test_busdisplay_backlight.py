@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026
 # SPDX-License-Identifier: MIT
 
-"""Tests for externally supplied BusDisplay backlight objects."""
+"""Tests for BusDisplay backlight objects, supplied or built from backlight_pin."""
 
 import pytest
 
@@ -159,6 +159,33 @@ time.sleep(1)
 """
 
 
+BACKLIGHT_PIN_CODE = """\
+import board
+import busdisplay
+import displayio
+import fourwire
+import time
+from microcontroller import pin
+
+displayio.release_displays()
+bus = fourwire.FourWire(board.SPI(), command=pin.P_10, chip_select=pin.P_11)
+
+# A backlight built from backlight_pin is stored in the display, which can be
+# freed while Python holds a reference, so it is not exposed.
+display = busdisplay.BusDisplay(bus, b'', width=64, height=64,
+    backlight_pin=pin.P_12, auto_refresh=False)
+assert display.backlight is None
+# The display still controls it. Without a backlight this raises.
+display.brightness = 0.5
+display.brightness = 1.0
+display.deinit()
+bus.deinit()
+print('backlight_pin backlight ok')
+while True:
+    time.sleep(1)
+"""
+
+
 @pytest.mark.parametrize(
     "board",
     ["native_native_sim", "native_native_sim_asan", "native_native_sim_lvgl_asan"],
@@ -201,3 +228,17 @@ def test_primary_pwm_survives_soft_reload(circuitpython):
     circuitpython.serial.wait_for("primary PWM survived reload")
     circuitpython.wait_until_done()
     assert "Traceback" not in circuitpython.serial.all_output
+
+
+@pytest.mark.parametrize(
+    "board",
+    ["native_native_sim", "native_native_sim_asan", "native_native_sim_lvgl_asan"],
+    indirect=True,
+)
+@pytest.mark.circuitpy_drive({"code.py": BACKLIGHT_PIN_CODE})
+@pytest.mark.duration(15)
+def test_backlight_pin_backlight_not_exposed(circuitpython):
+    circuitpython.wait_until_done()
+    output = circuitpython.serial.all_output
+    assert "backlight_pin backlight ok" in output
+    assert "Traceback" not in output

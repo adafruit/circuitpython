@@ -35,7 +35,9 @@ void busdisplay_backlight_validate(mp_obj_t backlight) {
 #endif
 
 mp_obj_t common_hal_busdisplay_busdisplay_get_backlight(busdisplay_busdisplay_obj_t *self) {
-    return self->backlight.object;
+    // A backlight built from backlight_pin is stored in the display itself, which can be freed
+    // while Python still holds a reference. Only return backlight objects that were passed in.
+    return self->backlight.owns ? mp_const_none : self->backlight.object;
 }
 
 void busdisplay_backlight_construct(busdisplay_backlight_t *self, mp_obj_t backlight,
