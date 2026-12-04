@@ -7,5 +7,5 @@
 #include "shared-bindings/rgbmatrix/RGBMatrix.h"
 
 bool common_hal_rgbmatrix_rgbmatrix_is_deinited(rgbmatrix_rgbmatrix_obj_t *self) {
-    return !self->protomatter.rgbPins;
+    return self->deinited;
 }

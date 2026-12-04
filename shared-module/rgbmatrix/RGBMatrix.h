@@ -36,6 +36,7 @@ typedef struct {
     // release them when they are deinitialized.
     digitalio_digitalinout_obj_t *pin_digitalinouts[30 + 10 + 3];
     uint8_t pin_digitalinout_count;
+    bool deinited;
 } rgbmatrix_rgbmatrix_obj_t;
 
 typedef struct {
