@@ -33,6 +33,8 @@ jobs:
             runner: macos-15
           - target: linux-i386
             runner: ubuntu-22.04
+          - target: linux-armhf
+            runner: ubuntu-22.04-arm
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v6
@@ -46,8 +48,8 @@ jobs:
         if: matrix.target != 'macos'
         run: |
           sudo apt-get update -q
-          # The 32-bit build takes SDL's i386 package instead (Packages (32-bit)).
-          sudo apt-get install -yq p7zip-full ${{ matrix.target != 'linux-i386' && 'libsdl2-dev' || '' }}
+          # The 32-bit builds take SDL's i386 or armhf package instead (Packages (32-bit)).
+          sudo apt-get install -yq p7zip-full ${{ !contains(fromJSON('["linux-i386", "linux-armhf"]'), matrix.target) && 'libsdl2-dev' || '' }}
           pip install -q -r requirements-dev.txt
       - name: Packages (32-bit)
         # python3 held so the i386 packages don't replace it (actions/runner-images#13803).
@@ -58,6 +60,15 @@ jobs:
           sudo apt-mark hold python3
           sudo apt-get install -yq gcc-multilib libsdl2-dev:i386
           echo "PKG_CONFIG_LIBDIR=/usr/lib/i386-linux-gnu/pkgconfig:/usr/share/pkgconfig" >> $GITHUB_ENV
+      - name: Packages (32-bit ARM)
+        # A cross compiler and SDL's armhf package; qemu runs the programs if the runner's CPU can't.
+        if: matrix.target == 'linux-armhf'
+        run: |
+          sudo dpkg --add-architecture armhf
+          sudo apt-get update -q
+          sudo apt-mark hold python3
+          sudo apt-get install -yq gcc-arm-linux-gnueabihf libsdl2-dev:armhf qemu-user-static
+          echo "PKG_CONFIG_LIBDIR=/usr/lib/arm-linux-gnueabihf/pkgconfig:/usr/share/pkgconfig" >> $GITHUB_ENV
       - name: Packages (macOS)
         if: matrix.target == 'macos'
         run: |
@@ -96,13 +107,16 @@ jobs:
         if: matrix.target != 'windows'
         run: git submodule update --init --depth 1 frozen/Adafruit_CircuitPython_BLE
       - name: Tests (Linux)
-        if: startsWith(matrix.target, 'linux')
+        if: startsWith(matrix.target, 'linux') && matrix.target != 'linux-armhf'
         run: |
           sudo apt-get install -yq socat ffmpeg
           sh ports/desktop/tools/ci-test.sh ports/desktop/build-${{ matrix.target }}/circuitpython
       - name: The measuring programs (Linux)
         if: matrix.target == 'linux-i386'
         run: python3 ports/desktop/tests/check_measure.py dist/circuitpython-measure-linux
+      - name: The measuring programs (32-bit ARM)
+        if: matrix.target == 'linux-armhf'
+        run: python3 ports/desktop/tests/check_measure.py dist/circuitpython-measure-linux-armhf
       - name: Tests (macOS)
         if: matrix.target == 'macos'
         run: sh ports/desktop/tools/ci-test.sh ports/desktop/build-macos/circuitpython

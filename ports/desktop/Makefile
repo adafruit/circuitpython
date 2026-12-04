@@ -214,6 +214,11 @@ CFLAGS += -fno-omit-frame-pointer -fno-optimize-sibling-calls
 else
 CFLAGS += -DCIRCUITPY_MEASURE=0
 endif
+# On a 32-bit ARM Linux (a Raspberry Pi) the shared audio mixer takes the computer for an MCU: it
+# includes CMSIS and uses DSP instructions. An empty cmsis_compiler.h and no DSP keep it plain C.
+ifneq ($(filter arm%,$(shell $(CC) -dumpmachine)),)
+CFLAGS += -Ihost/arm32 -U__ARM_FEATURE_DSP
+endif
 # The MP3 decoder names the x86 hosts it has assembly for; any other (a Pi's aarch64) takes its C.
 CFLAGS += -DMP3DEC_GENERIC
 # The shared code is written for 32-bit MCUs; these warnings fire on a 64-bit host only.

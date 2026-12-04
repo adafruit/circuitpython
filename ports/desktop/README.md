@@ -1199,9 +1199,12 @@ boards, with `--uart` and with the computer's microphone (`[mic]` `"mic"`).
 How much RAM does `import adafruit_scd30` take on a PyBadge? `measure.py` tells, with or without the
 board.
 
-**1. Download** `circuitpython-measure-windows.zip` or `circuitpython-measure-linux.tar.gz` from the
+**1. Download** `circuitpython-measure-windows.zip`, `circuitpython-measure-linux.tar.gz` (a PC) or
+`circuitpython-measure-linux-armhf.tar.gz` (a Raspberry Pi) from the
 [releases](https://github.com/MakerClassCZ/cp-desktop-lab/releases) and unpack it. You need Python
-3.9 or newer; on Linux also `libsdl2-2.0-0:i386`. There is no package for macOS.
+3.9 or newer; on a PC with Linux also `libsdl2-2.0-0:i386`, on a Raspberry Pi `libsdl2-2.0-0:armhf`
+(on a 64-bit Raspberry Pi OS first `sudo dpkg --add-architecture armhf`, then
+`sudo apt install libc6:armhf libsdl2-2.0-0:armhf`). There is no package for macOS.
 
 **2. Get the libraries as `.mpy` files**, as they are on a board: the `lib` folder of an unpacked
 [library bundle](https://circuitpython.org/libraries), or your own library compiled with `mpy-cross`

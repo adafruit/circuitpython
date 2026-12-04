@@ -3,7 +3,9 @@
 # Usage: ports/desktop/tools/ci-build.sh TARGET OUT_DIR
 # linux: OUT_DIR/circuitpython-linux-ARCH.tar.gz (needs gcc, libsdl2-dev and the Python
 # packages of requirements-dev.txt); linux-i386: the 32-bit program, circuitpython-linux-i386.tar.gz
-# (needs gcc-multilib and libsdl2-dev:i386, found through PKG_CONFIG_LIBDIR); windows:
+# (needs gcc-multilib and libsdl2-dev:i386, found through PKG_CONFIG_LIBDIR); linux-armhf: the
+# measuring programs for a 32-bit ARM Linux, circuitpython-measure-linux-armhf.tar.gz (needs
+# gcc-arm-linux-gnueabihf and libsdl2-dev:armhf, found through PKG_CONFIG_LIBDIR); windows:
 # OUT_DIR/circuitpython-windows-x64.zip, cross built with the toolchain bootstrap.sh fetches into
 # CP_TOOLCHAINS (default ~/cp-toolchains); a .vsix already packaged in vscode/ goes in too. macos:
 # OUT_DIR/circuitpython-macos-ARCH.tar.gz (needs Xcode's command line tools, Homebrew's libusb and
@@ -77,6 +79,20 @@ linux-i386)
     done
     tarball $M
     ;;
+linux-armhf)
+    sh "$HERE/tools/bootstrap.sh" --submodules
+    # The programs that measure RAM as a board has it, for a Raspberry Pi (32-bit programs also
+    # run on a 64-bit Raspberry Pi OS with the armhf libraries). Cross built.
+    M=circuitpython-measure-linux-armhf
+    measure_files $M
+    for V in 1 samd21; do
+        make -C "$HERE" -j"$JOBS" MEASURE=$V BUILD=build-measure-armhf-$V CC=arm-linux-gnueabihf-gcc \
+            SDL_CFLAGS="$(pkg-config --cflags sdl2)" SDL_LIBS="$(pkg-config --libs sdl2)"
+        if [ $V = 1 ]; then P=circuitpython-measure; else P=circuitpython-measure-$V; fi
+        arm-linux-gnueabihf-strip -o "$OUT/$M/$P" "$HERE/build-measure-armhf-$V/circuitpython"
+    done
+    tarball $M
+    ;;
 windows)
     sh "$HERE/tools/bootstrap.sh" "$TOOLS"
     LLVM_MINGW=$(ls -d "$TOOLS"/llvm-mingw-*-x86_64 | tail -1)
@@ -126,7 +142,7 @@ macos)
     done
     ;;
 *)
-    echo "usage: $0 linux|linux-i386|windows|macos OUT_DIR" >&2
+    echo "usage: $0 linux|linux-i386|linux-armhf|windows|macos OUT_DIR" >&2
     exit 2
     ;;
 esac
