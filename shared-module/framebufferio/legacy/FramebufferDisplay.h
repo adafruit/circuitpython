@@ -39,6 +39,7 @@ void framebufferio_framebufferdisplay_collect_ptrs(framebufferio_framebufferdisp
 
 mp_obj_t common_hal_framebufferio_framebufferdisplay_get_framebuffer(framebufferio_framebufferdisplay_obj_t *self);
 
+typedef bool (*framebuffer_get_allow_direct_render_fun)(mp_obj_t);
 typedef bool (*framebuffer_get_reverse_pixels_in_byte_fun)(mp_obj_t);
 typedef bool (*framebuffer_get_reverse_pixels_in_word_fun)(mp_obj_t);
 typedef bool (*framebuffer_set_brightness_fun)(mp_obj_t, mp_float_t);
@@ -77,6 +78,8 @@ typedef struct _framebuffer_p_t {
     framebuffer_get_reverse_pixels_in_byte_fun get_reverse_pixels_in_byte; // default: false
     framebuffer_get_reverse_pixels_in_word_fun get_reverse_pixels_in_word; // default: false
     framebuffer_get_row_stride_fun get_row_stride; // default: 0 (no extra row padding)
+    // True if a renderer may draw straight into the buffer while it is being displayed.
+    framebuffer_get_allow_direct_render_fun get_allow_direct_render; // default: false
 
     // Optional -- default is no brightness control
     framebuffer_get_brightness_fun get_brightness;
