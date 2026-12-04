@@ -34,6 +34,20 @@ static inline uint32_t displayio_lvgl_compose_scale(uint32_t parent, uint32_t ow
     return (uint32_t)(((uint64_t)parent * own + (LV_SCALE_NONE / 2)) >> 8);
 }
 
+// LVGL has no RGB332, so 8-bit color displays render RGB565 and pack it in place to L8 strides.
+static inline void displayio_lvgl_pack_rgb332(uint8_t *buf, uint32_t width, uint32_t height) {
+    size_t src_stride = lv_draw_buf_width_to_stride(width, LV_COLOR_FORMAT_RGB565);
+    size_t dest_stride = lv_draw_buf_width_to_stride(width, LV_COLOR_FORMAT_L8);
+    for (uint32_t y = 0; y < height; y++) {
+        const uint8_t *src = buf + y * src_stride;
+        uint8_t *dest = buf + y * dest_stride;
+        for (uint32_t x = 0; x < width; x++) {
+            uint16_t c = src[2 * x] | (src[2 * x + 1] << 8);
+            dest[x] = ((c >> 8) & 0xe0) | ((c >> 6) & 0x1c) | ((c >> 3) & 0x03);
+        }
+    }
+}
+
 // Port hook: initialize LVGL itself and its tick source. Implemented by each port's
 // common-hal and safe to call repeatedly.
 void displayio_lvgl_port_init(void);

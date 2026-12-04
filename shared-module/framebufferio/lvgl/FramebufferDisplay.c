@@ -67,7 +67,8 @@ static lv_color_format_t framebufferio_lvgl_color_format(framebufferio_framebuff
         case 32:
             return LV_COLOR_FORMAT_ARGB8888;
         case 8:
-            return LV_COLOR_FORMAT_L8;
+            // LVGL has no RGB332, so render RGB565 and pack it while flushing.
+            return self->core.colorspace.grayscale ? LV_COLOR_FORMAT_L8 : LV_COLOR_FORMAT_RGB565;
         case 4:
             return LV_COLOR_FORMAT_I4;
         case 2:
@@ -181,6 +182,12 @@ static void framebufferio_lvgl_flush_cb(lv_display_t *disp, const lv_area_t *are
     uint16_t height = lv_area_get_height(area);
     size_t bytes_per_pixel = (self->core.colorspace.depth + 7) / 8;
     uint8_t *framebuffer = (uint8_t *)self->bufinfo.buf + self->first_pixel_offset;
+
+    if (self->core.colorspace.depth == 8 && color_format == LV_COLOR_FORMAT_RGB565) {
+        // From here on the pixels are one byte each, so move them as L8.
+        displayio_lvgl_pack_rgb332(px_map, width, height);
+        color_format = LV_COLOR_FORMAT_L8;
+    }
 
     if (rotation == LV_DISPLAY_ROTATION_0) {
         if (!self->lv_direct) {
