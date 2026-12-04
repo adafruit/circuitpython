@@ -513,19 +513,26 @@ def main(argv=None):
     if a.board:
         profile = a.board
         if not os.path.isfile(profile):
+            dirs = [os.path.join(HERE, "profiles"), os.path.join(HERE, "..", "boards", "profiles")]
             profile = next(
                 (
                     p
-                    for p in (
-                        os.path.join(HERE, "profiles", a.board + ".json"),
-                        os.path.join(HERE, "..", "boards", "profiles", a.board + ".json"),
-                    )
+                    for p in (os.path.join(d, a.board + ".json") for d in dirs)
                     if os.path.isfile(p)
                 ),
                 None,
             )
             if profile is None:
-                raise SystemExit(f"no profile named {a.board}")
+                known = sorted(
+                    {
+                        f.removesuffix(".json")
+                        for d in dirs
+                        if os.path.isdir(d)
+                        for f in os.listdir(d)
+                        if f.endswith(".json")
+                    }
+                )
+                raise SystemExit(f"no profile named {a.board}; boards: {', '.join(known)}")
         where = Lab(profile, a.programs or [HERE])
         rows = [(m, *measure(where, libraries, m, parts)) for m in a.module]
     else:

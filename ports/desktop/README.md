@@ -1234,8 +1234,25 @@ Bytes of RAM:
   number of names a program has, because the table of names grows in big steps.
 - **with its imports**: also the libraries it imports, which are listed after it.
 
-Boards: `circuitplayground_express`, `pybadge`, `adafruit_fruit_jam`, `adafruit_feather_esp32s3_tft`.
+Boards (`--board`):
+
+| Chip | Boards |
+|---|---|
+| SAMD21 | `circuitplayground_express`, `trinket_m0`, `qtpy_m0` |
+| SAMD51 | `pybadge`, `feather_m4_express`, `pyportal` |
+| RP2040 | `raspberry_pi_pico`, `raspberry_pi_pico_w`, `adafruit_feather_rp2040`, `adafruit_qtpy_rp2040` |
+| RP2350 | `raspberry_pi_pico2`, `raspberry_pi_pico2_w`, `adafruit_fruit_jam` |
+| ESP32-S2 | `adafruit_feather_esp32s2`, `adafruit_magtag_2.9_grayscale` |
+| ESP32-S3 | `adafruit_feather_esp32s3_tft`, `adafruit_metro_esp32s3`, `adafruit_qtpy_esp32s3_4mbflash_2mbpsram` |
+
 A warning tells when the board has a library in its firmware, where it takes less.
+
+**Another board.** `--board` takes a name from the table or a file. The file is the board's profile:
+what of its firmware changes the RAM Python code takes, that is the built-in modules and names, the
+sizes of the core's structures and where `.mpy` code lives (in RAM on SAMD boards, in flash on the
+others). [circsnug](https://github.com/MakerClassCZ/circsnug) makes it from a build of the firmware:
+`csnug profile BOARD@TAG -o board.json`, then `--board board.json`. Profiles for more boards can be
+asked for in the Lab's [issues](https://github.com/MakerClassCZ/cp-desktop-lab/issues).
 
 **4. See what takes the RAM:**
 
