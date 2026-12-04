@@ -15,6 +15,7 @@
 #include "shared-bindings/picogame/Display.h"
 #if CIRCUITPY_PICOGAME_FAST_DISPLAY
 #include "shared-module/picogame/Display.h"        // its struct (pg_get_display unwraps the wrapper)
+#include "shared-module/displayio/proxy.h"      // unwrap the proxy of a surviving display
 #endif
 #include "shared-bindings/picogame/Scene.h"
 #include "shared-bindings/picogame/Tilemap.h"
@@ -51,7 +52,7 @@ static picogame_framebuffer_obj_t *pg_fb_native(mp_obj_t obj) {
 static busdisplay_busdisplay_obj_t *pg_get_display(mp_obj_t obj) {
     #if CIRCUITPY_PICOGAME_FAST_DISPLAY
     if (mp_obj_is_type(obj, &picogame_display_type)) {
-        return ((picogame_display_obj_t *)MP_OBJ_TO_PTR(obj))->display;
+        return picogame_display_native((picogame_display_obj_t *)MP_OBJ_TO_PTR(obj));
     }
     #endif
     mp_obj_t native = mp_obj_cast_to_native_base(obj, &busdisplay_busdisplay_type);
@@ -60,7 +61,8 @@ static busdisplay_busdisplay_obj_t *pg_get_display(mp_obj_t obj) {
     if (native == MP_OBJ_NULL || !mp_obj_is_type(native, &busdisplay_busdisplay_type)) {
         mp_arg_validate_type(obj, &busdisplay_busdisplay_type, MP_QSTR_display);
     }
-    return MP_OBJ_TO_PTR(native);
+    // The native base may be the proxy of a display that survives a soft reload.
+    return displayio_proxy_native(native, &busdisplay_busdisplay_type);
 }
 
 //| """Rendering core for games

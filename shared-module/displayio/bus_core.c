@@ -82,36 +82,42 @@ static const displayio_bus_ops_t qspibus_ops = {
 };
 #endif
 
-// Share the type dispatch between validation and construction.
-static MP_NOINLINE const displayio_bus_ops_t *get_bus_ops(mp_obj_t bus) {
-    const mp_obj_base_t *base = bus != MP_OBJ_NULL && mp_obj_is_obj(bus) ? MP_OBJ_TO_PTR(bus) : NULL;
-    const mp_obj_type_t *type = base == NULL ? NULL : base->type;
-    (void)type; // A build may have no command buses.
-    #if CIRCUITPY_PARALLELDISPLAYBUS
-    if (type == &paralleldisplaybus_parallelbus_type) {
-        return &parallelbus_ops;
+// Share the type dispatch between validation and construction. Accepts a
+// Python subclass and the proxy of a bus that survives a soft reload, and
+// returns the bus's native object with its ops. Raises for anything else.
+static MP_NOINLINE mp_obj_t get_bus(mp_obj_t bus, const displayio_bus_ops_t **ops) {
+    if (bus == MP_OBJ_NULL || !mp_obj_is_obj(bus)) {
+        mp_raise_ValueError(MP_ERROR_TEXT("Unsupported display bus type"));
     }
+    #define MATCH_BUS(type_name, ops_name) \
+    { \
+        mp_obj_t base = mp_obj_cast_to_native_base(bus, MP_OBJ_FROM_PTR(&type_name)); \
+        /* A subclass that skipped super().__init__ still holds the init wrapper. */ \
+        if (base != MP_OBJ_NULL && mp_obj_is_type(base, &type_name)) { \
+            *ops = &ops_name; \
+            return displayio_proxy_native(bus, &type_name); \
+        } \
+    }
+    (void)ops; // A build may have no command buses.
+    #if CIRCUITPY_PARALLELDISPLAYBUS
+    MATCH_BUS(paralleldisplaybus_parallelbus_type, parallelbus_ops)
     #endif
     #if CIRCUITPY_FOURWIRE
-    if (type == &fourwire_fourwire_type) {
-        return &fourwire_ops;
-    }
+    MATCH_BUS(fourwire_fourwire_type, fourwire_ops)
     #endif
     #if CIRCUITPY_I2CDISPLAYBUS
-    if (type == &i2cdisplaybus_i2cdisplaybus_type) {
-        return &i2cdisplaybus_ops;
-    }
+    MATCH_BUS(i2cdisplaybus_i2cdisplaybus_type, i2cdisplaybus_ops)
     #endif
     #if CIRCUITPY_QSPIBUS
-    if (type == &qspibus_qspibus_type) {
-        return &qspibus_ops;
-    }
+    MATCH_BUS(qspibus_qspibus_type, qspibus_ops)
     #endif
+#undef MATCH_BUS
     mp_raise_ValueError(MP_ERROR_TEXT("Unsupported display bus type"));
 }
 
-void displayio_display_bus_validate(mp_obj_t bus) {
-    (void)get_bus_ops(bus);
+mp_obj_t displayio_display_bus_validate(mp_obj_t bus) {
+    const displayio_bus_ops_t *ops;
+    return get_bus(bus, &ops);
 }
 
 void displayio_display_bus_construct(displayio_display_bus_t *self,
@@ -133,8 +139,7 @@ void displayio_display_bus_construct(displayio_display_bus_t *self,
     self->SH1107_addressing = SH1107_addressing;
     self->address_little_endian = address_little_endian;
 
-    self->ops = get_bus_ops(bus);
-    self->bus = bus;
+    self->bus = get_bus(bus, &self->ops);
 }
 
 // This is just a hint, and is not a reliable result, since the bus could be grabbed in between this called
