@@ -323,5 +323,6 @@ MP_DEFINE_CONST_OBJ_TYPE(
     locals_dict, &picodvi_framebuffer_locals_dict,
     make_new, picodvi_framebuffer_make_new,
     buffer, picodvi_framebuffer_get_buffer,
+    unary_op, displayio_unary_op,
     protocol, &picodvi_framebuffer_proto
     );
