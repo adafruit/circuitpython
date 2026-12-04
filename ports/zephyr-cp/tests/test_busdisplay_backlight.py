@@ -42,11 +42,19 @@ except TypeError:
 
 # Supplied objects are borrowed, not released with either display.
 digital_display.deinit()
-assert digital_display.backlight is None
+try:
+    digital_display.backlight
+    raise AssertionError('backlight read after deinit')
+except ValueError:
+    pass
 digital.value = False
 assert pwm_display.width == 64
 pwm_display.deinit()
-assert pwm_display.backlight is None
+try:
+    pwm_display.backlight
+    raise AssertionError('backlight read after deinit')
+except ValueError:
+    pass
 pwm.duty_cycle = 0
 bus.deinit()
 digital.deinit()
