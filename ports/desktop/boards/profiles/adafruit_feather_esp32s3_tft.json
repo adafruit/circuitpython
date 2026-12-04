@@ -1,9 +1,9 @@
 {
  "format": 1,
  "board": "adafruit_feather_esp32s3_tft",
- "version": "11.0.0-alpha.2-106-g9c2ce261d5",
- "commit": null,
- "language": null,
+ "version": "11.0.0-beta.0",
+ "commit": "77d5ccfb28e8abf8ac88a04c27b922d2d8e67b8b",
+ "language": "en_US",
  "variables": [],
  "pointer_bytes": 4,
  "mpy_code": "flash",
@@ -148,7 +148,7 @@
   "zlib"
  ],
  "frozen": [],
- "names_sha256": "f8d8bdcef6bb36f4",
+ "names_sha256": "aeeb678521b126e5",
  "names": [
   "",
   "\n",
@@ -475,7 +475,6 @@
   "IncrementalEncoder",
   "IndentationError",
   "IndexError",
-  "InternalMemory",
   "InvalidSignature",
   "JPEG",
   "JpegDecoder",
@@ -1487,7 +1486,6 @@
   "int8",
   "interface",
   "interface_name",
-  "internal_memory",
   "interp",
   "interpolate",
   "intersection",

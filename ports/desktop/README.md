@@ -1276,8 +1276,10 @@ board cannot tell `own`, and its number can be some hundred bytes too high. If a
 the next one cleans up.
 
 How exact it is: with 12 libraries the Lab gave the same number as a Feather ESP32-S3 TFT for 11,
-was within 16 bytes of a Circuit Playground Express and within 128 bytes of a PyBadge. Whether a
-whole program fits, only the board can say. `--json` prints the results for a script.
+was within 16 bytes of a Circuit Playground Express and within 128 bytes of a PyBadge (the boards
+ran development builds of 11.0.0 from around beta.0, with profiles of those builds; the profiles of
+11.0.0-beta.0 now in the Lab gave the same numbers for four libraries tried again). Whether a whole
+program fits, only the board can say. `--json` prints the results for a script.
 
 ## Sleep and the watchdog
 

@@ -1,8 +1,8 @@
 {
  "format": 1,
  "board": "circuitplayground_express",
- "version": "11.0.0-beta.0-49-g4830fa9089",
- "commit": "4830fa9089bd8b807be3eb8ffa8075408b0fe669",
+ "version": "11.0.0-beta.0",
+ "commit": "77d5ccfb28e8abf8ac88a04c27b922d2d8e67b8b",
  "language": "en_US",
  "variables": [],
  "pointer_bytes": 4,
