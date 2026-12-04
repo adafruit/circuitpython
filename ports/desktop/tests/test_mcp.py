@@ -125,6 +125,8 @@ want = {
     "ble_erase_bonds",
     "heap",
     "claimed",
+    "after_run",
+    "faults",
 }
 check(
     "tools/list names every tool, each with a schema",
@@ -373,6 +375,59 @@ check(
     not r.get("isError") and '"fast_time": true' in text(r),
     r,
 )
+c.call("stop")
+
+# A board's memory limits, the run's result and the fault rules
+r = c.call(
+    "launch",
+    drive=drive('import lab\nlab.result("fail", "seen")\nprint("reported")\n'),
+    profile="rp2040",
+    sockets=3,
+)
+try:
+    info = json.loads(text(r))
+except ValueError:
+    info = {}
+check(
+    "launch with profile and sockets: info gives the profile's heap limit and the sockets",
+    info.get("profile") == "rp2040"
+    and info.get("heap_limit") == 169 * 1024
+    and info.get("sockets") == 3,
+    r,
+)
+c.call("console", wait="reported", timeout=15)
+r = c.call("after_run")
+try:
+    result = json.loads(text(r)).get("result") or {}
+except ValueError:
+    result = {}
+check(
+    "after_run: the result lab.result reported",
+    result.get("status") == "fail" and result.get("detail") == "seen",
+    r,
+)
+c.call("panel", commands="fault sd.write error after=3 once")
+r = c.call("faults")
+try:
+    rules = [x.get("rule", "") for x in json.loads(text(r)).get("rules", [])]
+except (ValueError, AttributeError):
+    rules = []
+check(
+    "faults: the rule set on the panel, with its hits",
+    any("sd.write" in x for x in rules) and '"hits"' in text(r),
+    r,
+)
+c.call("panel", commands="fault clear")
+c.call("stop")
+r = c.call("launch", drive=drive('print("small")\n'), heap_kb=64)
+check(
+    "launch with heap_kb: the heap limit in info",
+    not r.get("isError") and '"heap_limit": 65536' in text(r),
+    r,
+)
+r = c.call("stop")
+r = c.call("launch", drive=drive('print("x")\n'), profile="nope")
+check("launch with an unknown profile: an error", r.get("isError"), r)
 
 # Arguments that once ended the server: each is an error, and the server answers on
 for tool, args in (

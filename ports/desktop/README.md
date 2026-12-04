@@ -990,7 +990,12 @@ the memory outside the heap (see "What a run leaves behind" below).
 Its tools launch the program on a drive (or attach to one already running), run code in the REPL,
 read and wait for the console, type into it, interrupt and reload, read the state, move the panel,
 return a display as an image and list, read and write the drive's files (a write reloads
-`code.py`, as on a board). For Claude Code, in the project's `.mcp.json`:
+`code.py`, as on a board). `trace` reads the bus trace, `audio` what the audio outputs played,
+`heap` and `claimed` the heap by type and the pins in use, `after_run` the run's result, faults
+fired and leaked pins, `faults` the fault rules and their hits; `launch` takes a board's
+memory limits (`profile`, `heap_kb`, `sockets`). The `ble_` tools are the phone of a BLE
+program, the `ble_device_` tools the devices around a central. For Claude Code, in the
+project's `.mcp.json`:
 
 ```json
 {"mcpServers": {"circuitpython": {"command": "python3",

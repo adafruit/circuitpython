@@ -86,17 +86,37 @@ TOOLS = [
                 },
                 "record": {
                     "type": "string",
-                    "description": "a video file (.mp4, .webm, .gif) of the display from the "
+                    "description": "a video file (.mp4, .mkv, .mov, .webm, .gif) of the display from the "
                     "start, on the program's clock, with the sound; written when the board stops "
                     "(stop waits for it); needs ffmpeg",
                 },
                 "record_display": dict(
                     STRING, description="the display recorded: DISPLAY (default) or a board file's"
                 ),
+                "profile": {
+                    "type": "string",
+                    "enum": ["rp2040", "samd51", "esp32s3", "rp2350"],
+                    "description": "a board's memory limits (--profile): the VM's heap stops "
+                    "where that board's does and 8 sockets are allowed (samd51: none), so "
+                    "MemoryError and 'Out of sockets' come as on the board",
+                },
+                "heap_kb": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "the VM's heap grows to this many KB at most (--heap), for "
+                    "a MemoryError at a size of your choice",
+                },
+                "sockets": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "the program may open this many sockets at once (--sockets), "
+                    "then RuntimeError: Out of sockets",
+                },
                 "args": {
                     "type": "array",
                     "items": STRING,
-                    "description": "more command line arguments",
+                    "description": "more command line arguments: ['--mdns', 'off'], "
+                    "['--ble-workflow', 'on'], ['--trace-bus', 'bus.txt'] ...",
                 },
                 "program": dict(
                     STRING, description="the circuitpython program, if not the server's"
@@ -152,9 +172,19 @@ TOOLS = [
     ),
     (
         "after_run",
-        "What the last run left behind once its VM ended: pins still claimed by objects that did not "
-        "release them (a board keeps them claimed into the next run too), and the bytes outside the "
-        "VM's heap with their change since the VM before. Call it after code.py ends or after reload.",
+        "How the last run ended and what it left behind, once its VM ended: result (pass, fail or "
+        "skip with a detail, from lab.result or the playbook's expects; null when nothing "
+        "reported), faults_fired (the faults that fired: point, action, times), leaked_pins (pins "
+        "still claimed by objects that did not release them; a board keeps them claimed into the "
+        "next run too), outside_heap and outside_heap_change (bytes outside the VM's heap, and "
+        "their change since the VM before), runs (VMs ended so far). Call it after code.py ends "
+        "or after reload.",
+        _schema(),
+    ),
+    (
+        "faults",
+        "The fault rules now (rule as a panel line, inside: set by the run, hits, fired) and the "
+        "faults fired in this run; works while code.py runs. Rules are set with panel's 'fault ...'.",
         _schema(),
     ),
     (
@@ -179,7 +209,9 @@ TOOLS = [
         "panel",
         "Move the virtual board's panel: lines such as 'set ENV.temp 24.5', 'press BUTTON_A', "
         "'release BUTTON_A', 'turn ENC 2', 'send IR_RX', 'pulses IR_RX 9000,4500,560', 'count D5 10', "
-        "'down Z', 'up Z'; faults such as "
+        "'down Z', 'up Z', 'tap KEYS C4' (a MIDI note), 'touch DISPLAY 120 80' (a touchscreen: "
+        "down, or moved there), 'untouch DISPLAY', 'dump OLED x.ppm' (a display saved as a PPM), 'close' (the "
+        "panel window, as its close button); faults such as "
         "'fault sd.write error after=3 once', 'fault i2c nack addr=0x44', 'fault net.recv cut 500 once', "
         "'fault wifi.link drop once', 'fault clear'; "
         "'set SD present 0' (the card pulled out), 'set EPD busy stuck'. Applied in order before this returns.",
@@ -425,12 +457,25 @@ class Server:
         playbook=None,
         record=None,
         record_display=None,
+        profile=None,
+        heap_kb=None,
+        sockets=None,
     ):
         if self.board is not None:
             if not self._ended():
                 raise ToolError("a board is running: stop it first")
             self.close()
         drive = os.path.abspath(drive or "CIRCUITPY")
+        args = [str(a) for a in args]
+        # The memory limits go first, so an --heap or --sockets in args still wins.
+        limits = []
+        if profile:
+            limits += ["--profile", str(profile)]
+        if heap_kb is not None:
+            limits += ["--heap", str(int(heap_kb))]
+        if sockets is not None:
+            limits += ["--sockets", str(int(sockets))]
+        args = limits + args
         try:
             self.board = cpapi.Board.launch(
                 program or self.program,
@@ -438,7 +483,7 @@ class Server:
                 board_file=os.path.abspath(board_file) if board_file else None,
                 board=board,
                 headless=not window,
-                args=[str(a) for a in args],
+                args=args,
                 fast_time=bool(fast_time),
                 code_file=code_file,
                 audio_capture=bool(audio_capture),
@@ -562,6 +607,9 @@ class Server:
 
     def t_after_run(self):
         return json.dumps(self._api(self._need().after_run), indent=1)
+
+    def t_faults(self):
+        return json.dumps(self._api(self._need().faults), indent=1)
 
     def t_heap(self):
         return json.dumps(self._api(self._need().heap), indent=1)

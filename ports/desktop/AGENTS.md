@@ -101,9 +101,19 @@ with Board.launch("ports/desktop/build-linux/circuitpython", "/tmp/repro/CIRCUIT
   any other, with `notify()`, `written(uuid)`, `wait_connected()`, `disconnect()`.
   `cpapi.Air(a, b)` puts two programs on one air (CLUE to CLUE). The trace has `BLE SCAN`,
   `BLE REPORT` and `BLE CONNECT ... central`.
-- `tools/cp_mcp.py` serves the same to an agent over MCP (`ble_scan`, `ble_connect`, ...;
-  `ble_device_add`, `ble_device_notify`, `ble_device_written`, `ble_device_remove` for a central;
-  `ble_pair`, `ble_bonds`, `ble_erase_bonds` for pairing).
+
+## Driving it over MCP: tools/cp_mcp.py
+
+The same, as tools for an agent. In the project's `.mcp.json`: `{"mcpServers": {"circuitpython":
+{"command": "python3", "args": ["ports/desktop/tools/cp_mcp.py", "--program",
+"ports/desktop/build-linux/circuitpython"]}}}` (README.md, For AI agents). One board at a time,
+headless.
+
+- `launch` (`profile`, `heap_kb`, `sockets` for a board's memory; `fast_time`, `playbook`,
+  `record`, `args`), `attach`, `stop`, `info`; `exec`, `console`, `write`, `interrupt`, `reload`,
+  `trace`; `list_files`, `read_file`, `write_file`; `display`, `panel`, `state`, `audio`.
+- `after_run` (the result, faults fired, leaked pins), `faults`, `heap`, `claimed`; BLE:
+  `ble_scan`, `ble_connect`, `ble_pair` ... as the phone, `ble_device_add` ... for a central.
 
 ## Good evidence for an issue or a PR
 
