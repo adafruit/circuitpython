@@ -1423,10 +1423,9 @@ void gc_free(void *ptr) {
         // before the last free block).
         MP_STATE_MEM(gc_last_free_area) = &MP_STATE_MEM(area);
     }
-    // CIRCUITPY-CHANGE: a free outside internal RAM leaves the internal areas as they were.
-    // The test is not needed once a full area is marked at its end (micropython 00f2563d51).
+    // CIRCUITPY-CHANGE
     #if MICROPY_GC_INTERNAL_AREAS
-    if (MP_STATE_MEM(gc_last_free_internal_area) != area && MP_PLAT_PTR_IS_INTERNAL(area->gc_pool_start)) {
+    if (MP_STATE_MEM(gc_last_free_internal_area) != area) {
         MP_STATE_MEM(gc_last_free_internal_area) = &MP_STATE_MEM(area);
     }
     #endif
@@ -1568,9 +1567,9 @@ void *gc_realloc(void *ptr_in, size_t n_bytes, bool allow_move) {
             // See comment in gc_free.
             MP_STATE_MEM(gc_last_free_area) = &MP_STATE_MEM(area);
         }
-        // CIRCUITPY-CHANGE: see gc_free
+        // CIRCUITPY-CHANGE
         #if MICROPY_GC_INTERNAL_AREAS
-        if (MP_STATE_MEM(gc_last_free_internal_area) != area && MP_PLAT_PTR_IS_INTERNAL(area->gc_pool_start)) {
+        if (MP_STATE_MEM(gc_last_free_internal_area) != area) {
             MP_STATE_MEM(gc_last_free_internal_area) = &MP_STATE_MEM(area);
         }
         #endif
