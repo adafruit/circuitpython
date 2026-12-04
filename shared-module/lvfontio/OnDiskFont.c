@@ -542,8 +542,8 @@ void common_hal_lvfontio_ondiskfont_construct(lvfontio_ondiskfont_t *self,
         self->header.default_advance_width * max_glyphs,
         self->header.font_size,
         bits_per_value,
-            bitmap_buffer,
-            false);
+        bitmap_buffer,
+        false);
     self->bitmap = bitmap;
 }
 
