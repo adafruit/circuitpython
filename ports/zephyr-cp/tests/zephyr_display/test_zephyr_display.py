@@ -68,6 +68,44 @@ def test_board_display_available(circuitpython):
     assert "done" in output
 
 
+SINGLE_DISPLAY_CODE = """\
+import board
+import zephyr_display
+
+
+def reject_second_display():
+    try:
+        zephyr_display.Display()
+    except ValueError as error:
+        assert str(error) == 'Display in use'
+        print('second display rejected')
+    else:
+        raise AssertionError('second display should be rejected')
+
+
+reject_second_display()
+board.DISPLAY.deinit()
+display = zephyr_display.Display()
+reject_second_display()
+display.deinit()
+display = zephyr_display.Display()
+print('reinitialized after deinit')
+print('done')
+"""
+
+
+@pytest.mark.circuitpy_drive({"code.py": SINGLE_DISPLAY_CODE})
+@pytest.mark.display
+@pytest.mark.duration(8)
+def test_only_one_display_at_a_time(circuitpython):
+    circuitpython.wait_until_done()
+
+    output = circuitpython.serial.all_output
+    assert output.count("second display rejected") == 2
+    assert "reinitialized after deinit" in output
+    assert "done" in output
+
+
 CONSOLE_TERMINAL_PRESENT_CODE = """\
 import board
 
@@ -83,10 +121,23 @@ print('done')
 """
 
 
-@pytest.mark.circuitpy_drive({"code.py": CONSOLE_TERMINAL_PRESENT_CODE})
+CONSOLE_TERMINAL_PRIMARY_BOOT_CODE = """\
+import board
+import supervisor
+
+supervisor.runtime.display = board.DISPLAY
+"""
+
+
+@pytest.mark.circuitpy_drive(
+    {
+        "boot.py": CONSOLE_TERMINAL_PRIMARY_BOOT_CODE,
+        "code.py": CONSOLE_TERMINAL_PRESENT_CODE,
+    }
+)
 @pytest.mark.display
 @pytest.mark.duration(8)
-def test_console_terminal_present_by_default(circuitpython):
+def test_console_terminal_after_primary_assignment(circuitpython):
     circuitpython.wait_until_done()
 
     output = circuitpython.serial.all_output

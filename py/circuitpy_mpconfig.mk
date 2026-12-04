@@ -293,6 +293,12 @@ CFLAGS += -DCIRCUITPY_COUNTIO=$(CIRCUITPY_COUNTIO)
 CIRCUITPY_DISPLAYIO ?= $(CIRCUITPY_FULL_BUILD)
 CFLAGS += -DCIRCUITPY_DISPLAYIO=$(CIRCUITPY_DISPLAYIO)
 
+# Keep the user-created primary display and its resources alive across VM stops
+# using proxies and resource adoption. Disable on small builds to save flash by
+# allocating displays and buses directly on the VM heap instead.
+CIRCUITPY_PERSIST_USER_DISPLAY ?= 1
+CFLAGS += -DCIRCUITPY_PERSIST_USER_DISPLAY=$(CIRCUITPY_PERSIST_USER_DISPLAY)
+
 # Select the displayio compositing core implementation: 0 = legacy scanline core (default),
 # 1 = LVGL-based core (shared-module/displayio/lvgl). The LVGL variant requires LVGL be
 # available to the port at build time.

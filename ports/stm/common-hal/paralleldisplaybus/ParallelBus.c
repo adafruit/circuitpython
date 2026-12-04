@@ -58,6 +58,7 @@ void common_hal_paralleldisplaybus_parallelbus_construct_nonsequential(paralleld
     uint8_t n_pins, const mcu_pin_obj_t **data_pins, const mcu_pin_obj_t *command, const mcu_pin_obj_t *chip_select,
     const mcu_pin_obj_t *write, const mcu_pin_obj_t *read, const mcu_pin_obj_t *reset, uint32_t frequency) {
 
+    self->deinited = false;
     // Check every pin before claiming any of them.
     if (n_pins != MP_ARRAY_SIZE(self->data_pins)) {
         raise_ValueError_invalid_pins();
@@ -121,9 +122,14 @@ void common_hal_paralleldisplaybus_parallelbus_construct_nonsequential(paralleld
         output_pin_init(&self->reset, reset, true);
         common_hal_paralleldisplaybus_parallelbus_reset(self);
     }
+
+    displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 void common_hal_paralleldisplaybus_parallelbus_deinit(paralleldisplaybus_parallelbus_obj_t *self) {
+    if (common_hal_paralleldisplaybus_parallelbus_is_deinited(self)) {
+        return;
+    }
     // The bus lives in a display bus slot, which is deinited even if construct
     // raised. write is set only once every check passed, so guard on it:
     // otherwise this would turn off the FSMC bank under another display.
@@ -146,6 +152,7 @@ void common_hal_paralleldisplaybus_parallelbus_deinit(paralleldisplaybus_paralle
     if (self->reset.base.type == &digitalio_digitalinout_type) {
         common_hal_digitalio_digitalinout_deinit(&self->reset);
     }
+    self->deinited = true;
 }
 
 bool common_hal_paralleldisplaybus_parallelbus_reset(mp_obj_t obj) {

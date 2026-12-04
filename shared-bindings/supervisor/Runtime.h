@@ -8,6 +8,8 @@
 
 #include "py/obj.h"
 
+#include "shared-module/supervisor/Runtime.h"
+
 #include "shared-bindings/supervisor/RunReason.h"
 #include "shared-bindings/supervisor/SafeModeReason.h"
 
@@ -22,6 +24,12 @@ void supervisor_set_safe_mode(safe_mode_t safe_mode);
 bool common_hal_supervisor_runtime_get_serial_connected(void);
 
 uint32_t common_hal_supervisor_runtime_get_serial_bytes_available(void);
+
+// Get or set the primary display. Board initialization passes a native display
+// and false; Python property assignment passes the Python object and true.
+mp_obj_t common_hal_supervisor_runtime_get_display(void);
+void common_hal_supervisor_runtime_set_display(mp_obj_t display, bool set_by_user);
+bool common_hal_supervisor_runtime_display_set_by_user(void);
 
 // Returns the audio output that the supervisor set up along with the boot
 // display, or mp_const_none if there is none. The default returns

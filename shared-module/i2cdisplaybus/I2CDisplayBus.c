@@ -32,7 +32,6 @@ void common_hal_i2cdisplaybus_i2cdisplaybus_construct(i2cdisplaybus_i2cdisplaybu
 
     // Probe the bus to see if a device acknowledges the given address.
     if (!common_hal_busio_i2c_probe(i2c, device_address)) {
-        self->base.type = &mp_type_NoneType;
         common_hal_i2cdisplaybus_i2cdisplaybus_deinit(self);
         mp_raise_ValueError_varg(MP_ERROR_TEXT("Unable to find I2C Display at %x"), device_address);
     }
@@ -41,6 +40,12 @@ void common_hal_i2cdisplaybus_i2cdisplaybus_construct(i2cdisplaybus_i2cdisplaybu
     self->bus = i2c;
 
     self->address = device_address;
+
+    displayio_register(MP_OBJ_FROM_PTR(self));
+}
+
+bool common_hal_i2cdisplaybus_i2cdisplaybus_is_deinited(i2cdisplaybus_i2cdisplaybus_obj_t *self) {
+    return self->bus == NULL;
 }
 
 void common_hal_i2cdisplaybus_i2cdisplaybus_deinit(i2cdisplaybus_i2cdisplaybus_obj_t *self) {
@@ -54,6 +59,53 @@ void common_hal_i2cdisplaybus_i2cdisplaybus_deinit(i2cdisplaybus_i2cdisplaybus_o
         common_hal_digitalio_digitalinout_deinit(&self->reset);
     }
 }
+
+static void i2cdisplaybus_protocol_deinit(void *self) {
+    common_hal_i2cdisplaybus_i2cdisplaybus_deinit(self);
+}
+
+static bool i2cdisplaybus_protocol_is_deinited(void *self) {
+    return common_hal_i2cdisplaybus_i2cdisplaybus_is_deinited(self);
+}
+
+#if CIRCUITPY_PERSIST_USER_DISPLAY
+static void *i2cdisplaybus_protocol_on_vm_start(void *self) {
+    return i2cdisplaybus_i2cdisplaybus_on_vm_start(self);
+}
+
+static bool i2cdisplaybus_can_move(void *self_in) {
+    i2cdisplaybus_i2cdisplaybus_obj_t *self = self_in;
+    return !gc_ptr_on_heap(self->bus) || common_hal_busio_i2c_is_moveable(self->bus);
+}
+
+static bool i2cdisplaybus_protocol_on_vm_stop(void *self_in) {
+    i2cdisplaybus_i2cdisplaybus_obj_t *self = self_in;
+    if (!i2cdisplaybus_can_move(self)) {
+        if (gc_ptr_on_heap(self->bus)) {
+            common_hal_busio_i2c_deinit(self->bus);
+        }
+        return false;
+    }
+    if (gc_ptr_on_heap(self->bus)) {
+        if (!common_hal_busio_i2c_move(self->bus, &self->inline_bus)) {
+            common_hal_busio_i2c_deinit(self->bus);
+            return false;
+        }
+        self->bus = &self->inline_bus;
+    }
+    return true;
+}
+#endif
+
+const displayio_protocol_t i2cdisplaybus_i2cdisplaybus_protocol = {
+    MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
+    .deinit = i2cdisplaybus_protocol_deinit,
+    .is_deinited = i2cdisplaybus_protocol_is_deinited,
+    #if CIRCUITPY_PERSIST_USER_DISPLAY
+    .on_vm_start = i2cdisplaybus_protocol_on_vm_start,
+    .on_vm_stop = i2cdisplaybus_protocol_on_vm_stop,
+    #endif
+};
 
 bool common_hal_i2cdisplaybus_i2cdisplaybus_reset(mp_obj_t obj) {
     i2cdisplaybus_i2cdisplaybus_obj_t *self = MP_OBJ_TO_PTR(obj);
@@ -104,7 +156,19 @@ void common_hal_i2cdisplaybus_i2cdisplaybus_end_transaction(mp_obj_t obj) {
     common_hal_busio_i2c_unlock(self->bus);
 }
 
-void common_hal_i2cdisplaybus_i2cdisplaybus_collect_ptrs(mp_obj_t obj) {
-    i2cdisplaybus_i2cdisplaybus_obj_t *self = MP_OBJ_TO_PTR(obj);
-    gc_collect_ptr((void *)self->bus);
+#if CIRCUITPY_PERSIST_USER_DISPLAY
+i2cdisplaybus_i2cdisplaybus_gc_heap_pointers_t *i2cdisplaybus_i2cdisplaybus_on_vm_start(i2cdisplaybus_i2cdisplaybus_obj_t *self) {
+    if (self->bus == &self->inline_bus) {
+        busio_i2c_obj_t *heap_bus = mp_obj_malloc_with_finaliser(busio_i2c_obj_t, &busio_i2c_type);
+        if (!common_hal_busio_i2c_move(self->bus, heap_bus)) {
+            m_free(heap_bus);
+            common_hal_i2cdisplaybus_i2cdisplaybus_deinit(self);
+            return NULL;
+        }
+        self->bus = heap_bus;
+    }
+    i2cdisplaybus_i2cdisplaybus_gc_heap_pointers_t *vm = m_new_obj(i2cdisplaybus_i2cdisplaybus_gc_heap_pointers_t);
+    vm->bus = MP_OBJ_FROM_PTR(self->bus);
+    return vm;
 }
+#endif

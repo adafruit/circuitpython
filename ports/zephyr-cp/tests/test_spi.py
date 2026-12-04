@@ -37,6 +37,18 @@ if inb[8:40] != out[8:40] or any(inb[:8]) or any(inb[40:]):
     print("slices differ")
 spi.unlock()
 spi.deinit()
+spi = board.SPI()
+while not spi.try_lock():
+    pass
+spi.configure(baudrate=1_000_000)
+out = b"reinitialized"
+inb = bytearray(len(out))
+spi.write_readinto(out, inb)
+if inb != out:
+    bad += 1
+    print("reinitialization differs")
+spi.unlock()
+spi.deinit()
 print("frequency", spi.frequency if False else "ok")
 print("bad", bad)
 print("done")

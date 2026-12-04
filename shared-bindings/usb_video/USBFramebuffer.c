@@ -123,7 +123,9 @@ static bool usb_video_uvcframebuffer_get_reverse_pixels_in_word_proto(mp_obj_t s
 
 
 static const framebuffer_p_t usb_video_uvcframebuffer_proto = {
-    MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
+    .displayio = {
+        MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
+    },
     .get_bufinfo = usb_video_uvcframebuffer_get_bufinfo,
     .get_width = usb_video_uvcframebuffer_get_width_proto,
     .get_height = usb_video_uvcframebuffer_get_height_proto,

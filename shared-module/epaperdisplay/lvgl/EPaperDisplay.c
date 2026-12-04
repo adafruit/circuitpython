@@ -62,7 +62,7 @@ void common_hal_epaperdisplay_epaperdisplay_construct(epaperdisplay_epaperdispla
     // The converted framebuffer. The panel planes are packed like the controller RAM:
     // most significant pixel first, regardless of the LVGL source format. These allocations
     // outlive the VM, so they come from the port heap.
-    self->lv_display = NULL;
+    self->epaper.core.lv_display = NULL;
     self->lv_color_format = LV_COLOR_FORMAT_RGB565;
     self->lv_buf = NULL;
     self->lv_buf_size = 0;
@@ -110,18 +110,6 @@ void common_hal_epaperdisplay_epaperdisplay_construct(epaperdisplay_epaperdispla
     // Set up LVGL. The display's buffers and flush callback have to exist before the
     // compositor can see it as the default display.
     displayio_lvgl_port_init();
-    displayio_lvgl_lock();
-    self->lv_display = lv_display_create(self->canvas_width, self->canvas_height);
-    if (self->lv_display == NULL) {
-        displayio_lvgl_unlock();
-        epaperdisplay_lvgl_free_buffers(self);
-        self->base.type = &mp_type_NoneType;
-        mp_raise_RuntimeError(MP_ERROR_TEXT("LVGL display create failed"));
-    }
-    lv_display_set_user_data(self->lv_display, self);
-    lv_display_set_color_format(self->lv_display, self->lv_color_format);
-    lv_display_set_flush_cb(self->lv_display, epaperdisplay_lvgl_flush_cb);
-
     uint16_t max_dimension = MAX(args->width, args->height);
     uint16_t lines = MIN(EPAPER_LVGL_DRAW_BUF_LINES, self->canvas_height);
     size_t lv_buf_size = lv_draw_buf_width_to_stride(max_dimension, self->lv_color_format) * lines;
@@ -129,28 +117,38 @@ void common_hal_epaperdisplay_epaperdisplay_construct(epaperdisplay_epaperdispla
     self->lv_buf = port_malloc(lv_buf_size, false);
     self->lv_rotation_buf = port_malloc(lv_buf_size, false);
     if (self->lv_buf == NULL || self->lv_rotation_buf == NULL) {
-        lv_display_delete(self->lv_display);
-        self->lv_display = NULL;
-        displayio_lvgl_unlock();
         epaperdisplay_lvgl_free_buffers(self);
         self->base.type = &mp_type_NoneType;
         mp_raise_msg(&mp_type_MemoryError, MP_ERROR_TEXT("LVGL buffer alloc failed"));
     }
     self->lv_buf_size = lv_buf_size;
     self->lv_rotation_buf_size = lv_buf_size;
-    lv_display_set_buffers(self->lv_display, self->lv_buf, NULL, self->lv_buf_size,
+
+    displayio_lvgl_lock();
+    self->epaper.core.lv_display = lv_display_create(self->canvas_width, self->canvas_height);
+    if (self->epaper.core.lv_display == NULL) {
+        displayio_lvgl_unlock();
+        epaperdisplay_lvgl_free_buffers(self);
+        self->base.type = &mp_type_NoneType;
+        mp_raise_RuntimeError(MP_ERROR_TEXT("LVGL display create failed"));
+    }
+    lv_display_set_user_data(self->epaper.core.lv_display, self);
+    lv_display_set_driver_data(self->epaper.core.lv_display, self);
+    lv_display_set_color_format(self->epaper.core.lv_display, self->lv_color_format);
+    lv_display_set_flush_cb(self->epaper.core.lv_display, epaperdisplay_lvgl_flush_cb);
+    lv_display_set_buffers(self->epaper.core.lv_display, self->lv_buf, NULL, self->lv_buf_size,
         LV_DISPLAY_RENDER_MODE_PARTIAL);
 
     displayio_lvgl_init();
-    lv_display_set_default(self->lv_display);
-    displayio_lvgl_register_display(self->lv_display);
-    displayio_display_core_set_root_group(&self->epaper.core, &circuitpython_splash);
-    displayio_lvgl_set_root_group(&circuitpython_splash);
+    lv_display_set_default(self->epaper.core.lv_display);
+    displayio_lvgl_register_display(self->epaper.core.lv_display);
     displayio_lvgl_unlock();
 
     if (rotation != 0) {
         common_hal_epaperdisplay_epaperdisplay_set_rotation(self, rotation);
     }
+
+    displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 bool common_hal_epaperdisplay_epaperdisplay_set_root_group(epaperdisplay_epaperdisplay_obj_t *self, displayio_group_t *root_group) {
@@ -158,15 +156,8 @@ bool common_hal_epaperdisplay_epaperdisplay_set_root_group(epaperdisplay_epaperd
     if (!ok) {
         return false;
     }
-    nlr_jump_callback_node_t cleanup;
-    displayio_lvgl_lock_with_cleanup(&cleanup);
-    if (self->lv_display != NULL) {
-        lv_display_set_default(self->lv_display);
-    }
-    displayio_lvgl_set_root_group(root_group);
     self->full_refresh = true;
     self->dirty_full = true;
-    displayio_lvgl_unlock_with_cleanup();
     return true;
 }
 
@@ -454,7 +445,7 @@ static void epaperdisplay_lvgl_start_refresh(epaperdisplay_epaperdisplay_obj_t *
     #endif
 
     // run start sequence
-    core->bus.bus_reset(core->bus.bus);
+    core->bus.ops->bus_reset(core->bus.bus);
 
     epaperdisplay_epaper_core_delay_ms(core, core->start_up_time_ms);
 
@@ -551,7 +542,7 @@ void common_hal_epaperdisplay_epaperdisplay_set_rotation(epaperdisplay_epaperdis
         self->epaper.core.height = tmp;
     }
     displayio_display_core_set_rotation(&self->epaper.core, rotation);
-    if (self->lv_display != NULL) {
+    if (self->epaper.core.lv_display != NULL) {
         // LVGL rotates the opposite way from displayio for the transposed orientations.
         lv_display_rotation_t lv_rotation;
         switch (rotation) {
@@ -570,21 +561,15 @@ void common_hal_epaperdisplay_epaperdisplay_set_rotation(epaperdisplay_epaperdis
         }
         nlr_jump_callback_node_t cleanup;
         displayio_lvgl_lock_with_cleanup(&cleanup);
-        lv_display_set_rotation(self->lv_display, lv_rotation);
-        lv_display_set_default(self->lv_display);
+        lv_display_set_rotation(self->epaper.core.lv_display, lv_rotation);
+        lv_display_set_default(self->epaper.core.lv_display);
         self->full_refresh = true;
         self->dirty_full = true;
         displayio_lvgl_unlock_with_cleanup();
     }
-    if (self == &displays[0].epaper_display) {
+    if (displayio_is_primary_display(self)) {
         supervisor_stop_terminal();
         supervisor_start_terminal(self->epaper.core.width, self->epaper.core.height);
-    }
-    if (self->epaper.core.current_group != NULL) {
-        nlr_jump_callback_node_t cleanup;
-        displayio_lvgl_lock_with_cleanup(&cleanup);
-        displayio_lvgl_set_root_group(self->epaper.core.current_group);
-        displayio_lvgl_unlock_with_cleanup();
     }
 }
 
@@ -599,7 +584,7 @@ static bool epaperdisplay_lvgl_send_plane(epaperdisplay_epaperdisplay_obj_t *sel
     if (!displayio_display_bus_begin_transaction(&self->epaper.bus)) {
         return false;
     }
-    self->epaper.bus.send(self->epaper.bus.bus, DISPLAY_COMMAND, self->epaper.chip_select, &command, 1);
+    self->epaper.bus.ops->send(self->epaper.bus.bus, DISPLAY_COMMAND, self->epaper.chip_select, &command, 1);
     displayio_display_bus_end_transaction(&self->epaper.bus);
 
     uint16_t bytes_per_row = displayio_area_width(area) * self->canvas_depth / 8;
@@ -612,14 +597,14 @@ static bool epaperdisplay_lvgl_send_plane(epaperdisplay_epaperdisplay_obj_t *sel
             if (!displayio_display_bus_begin_transaction(&self->epaper.bus)) {
                 return false;
             }
-            self->epaper.bus.send(self->epaper.bus.bus, DISPLAY_DATA, self->epaper.chip_select, row, bytes_per_row);
+            self->epaper.bus.ops->send(self->epaper.bus.bus, DISPLAY_DATA, self->epaper.chip_select, row, bytes_per_row);
             displayio_display_bus_end_transaction(&self->epaper.bus);
         } else {
             if (used + bytes_per_row > sizeof(chunk)) {
                 if (!displayio_display_bus_begin_transaction(&self->epaper.bus)) {
                     return false;
                 }
-                self->epaper.bus.send(self->epaper.bus.bus, DISPLAY_DATA, self->epaper.chip_select, chunk, used);
+                self->epaper.bus.ops->send(self->epaper.bus.bus, DISPLAY_DATA, self->epaper.chip_select, chunk, used);
                 displayio_display_bus_end_transaction(&self->epaper.bus);
                 used = 0;
             }
@@ -639,7 +624,7 @@ static bool epaperdisplay_lvgl_send_plane(epaperdisplay_epaperdisplay_obj_t *sel
         if (!displayio_display_bus_begin_transaction(&self->epaper.bus)) {
             return false;
         }
-        self->epaper.bus.send(self->epaper.bus.bus, DISPLAY_DATA, self->epaper.chip_select, chunk, used);
+        self->epaper.bus.ops->send(self->epaper.bus.bus, DISPLAY_DATA, self->epaper.chip_select, chunk, used);
         displayio_display_bus_end_transaction(&self->epaper.bus);
     }
     return true;
@@ -683,7 +668,7 @@ static bool _clean_area(epaperdisplay_epaperdisplay_obj_t *self) {
     if (!displayio_display_bus_begin_transaction(&self->epaper.bus)) {
         return false;
     }
-    self->epaper.bus.send(self->epaper.bus.bus, DISPLAY_COMMAND, self->epaper.chip_select, &write_command, 1);
+    self->epaper.bus.ops->send(self->epaper.bus.bus, DISPLAY_COMMAND, self->epaper.chip_select, &write_command, 1);
     displayio_display_bus_end_transaction(&self->epaper.bus);
 
     for (uint16_t j = 0; j < height; j++) {
@@ -691,7 +676,7 @@ static bool _clean_area(epaperdisplay_epaperdisplay_obj_t *self) {
             // Can't acquire display bus; skip the rest of the data. Try next display.
             return false;
         }
-        self->epaper.bus.send(self->epaper.bus.bus, DISPLAY_DATA, self->epaper.chip_select, buffer, width / 2);
+        self->epaper.bus.ops->send(self->epaper.bus.bus, DISPLAY_DATA, self->epaper.chip_select, buffer, width / 2);
         displayio_display_bus_end_transaction(&self->epaper.bus);
 
         // TODO(tannewt): Make refresh displays faster so we don't starve other
@@ -755,15 +740,15 @@ bool common_hal_epaperdisplay_epaperdisplay_refresh(epaperdisplay_epaperdisplay_
     nlr_jump_callback_node_t cleanup;
     displayio_lvgl_lock_with_cleanup(&cleanup);
 
-    if (self->full_refresh && self->lv_display != NULL) {
+    if (self->full_refresh && self->epaper.core.lv_display != NULL) {
         self->dirty_full = true;
-        lv_obj_t *screen = lv_display_get_screen_active(self->lv_display);
+        lv_obj_t *screen = lv_display_get_screen_active(self->epaper.core.lv_display);
         if (screen != NULL) {
             lv_obj_invalidate(screen);
         }
     }
-    if (self->lv_display != NULL) {
-        lv_refr_now(self->lv_display);
+    if (self->epaper.core.lv_display != NULL) {
+        lv_refr_now(self->epaper.core.lv_display);
     }
 
     displayio_area_t areas[EPAPER_LVGL_MAX_DIRTY];
@@ -814,6 +799,9 @@ bool common_hal_epaperdisplay_epaperdisplay_refresh(epaperdisplay_epaperdisplay_
 }
 
 void release_epaperdisplay(epaperdisplay_epaperdisplay_obj_t *self) {
+    if (common_hal_epaperdisplay_epaperdisplay_is_deinited(self)) {
+        return;
+    }
     #if CIRCUITPY_EPAPERDISPLAY_FAST
     epaperdisplay_lag_shutdown(&self->epaper);
     epaperdisplay_lag_free(&self->epaper);
@@ -827,20 +815,16 @@ void release_epaperdisplay(epaperdisplay_epaperdisplay_obj_t *self) {
         epaperdisplay_epaper_core_wait_for_busy(&self->epaper);
 
         // Run stop sequence but don't wait for busy after it, because some panels set busy when
-        // sleeping.
+        // sleeping. Deinit must not raise, so an interrupt is swallowed.
         #if CIRCUITPY_EPAPERDISPLAY_FAST
-        if (self->epaper.fast) {
-            epaperdisplay_epaper_core_send_stop_sequence_guarded(&self->epaper);
-        } else {
-            epaperdisplay_epaper_core_send_command_sequence(&self->epaper, false, self->epaper.stop_sequence, self->epaper.stop_sequence_len);
-        }
+        epaperdisplay_epaper_core_send_stop_sequence_noexcept(&self->epaper);
         #else
         epaperdisplay_epaper_core_send_command_sequence(&self->epaper, false, self->epaper.stop_sequence, self->epaper.stop_sequence_len);
         #endif
     }
     #if CIRCUITPY_EPAPERDISPLAY_FAST
     else if (self->epaper.fast && self->epaper.awake) {
-        epaperdisplay_epaper_core_send_stop_sequence_guarded(&self->epaper);
+        epaperdisplay_epaper_core_send_stop_sequence_noexcept(&self->epaper);
     }
     self->epaper.awake = false;
     #endif
@@ -848,12 +832,10 @@ void release_epaperdisplay(epaperdisplay_epaperdisplay_obj_t *self) {
     epaperdisplay_lag_release_interrupts(&self->epaper);
     #endif // CIRCUITPY_EPAPERDISPLAY_FAST
 
-    if (self->lv_display != NULL) {
+    if (self->epaper.core.lv_display != NULL) {
         nlr_jump_callback_node_t cleanup;
         displayio_lvgl_lock_with_cleanup(&cleanup);
-        displayio_lvgl_set_root_group(NULL);
-        lv_display_delete(self->lv_display);
-        self->lv_display = NULL;
+        displayio_display_core_deinit(&self->epaper.core);
         displayio_lvgl_unlock_with_cleanup();
     }
     // These allocations are from the port heap and outlive the VM, so free them explicitly.
@@ -870,34 +852,22 @@ void release_epaperdisplay(epaperdisplay_epaperdisplay_obj_t *self) {
     self->dirty_count = 0;
     self->dirty_full = false;
     self->refresh_in_progress = false;
-    release_display_core(&self->epaper.core);
     if (self->epaper.busy.base.type == &digitalio_digitalinout_type) {
         common_hal_digitalio_digitalinout_deinit(&self->epaper.busy);
     }
+    epaperdisplay_epaper_core_release_sequences(&self->epaper);
 }
 
 void epaperdisplay_epaperdisplay_reset(epaperdisplay_epaperdisplay_obj_t *self) {
     #if CIRCUITPY_EPAPERDISPLAY_FAST
-    if (self->epaper.lag.frames > 0) {
-        // Only a primary display gets here; reset_displays() has released the others. The heap is
-        // still here but the sequences won't be, and the display would otherwise persist to draw
-        // the splash with them. Finish now and stay asleep. Its bus still holds the pins until
-        // the next VM ends or release_displays().
-        epaperdisplay_epaper_core_end_held_bus(&self->epaper);
-        release_epaperdisplay(self);
-        self->base.type = &mp_type_NoneType;
-        return;
-    }
-    #endif // CIRCUITPY_EPAPERDISPLAY_FAST
-    displayio_display_core_set_root_group(&self->epaper.core, &circuitpython_splash);
-    if (self->lv_display != NULL) {
+    epaperdisplay_epaper_core_set_held_exception(&self->epaper, MP_OBJ_NULL);
+    #endif
+    if (self->epaper.core.lv_display != NULL) {
         nlr_jump_callback_node_t cleanup;
         displayio_lvgl_lock_with_cleanup(&cleanup);
         self->full_refresh = true;
         self->dirty_full = true;
-        lv_display_set_default(self->lv_display);
-        displayio_lvgl_set_root_group(&circuitpython_splash);
-        lv_obj_t *screen = lv_display_get_screen_active(self->lv_display);
+        lv_obj_t *screen = lv_display_get_screen_active(self->epaper.core.lv_display);
         if (screen != NULL) {
             lv_obj_invalidate(screen);
         }
@@ -935,7 +905,7 @@ mp_obj_t common_hal_epaperdisplay_epaperdisplay_get_root_group(epaperdisplay_epa
 }
 
 mp_obj_t common_hal_epaperdisplay_epaperdisplay_get_bus(epaperdisplay_epaperdisplay_obj_t *self) {
-    return epaperdisplay_epaper_core_get_bus(&self->epaper);
+    return displayio_proxy(self->link.bus);
 }
 
 uint32_t common_hal_epaperdisplay_epaperdisplay_get_time_to_refresh(epaperdisplay_epaperdisplay_obj_t *self) {
@@ -956,15 +926,7 @@ void epaperdisplay_epaperdisplay_background(epaperdisplay_epaperdisplay_obj_t *s
     epaperdisplay_epaper_core_background(&self->epaper);
 }
 
-void epaperdisplay_epaperdisplay_collect_ptrs(epaperdisplay_epaperdisplay_obj_t *self) {
-    epaperdisplay_epaper_core_collect_ptrs(&self->epaper);
-}
-
 #if CIRCUITPY_EPAPERDISPLAY_FAST
-void epaperdisplay_epaperdisplay_prepare_release(epaperdisplay_epaperdisplay_obj_t *self) {
-    epaperdisplay_epaper_core_prepare_release(&self->epaper);
-}
-
 void epaperdisplay_epaperdisplay_end_held_bus(epaperdisplay_epaperdisplay_obj_t *self) {
     epaperdisplay_epaper_core_end_held_bus(&self->epaper);
 }

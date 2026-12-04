@@ -16,6 +16,8 @@
 #include "supervisor/shared/display.h"
 #include "supervisor/shared/tick.h"
 
+static zephyr_display_display_obj_t *active_display;
+
 static const displayio_area_t *zephyr_display_get_refresh_areas(zephyr_display_display_obj_t *self) {
     if (self->core.full_refresh) {
         self->core.area.next = NULL;
@@ -104,6 +106,10 @@ void common_hal_zephyr_display_display_construct_from_device(zephyr_display_disp
     const struct device *device,
     uint16_t rotation,
     bool auto_refresh) {
+    if (active_display != NULL) {
+        mp_raise_ValueError_varg(MP_ERROR_TEXT("%q in use"), MP_QSTR_Display);
+    }
+
     self->auto_refresh = false;
 
     if (device == NULL || !device_is_ready(device)) {
@@ -152,8 +158,10 @@ void common_hal_zephyr_display_display_construct_from_device(zephyr_display_disp
 
     (void)display_blanking_off(self->device);
 
-    displayio_display_core_set_root_group(&self->core, &circuitpython_splash);
     common_hal_zephyr_display_display_set_auto_refresh(self, auto_refresh);
+
+    displayio_register(MP_OBJ_FROM_PTR(self));
+    active_display = self;
 }
 
 uint16_t common_hal_zephyr_display_display_get_width(zephyr_display_display_obj_t *self) {
@@ -346,7 +354,7 @@ void common_hal_zephyr_display_display_set_rotation(zephyr_display_display_obj_t
 
     displayio_display_core_set_rotation(&self->core, rotation);
 
-    if (self == &displays[0].zephyr_display) {
+    if (displayio_is_primary_display(self)) {
         supervisor_stop_terminal();
         supervisor_start_terminal(self->core.width, self->core.height);
     }
@@ -358,6 +366,10 @@ void common_hal_zephyr_display_display_set_rotation(zephyr_display_display_obj_t
 
 uint16_t common_hal_zephyr_display_display_get_rotation(zephyr_display_display_obj_t *self) {
     return self->core.rotation;
+}
+
+bool common_hal_zephyr_display_display_is_deinited(zephyr_display_display_obj_t *self) {
+    return self->core.deinited;
 }
 
 bool common_hal_zephyr_display_display_refresh(zephyr_display_display_obj_t *self,
@@ -407,21 +419,20 @@ void zephyr_display_display_background(zephyr_display_display_obj_t *self) {
 }
 
 void release_zephyr_display(zephyr_display_display_obj_t *self) {
+    if (common_hal_zephyr_display_display_is_deinited(self)) {
+        return;
+    }
     common_hal_zephyr_display_display_set_auto_refresh(self, false);
-    release_display_core(&self->core);
+    displayio_display_core_deinit(&self->core);
     self->device = NULL;
-    self->base.type = &mp_type_NoneType;
-}
-
-void zephyr_display_display_collect_ptrs(zephyr_display_display_obj_t *self) {
-    (void)self;
-    displayio_display_core_collect_ptrs(&self->core);
+    if (active_display == self) {
+        active_display = NULL;
+    }
 }
 
 void zephyr_display_display_reset(zephyr_display_display_obj_t *self) {
     if (self->device != NULL && device_is_ready(self->device)) {
         common_hal_zephyr_display_display_set_auto_refresh(self, true);
-        displayio_display_core_set_root_group(&self->core, &circuitpython_splash);
         self->core.full_refresh = true;
     } else {
         release_zephyr_display(self);

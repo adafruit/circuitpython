@@ -19,7 +19,6 @@
 #include "shared-bindings/i2cioexpander/IOExpander.h"
 #include "shared-bindings/i2cioexpander/IOPin.h"
 #include "shared-bindings/sdioio/SDCard.h"
-#include "shared-module/board/__init__.h"
 #include "shared-module/displayio/__init__.h"
 #include "shared-module/displayio/mipi_constants.h"
 
@@ -74,15 +73,15 @@ uint8_t display_init_sequence[] = {
     0x29, 0 | DELAY, 255,
 };
 
+static fourwire_fourwire_obj_t board_display_bus;
+busdisplay_busdisplay_obj_t board_display;
+
 void board_init(void) {
     // Wait for everything to start
     mp_hal_delay_ms(300);
 
     // Initialize the board's peripherals here. 0 means instance 0 of the boards I2C buses.
     busio_i2c_obj_t *i2c = MP_OBJ_TO_PTR(common_hal_board_create_i2c(0));
-    // The IO expander uses this bus after code.py ends.
-    board_i2c_retain(0);
-
     // Initialize the IOExpander
     ioexpander.base.type = &i2cioexpander_ioexpander_type;
     common_hal_i2cioexpander_ioexpander_construct(
@@ -121,7 +120,10 @@ void board_init(void) {
     common_hal_i2cioexpander_iopin_switch_to_output(MP_OBJ_TO_PTR(ioexpander.pins->items[14]), true, DRIVE_MODE_PUSH_PULL);
 
     busio_spi_obj_t *spi = common_hal_board_create_spi(0);
-    fourwire_fourwire_obj_t *bus = &allocate_display_bus()->fourwire_bus;
+    fourwire_fourwire_obj_t *bus = displayio_native_init(&board_display_bus, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
+    if (bus == NULL) {
+        return;
+    }
     bus->base.type = &fourwire_fourwire_type;
 
     common_hal_fourwire_fourwire_construct(
@@ -134,7 +136,10 @@ void board_init(void) {
         0,              // polarity
         0               // phase
         );
-    busdisplay_busdisplay_obj_t *display = &allocate_display()->display;
+    busdisplay_busdisplay_obj_t *display = displayio_native_init(&board_display, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+    if (display == NULL) {
+        return;
+    }
     display->base.type = &busdisplay_busdisplay_type;
 
     common_hal_busdisplay_busdisplay_construct(
@@ -167,6 +172,7 @@ void board_init(void) {
         false,          // SH1107_addressing
         50000           // backlight pwm frequency
         );
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 
     digitalinout_result_t sd_enable_res = common_hal_i2cioexpander_iopin_switch_to_output(MP_OBJ_TO_PTR(ioexpander.pins->items[12]), false, DRIVE_MODE_PUSH_PULL);
     if (sd_enable_res != DIGITALINOUT_OK) {

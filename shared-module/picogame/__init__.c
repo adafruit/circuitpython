@@ -1017,7 +1017,7 @@ bool picogame_strip_begin(
     while (!displayio_display_bus_begin_transaction(&display->bus)) {
         RUN_BACKGROUND_TASKS;
     }
-    display->bus.send(display->bus.bus, DISPLAY_COMMAND,
+    display->bus.ops->send(display->bus.bus, DISPLAY_COMMAND,
         CHIP_SELECT_TOGGLE_EVERY_BYTE, &display->write_ram_command, 1);
 
     *region_w = rw;
@@ -1035,7 +1035,7 @@ static picogame_output_t *rgb444_display = NULL;
 // picogame_render_region orchestrator below touches, so a non-CircuitPython port (MicroPython
 // framebuf/SPI) swaps just strip_begin + these two + set_invert/set_pixel_format. See __init__.h.
 static inline void picogame_out_strip_send(picogame_output_t *display, const uint8_t *data, size_t nbytes) {
-    display->bus.send(display->bus.bus, DISPLAY_DATA, CHIP_SELECT_UNTOUCHED, data, nbytes);
+    display->bus.ops->send(display->bus.bus, DISPLAY_DATA, CHIP_SELECT_UNTOUCHED, data, nbytes);
 }
 static inline void picogame_out_strip_end(picogame_output_t *display) {
     displayio_display_bus_end_transaction(&display->bus);
@@ -1086,7 +1086,7 @@ void picogame_set_invert(picogame_output_t *display, bool on) {
     while (!displayio_display_bus_begin_transaction(&display->bus)) {
         RUN_BACKGROUND_TASKS;
     }
-    display->bus.send(display->bus.bus, DISPLAY_COMMAND, CHIP_SELECT_TOGGLE_EVERY_BYTE, &cmd, 1);
+    display->bus.ops->send(display->bus.bus, DISPLAY_COMMAND, CHIP_SELECT_TOGGLE_EVERY_BYTE, &cmd, 1);
     displayio_display_bus_end_transaction(&display->bus);
 }
 
@@ -1105,13 +1105,13 @@ void picogame_set_pixel_format(picogame_output_t *display, bool rgb444) {
     while (!displayio_display_bus_begin_transaction(&display->bus)) {
         RUN_BACKGROUND_TASKS;
     }
-    display->bus.send(display->bus.bus, DISPLAY_COMMAND, CHIP_SELECT_TOGGLE_EVERY_BYTE, &cmd, 1);
-    display->bus.send(display->bus.bus, DISPLAY_DATA, CHIP_SELECT_UNTOUCHED, &param, 1);
+    display->bus.ops->send(display->bus.bus, DISPLAY_COMMAND, CHIP_SELECT_TOGGLE_EVERY_BYTE, &cmd, 1);
+    display->bus.ops->send(display->bus.bus, DISPLAY_DATA, CHIP_SELECT_UNTOUCHED, &param, 1);
     displayio_display_bus_end_transaction(&display->bus);
     rgb444_display = rgb444 ? display : NULL;
 }
 
-// Called at the end of a program, before reset_displays() takes the bus away.
+// Called at the end of a program, before displayio_on_vm_stop() takes the bus away.
 void picogame_reset(void) {
     if (rgb444_display == NULL) {
         return;

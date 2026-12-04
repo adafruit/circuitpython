@@ -8,6 +8,7 @@
 #include "shared-bindings/microcontroller/__init__.h"
 #include "shared-bindings/microcontroller/Pin.h"
 
+#include "py/gc.h"
 #include "py/nlr.h"
 #include "py/obj.h"
 #include "py/runtime.h"
@@ -158,6 +159,12 @@ const mcu_pin_obj_t *validate_obj_is_free_pin_or_none(mp_obj_t obj, qstr arg_nam
 
 void assert_pin_free(const mcu_pin_obj_t *pin) {
     if (pin != NULL && pin != MP_OBJ_TO_PTR(mp_const_none) && !common_hal_mcu_pin_is_free(pin)) {
+        // A finalizer may release this pin after another finalizer drops the
+        // last reference to its owner, so give GC another chance before raising.
+        gc_collect();
+        if (common_hal_mcu_pin_is_free(pin)) {
+            return;
+        }
         qstr package;
         qstr module;
         qstr name = MP_QSTR_Pin;

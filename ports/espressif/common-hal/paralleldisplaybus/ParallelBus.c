@@ -35,6 +35,7 @@ void common_hal_paralleldisplaybus_parallelbus_construct_nonsequential(paralleld
     const mcu_pin_obj_t *command, const mcu_pin_obj_t *chip_select,
     const mcu_pin_obj_t *write, const mcu_pin_obj_t *read, const mcu_pin_obj_t *reset, uint32_t frequency) {
 
+    self->deinited = false;
     if (n_pins != 8 && n_pins != 16) {
         mp_raise_ValueError_varg(MP_ERROR_TEXT("Number of data_pins must be %d or %d, not %d"), 8, 16, n_pins);
     }
@@ -117,6 +118,8 @@ void common_hal_paralleldisplaybus_parallelbus_construct_nonsequential(paralleld
     if (reset != NULL) {
         claim_pin(reset);
     }
+
+    displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 
@@ -135,7 +138,7 @@ void common_hal_paralleldisplaybus_parallelbus_construct(paralleldisplaybus_para
 
 
 void common_hal_paralleldisplaybus_parallelbus_deinit(paralleldisplaybus_parallelbus_obj_t *self) {
-    if (!self->panel_io_handle) {
+    if (common_hal_paralleldisplaybus_parallelbus_is_deinited(self) || !self->panel_io_handle) {
         return;
     }
     esp_lcd_panel_io_del(self->panel_io_handle);
@@ -151,6 +154,7 @@ void common_hal_paralleldisplaybus_parallelbus_deinit(paralleldisplaybus_paralle
     reset_pin_number(self->cs_pin_number);
     reset_pin_number(self->read_pin_number);
     reset_pin_number(self->reset_pin_number);
+    self->deinited = true;
 }
 
 bool common_hal_paralleldisplaybus_parallelbus_reset(mp_obj_t obj) {

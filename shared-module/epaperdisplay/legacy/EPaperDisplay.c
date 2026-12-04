@@ -41,9 +41,7 @@ void common_hal_epaperdisplay_epaperdisplay_construct(epaperdisplay_epaperdispla
     }
     #endif // CIRCUITPY_EPAPERDISPLAY_FAST
 
-    // Set the group after initialization otherwise we may send pixels while we delay in
-    // initialization.
-    common_hal_epaperdisplay_epaperdisplay_set_root_group(self, &circuitpython_splash);
+    displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 bool common_hal_epaperdisplay_epaperdisplay_set_root_group(epaperdisplay_epaperdisplay_obj_t *self, displayio_group_t *root_group) {
@@ -92,7 +90,7 @@ LAG_SHARED void epaperdisplay_epaper_core_start_refresh(epaperdisplay_epaper_cor
     #endif
 
     // run start sequence
-    self->bus.bus_reset(self->bus.bus);
+    self->bus.ops->bus_reset(self->bus.bus);
 
     epaperdisplay_epaper_core_delay_ms(self, self->start_up_time_ms);
 
@@ -301,7 +299,7 @@ static bool epaperdisplay_epaperdisplay_refresh_area(epaperdisplay_epaperdisplay
             // Display bus not available now.
             return false;
         }
-        self->epaper.bus.send(self->epaper.bus.bus, DISPLAY_COMMAND, self->epaper.chip_select, &write_command, 1);
+        self->epaper.bus.ops->send(self->epaper.bus.bus, DISPLAY_COMMAND, self->epaper.chip_select, &write_command, 1);
         displayio_display_bus_end_transaction(&self->epaper.bus);
 
         for (uint16_t j = 0; j < subrectangles; j++) {
@@ -352,7 +350,7 @@ static bool epaperdisplay_epaperdisplay_refresh_area(epaperdisplay_epaperdisplay
                 // Can't acquire display bus; skip the rest of the data. Try next display.
                 return false;
             }
-            self->epaper.bus.send(self->epaper.bus.bus, DISPLAY_DATA, self->epaper.chip_select, (uint8_t *)buffer, subrectangle_size_bytes);
+            self->epaper.bus.ops->send(self->epaper.bus.bus, DISPLAY_DATA, self->epaper.chip_select, (uint8_t *)buffer, subrectangle_size_bytes);
             displayio_display_bus_end_transaction(&self->epaper.bus);
 
             // Run background tasks so they can run during an explicit refresh.
@@ -380,7 +378,7 @@ static bool _clean_area(epaperdisplay_epaperdisplay_obj_t *self) {
     if (!displayio_display_bus_begin_transaction(&self->epaper.bus)) {
         return false;
     }
-    self->epaper.bus.send(self->epaper.bus.bus, DISPLAY_COMMAND, self->epaper.chip_select, &write_command, 1);
+    self->epaper.bus.ops->send(self->epaper.bus.bus, DISPLAY_COMMAND, self->epaper.chip_select, &write_command, 1);
     displayio_display_bus_end_transaction(&self->epaper.bus);
 
     for (uint16_t j = 0; j < height; j++) {
@@ -388,7 +386,7 @@ static bool _clean_area(epaperdisplay_epaperdisplay_obj_t *self) {
             // Can't acquire display bus; skip the rest of the data. Try next display.
             return false;
         }
-        self->epaper.bus.send(self->epaper.bus.bus, DISPLAY_DATA, self->epaper.chip_select, buffer, width / 2);
+        self->epaper.bus.ops->send(self->epaper.bus.bus, DISPLAY_DATA, self->epaper.chip_select, buffer, width / 2);
         displayio_display_bus_end_transaction(&self->epaper.bus);
 
         // TODO(tannewt): Make refresh displays faster so we don't starve other
@@ -474,6 +472,9 @@ bool common_hal_epaperdisplay_epaperdisplay_refresh(epaperdisplay_epaperdisplay_
 }
 
 void release_epaperdisplay(epaperdisplay_epaperdisplay_obj_t *self) {
+    if (common_hal_epaperdisplay_epaperdisplay_is_deinited(self)) {
+        return;
+    }
     #if CIRCUITPY_EPAPERDISPLAY_FAST
     epaperdisplay_lag_shutdown(&self->epaper);
     epaperdisplay_lag_free(&self->epaper);
@@ -487,20 +488,16 @@ void release_epaperdisplay(epaperdisplay_epaperdisplay_obj_t *self) {
         epaperdisplay_epaper_core_wait_for_busy(&self->epaper);
 
         // Run stop sequence but don't wait for busy after it, because some panels set busy when
-        // sleeping.
+        // sleeping. Deinit must not raise, so an interrupt is swallowed.
         #if CIRCUITPY_EPAPERDISPLAY_FAST
-        if (self->epaper.fast) {
-            epaperdisplay_epaper_core_send_stop_sequence_guarded(&self->epaper);
-        } else {
-            epaperdisplay_epaper_core_send_command_sequence(&self->epaper, false, self->epaper.stop_sequence, self->epaper.stop_sequence_len);
-        }
+        epaperdisplay_epaper_core_send_stop_sequence_noexcept(&self->epaper);
         #else
         epaperdisplay_epaper_core_send_command_sequence(&self->epaper, false, self->epaper.stop_sequence, self->epaper.stop_sequence_len);
         #endif
     }
     #if CIRCUITPY_EPAPERDISPLAY_FAST
     else if (self->epaper.fast && self->epaper.awake) {
-        epaperdisplay_epaper_core_send_stop_sequence_guarded(&self->epaper);
+        epaperdisplay_epaper_core_send_stop_sequence_noexcept(&self->epaper);
     }
     self->epaper.awake = false;
     #endif
@@ -508,26 +505,17 @@ void release_epaperdisplay(epaperdisplay_epaperdisplay_obj_t *self) {
     epaperdisplay_lag_release_interrupts(&self->epaper);
     #endif // CIRCUITPY_EPAPERDISPLAY_FAST
 
-    release_display_core(&self->epaper.core);
+    displayio_display_core_deinit(&self->epaper.core);
     if (self->epaper.busy.base.type == &digitalio_digitalinout_type) {
         common_hal_digitalio_digitalinout_deinit(&self->epaper.busy);
     }
+    epaperdisplay_epaper_core_release_sequences(&self->epaper);
 }
 
 void epaperdisplay_epaperdisplay_reset(epaperdisplay_epaperdisplay_obj_t *self) {
     #if CIRCUITPY_EPAPERDISPLAY_FAST
-    if (self->epaper.lag.frames > 0) {
-        // Only a primary display gets here; reset_displays() has released the others. The heap is
-        // still here but the sequences won't be, and the display would otherwise persist to draw
-        // the splash with them. Finish now and stay asleep. Its bus still holds the pins until
-        // the next VM ends or release_displays().
-        epaperdisplay_epaper_core_end_held_bus(&self->epaper);
-        release_epaperdisplay(self);
-        self->base.type = &mp_type_NoneType;
-        return;
-    }
-    #endif // CIRCUITPY_EPAPERDISPLAY_FAST
-    displayio_display_core_set_root_group(&self->epaper.core, &circuitpython_splash);
+    epaperdisplay_epaper_core_set_held_exception(&self->epaper, MP_OBJ_NULL);
+    #endif
     self->epaper.core.full_refresh = true;
     #if CIRCUITPY_EPAPERDISPLAY_FAST
     // Let the panel sleep after the next refresh when code isn't running.
@@ -558,7 +546,7 @@ mp_obj_t common_hal_epaperdisplay_epaperdisplay_get_root_group(epaperdisplay_epa
 }
 
 mp_obj_t common_hal_epaperdisplay_epaperdisplay_get_bus(epaperdisplay_epaperdisplay_obj_t *self) {
-    return epaperdisplay_epaper_core_get_bus(&self->epaper);
+    return displayio_proxy(self->link.bus);
 }
 
 uint32_t common_hal_epaperdisplay_epaperdisplay_get_time_to_refresh(epaperdisplay_epaperdisplay_obj_t *self) {
@@ -579,15 +567,7 @@ void epaperdisplay_epaperdisplay_background(epaperdisplay_epaperdisplay_obj_t *s
     epaperdisplay_epaper_core_background(&self->epaper);
 }
 
-void epaperdisplay_epaperdisplay_collect_ptrs(epaperdisplay_epaperdisplay_obj_t *self) {
-    epaperdisplay_epaper_core_collect_ptrs(&self->epaper);
-}
-
 #if CIRCUITPY_EPAPERDISPLAY_FAST
-void epaperdisplay_epaperdisplay_prepare_release(epaperdisplay_epaperdisplay_obj_t *self) {
-    epaperdisplay_epaper_core_prepare_release(&self->epaper);
-}
-
 void epaperdisplay_epaperdisplay_end_held_bus(epaperdisplay_epaperdisplay_obj_t *self) {
     epaperdisplay_epaper_core_end_held_bus(&self->epaper);
 }

@@ -9,11 +9,17 @@
 #include "py/runtime.h"
 #include "shared-module/picogame/__init__.h"
 #include "shared-module/displayio/display_core.h"
+#include "shared-module/displayio/proxy.h"
 #include "shared-bindings/displayio/__init__.h"
 
+busdisplay_busdisplay_obj_t *picogame_display_native(picogame_display_obj_t *self) {
+    return displayio_proxy_native(self->display, &busdisplay_busdisplay_type);
+}
+
 void common_hal_picogame_display_construct(picogame_display_obj_t *self,
-    busdisplay_busdisplay_obj_t *display, bool rgb444) {
+    mp_obj_t display, bool rgb444) {
     self->display = display;
+    busdisplay_busdisplay_obj_t *busdisplay = picogame_display_native(self);
     #if CIRCUITPY_PICOGAME_RGB444
     self->rgb444 = rgb444;
     #else
@@ -27,13 +33,13 @@ void common_hal_picogame_display_construct(picogame_display_obj_t *self,
     // while this one is on the wire; without one they go out one after another.
     self->async_send = false;
     #if CIRCUITPY_BUSIO_SPI_ASYNC
-    self->async_send = display->bus.send_async != NULL;
+    self->async_send = busdisplay->bus.ops->send_async != NULL;
     #endif
 
     #if CIRCUITPY_PICOGAME_RGB444
     // Tell the panel which pixel format we'll send (COLMOD). Asserting it here also recovers from
     // a previous program that left the panel in the other format (the setting survives soft reset).
-    picogame_set_pixel_format(display, rgb444);
+    picogame_set_pixel_format(busdisplay, rgb444);
     #endif
 }
 
@@ -43,7 +49,7 @@ void common_hal_picogame_display_render(picogame_display_obj_t *self,
     int16_t x0, int16_t y0, int16_t x1, int16_t y1, uint16_t background,
     int ox, int oy) {
 
-    busdisplay_busdisplay_obj_t *display = self->display;
+    busdisplay_busdisplay_obj_t *display = picogame_display_native(self);
 
     // RGB444 packs 2 px into 3 bytes, so each strip row must be an even number of pixels
     // (whole bytes). Widen the region to even bounds; the extra <=1 px per side just repaints.
@@ -94,12 +100,12 @@ void common_hal_picogame_display_render(picogame_display_obj_t *self,
         #if CIRCUITPY_BUSIO_SPI_ASYNC
         if (self->async_send) {
             // The bus ends the previous strip's send first, so its buffer is free for the next blit.
-            display->bus.send_async(display->bus.bus, DISPLAY_DATA,
+            display->bus.ops->send_async(display->bus.bus, DISPLAY_DATA,
                 CHIP_SELECT_UNTOUCHED, (uint8_t *)buf, nbytes);
         } else
         #endif
         {
-            display->bus.send(display->bus.bus, DISPLAY_DATA,
+            display->bus.ops->send(display->bus.bus, DISPLAY_DATA,
                 CHIP_SELECT_UNTOUCHED, (uint8_t *)buf, nbytes);
         }
         cur ^= 1;

@@ -12,6 +12,7 @@
 
 extern const mp_obj_type_t picodvi_framebuffer_type;
 
+
 bool common_hal_picodvi_framebuffer_preflight(
     mp_uint_t width, mp_uint_t height,
     mp_uint_t color_depth);
