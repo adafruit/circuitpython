@@ -80,6 +80,9 @@ static mp_obj_t framebufferio_framebufferdisplay_make_new(const mp_obj_type_t *t
     }
 
     mp_proto_get_or_throw(MP_QSTR_protocol_framebuffer, framebuffer);
+    if (!mp_obj_is_true(framebuffer)) {
+        raise_deinited_error();
+    }
     // Some framebuffers, such as USBFramebuffer, are owned by another
     // subsystem. Use their framebuffer protocol without adding a bus link.
     mp_obj_t native_bus = displayio_find_registered_bus(framebuffer);

@@ -222,6 +222,10 @@ MP_PROPERTY_GETSET(supervisor_runtime_rgb_status_brightness_obj,
 //|     can move its VM-owned resources. If that migration fails, the display is released.
 //|     Some boards may disable this functionality to save space.
 //|
+//|     Only this display shows the CircuitPython terminal: the REPL, ``print()`` output,
+//|     and error messages. A display you create does not show the terminal unless you
+//|     assign it to ``supervisor.runtime.display``.
+//|
 //|     The display can be of any supported display type, such as `busdisplay.BusDisplay`.
 //|     A subclass of one, such as a display from a driver library, can also be assigned.
 //|     Reading the property back then returns the underlying built-in display object.

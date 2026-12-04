@@ -215,7 +215,9 @@ static mp_obj_t busdisplay_busdisplay_make_new(const mp_obj_type_t *type, size_t
     if (sh1107_addressing && color_depth != 1) {
         mp_raise_ValueError_varg(MP_ERROR_TEXT("%q must be 1 when %q is True"), MP_QSTR_color_depth, MP_QSTR_SH1107_addressing);
     }
-
+    if (!mp_obj_is_true(display_bus)) {
+        raise_deinited_error();
+    }
     // Resolve the proxy before allocation; the native bus owns the new display.
     mp_obj_t native_bus = displayio_display_bus_validate(display_bus);
     busdisplay_busdisplay_obj_t *self = displayio_native_init(NULL, &busdisplay_busdisplay_type, sizeof(*self), native_bus, false);

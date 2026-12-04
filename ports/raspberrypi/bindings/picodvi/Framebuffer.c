@@ -156,6 +156,10 @@ static void picodvi_protocol_deinit(void *self) {
     common_hal_picodvi_framebuffer_deinit(self);
 }
 
+static bool picodvi_protocol_is_deinited(void *self) {
+    return common_hal_picodvi_framebuffer_deinited(self);
+}
+
 #if !PICO_RP2040 && CIRCUITPY_PICODVI_AUDIOOUT
 static void *picodvi_protocol_on_vm_start(void *self) {
     return picodvi_framebuffer_on_vm_start(self);
@@ -290,6 +294,7 @@ static const framebuffer_p_t picodvi_framebuffer_proto = {
     .displayio = {
         MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
         .deinit = picodvi_protocol_deinit,
+        .is_deinited = picodvi_protocol_is_deinited,
         #if !PICO_RP2040 && CIRCUITPY_PICODVI_AUDIOOUT
         .on_vm_start = picodvi_protocol_on_vm_start,
         #endif

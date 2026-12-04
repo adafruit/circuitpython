@@ -110,6 +110,20 @@ void common_hal_epaperdisplay_epaperdisplay_construct(epaperdisplay_epaperdispla
     // Set up LVGL. The display's buffers and flush callback have to exist before the
     // compositor can see it as the default display.
     displayio_lvgl_port_init();
+    uint16_t max_dimension = MAX(args->width, args->height);
+    uint16_t lines = MIN(EPAPER_LVGL_DRAW_BUF_LINES, self->canvas_height);
+    size_t lv_buf_size = lv_draw_buf_width_to_stride(max_dimension, self->lv_color_format) * lines;
+    lv_buf_size = (lv_buf_size + LV_DRAW_BUF_ALIGN - 1) & ~(LV_DRAW_BUF_ALIGN - 1);
+    self->lv_buf = port_malloc(lv_buf_size, false);
+    self->lv_rotation_buf = port_malloc(lv_buf_size, false);
+    if (self->lv_buf == NULL || self->lv_rotation_buf == NULL) {
+        epaperdisplay_lvgl_free_buffers(self);
+        self->base.type = &mp_type_NoneType;
+        mp_raise_msg(&mp_type_MemoryError, MP_ERROR_TEXT("LVGL buffer alloc failed"));
+    }
+    self->lv_buf_size = lv_buf_size;
+    self->lv_rotation_buf_size = lv_buf_size;
+
     displayio_lvgl_lock();
     self->epaper.core.lv_display = lv_display_create(self->canvas_width, self->canvas_height);
     if (self->epaper.core.lv_display == NULL) {
@@ -119,24 +133,9 @@ void common_hal_epaperdisplay_epaperdisplay_construct(epaperdisplay_epaperdispla
         mp_raise_RuntimeError(MP_ERROR_TEXT("LVGL display create failed"));
     }
     lv_display_set_user_data(self->epaper.core.lv_display, self);
+    lv_display_set_driver_data(self->epaper.core.lv_display, self);
     lv_display_set_color_format(self->epaper.core.lv_display, self->lv_color_format);
     lv_display_set_flush_cb(self->epaper.core.lv_display, epaperdisplay_lvgl_flush_cb);
-
-    uint16_t max_dimension = MAX(args->width, args->height);
-    uint16_t lines = MIN(EPAPER_LVGL_DRAW_BUF_LINES, self->canvas_height);
-    size_t lv_buf_size = lv_draw_buf_width_to_stride(max_dimension, self->lv_color_format) * lines;
-    lv_buf_size = (lv_buf_size + LV_DRAW_BUF_ALIGN - 1) & ~(LV_DRAW_BUF_ALIGN - 1);
-    self->lv_buf = port_malloc(lv_buf_size, false);
-    self->lv_rotation_buf = port_malloc(lv_buf_size, false);
-    if (self->lv_buf == NULL || self->lv_rotation_buf == NULL) {
-        displayio_display_core_deinit(&self->epaper.core);
-        displayio_lvgl_unlock();
-        epaperdisplay_lvgl_free_buffers(self);
-        self->base.type = &mp_type_NoneType;
-        mp_raise_msg(&mp_type_MemoryError, MP_ERROR_TEXT("LVGL buffer alloc failed"));
-    }
-    self->lv_buf_size = lv_buf_size;
-    self->lv_rotation_buf_size = lv_buf_size;
     lv_display_set_buffers(self->epaper.core.lv_display, self->lv_buf, NULL, self->lv_buf_size,
         LV_DISPLAY_RENDER_MODE_PARTIAL);
 

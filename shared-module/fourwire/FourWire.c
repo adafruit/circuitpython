@@ -74,6 +74,9 @@ void common_hal_fourwire_fourwire_deinit(fourwire_fourwire_obj_t *self) {
         digitalinout_protocol_deinit(self->reset);
         circuitpy_free_obj(self->reset);
     }
+    self->command = mp_const_none;
+    self->chip_select = mp_const_none;
+    self->reset = mp_const_none;
     self->deinited = true;
 }
 

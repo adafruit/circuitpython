@@ -268,6 +268,9 @@ static mp_obj_t epaperdisplay_epaperdisplay_make_new(const mp_obj_type_t *type, 
     }
     #endif // CIRCUITPY_EPAPERDISPLAY_FAST
 
+    if (!mp_obj_is_true(display_bus)) {
+        raise_deinited_error();
+    }
     mp_obj_t native_bus = displayio_display_bus_validate(display_bus);
 
     mp_float_t refresh_time = mp_obj_get_float(args[ARG_refresh_time].u_obj);
