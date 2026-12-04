@@ -66,6 +66,9 @@ Each script takes the program and works in its own directory, so run them from a
 - `test_uart.py`: `busio.UART` on `--uart` with a socat pseudo-terminal pair (Linux; skips
   without socat): both directions and their trace, a timeout, `in_waiting`, the baud rate, the
   refusals.
+- `test_mdns.py`: `mdns` on the computer's network, with raw sockets: a program's service asked
+  for (PTR, SRV, TXT, A) and found by a second program, the goodbye at a reload, `--mdns off` and
+  `[board] mdns` sending nothing, the boards' errors, the web workflow's `_circuitpython._tcp`.
 
 `tools/survey_learning_guides.py` is not a test: it runs Learning Guide programs and counts how
 many work on the port.

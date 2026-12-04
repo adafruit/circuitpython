@@ -274,6 +274,13 @@ mdns_server_obj_t *supervisor_web_workflow_mdns(mp_obj_t network_interface) {
         mdns.base.type == &mdns_server_type) {
         return &mdns;
     }
+    #elif CIRCUITPY_MDNS && CIRCUITPY_WIFI && CIRCUITPY_HOSTNETWORK
+    // The desktop port's workflow is on the host's network, which wifi.radio is too.
+    if ((network_interface == &common_hal_wifi_radio_obj ||
+         mp_obj_is_type(network_interface, &hostnetwork_hostnetwork_type)) &&
+        mdns.base.type == &mdns_server_type) {
+        return &mdns;
+    }
     #endif
     (void)network_interface;
     return NULL;

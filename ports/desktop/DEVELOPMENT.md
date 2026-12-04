@@ -24,6 +24,7 @@ functions of `platform/platform.h` are each system's own.
 | `platform/platform.h`, `platform/*/{console,process,drive}.c` | the system's side of those: the terminal, signals or console events, faults, the reset, the drive's mapping |
 | `desktop_watch.c`, `platform/*/watch.c` | reload on host edits of a directory drive (inotify, ReadDirectoryChangesW) |
 | `platform/*/host_socket.h`, `common-hal/socketpool`, `bindings/hostnetwork` | the host's sockets with one face (BSD, Winsock) |
+| `host/mdns_host.c`, `common-hal/mdns` | `mdns`: a responder thread on UDP 5353 beside the computer's mDNS service, answering only for the program's names and services; `find()` asks from a port of its own |
 | `host/sdl_host.c`, `bindings/sdl`, `common-hal/sdl`, `common-hal/audioio` | display, buttons and sound through SDL2 |
 | `desktop_pins.c/.h`, `desktop_board.c`, `boards/desktop/*pins.c` | the pin backend struct (virtual pins behind it), `--board` picking a board table and a backend at start-up |
 | `common-hal/busio`, `host/bus_trace.c` | `busio` dispatching to the backend's I2C and SPI ops (board.I2C()/SPI() pass placeholder pins it turns into the board's), `--trace-bus` |
@@ -49,7 +50,7 @@ and `supervisor/shared/filesystem.c` (the host-directory variant beside FAT and 
 `supervisor/shared/port.c` (TLSF defaults only with TLSF, `port_before_user_code`), `main.c`
 (the hook), `shared-module/storage/__init__.c` (`map_file` by mmap or MapViewOfFile),
 `shared-module/terminalio/Terminal.c` (no nested function), `supervisor/shared/web_workflow/web_workflow.c`
-(no `strchrnul`), `extmod/vfs_posix*.c/.h` (public struct with a blockdev prefix, static init,
+(no `strchrnul`; `mdns.Server(wifi.radio)` is the workflow's on a host network too), `extmod/vfs_posix*.c/.h` (public struct with a blockdev prefix, static init,
 file descriptor accessor, no VfsPosix stdio), `py/emitbc.c`, `py/emitglue.h`, `py/profile.c`,
 `py/objcell.c` (local names for `f_locals`), `shared-bindings/microcontroller/Pin.c` (a pin's
 repr skips board names that are strings, not qstrs), `lib/tjpgd/src/tjpgd.h` (`_MSC_VER`).

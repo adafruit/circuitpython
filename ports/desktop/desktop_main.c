@@ -75,6 +75,8 @@ static void usage(const char *prog) {
         "  --ble-bonds PATH  the Bluetooth bonds' file (default the drive's path + .bonds, beside it)\n"
         "  --ble-workflow M  the BLE workflow (files and the REPL over Bluetooth, as on a CLUE): on,\n"
         "                    discover (bonds erased, advertised as CIRCUITPY, once) or off (default)\n"
+        "  --mdns off        mdns sends no names or services (advertise_service() is accepted);\n"
+        "                    find() still works. Default on\n"
         "  --code FILE       run FILE on the drive (games/snake.py) in place of code.py, every run\n"
         "  --gpiochip PATH   --board gpiochip: the GPIO chip (default /dev/gpiochip0)\n"
         "  --i2c-bus N       --board gpiochip: /dev/i2c-N (default 1)\n"
@@ -207,6 +209,12 @@ int main(int argc, char **argv) {
             desktop_options.ble_bonds_path = argv[++i];
         } else if (strcmp(argv[i], "--ble-workflow") == 0 && i + 1 < argc) {
             desktop_options.ble_workflow = argv[++i];
+        } else if (strcmp(argv[i], "--mdns") == 0 && i + 1 < argc) {
+            desktop_options.mdns = argv[++i];
+            if (strcmp(desktop_options.mdns, "on") != 0 && strcmp(desktop_options.mdns, "off") != 0) {
+                fprintf(stderr, "circuitpython: --mdns %s: expected on or off\n", desktop_options.mdns);
+                return 2;
+            }
         } else if (strcmp(argv[i], "--code") == 0 && i + 1 < argc) {
             desktop_options.code = argv[++i];
         } else if (strcmp(argv[i], "--board-file") == 0 && i + 1 < argc) {

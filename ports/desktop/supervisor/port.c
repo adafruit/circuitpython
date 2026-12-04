@@ -38,6 +38,10 @@
 #if CIRCUITPY_ALARM
 #include "common-hal/alarm/__init__.h"
 #endif
+#if CIRCUITPY_MDNS
+#include "common-hal/mdns/Server.h"
+#include "mdns_host.h"
+#endif
 
 #if CIRCUITPY_SSL
 #include "shared-module/ssl/__init__.h"
@@ -131,6 +135,9 @@ void reset_port(void) {
     #endif
     midi_in_reset();
     airlift_reset();
+    #if CIRCUITPY_MDNS
+    mdns_server_reset();
+    #endif
     #if CIRCUITPY_SSL
     // The root bundle and PSA's key slots are on the VM heap: freed with it, made again on demand.
     ssl_reset();
@@ -149,6 +156,10 @@ void reset_cpu(void) {
     record_finish(getenv(FAULTED_ENV) != NULL);
     // The next process listens on the API's port, with its token.
     control_api_stop();
+    #if CIRCUITPY_MDNS
+    // On Windows this process waits for the next one: its responder says goodbye and stops.
+    mdns_host_stop();
+    #endif
     // The next process needs the pins' USB device; not from a fault handler, where libusb's locks
     // may be held.
     if (getenv(FAULTED_ENV) == NULL) {

@@ -79,6 +79,7 @@ SRC_C += \
 	host/gamepad.c \
 	host/heap_walk.c \
 	host/host_net.c \
+	host/mdns_host.c \
 	host/net_fault.c \
 	host/panel.c \
 	host/panel_control.c \

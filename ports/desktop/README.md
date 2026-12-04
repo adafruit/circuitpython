@@ -755,6 +755,20 @@ ping. An access point, `wifi.Monitor`, a static address and setting the DNS rais
 `NotImplementedError`. The web workflow keeps serving on the computer's network with no
 `CIRCUITPY_WIFI_SSID`.
 
+`mdns.Server(wifi.radio)` (or `hostnetwork.HostNetwork()`) answers on the computer's network as a
+board's does, for its `hostname` and the services the program advertises: an `adafruit_httpserver`
+example is found as `cpy-xxxxxx.local` and `_http._tcp`. It is a small responder of the lab's own
+on UDP 5353, shared with the computer's mDNS service (Avahi, Bonjour, Windows'), IPv4 only, and it
+says nothing the program did not ask for. The hostname is `cpy-` and the MAC's last three bytes
+unless the program set `wifi.radio.hostname` (the computer's own name stays the computer's); the
+address is the computer's. TXT records are sent, up to 32, as on a raspberrypi board; 25
+services at most. `find()` asks the network and returns what answered, other labs included, not
+the program's own services. With the web workflow on, `Server(wifi.radio)` is the workflow's,
+which also answers `circuitpython.local` and advertises `_circuitpython._tcp`, as on a board.
+`--mdns off` (or `[board] mdns = "off"` in a board file) sends no names or services:
+`advertise_service()` is accepted and stderr says so once; `find()` still works. The trace has
+`MDNS advertise _http._tcp 8080` and `MDNS find _http._tcp: 2`.
+
 ### AirLift
 
 A board that goes online through an ESP32 co-processor running nina-fw (PyPortal, MatrixPortal,
@@ -1261,7 +1275,7 @@ file. `CIRCUITPY_SDL_KEYS` names a file or FIFO of panel lines (above; `down Z`,
 
 - Native `.mpy` files (turbo): loading them needs executable memory.
 - On Windows: `audiomp3` (its decoder's inline assembly is for MSVC).
-- mDNS; CircuitPython's own use of an AirLift (`_airlift`, the web workflow over it).
+- mDNS over IPv6; CircuitPython's own use of an AirLift (`_airlift`, the web workflow over it).
 - Bluetooth LE: pairing as a central, LE Secure Connections (numeric comparison, passkeys), long
   writes.
 - `pwmio`, `touchio`, `pulseio`, `countio`, `rgbmatrix`, `picodvi` and the SD card on the virtual board

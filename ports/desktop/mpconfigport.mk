@@ -124,9 +124,10 @@ CIRCUITPY_SSL = 1
 CIRCUITPY_SSL_MBEDTLS = 1
 CIRCUITPY_IPADDRESS = 1
 # wifi.radio is the computer's network too (common-hal/wifi): connect() succeeds, the addresses
-# are the computer's. The port has no mDNS responder.
+# are the computer's. mdns is a responder of the port's own on UDP 5353 beside the computer's
+# (host/mdns_host.c): it answers only for what the program advertises; --mdns off silences it.
 CIRCUITPY_WIFI = 1
-CIRCUITPY_MDNS = 0
+CIRCUITPY_MDNS = 1
 
 # The web workflow serves CIRCUITPY over HTTP: set CIRCUITPY_WEB_API_PASSWORD (and usually
 # CIRCUITPY_WEB_API_PORT, as port 80 needs root) in settings.toml.
