@@ -52,11 +52,6 @@ MP_STATIC_ASSERT(MICROPY_BYTES_PER_GC_BLOCK % LV_DRAW_BUF_ALIGN == 0);
         : (default_value))
 
 
-// Rendering directly into a display's scanout framebuffer while its DMA is active can
-// cause tearing or corruption on some controllers. Use the aligned partial buffer path
-// by default; enable this only after validating direct rendering on a given port.
-#define FRAMEBUFFERIO_LVGL_DIRECT 0
-
 // Height of the aligned draw buffer used when the provided framebuffer can't be
 // rendered into directly (for example, because it isn't aligned for LVGL's draw units).
 #define FRAMEBUFFERIO_LVGL_PARTIAL_LINES 20
@@ -85,6 +80,11 @@ static lv_color_format_t framebufferio_lvgl_color_format(framebufferio_framebuff
 }
 
 static bool framebufferio_lvgl_can_render_direct(framebufferio_framebufferdisplay_obj_t *self) {
+    // Rendering into a framebuffer while it is being displayed can tear or corrupt the image
+    // on some displays, so the framebuffer has to allow it.
+    if (!fb_getter_default(get_allow_direct_render, false)) {
+        return false;
+    }
     // Rotation is handled while flushing, which requires an intermediate buffer.
     if (self->core.rotation != 0) {
         return false;
@@ -138,7 +138,7 @@ static bool framebufferio_lvgl_ensure_partial_buf(framebufferio_framebufferdispl
 }
 
 static bool framebufferio_lvgl_configure_buffers(framebufferio_framebufferdisplay_obj_t *self) {
-    if (FRAMEBUFFERIO_LVGL_DIRECT && framebufferio_lvgl_can_render_direct(self)) {
+    if (framebufferio_lvgl_can_render_direct(self)) {
         framebufferio_lvgl_free_partial_buf(self);
         uint8_t *framebuffer = (uint8_t *)self->bufinfo.buf + self->first_pixel_offset;
         lv_display_set_buffers(self->core.lv_display, framebuffer, NULL,

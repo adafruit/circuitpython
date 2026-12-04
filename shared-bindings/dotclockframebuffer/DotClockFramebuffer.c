@@ -324,6 +324,10 @@ static void dotclockframebuffer_framebuffer_get_bufinfo(mp_obj_t self_in, mp_buf
     *bufinfo = self->bufinfo;
 }
 
+static bool dotclockframebuffer_framebuffer_get_allow_direct_render_proto(mp_obj_t self_in) {
+    return true;
+}
+
 static int dotclockframebuffer_framebuffer_get_row_stride_proto(mp_obj_t self_in) {
     dotclockframebuffer_framebuffer_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_dotclockframebuffer_framebuffer_get_row_stride(self);
@@ -353,6 +357,7 @@ static const framebuffer_p_t dotclockframebuffer_framebuffer_proto = {
     .get_height = dotclockframebuffer_framebuffer_get_height_proto,
     .get_color_depth = dotclockframebuffer_framebuffer_get_color_depth_proto,
     .get_row_stride = dotclockframebuffer_framebuffer_get_row_stride_proto,
+    .get_allow_direct_render = dotclockframebuffer_framebuffer_get_allow_direct_render_proto,
     .get_first_pixel_offset = dotclockframebuffer_framebuffer_get_first_pixel_offset_proto,
     .get_bytes_per_cell = dotclockframebuffer_framebuffer_get_bytes_per_cell_proto,
     .get_native_frames_per_second = dotclockframebuffer_framebuffer_get_native_frames_per_second_proto,

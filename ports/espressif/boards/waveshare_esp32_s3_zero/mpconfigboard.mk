@@ -15,3 +15,8 @@ CIRCUITPY_ESP_PSRAM_FREQ = 80m
 
 # Include these Python libraries in firmware.
 FROZEN_MPY_DIRS += $(TOP)/frozen/Adafruit_CircuitPython_NeoPixel
+
+# USB host on the native USB port, selected at startup from boot.py (device mode stays the default).
+CIRCUITPY_USB_HOST = 1
+# No MAX3421E on this board: with it enabled, usb_host.Port() panics in hcd_init (see espressif_esp32s3_usb_otg_n8).
+CIRCUITPY_MAX3421E = 0
