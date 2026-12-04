@@ -41,10 +41,15 @@ uint8_t display_init_sequence[] = {
     0xAF, 0,        // display on
 };
 
+static fourwire_fourwire_obj_t board_display_bus;
+busdisplay_busdisplay_obj_t board_display;
 static fourwire_fourwire_obj_t *oled_bus = NULL;
 
 void board_init(void) {
-    fourwire_fourwire_obj_t *bus = &allocate_display_bus()->fourwire_bus;
+    fourwire_fourwire_obj_t *bus = displayio_native_init(&board_display_bus, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
+    if (bus == NULL) {
+        return;
+    }
     bus->base.type = &fourwire_fourwire_type;
 
     // The OLED has its own SPI pins that aren't brought out, so give it a
@@ -66,7 +71,10 @@ void board_init(void) {
         0);             // phase
     oled_bus = bus;
 
-    busdisplay_busdisplay_obj_t *display = &allocate_display()->display;
+    busdisplay_busdisplay_obj_t *display = displayio_native_init(&board_display, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+    if (display == NULL) {
+        return;
+    }
     display->base.type = &busdisplay_busdisplay_type;
     common_hal_busdisplay_busdisplay_construct(display,
         bus,
@@ -96,13 +104,14 @@ void board_init(void) {
         true,           // backlight_on_high
         false,          // SH1107_addressing
         0);             // backlight PWM frequency
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 }
 
 void board_deinit(void) {
     // Called before deep sleep. Turn the OLED panel off so it doesn't sit lit
     // (and drawing current) while the chip sleeps on battery. Only touch the
     // bus if it's still the one board_init() made (the user may have called
-    // displayio.release_displays() and reused the slot for something else).
+    // displayio.release_displays() and deinitialized it).
     if (oled_bus != NULL &&
         oled_bus->base.type == &fourwire_fourwire_type &&
         oled_bus->bus == &oled_bus->inline_bus) {
