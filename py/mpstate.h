@@ -170,6 +170,14 @@ typedef struct _mp_state_mem_t {
     mp_state_mem_area_t *gc_last_free_area;
     #endif
 
+    // CIRCUITPY-CHANGE
+    #if MICROPY_GC_INTERNAL_AREAS
+    // Above zero while allocations have to come from internal RAM.
+    uint16_t gc_internal_depth;
+    // Like gc_last_free_area, for allocations that have to come from internal RAM.
+    struct _mp_state_mem_area_t *gc_last_free_internal_area;
+    #endif
+
     #if MICROPY_PY_GC_COLLECT_RETVAL
     size_t gc_collected;
     #endif

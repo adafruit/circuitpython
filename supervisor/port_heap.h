@@ -32,4 +32,12 @@ void *port_realloc(void *ptr, size_t size, bool dma_capable);
 bool port_buffer_is_dma_capable(const void *ptr, size_t len);
 #endif
 
+#if CIRCUITPY_INTERNAL_MEMORY
+// True when `ptr` is in internal RAM, the kind port_malloc() gives when dma_capable is set.
+bool port_heap_ptr_is_internal(const void *ptr);
+
+// Internal RAM for a heap area. NULL when there is none or the port keeps the rest for itself.
+void *port_heap_grow_internal(size_t size);
+#endif
+
 size_t port_heap_get_largest_free_size(void);
