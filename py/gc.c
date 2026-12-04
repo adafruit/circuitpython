@@ -825,8 +825,7 @@ static void gc_sweep_run_finalisers(void) {
                 if (ftb & 1) { // FTB_GET(area, block) shortcut
                     if (ATB_GET_KIND(area, block) == AT_HEAD) {
                         mp_obj_base_t *obj = (mp_obj_base_t *)PTR_FROM_BLOCK(area, block);
-                        // A type is needed to find __del__. Otherwise, sweeping would silently
-                        // free the object without releasing resources owned by its finalizer.
+                        // CIRCUITPY-CHANGE: Catch finalisable objects whose type was never set.
                         assert(obj->type != NULL);
                         if (obj->type != NULL) {
                             // if the object has a type then see if it has a __del__ method
