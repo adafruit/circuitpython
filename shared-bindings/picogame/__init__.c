@@ -605,10 +605,10 @@ static mp_obj_t pg_stub_make_new(const mp_obj_type_t *type, size_t n_args, size_
 }
 #endif
 #if !CIRCUITPY_PICOGAME_FAST_DISPLAY
-MP_DEFINE_CONST_OBJ_TYPE(picogame_display_type, MP_QSTR_Display, MP_TYPE_FLAG_NONE, make_new, pg_stub_make_new);
+MP_DEFINE_CONST_OBJ_TYPE(picogame_display_type, MP_QSTR_Display, MP_TYPE_FLAG_NOT_SUBCLASSABLE, make_new, pg_stub_make_new);
 #endif
 #if !CIRCUITPY_PICOGAME_FRAMEBUFFER
-MP_DEFINE_CONST_OBJ_TYPE(picogame_framebuffer_type, MP_QSTR_Framebuffer, MP_TYPE_FLAG_NONE, make_new, pg_stub_make_new);
+MP_DEFINE_CONST_OBJ_TYPE(picogame_framebuffer_type, MP_QSTR_Framebuffer, MP_TYPE_FLAG_NOT_SUBCLASSABLE, make_new, pg_stub_make_new);
 #endif
 
 static const mp_rom_map_elem_t picogame_module_globals_table[] = {
