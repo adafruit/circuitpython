@@ -238,7 +238,7 @@ static MP_DEFINE_CONST_DICT(picogame_bitmap_locals_dict, picogame_bitmap_locals_
 MP_DEFINE_CONST_OBJ_TYPE(
     picogame_bitmap_type,
     MP_QSTR_Bitmap,
-    MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS,
+    MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS | MP_TYPE_FLAG_NOT_SUBCLASSABLE,
     make_new, picogame_bitmap_make_new,
     locals_dict, &picogame_bitmap_locals_dict
     );
