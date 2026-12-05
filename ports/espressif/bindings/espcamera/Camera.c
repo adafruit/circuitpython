@@ -181,10 +181,8 @@ static mp_obj_t espcamera_camera_frame_available_get(const mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_espcamera_camera_available(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_frame_available_get_obj, espcamera_camera_frame_available_get);
 
-MP_PROPERTY_GETTER(espcamera_camera_frame_available_obj,
-    (mp_obj_t)&espcamera_camera_frame_available_get_obj);
+MP_PROPERTY_GETTER_FN(espcamera_camera_frame_available_obj, espcamera_camera_frame_available_get);
 
 //|     def take(
 //|         self, timeout: Optional[float] = 0.25
@@ -280,10 +278,8 @@ static mp_obj_t espcamera_camera_get_pixel_format(const mp_obj_t self_in) {
     check_for_deinit(self);
     return cp_enum_find(&espcamera_pixel_format_type, common_hal_espcamera_camera_get_pixel_format(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_pixel_format_obj, espcamera_camera_get_pixel_format);
 
-MP_PROPERTY_GETTER(espcamera_camera_pixel_format_obj,
-    (mp_obj_t)&espcamera_camera_get_pixel_format_obj);
+MP_PROPERTY_GETTER_FN(espcamera_camera_pixel_format_obj, espcamera_camera_get_pixel_format);
 
 
 //|     frame_size: FrameSize
@@ -294,10 +290,8 @@ static mp_obj_t espcamera_camera_get_frame_size(const mp_obj_t self_in) {
     check_for_deinit(self);
     return cp_enum_find(&espcamera_frame_size_type, common_hal_espcamera_camera_get_frame_size(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_frame_size_obj, espcamera_camera_get_frame_size);
 
-MP_PROPERTY_GETTER(espcamera_camera_frame_size_obj,
-    (mp_obj_t)&espcamera_camera_get_frame_size_obj);
+MP_PROPERTY_GETTER_FN(espcamera_camera_frame_size_obj, espcamera_camera_get_frame_size);
 
 //|     contrast: int
 //|     """The sensor contrast.  Positive values increase contrast, negative values lower it. The total range is device-specific but is often from -2 to +2 inclusive."""
@@ -307,7 +301,6 @@ static mp_obj_t espcamera_camera_get_contrast(const mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_espcamera_camera_get_contrast(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_contrast_obj, espcamera_camera_get_contrast);
 
 static mp_obj_t espcamera_camera_set_contrast(const mp_obj_t self_in, const mp_obj_t arg) {
     espcamera_camera_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -315,10 +308,9 @@ static mp_obj_t espcamera_camera_set_contrast(const mp_obj_t self_in, const mp_o
     common_hal_espcamera_camera_set_contrast(self, mp_obj_get_int(arg));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(espcamera_camera_set_contrast_obj, espcamera_camera_set_contrast);
-MP_PROPERTY_GETSET(espcamera_camera_contrast_obj,
-    (mp_obj_t)&espcamera_camera_get_contrast_obj,
-    (mp_obj_t)&espcamera_camera_set_contrast_obj);
+MP_PROPERTY_GETSET_FN(espcamera_camera_contrast_obj,
+    espcamera_camera_get_contrast,
+    espcamera_camera_set_contrast);
 
 //|     brightness: int
 //|     """The sensor brightness.  Positive values increase brightness, negative values lower it. The total range is device-specific but is often from -2 to +2 inclusive."""
@@ -328,7 +320,6 @@ static mp_obj_t espcamera_camera_get_brightness(const mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_espcamera_camera_get_brightness(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_brightness_obj, espcamera_camera_get_brightness);
 
 static mp_obj_t espcamera_camera_set_brightness(const mp_obj_t self_in, const mp_obj_t arg) {
     espcamera_camera_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -336,10 +327,9 @@ static mp_obj_t espcamera_camera_set_brightness(const mp_obj_t self_in, const mp
     common_hal_espcamera_camera_set_brightness(self, mp_obj_get_int(arg));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(espcamera_camera_set_brightness_obj, espcamera_camera_set_brightness);
-MP_PROPERTY_GETSET(espcamera_camera_brightness_obj,
-    (mp_obj_t)&espcamera_camera_get_brightness_obj,
-    (mp_obj_t)&espcamera_camera_set_brightness_obj);
+MP_PROPERTY_GETSET_FN(espcamera_camera_brightness_obj,
+    espcamera_camera_get_brightness,
+    espcamera_camera_set_brightness);
 
 //|     saturation: int
 //|     """The sensor saturation.  Positive values increase saturation (more vibrant colors), negative values lower it (more muted colors).  The total range is device-specific but the value is often from -2 to +2 inclusive."""
@@ -349,7 +339,6 @@ static mp_obj_t espcamera_camera_get_saturation(const mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_espcamera_camera_get_saturation(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_saturation_obj, espcamera_camera_get_saturation);
 
 static mp_obj_t espcamera_camera_set_saturation(const mp_obj_t self_in, const mp_obj_t arg) {
     espcamera_camera_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -357,10 +346,9 @@ static mp_obj_t espcamera_camera_set_saturation(const mp_obj_t self_in, const mp
     common_hal_espcamera_camera_set_saturation(self, mp_obj_get_int(arg));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(espcamera_camera_set_saturation_obj, espcamera_camera_set_saturation);
-MP_PROPERTY_GETSET(espcamera_camera_saturation_obj,
-    (mp_obj_t)&espcamera_camera_get_saturation_obj,
-    (mp_obj_t)&espcamera_camera_set_saturation_obj);
+MP_PROPERTY_GETSET_FN(espcamera_camera_saturation_obj,
+    espcamera_camera_get_saturation,
+    espcamera_camera_set_saturation);
 
 //|     sharpness: int
 //|     """The sensor sharpness.  Positive values increase sharpness (more defined edges), negative values lower it (softer edges).  The total range is device-specific but the value is often from -2 to +2 inclusive."""
@@ -370,7 +358,6 @@ static mp_obj_t espcamera_camera_get_sharpness(const mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_espcamera_camera_get_sharpness(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_sharpness_obj, espcamera_camera_get_sharpness);
 
 static mp_obj_t espcamera_camera_set_sharpness(const mp_obj_t self_in, const mp_obj_t arg) {
     espcamera_camera_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -378,10 +365,9 @@ static mp_obj_t espcamera_camera_set_sharpness(const mp_obj_t self_in, const mp_
     common_hal_espcamera_camera_set_sharpness(self, mp_obj_get_int(arg));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(espcamera_camera_set_sharpness_obj, espcamera_camera_set_sharpness);
-MP_PROPERTY_GETSET(espcamera_camera_sharpness_obj,
-    (mp_obj_t)&espcamera_camera_get_sharpness_obj,
-    (mp_obj_t)&espcamera_camera_set_sharpness_obj);
+MP_PROPERTY_GETSET_FN(espcamera_camera_sharpness_obj,
+    espcamera_camera_get_sharpness,
+    espcamera_camera_set_sharpness);
 
 //|     denoise: int
 //|     """The sensor 'denoise' setting.  Any camera sensor has inherent 'noise', especially in low brightness environments. Software algorithms can decrease noise at the expense of fine detail.  A larger value increases the amount of software noise removal.  The total range is device-specific but the value is often from 0 to 10."""
@@ -391,7 +377,6 @@ static mp_obj_t espcamera_camera_get_denoise(const mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_espcamera_camera_get_denoise(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_denoise_obj, espcamera_camera_get_denoise);
 
 static mp_obj_t espcamera_camera_set_denoise(const mp_obj_t self_in, const mp_obj_t arg) {
     espcamera_camera_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -399,10 +384,9 @@ static mp_obj_t espcamera_camera_set_denoise(const mp_obj_t self_in, const mp_ob
     common_hal_espcamera_camera_set_denoise(self, mp_obj_get_int(arg));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(espcamera_camera_set_denoise_obj, espcamera_camera_set_denoise);
-MP_PROPERTY_GETSET(espcamera_camera_denoise_obj,
-    (mp_obj_t)&espcamera_camera_get_denoise_obj,
-    (mp_obj_t)&espcamera_camera_set_denoise_obj);
+MP_PROPERTY_GETSET_FN(espcamera_camera_denoise_obj,
+    espcamera_camera_get_denoise,
+    espcamera_camera_set_denoise);
 
 //|     gain_ceiling: GainCeiling
 //|     """The sensor 'gain ceiling' setting. "Gain" is an analog multiplier applied to the raw sensor data.  The 'ceiling' is the maximum gain value that the sensor will use. A higher gain means that the sensor has a greater response to light, but also makes sensor noise more visible."""
@@ -412,7 +396,6 @@ static mp_obj_t espcamera_camera_get_gain_ceiling(const mp_obj_t self_in) {
     check_for_deinit(self);
     return cp_enum_find(&espcamera_gain_ceiling_type, common_hal_espcamera_camera_get_gainceiling(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_gain_ceiling_obj, espcamera_camera_get_gain_ceiling);
 
 static mp_obj_t espcamera_camera_set_gain_ceiling(const mp_obj_t self_in, const mp_obj_t arg) {
     espcamera_camera_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -420,10 +403,9 @@ static mp_obj_t espcamera_camera_set_gain_ceiling(const mp_obj_t self_in, const 
     common_hal_espcamera_camera_set_gainceiling(self, validate_gain_ceiling(arg, MP_QSTR_gain_ceiling));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(espcamera_camera_set_gain_ceiling_obj, espcamera_camera_set_gain_ceiling);
-MP_PROPERTY_GETSET(espcamera_camera_gain_ceiling_obj,
-    (mp_obj_t)&espcamera_camera_get_gain_ceiling_obj,
-    (mp_obj_t)&espcamera_camera_set_gain_ceiling_obj);
+MP_PROPERTY_GETSET_FN(espcamera_camera_gain_ceiling_obj,
+    espcamera_camera_get_gain_ceiling,
+    espcamera_camera_set_gain_ceiling);
 
 //|     quality: int
 //|     """The 'quality' setting when capturing JPEG images.  This is similar to the quality setting when exporting a jpeg image from photo editing software.  Typical values range from 5 to 40, with higher numbers leading to larger image sizes and better overall image quality. However, when the quality is set to a high number, the total size of the JPEG data can exceed the size of an internal buffer, causing image capture to fail."""
@@ -433,7 +415,6 @@ static mp_obj_t espcamera_camera_get_quality(const mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_espcamera_camera_get_quality(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_quality_obj, espcamera_camera_get_quality);
 
 static mp_obj_t espcamera_camera_set_quality(const mp_obj_t self_in, const mp_obj_t arg) {
     espcamera_camera_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -441,10 +422,9 @@ static mp_obj_t espcamera_camera_set_quality(const mp_obj_t self_in, const mp_ob
     common_hal_espcamera_camera_set_quality(self, mp_obj_get_int(arg));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(espcamera_camera_set_quality_obj, espcamera_camera_set_quality);
-MP_PROPERTY_GETSET(espcamera_camera_quality_obj,
-    (mp_obj_t)&espcamera_camera_get_quality_obj,
-    (mp_obj_t)&espcamera_camera_set_quality_obj);
+MP_PROPERTY_GETSET_FN(espcamera_camera_quality_obj,
+    espcamera_camera_get_quality,
+    espcamera_camera_set_quality);
 
 //|     colorbar: bool
 //|     """When `True`, a test pattern image is captured and the real sensor data is not used."""
@@ -454,7 +434,6 @@ static mp_obj_t espcamera_camera_get_colorbar(const mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_espcamera_camera_get_colorbar(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_colorbar_obj, espcamera_camera_get_colorbar);
 
 static mp_obj_t espcamera_camera_set_colorbar(const mp_obj_t self_in, const mp_obj_t arg) {
     espcamera_camera_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -462,10 +441,9 @@ static mp_obj_t espcamera_camera_set_colorbar(const mp_obj_t self_in, const mp_o
     common_hal_espcamera_camera_set_colorbar(self, mp_obj_is_true(arg));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(espcamera_camera_set_colorbar_obj, espcamera_camera_set_colorbar);
-MP_PROPERTY_GETSET(espcamera_camera_colorbar_obj,
-    (mp_obj_t)&espcamera_camera_get_colorbar_obj,
-    (mp_obj_t)&espcamera_camera_set_colorbar_obj);
+MP_PROPERTY_GETSET_FN(espcamera_camera_colorbar_obj,
+    espcamera_camera_get_colorbar,
+    espcamera_camera_set_colorbar);
 
 //|     whitebal: bool
 //|     """When `True`, the camera attempts to automatically control white balance.  When `False`, the `wb_mode` setting is used instead."""
@@ -475,7 +453,6 @@ static mp_obj_t espcamera_camera_get_whitebal(const mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_espcamera_camera_get_whitebal(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_whitebal_obj, espcamera_camera_get_whitebal);
 
 static mp_obj_t espcamera_camera_set_whitebal(const mp_obj_t self_in, const mp_obj_t arg) {
     espcamera_camera_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -483,10 +460,9 @@ static mp_obj_t espcamera_camera_set_whitebal(const mp_obj_t self_in, const mp_o
     common_hal_espcamera_camera_set_whitebal(self, mp_obj_is_true(arg));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(espcamera_camera_set_whitebal_obj, espcamera_camera_set_whitebal);
-MP_PROPERTY_GETSET(espcamera_camera_whitebal_obj,
-    (mp_obj_t)&espcamera_camera_get_whitebal_obj,
-    (mp_obj_t)&espcamera_camera_set_whitebal_obj);
+MP_PROPERTY_GETSET_FN(espcamera_camera_whitebal_obj,
+    espcamera_camera_get_whitebal,
+    espcamera_camera_set_whitebal);
 
 //|     gain_ctrl: bool
 //|     """When `True`, the camera attempts to automatically control the sensor gain, up to the value in the `gain_ceiling` property.  When `False`, the `agc_gain` setting is used instead."""
@@ -496,7 +472,6 @@ static mp_obj_t espcamera_camera_get_gain_ctrl(const mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_espcamera_camera_get_gain_ctrl(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_gain_ctrl_obj, espcamera_camera_get_gain_ctrl);
 
 static mp_obj_t espcamera_camera_set_gain_ctrl(const mp_obj_t self_in, const mp_obj_t arg) {
     espcamera_camera_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -504,10 +479,9 @@ static mp_obj_t espcamera_camera_set_gain_ctrl(const mp_obj_t self_in, const mp_
     common_hal_espcamera_camera_set_gain_ctrl(self, mp_obj_is_true(arg));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(espcamera_camera_set_gain_ctrl_obj, espcamera_camera_set_gain_ctrl);
-MP_PROPERTY_GETSET(espcamera_camera_gain_ctrl_obj,
-    (mp_obj_t)&espcamera_camera_get_gain_ctrl_obj,
-    (mp_obj_t)&espcamera_camera_set_gain_ctrl_obj);
+MP_PROPERTY_GETSET_FN(espcamera_camera_gain_ctrl_obj,
+    espcamera_camera_get_gain_ctrl,
+    espcamera_camera_set_gain_ctrl);
 
 //|     exposure_ctrl: bool
 //|     """When `True` the camera attempts to automatically control the exposure. When `False`, the `aec_value` setting is used instead."""
@@ -517,7 +491,6 @@ static mp_obj_t espcamera_camera_get_exposure_ctrl(const mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_espcamera_camera_get_exposure_ctrl(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_exposure_ctrl_obj, espcamera_camera_get_exposure_ctrl);
 
 static mp_obj_t espcamera_camera_set_exposure_ctrl(const mp_obj_t self_in, const mp_obj_t arg) {
     espcamera_camera_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -525,10 +498,9 @@ static mp_obj_t espcamera_camera_set_exposure_ctrl(const mp_obj_t self_in, const
     common_hal_espcamera_camera_set_exposure_ctrl(self, mp_obj_is_true(arg));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(espcamera_camera_set_exposure_ctrl_obj, espcamera_camera_set_exposure_ctrl);
-MP_PROPERTY_GETSET(espcamera_camera_exposure_ctrl_obj,
-    (mp_obj_t)&espcamera_camera_get_exposure_ctrl_obj,
-    (mp_obj_t)&espcamera_camera_set_exposure_ctrl_obj);
+MP_PROPERTY_GETSET_FN(espcamera_camera_exposure_ctrl_obj,
+    espcamera_camera_get_exposure_ctrl,
+    espcamera_camera_set_exposure_ctrl);
 
 //|     hmirror: bool
 //|     """When `True` the camera image is mirrored left-to-right"""
@@ -538,7 +510,6 @@ static mp_obj_t espcamera_camera_get_hmirror(const mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_espcamera_camera_get_hmirror(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_hmirror_obj, espcamera_camera_get_hmirror);
 
 static mp_obj_t espcamera_camera_set_hmirror(const mp_obj_t self_in, const mp_obj_t arg) {
     espcamera_camera_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -546,10 +517,9 @@ static mp_obj_t espcamera_camera_set_hmirror(const mp_obj_t self_in, const mp_ob
     common_hal_espcamera_camera_set_hmirror(self, mp_obj_is_true(arg));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(espcamera_camera_set_hmirror_obj, espcamera_camera_set_hmirror);
-MP_PROPERTY_GETSET(espcamera_camera_hmirror_obj,
-    (mp_obj_t)&espcamera_camera_get_hmirror_obj,
-    (mp_obj_t)&espcamera_camera_set_hmirror_obj);
+MP_PROPERTY_GETSET_FN(espcamera_camera_hmirror_obj,
+    espcamera_camera_get_hmirror,
+    espcamera_camera_set_hmirror);
 
 //|     vflip: bool
 //|     """When `True` the camera image is flipped top-to-bottom"""
@@ -559,7 +529,6 @@ static mp_obj_t espcamera_camera_get_vflip(const mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_espcamera_camera_get_vflip(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_vflip_obj, espcamera_camera_get_vflip);
 
 static mp_obj_t espcamera_camera_set_vflip(const mp_obj_t self_in, const mp_obj_t arg) {
     espcamera_camera_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -567,10 +536,9 @@ static mp_obj_t espcamera_camera_set_vflip(const mp_obj_t self_in, const mp_obj_
     common_hal_espcamera_camera_set_vflip(self, mp_obj_is_true(arg));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(espcamera_camera_set_vflip_obj, espcamera_camera_set_vflip);
-MP_PROPERTY_GETSET(espcamera_camera_vflip_obj,
-    (mp_obj_t)&espcamera_camera_get_vflip_obj,
-    (mp_obj_t)&espcamera_camera_set_vflip_obj);
+MP_PROPERTY_GETSET_FN(espcamera_camera_vflip_obj,
+    espcamera_camera_get_vflip,
+    espcamera_camera_set_vflip);
 
 //|     aec2: bool
 //|     """When `True` the sensor's "night mode" is enabled, extending the range of automatic gain control."""
@@ -580,7 +548,6 @@ static mp_obj_t espcamera_camera_get_aec2(const mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_espcamera_camera_get_aec2(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_aec2_obj, espcamera_camera_get_aec2);
 
 static mp_obj_t espcamera_camera_set_aec2(const mp_obj_t self_in, const mp_obj_t arg) {
     espcamera_camera_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -588,10 +555,9 @@ static mp_obj_t espcamera_camera_set_aec2(const mp_obj_t self_in, const mp_obj_t
     common_hal_espcamera_camera_set_aec2(self, mp_obj_is_true(arg));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(espcamera_camera_set_aec2_obj, espcamera_camera_set_aec2);
-MP_PROPERTY_GETSET(espcamera_camera_aec2_obj,
-    (mp_obj_t)&espcamera_camera_get_aec2_obj,
-    (mp_obj_t)&espcamera_camera_set_aec2_obj);
+MP_PROPERTY_GETSET_FN(espcamera_camera_aec2_obj,
+    espcamera_camera_get_aec2,
+    espcamera_camera_set_aec2);
 
 //|     awb_gain: bool
 //|     """Access the awb_gain property of the camera sensor"""
@@ -601,7 +567,6 @@ static mp_obj_t espcamera_camera_get_awb_gain(const mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_espcamera_camera_get_awb_gain(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_awb_gain_obj, espcamera_camera_get_awb_gain);
 
 static mp_obj_t espcamera_camera_set_awb_gain(const mp_obj_t self_in, const mp_obj_t arg) {
     espcamera_camera_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -609,10 +574,9 @@ static mp_obj_t espcamera_camera_set_awb_gain(const mp_obj_t self_in, const mp_o
     common_hal_espcamera_camera_set_awb_gain(self, mp_obj_is_true(arg));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(espcamera_camera_set_awb_gain_obj, espcamera_camera_set_awb_gain);
-MP_PROPERTY_GETSET(espcamera_camera_awb_gain_obj,
-    (mp_obj_t)&espcamera_camera_get_awb_gain_obj,
-    (mp_obj_t)&espcamera_camera_set_awb_gain_obj);
+MP_PROPERTY_GETSET_FN(espcamera_camera_awb_gain_obj,
+    espcamera_camera_get_awb_gain,
+    espcamera_camera_set_awb_gain);
 
 //|     agc_gain: int
 //|     """Access the gain level of the sensor. Higher values produce brighter images.  Typical settings range from 0 to 30. """
@@ -622,7 +586,6 @@ static mp_obj_t espcamera_camera_get_agc_gain(const mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_espcamera_camera_get_agc_gain(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_agc_gain_obj, espcamera_camera_get_agc_gain);
 
 static mp_obj_t espcamera_camera_set_agc_gain(const mp_obj_t self_in, const mp_obj_t arg) {
     espcamera_camera_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -630,10 +593,9 @@ static mp_obj_t espcamera_camera_set_agc_gain(const mp_obj_t self_in, const mp_o
     common_hal_espcamera_camera_set_agc_gain(self, mp_obj_get_int(arg));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(espcamera_camera_set_agc_gain_obj, espcamera_camera_set_agc_gain);
-MP_PROPERTY_GETSET(espcamera_camera_agc_gain_obj,
-    (mp_obj_t)&espcamera_camera_get_agc_gain_obj,
-    (mp_obj_t)&espcamera_camera_set_agc_gain_obj);
+MP_PROPERTY_GETSET_FN(espcamera_camera_agc_gain_obj,
+    espcamera_camera_get_agc_gain,
+    espcamera_camera_set_agc_gain);
 
 //|     aec_value: int
 //|     """Access the exposure value of the camera.  Higher values produce brighter images.  Typical settings range from 0 to 1200."""
@@ -643,7 +605,6 @@ static mp_obj_t espcamera_camera_get_aec_value(const mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_espcamera_camera_get_aec_value(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_aec_value_obj, espcamera_camera_get_aec_value);
 
 static mp_obj_t espcamera_camera_set_aec_value(const mp_obj_t self_in, const mp_obj_t arg) {
     espcamera_camera_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -651,10 +612,9 @@ static mp_obj_t espcamera_camera_set_aec_value(const mp_obj_t self_in, const mp_
     common_hal_espcamera_camera_set_aec_value(self, mp_obj_get_int(arg));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(espcamera_camera_set_aec_value_obj, espcamera_camera_set_aec_value);
-MP_PROPERTY_GETSET(espcamera_camera_aec_value_obj,
-    (mp_obj_t)&espcamera_camera_get_aec_value_obj,
-    (mp_obj_t)&espcamera_camera_set_aec_value_obj);
+MP_PROPERTY_GETSET_FN(espcamera_camera_aec_value_obj,
+    espcamera_camera_get_aec_value,
+    espcamera_camera_set_aec_value);
 
 //|     special_effect: int
 //|     """Enable a "special effect". Zero is no special effect.  On OV5640, special effects range from 0 to 6 inclusive and select various color modes."""
@@ -664,7 +624,6 @@ static mp_obj_t espcamera_camera_get_special_effect(const mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_espcamera_camera_get_special_effect(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_special_effect_obj, espcamera_camera_get_special_effect);
 
 static mp_obj_t espcamera_camera_set_special_effect(const mp_obj_t self_in, const mp_obj_t arg) {
     espcamera_camera_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -672,10 +631,9 @@ static mp_obj_t espcamera_camera_set_special_effect(const mp_obj_t self_in, cons
     common_hal_espcamera_camera_set_special_effect(self, mp_obj_get_int(arg));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(espcamera_camera_set_special_effect_obj, espcamera_camera_set_special_effect);
-MP_PROPERTY_GETSET(espcamera_camera_special_effect_obj,
-    (mp_obj_t)&espcamera_camera_get_special_effect_obj,
-    (mp_obj_t)&espcamera_camera_set_special_effect_obj);
+MP_PROPERTY_GETSET_FN(espcamera_camera_special_effect_obj,
+    espcamera_camera_get_special_effect,
+    espcamera_camera_set_special_effect);
 
 //|     wb_mode: int
 //|     """The white balance mode.  0 is automatic white balance.  Typical values range from 0 to 4 inclusive."""
@@ -685,7 +643,6 @@ static mp_obj_t espcamera_camera_get_wb_mode(const mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_espcamera_camera_get_wb_mode(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_wb_mode_obj, espcamera_camera_get_wb_mode);
 
 static mp_obj_t espcamera_camera_set_wb_mode(const mp_obj_t self_in, const mp_obj_t arg) {
     espcamera_camera_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -693,10 +650,9 @@ static mp_obj_t espcamera_camera_set_wb_mode(const mp_obj_t self_in, const mp_ob
     common_hal_espcamera_camera_set_wb_mode(self, mp_obj_get_int(arg));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(espcamera_camera_set_wb_mode_obj, espcamera_camera_set_wb_mode);
-MP_PROPERTY_GETSET(espcamera_camera_wb_mode_obj,
-    (mp_obj_t)&espcamera_camera_get_wb_mode_obj,
-    (mp_obj_t)&espcamera_camera_set_wb_mode_obj);
+MP_PROPERTY_GETSET_FN(espcamera_camera_wb_mode_obj,
+    espcamera_camera_get_wb_mode,
+    espcamera_camera_set_wb_mode);
 
 //|     ae_level: int
 //|     """The exposure offset for automatic exposure.  Typical values range from -2 to +2."""
@@ -706,7 +662,6 @@ static mp_obj_t espcamera_camera_get_ae_level(const mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_espcamera_camera_get_ae_level(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_ae_level_obj, espcamera_camera_get_ae_level);
 
 static mp_obj_t espcamera_camera_set_ae_level(const mp_obj_t self_in, const mp_obj_t arg) {
     espcamera_camera_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -714,10 +669,9 @@ static mp_obj_t espcamera_camera_set_ae_level(const mp_obj_t self_in, const mp_o
     common_hal_espcamera_camera_set_ae_level(self, mp_obj_get_int(arg));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(espcamera_camera_set_ae_level_obj, espcamera_camera_set_ae_level);
-MP_PROPERTY_GETSET(espcamera_camera_ae_level_obj,
-    (mp_obj_t)&espcamera_camera_get_ae_level_obj,
-    (mp_obj_t)&espcamera_camera_set_ae_level_obj);
+MP_PROPERTY_GETSET_FN(espcamera_camera_ae_level_obj,
+    espcamera_camera_get_ae_level,
+    espcamera_camera_set_ae_level);
 
 //|     dcw: bool
 //|     """When `True` an advanced white balance mode is selected."""
@@ -727,7 +681,6 @@ static mp_obj_t espcamera_camera_get_dcw(const mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_espcamera_camera_get_dcw(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_dcw_obj, espcamera_camera_get_dcw);
 
 static mp_obj_t espcamera_camera_set_dcw(const mp_obj_t self_in, const mp_obj_t arg) {
     espcamera_camera_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -735,10 +688,7 @@ static mp_obj_t espcamera_camera_set_dcw(const mp_obj_t self_in, const mp_obj_t 
     common_hal_espcamera_camera_set_dcw(self, mp_obj_is_true(arg));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(espcamera_camera_set_dcw_obj, espcamera_camera_set_dcw);
-MP_PROPERTY_GETSET(espcamera_camera_dcw_obj,
-    (mp_obj_t)&espcamera_camera_get_dcw_obj,
-    (mp_obj_t)&espcamera_camera_set_dcw_obj);
+MP_PROPERTY_GETSET_FN(espcamera_camera_dcw_obj, espcamera_camera_get_dcw, espcamera_camera_set_dcw);
 
 //|     bpc: bool
 //|     """When `True`, "black point compensation" is enabled. This can make black parts of the image darker."""
@@ -748,7 +698,6 @@ static mp_obj_t espcamera_camera_get_bpc(const mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_espcamera_camera_get_bpc(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_bpc_obj, espcamera_camera_get_bpc);
 
 static mp_obj_t espcamera_camera_set_bpc(const mp_obj_t self_in, const mp_obj_t arg) {
     espcamera_camera_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -756,10 +705,7 @@ static mp_obj_t espcamera_camera_set_bpc(const mp_obj_t self_in, const mp_obj_t 
     common_hal_espcamera_camera_set_bpc(self, mp_obj_is_true(arg));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(espcamera_camera_set_bpc_obj, espcamera_camera_set_bpc);
-MP_PROPERTY_GETSET(espcamera_camera_bpc_obj,
-    (mp_obj_t)&espcamera_camera_get_bpc_obj,
-    (mp_obj_t)&espcamera_camera_set_bpc_obj);
+MP_PROPERTY_GETSET_FN(espcamera_camera_bpc_obj, espcamera_camera_get_bpc, espcamera_camera_set_bpc);
 
 //|     wpc: bool
 //|     """When `True`, "white point compensation" is enabled.  This can make white parts of the image whiter."""
@@ -769,7 +715,6 @@ static mp_obj_t espcamera_camera_get_wpc(const mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_espcamera_camera_get_wpc(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_wpc_obj, espcamera_camera_get_wpc);
 
 static mp_obj_t espcamera_camera_set_wpc(const mp_obj_t self_in, const mp_obj_t arg) {
     espcamera_camera_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -777,10 +722,7 @@ static mp_obj_t espcamera_camera_set_wpc(const mp_obj_t self_in, const mp_obj_t 
     common_hal_espcamera_camera_set_wpc(self, mp_obj_is_true(arg));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(espcamera_camera_set_wpc_obj, espcamera_camera_set_wpc);
-MP_PROPERTY_GETSET(espcamera_camera_wpc_obj,
-    (mp_obj_t)&espcamera_camera_get_wpc_obj,
-    (mp_obj_t)&espcamera_camera_set_wpc_obj);
+MP_PROPERTY_GETSET_FN(espcamera_camera_wpc_obj, espcamera_camera_get_wpc, espcamera_camera_set_wpc);
 
 //|     raw_gma: bool
 //|     """When `True`, raw gamma mode is enabled."""
@@ -790,7 +732,6 @@ static mp_obj_t espcamera_camera_get_raw_gma(const mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_espcamera_camera_get_raw_gma(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_raw_gma_obj, espcamera_camera_get_raw_gma);
 
 static mp_obj_t espcamera_camera_set_raw_gma(const mp_obj_t self_in, const mp_obj_t arg) {
     espcamera_camera_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -798,10 +739,9 @@ static mp_obj_t espcamera_camera_set_raw_gma(const mp_obj_t self_in, const mp_ob
     common_hal_espcamera_camera_set_raw_gma(self, mp_obj_is_true(arg));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(espcamera_camera_set_raw_gma_obj, espcamera_camera_set_raw_gma);
-MP_PROPERTY_GETSET(espcamera_camera_raw_gma_obj,
-    (mp_obj_t)&espcamera_camera_get_raw_gma_obj,
-    (mp_obj_t)&espcamera_camera_set_raw_gma_obj);
+MP_PROPERTY_GETSET_FN(espcamera_camera_raw_gma_obj,
+    espcamera_camera_get_raw_gma,
+    espcamera_camera_set_raw_gma);
 
 //|     lenc: bool
 //|     """Enable "lens correction". This can help compensate for light fall-off at the edge of the sensor area."""
@@ -811,7 +751,6 @@ static mp_obj_t espcamera_camera_get_lenc(const mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_espcamera_camera_get_lenc(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_lenc_obj, espcamera_camera_get_lenc);
 
 static mp_obj_t espcamera_camera_set_lenc(const mp_obj_t self_in, const mp_obj_t arg) {
     espcamera_camera_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -819,10 +758,9 @@ static mp_obj_t espcamera_camera_set_lenc(const mp_obj_t self_in, const mp_obj_t
     common_hal_espcamera_camera_set_lenc(self, mp_obj_is_true(arg));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(espcamera_camera_set_lenc_obj, espcamera_camera_set_lenc);
-MP_PROPERTY_GETSET(espcamera_camera_lenc_obj,
-    (mp_obj_t)&espcamera_camera_get_lenc_obj,
-    (mp_obj_t)&espcamera_camera_set_lenc_obj);
+MP_PROPERTY_GETSET_FN(espcamera_camera_lenc_obj,
+    espcamera_camera_get_lenc,
+    espcamera_camera_set_lenc);
 
 //|     max_frame_size: FrameSize
 //|     """The maximum frame size that can be captured"""
@@ -831,10 +769,8 @@ static mp_obj_t espcamera_camera_get_max_frame_size(const mp_obj_t self_in) {
     check_for_deinit(self);
     return cp_enum_find(&espcamera_frame_size_type, common_hal_espcamera_camera_get_max_frame_size(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_max_frame_size_obj, espcamera_camera_get_max_frame_size);
 
-MP_PROPERTY_GETTER(espcamera_camera_max_frame_size_obj,
-    (mp_obj_t)&espcamera_camera_get_max_frame_size_obj);
+MP_PROPERTY_GETTER_FN(espcamera_camera_max_frame_size_obj, espcamera_camera_get_max_frame_size);
 
 
 //|     address: int
@@ -844,10 +780,8 @@ static mp_obj_t espcamera_camera_get_address(const mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_espcamera_camera_get_address(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_address_obj, espcamera_camera_get_address);
 
-MP_PROPERTY_GETTER(espcamera_camera_address_obj,
-    (mp_obj_t)&espcamera_camera_get_address_obj);
+MP_PROPERTY_GETTER_FN(espcamera_camera_address_obj, espcamera_camera_get_address);
 
 
 //|     sensor_name: str
@@ -858,10 +792,8 @@ static mp_obj_t espcamera_camera_get_sensor_name(const mp_obj_t self_in) {
     const char *sensor_name = common_hal_espcamera_camera_get_sensor_name(self);
     return mp_obj_new_str(sensor_name, strlen(sensor_name));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_sensor_name_obj, espcamera_camera_get_sensor_name);
 
-MP_PROPERTY_GETTER(espcamera_camera_sensor_name_obj,
-    (mp_obj_t)&espcamera_camera_get_sensor_name_obj);
+MP_PROPERTY_GETTER_FN(espcamera_camera_sensor_name_obj, espcamera_camera_get_sensor_name);
 
 
 //|     supports_jpeg: bool
@@ -871,10 +803,8 @@ static mp_obj_t espcamera_camera_get_supports_jpeg(const mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_espcamera_camera_get_supports_jpeg(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_supports_jpeg_obj, espcamera_camera_get_supports_jpeg);
 
-MP_PROPERTY_GETTER(espcamera_camera_supports_jpeg_obj,
-    (mp_obj_t)&espcamera_camera_get_supports_jpeg_obj);
+MP_PROPERTY_GETTER_FN(espcamera_camera_supports_jpeg_obj, espcamera_camera_get_supports_jpeg);
 
 //|     height: int
 //|     """The height of the image being captured"""
@@ -883,10 +813,8 @@ static mp_obj_t espcamera_camera_get_height(const mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_espcamera_camera_get_height(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_height_obj, espcamera_camera_get_height);
 
-MP_PROPERTY_GETTER(espcamera_camera_height_obj,
-    (mp_obj_t)&espcamera_camera_get_height_obj);
+MP_PROPERTY_GETTER_FN(espcamera_camera_height_obj, espcamera_camera_get_height);
 
 //|     width: int
 //|     """The width of the image being captured"""
@@ -895,10 +823,8 @@ static mp_obj_t espcamera_camera_get_width(const mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_espcamera_camera_get_width(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_width_obj, espcamera_camera_get_width);
 
-MP_PROPERTY_GETTER(espcamera_camera_width_obj,
-    (mp_obj_t)&espcamera_camera_get_width_obj);
+MP_PROPERTY_GETTER_FN(espcamera_camera_width_obj, espcamera_camera_get_width);
 
 //|     grab_mode: GrabMode
 //|     """The grab mode of the camera"""
@@ -907,10 +833,8 @@ static mp_obj_t espcamera_camera_get_grab_mode(const mp_obj_t self_in) {
     check_for_deinit(self);
     return cp_enum_find(&espcamera_grab_mode_type, common_hal_espcamera_camera_get_grab_mode(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_grab_mode_obj, espcamera_camera_get_grab_mode);
 
-MP_PROPERTY_GETTER(espcamera_camera_grab_mode_obj,
-    (mp_obj_t)&espcamera_camera_get_grab_mode_obj);
+MP_PROPERTY_GETTER_FN(espcamera_camera_grab_mode_obj, espcamera_camera_get_grab_mode);
 
 
 //|     framebuffer_count: int
@@ -922,10 +846,9 @@ static mp_obj_t espcamera_camera_get_framebuffer_count(const mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_espcamera_camera_get_framebuffer_count(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espcamera_camera_get_framebuffer_count_obj, espcamera_camera_get_framebuffer_count);
 
-MP_PROPERTY_GETTER(espcamera_camera_framebuffer_count_obj,
-    (mp_obj_t)&espcamera_camera_get_framebuffer_count_obj);
+MP_PROPERTY_GETTER_FN(espcamera_camera_framebuffer_count_obj,
+    espcamera_camera_get_framebuffer_count);
 
 
 static const mp_rom_map_elem_t espcamera_camera_locals_table[] = {

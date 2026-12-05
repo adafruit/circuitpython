@@ -79,7 +79,6 @@ static mp_obj_t mdns_server_get_hostname(mp_obj_t self) {
     const char *hostname = common_hal_mdns_server_get_hostname(self);
     return mp_obj_new_str(hostname, strlen(hostname));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(mdns_server_get_hostname_obj, mdns_server_get_hostname);
 
 static mp_obj_t mdns_server_set_hostname(mp_obj_t self, mp_obj_t hostname) {
     check_for_deinit(self);
@@ -87,11 +86,8 @@ static mp_obj_t mdns_server_set_hostname(mp_obj_t self, mp_obj_t hostname) {
 
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(mdns_server_set_hostname_obj, mdns_server_set_hostname);
 
-MP_PROPERTY_GETSET(mdns_server_hostname_obj,
-    (mp_obj_t)&mdns_server_get_hostname_obj,
-    (mp_obj_t)&mdns_server_set_hostname_obj);
+MP_PROPERTY_GETSET_FN(mdns_server_hostname_obj, mdns_server_get_hostname, mdns_server_set_hostname);
 
 //|     instance_name: str
 //|     """Human readable name to describe the device."""
@@ -101,18 +97,16 @@ static mp_obj_t mdns_server_get_instance_name(mp_obj_t self) {
     const char *instance_name = common_hal_mdns_server_get_instance_name(self);
     return mp_obj_new_str(instance_name, strlen(instance_name));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(mdns_server_get_instance_name_obj, mdns_server_get_instance_name);
 
 static mp_obj_t mdns_server_set_instance_name(mp_obj_t self, mp_obj_t new_instance_name) {
     check_for_deinit(self);
     common_hal_mdns_server_set_instance_name(self, mp_obj_str_get_str(new_instance_name));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(mdns_server_set_instance_name_obj, mdns_server_set_instance_name);
 
-MP_PROPERTY_GETSET(mdns_server_instance_name_obj,
-    (mp_obj_t)&mdns_server_get_instance_name_obj,
-    (mp_obj_t)&mdns_server_set_instance_name_obj);
+MP_PROPERTY_GETSET_FN(mdns_server_instance_name_obj,
+    mdns_server_get_instance_name,
+    mdns_server_set_instance_name);
 
 
 //|     def find(

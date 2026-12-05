@@ -189,10 +189,8 @@ static mp_obj_t audioio_audioout_obj_get_playing(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_audioio_audioout_get_playing(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audioio_audioout_get_playing_obj, audioio_audioout_obj_get_playing);
 
-MP_PROPERTY_GETTER(audioio_audioout_playing_obj,
-    (mp_obj_t)&audioio_audioout_get_playing_obj);
+MP_PROPERTY_GETTER_FN(audioio_audioout_playing_obj, audioio_audioout_obj_get_playing);
 
 //|     def pause(self) -> None:
 //|         """Stops playback temporarily while remembering the position. Use `resume` to resume playback."""
@@ -235,10 +233,8 @@ static mp_obj_t audioio_audioout_obj_get_paused(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_audioio_audioout_get_paused(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audioio_audioout_get_paused_obj, audioio_audioout_obj_get_paused);
 
-MP_PROPERTY_GETTER(audioio_audioout_paused_obj,
-    (mp_obj_t)&audioio_audioout_get_paused_obj);
+MP_PROPERTY_GETTER_FN(audioio_audioout_paused_obj, audioio_audioout_obj_get_paused);
 
 static const mp_rom_map_elem_t audioio_audioout_locals_dict_table[] = {
     // Methods

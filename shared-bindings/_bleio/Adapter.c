@@ -108,7 +108,6 @@ static mp_obj_t bleio_adapter_make_new(const mp_obj_type_t *type, size_t n_args,
 static mp_obj_t bleio_adapter_get_enabled(mp_obj_t self) {
     return mp_obj_new_bool(common_hal_bleio_adapter_get_enabled(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(bleio_adapter_get_enabled_obj, bleio_adapter_get_enabled);
 
 static mp_obj_t bleio_adapter_set_enabled(mp_obj_t self, mp_obj_t value) {
     const bool enabled = mp_obj_is_true(value);
@@ -117,11 +116,10 @@ static mp_obj_t bleio_adapter_set_enabled(mp_obj_t self, mp_obj_t value) {
 
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(bleio_adapter_set_enabled_obj, bleio_adapter_set_enabled);
 
-MP_PROPERTY_GETSET(bleio_adapter_enabled_obj,
-    (mp_obj_t)&bleio_adapter_get_enabled_obj,
-    (mp_obj_t)&bleio_adapter_set_enabled_obj);
+MP_PROPERTY_GETSET_FN(bleio_adapter_enabled_obj,
+    bleio_adapter_get_enabled,
+    bleio_adapter_set_enabled);
 
 //|     address: Address
 //|     """MAC address of the BLE adapter."""
@@ -129,7 +127,6 @@ static mp_obj_t bleio_adapter_get_address(mp_obj_t self) {
     return MP_OBJ_FROM_PTR(common_hal_bleio_adapter_get_address(self));
 
 }
-MP_DEFINE_CONST_FUN_OBJ_1(bleio_adapter_get_address_obj, bleio_adapter_get_address);
 
 static mp_obj_t bleio_adapter_set_address(mp_obj_t self, mp_obj_t new_address) {
     if (!common_hal_bleio_adapter_set_address(self, new_address)) {
@@ -137,11 +134,10 @@ static mp_obj_t bleio_adapter_set_address(mp_obj_t self, mp_obj_t new_address) {
     }
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(bleio_adapter_set_address_obj, bleio_adapter_set_address);
 
-MP_PROPERTY_GETSET(bleio_adapter_address_obj,
-    (mp_obj_t)&bleio_adapter_get_address_obj,
-    (mp_obj_t)&bleio_adapter_set_address_obj);
+MP_PROPERTY_GETSET_FN(bleio_adapter_address_obj,
+    bleio_adapter_get_address,
+    bleio_adapter_set_address);
 
 //|     name: str
 //|     """name of the BLE adapter used once connected.
@@ -154,18 +150,14 @@ MP_PROPERTY_GETSET(bleio_adapter_address_obj,
 static mp_obj_t _bleio_adapter_get_name(mp_obj_t self) {
     return MP_OBJ_FROM_PTR(common_hal_bleio_adapter_get_name(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(bleio_adapter_get_name_obj, _bleio_adapter_get_name);
 
 
 static mp_obj_t bleio_adapter_set_name(mp_obj_t self, mp_obj_t new_name) {
     common_hal_bleio_adapter_set_name(self, mp_obj_str_get_str(new_name));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(bleio_adapter_set_name_obj, bleio_adapter_set_name);
 
-MP_PROPERTY_GETSET(bleio_adapter_name_obj,
-    (mp_obj_t)&bleio_adapter_get_name_obj,
-    (mp_obj_t)&bleio_adapter_set_name_obj);
+MP_PROPERTY_GETSET_FN(bleio_adapter_name_obj, _bleio_adapter_get_name, bleio_adapter_set_name);
 
 void bleio_adapter_reset_name(bleio_adapter_obj_t *self) {
     #if CIRCUITPY_SETTINGS_TOML
@@ -414,10 +406,8 @@ static mp_obj_t bleio_adapter_get_advertising(mp_obj_t self) {
     return mp_obj_new_bool(common_hal_bleio_adapter_get_advertising(self));
 
 }
-MP_DEFINE_CONST_FUN_OBJ_1(bleio_adapter_get_advertising_obj, bleio_adapter_get_advertising);
 
-MP_PROPERTY_GETTER(bleio_adapter_advertising_obj,
-    (mp_obj_t)&bleio_adapter_get_advertising_obj);
+MP_PROPERTY_GETTER_FN(bleio_adapter_advertising_obj, bleio_adapter_get_advertising);
 
 //|     connected: bool
 //|     """True when the adapter is connected to another device regardless of who initiated the
@@ -426,10 +416,8 @@ static mp_obj_t bleio_adapter_get_connected(mp_obj_t self) {
     return mp_obj_new_bool(common_hal_bleio_adapter_get_connected(self));
 
 }
-MP_DEFINE_CONST_FUN_OBJ_1(bleio_adapter_get_connected_obj, bleio_adapter_get_connected);
 
-MP_PROPERTY_GETTER(bleio_adapter_connected_obj,
-    (mp_obj_t)&bleio_adapter_get_connected_obj);
+MP_PROPERTY_GETTER_FN(bleio_adapter_connected_obj, bleio_adapter_get_connected);
 
 //|     connections: Tuple[Connection]
 //|     """Tuple of active connections including those initiated through
@@ -438,10 +426,8 @@ MP_PROPERTY_GETTER(bleio_adapter_connected_obj,
 static mp_obj_t bleio_adapter_get_connections(mp_obj_t self) {
     return common_hal_bleio_adapter_get_connections(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(bleio_adapter_get_connections_obj, bleio_adapter_get_connections);
 
-MP_PROPERTY_GETTER(bleio_adapter_connections_obj,
-    (mp_obj_t)&bleio_adapter_get_connections_obj);
+MP_PROPERTY_GETTER_FN(bleio_adapter_connections_obj, bleio_adapter_get_connections);
 
 //|     def connect(self, address: Address, *, timeout: float) -> Connection:
 //|         """Attempts a connection to the device with the given address.

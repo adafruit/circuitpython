@@ -43,4 +43,29 @@ typedef struct _mp_obj_property_t mp_obj_property_getset_t;
 #define MP_PROPERTY_GETSET(P, G, S) const mp_obj_property_t P = {.base.type = &mp_type_property, .proxy = {G, S, MP_ROM_NONE}}
 #endif
 
+// CIRCUITPY-CHANGE: native properties hold C functions instead of function objects.
+typedef struct _mp_obj_native_property_t {
+    mp_obj_base_t base;
+    mp_fun_1_t get;
+    mp_fun_2_t set; // only in mp_type_native_property_getset objects
+} mp_obj_native_property_t;
+
+typedef struct _mp_obj_native_property_getter_t {
+    mp_obj_base_t base;
+    mp_fun_1_t get;
+} mp_obj_native_property_getter_t;
+
+extern const mp_obj_type_t mp_type_native_property_getter;
+extern const mp_obj_type_t mp_type_native_property_getset;
+
+#define MP_PROPERTY_GETTER_FN(P, G) const mp_obj_native_property_getter_t P = {.base.type = &mp_type_native_property_getter, .get = G}
+#define MP_PROPERTY_GETSET_FN(P, G, S) const mp_obj_native_property_t P = {.base.type = &mp_type_native_property_getset, .get = G, .set = S}
+
+static inline bool mp_obj_is_property(mp_const_obj_t o) {
+    return mp_obj_is_obj(o) && (((mp_obj_base_t *)MP_OBJ_TO_PTR(o))->type->flags & MP_TYPE_FLAG_IS_PROPERTY);
+}
+
+mp_obj_t mp_obj_property_load(mp_obj_t prop, mp_obj_t self);
+bool mp_obj_property_store(mp_obj_t prop, mp_obj_t self, mp_obj_t value);
+
 #endif  // MICROPY_PY_BUILTINS_PROPERTY

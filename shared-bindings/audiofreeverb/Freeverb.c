@@ -140,36 +140,32 @@ static void check_for_deinit(audiofreeverb_freeverb_obj_t *self) {
 static mp_obj_t audiofreeverb_freeverb_obj_get_roomsize(mp_obj_t self_in) {
     return common_hal_audiofreeverb_freeverb_get_roomsize(self_in);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiofreeverb_freeverb_get_roomsize_obj, audiofreeverb_freeverb_obj_get_roomsize);
 
 static mp_obj_t audiofreeverb_freeverb_obj_set_roomsize(mp_obj_t self_in, mp_obj_t roomsize) {
     audiofreeverb_freeverb_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiofreeverb_freeverb_set_roomsize(self, roomsize);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiofreeverb_freeverb_set_roomsize_obj, audiofreeverb_freeverb_obj_set_roomsize);
 
-MP_PROPERTY_GETSET(audiofreeverb_freeverb_roomsize_obj,
-    (mp_obj_t)&audiofreeverb_freeverb_get_roomsize_obj,
-    (mp_obj_t)&audiofreeverb_freeverb_set_roomsize_obj);
+MP_PROPERTY_GETSET_FN(audiofreeverb_freeverb_roomsize_obj,
+    audiofreeverb_freeverb_obj_get_roomsize,
+    audiofreeverb_freeverb_obj_set_roomsize);
 
 //|     damp: synthio.BlockInput
 //|     """How much the high frequencies are dampened in the area. 0.0-1.0"""
 static mp_obj_t audiofreeverb_freeverb_obj_get_damp(mp_obj_t self_in) {
     return common_hal_audiofreeverb_freeverb_get_damp(self_in);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiofreeverb_freeverb_get_damp_obj, audiofreeverb_freeverb_obj_get_damp);
 
 static mp_obj_t audiofreeverb_freeverb_obj_set_damp(mp_obj_t self_in, mp_obj_t damp) {
     audiofreeverb_freeverb_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiofreeverb_freeverb_set_damp(self, damp);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiofreeverb_freeverb_set_damp_obj, audiofreeverb_freeverb_obj_set_damp);
 
-MP_PROPERTY_GETSET(audiofreeverb_freeverb_damp_obj,
-    (mp_obj_t)&audiofreeverb_freeverb_get_damp_obj,
-    (mp_obj_t)&audiofreeverb_freeverb_set_damp_obj);
+MP_PROPERTY_GETSET_FN(audiofreeverb_freeverb_damp_obj,
+    audiofreeverb_freeverb_obj_get_damp,
+    audiofreeverb_freeverb_obj_set_damp);
 
 
 //|     pre_filter: synthio.Biquad | Tuple[synthio.Biquad] | None
@@ -180,18 +176,16 @@ static mp_obj_t audiofreeverb_freeverb_obj_get_pre_filter(mp_obj_t self_in) {
     check_for_deinit(self);
     return common_hal_audiofreeverb_freeverb_get_pre_filter(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiofreeverb_freeverb_get_pre_filter_obj, audiofreeverb_freeverb_obj_get_pre_filter);
 
 static mp_obj_t audiofreeverb_freeverb_obj_set_pre_filter(mp_obj_t self_in, mp_obj_t filter_in) {
     audiofreeverb_freeverb_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiofreeverb_freeverb_set_pre_filter(self, filter_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiofreeverb_freeverb_set_pre_filter_obj, audiofreeverb_freeverb_obj_set_pre_filter);
 
-MP_PROPERTY_GETSET(audiofreeverb_freeverb_pre_filter_obj,
-    (mp_obj_t)&audiofreeverb_freeverb_get_pre_filter_obj,
-    (mp_obj_t)&audiofreeverb_freeverb_set_pre_filter_obj);
+MP_PROPERTY_GETSET_FN(audiofreeverb_freeverb_pre_filter_obj,
+    audiofreeverb_freeverb_obj_get_pre_filter,
+    audiofreeverb_freeverb_obj_set_pre_filter);
 
 
 //|     post_filter: synthio.Biquad | Tuple[synthio.Biquad] | None
@@ -202,18 +196,16 @@ static mp_obj_t audiofreeverb_freeverb_obj_get_post_filter(mp_obj_t self_in) {
     check_for_deinit(self);
     return common_hal_audiofreeverb_freeverb_get_post_filter(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiofreeverb_freeverb_get_post_filter_obj, audiofreeverb_freeverb_obj_get_post_filter);
 
 static mp_obj_t audiofreeverb_freeverb_obj_set_post_filter(mp_obj_t self_in, mp_obj_t filter_in) {
     audiofreeverb_freeverb_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiofreeverb_freeverb_set_post_filter(self, filter_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiofreeverb_freeverb_set_post_filter_obj, audiofreeverb_freeverb_obj_set_post_filter);
 
-MP_PROPERTY_GETSET(audiofreeverb_freeverb_post_filter_obj,
-    (mp_obj_t)&audiofreeverb_freeverb_get_post_filter_obj,
-    (mp_obj_t)&audiofreeverb_freeverb_set_post_filter_obj);
+MP_PROPERTY_GETSET_FN(audiofreeverb_freeverb_post_filter_obj,
+    audiofreeverb_freeverb_obj_get_post_filter,
+    audiofreeverb_freeverb_obj_set_post_filter);
 
 
 //|     mix: synthio.BlockInput
@@ -221,18 +213,16 @@ MP_PROPERTY_GETSET(audiofreeverb_freeverb_post_filter_obj,
 static mp_obj_t audiofreeverb_freeverb_obj_get_mix(mp_obj_t self_in) {
     return common_hal_audiofreeverb_freeverb_get_mix(self_in);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiofreeverb_freeverb_get_mix_obj, audiofreeverb_freeverb_obj_get_mix);
 
 static mp_obj_t audiofreeverb_freeverb_obj_set_mix(mp_obj_t self_in, mp_obj_t mix_in) {
     audiofreeverb_freeverb_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiofreeverb_freeverb_set_mix(self, mix_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiofreeverb_freeverb_set_mix_obj, audiofreeverb_freeverb_obj_set_mix);
 
-MP_PROPERTY_GETSET(audiofreeverb_freeverb_mix_obj,
-    (mp_obj_t)&audiofreeverb_freeverb_get_mix_obj,
-    (mp_obj_t)&audiofreeverb_freeverb_set_mix_obj);
+MP_PROPERTY_GETSET_FN(audiofreeverb_freeverb_mix_obj,
+    audiofreeverb_freeverb_obj_get_mix,
+    audiofreeverb_freeverb_obj_set_mix);
 
 //|     playing: bool
 //|     """True when the effect is playing a sample. (read-only)"""
@@ -242,10 +232,8 @@ static mp_obj_t audiofreeverb_freeverb_obj_get_playing(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_audiofreeverb_freeverb_get_playing(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiofreeverb_freeverb_get_playing_obj, audiofreeverb_freeverb_obj_get_playing);
 
-MP_PROPERTY_GETTER(audiofreeverb_freeverb_playing_obj,
-    (mp_obj_t)&audiofreeverb_freeverb_get_playing_obj);
+MP_PROPERTY_GETTER_FN(audiofreeverb_freeverb_playing_obj, audiofreeverb_freeverb_obj_get_playing);
 
 //|     def play(self, sample: circuitpython_typing.AudioSample, *, loop: bool = False) -> Freeverb:
 //|         """Plays the sample once when loop=False and continuously when loop=True.

@@ -57,20 +57,17 @@ static mp_obj_t supervisor_runtime_get_usb_connected(mp_obj_t self) {
     return mp_const_false;
     #endif
 }
-MP_DEFINE_CONST_FUN_OBJ_1(supervisor_runtime_get_usb_connected_obj, supervisor_runtime_get_usb_connected);
 
-MP_PROPERTY_GETTER(supervisor_runtime_usb_connected_obj,
-    (mp_obj_t)&supervisor_runtime_get_usb_connected_obj);
+MP_PROPERTY_GETTER_FN(supervisor_runtime_usb_connected_obj, supervisor_runtime_get_usb_connected);
 
 //|     serial_connected: bool
 //|     """Returns the USB serial communication status (read-only)."""
 static mp_obj_t supervisor_runtime_get_serial_connected(mp_obj_t self) {
     return mp_obj_new_bool(serial_connected());
 }
-MP_DEFINE_CONST_FUN_OBJ_1(supervisor_runtime_get_serial_connected_obj, supervisor_runtime_get_serial_connected);
 
-MP_PROPERTY_GETTER(supervisor_runtime_serial_connected_obj,
-    (mp_obj_t)&supervisor_runtime_get_serial_connected_obj);
+MP_PROPERTY_GETTER_FN(supervisor_runtime_serial_connected_obj,
+    supervisor_runtime_get_serial_connected);
 
 //|     serial_bytes_available: int
 //|     """Returns the number of bytes are available to read on the console serial input.
@@ -89,10 +86,9 @@ MP_PROPERTY_GETTER(supervisor_runtime_serial_connected_obj,
 static mp_obj_t supervisor_runtime_get_serial_bytes_available(mp_obj_t self) {
     return MP_OBJ_NEW_SMALL_INT(serial_bytes_available());
 }
-MP_DEFINE_CONST_FUN_OBJ_1(supervisor_runtime_get_serial_bytes_available_obj, supervisor_runtime_get_serial_bytes_available);
 
-MP_PROPERTY_GETTER(supervisor_runtime_serial_bytes_available_obj,
-    (mp_obj_t)&supervisor_runtime_get_serial_bytes_available_obj);
+MP_PROPERTY_GETTER_FN(supervisor_runtime_serial_bytes_available_obj,
+    supervisor_runtime_get_serial_bytes_available);
 
 supervisor_run_reason_t supervisor_get_run_reason(void) {
     return _run_reason;
@@ -107,10 +103,8 @@ void supervisor_set_run_reason(supervisor_run_reason_t run_reason) {
 static mp_obj_t supervisor_runtime_get_run_reason(mp_obj_t self) {
     return cp_enum_find(&supervisor_run_reason_type, _run_reason);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(supervisor_runtime_get_run_reason_obj, supervisor_runtime_get_run_reason);
 
-MP_PROPERTY_GETTER(supervisor_runtime_run_reason_obj,
-    (mp_obj_t)&supervisor_runtime_get_run_reason_obj);
+MP_PROPERTY_GETTER_FN(supervisor_runtime_run_reason_obj, supervisor_runtime_get_run_reason);
 
 //|     safe_mode_reason: SafeModeReason
 //|     """Why CircuitPython went into safe mode this particular time (read-only).
@@ -124,10 +118,9 @@ static mp_obj_t supervisor_runtime_get_safe_mode_reason(mp_obj_t self) {
     mp_raise_NotImplementedError(NULL);
     #endif
 }
-MP_DEFINE_CONST_FUN_OBJ_1(supervisor_runtime_get_safe_mode_reason_obj, supervisor_runtime_get_safe_mode_reason);
 
-MP_PROPERTY_GETTER(supervisor_runtime_safe_mode_reason_obj,
-    (mp_obj_t)&supervisor_runtime_get_safe_mode_reason_obj);
+MP_PROPERTY_GETTER_FN(supervisor_runtime_safe_mode_reason_obj,
+    supervisor_runtime_get_safe_mode_reason);
 
 //|     autoreload: bool
 //|     """Whether CircuitPython may autoreload based on workflow writes to the filesystem."""
@@ -135,7 +128,6 @@ MP_PROPERTY_GETTER(supervisor_runtime_safe_mode_reason_obj,
 static mp_obj_t supervisor_runtime_get_autoreload(mp_obj_t self) {
     return mp_obj_new_bool(autoreload_is_enabled());
 }
-MP_DEFINE_CONST_FUN_OBJ_1(supervisor_runtime_get_autoreload_obj, supervisor_runtime_get_autoreload);
 
 static mp_obj_t supervisor_runtime_set_autoreload(mp_obj_t self, mp_obj_t state_in) {
     if (mp_obj_is_true(state_in)) {
@@ -145,11 +137,10 @@ static mp_obj_t supervisor_runtime_set_autoreload(mp_obj_t self, mp_obj_t state_
     }
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(supervisor_runtime_set_autoreload_obj, supervisor_runtime_set_autoreload);
 
-MP_PROPERTY_GETSET(supervisor_runtime_autoreload_obj,
-    (mp_obj_t)&supervisor_runtime_get_autoreload_obj,
-    (mp_obj_t)&supervisor_runtime_set_autoreload_obj);
+MP_PROPERTY_GETSET_FN(supervisor_runtime_autoreload_obj,
+    supervisor_runtime_get_autoreload,
+    supervisor_runtime_set_autoreload);
 
 //|     ble_workflow: bool
 //|     """Enable/Disable ble workflow until a reset. This prevents BLE advertising outside of the VM and
@@ -165,7 +156,6 @@ static mp_obj_t supervisor_runtime_get_ble_workflow(mp_obj_t self) {
     return mp_const_false;
     #endif
 }
-MP_DEFINE_CONST_FUN_OBJ_1(supervisor_runtime_get_ble_workflow_obj, supervisor_runtime_get_ble_workflow);
 
 static mp_obj_t supervisor_runtime_set_ble_workflow(mp_obj_t self, mp_obj_t state_in) {
     #if CIRCUITPY_BLE_FILE_SERVICE && CIRCUITPY_BLE_SERIAL_SERVICE
@@ -179,11 +169,10 @@ static mp_obj_t supervisor_runtime_set_ble_workflow(mp_obj_t self, mp_obj_t stat
     #endif
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(supervisor_runtime_set_ble_workflow_obj, supervisor_runtime_set_ble_workflow);
 
-MP_PROPERTY_GETSET(supervisor_runtime_ble_workflow_obj,
-    (mp_obj_t)&supervisor_runtime_get_ble_workflow_obj,
-    (mp_obj_t)&supervisor_runtime_set_ble_workflow_obj);
+MP_PROPERTY_GETSET_FN(supervisor_runtime_ble_workflow_obj,
+    supervisor_runtime_get_ble_workflow,
+    supervisor_runtime_set_ble_workflow);
 
 //|     rgb_status_brightness: int
 //|     """Set brightness of status RGB LED from 0-255. This will take effect
@@ -193,7 +182,6 @@ MP_PROPERTY_GETSET(supervisor_runtime_ble_workflow_obj,
 static mp_obj_t supervisor_runtime_get_rgb_status_brightness(mp_obj_t self) {
     return MP_OBJ_NEW_SMALL_INT(get_status_brightness());
 }
-MP_DEFINE_CONST_FUN_OBJ_1(supervisor_runtime_get_rgb_status_brightness_obj, supervisor_runtime_get_rgb_status_brightness);
 
 static mp_obj_t supervisor_runtime_set_rgb_status_brightness(mp_obj_t self, mp_obj_t lvl) {
     #if CIRCUITPY_STATUS_LED
@@ -204,11 +192,10 @@ static mp_obj_t supervisor_runtime_set_rgb_status_brightness(mp_obj_t self, mp_o
     #endif
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(supervisor_runtime_set_rgb_status_brightness_obj, supervisor_runtime_set_rgb_status_brightness);
 
-MP_PROPERTY_GETSET(supervisor_runtime_rgb_status_brightness_obj,
-    (mp_obj_t)&supervisor_runtime_get_rgb_status_brightness_obj,
-    (mp_obj_t)&supervisor_runtime_set_rgb_status_brightness_obj);
+MP_PROPERTY_GETSET_FN(supervisor_runtime_rgb_status_brightness_obj,
+    supervisor_runtime_get_rgb_status_brightness,
+    supervisor_runtime_set_rgb_status_brightness);
 
 #if CIRCUITPY_DISPLAYIO
 //|     display: displayio.AnyDisplay | None
@@ -243,16 +230,14 @@ MP_PROPERTY_GETSET(supervisor_runtime_rgb_status_brightness_obj,
 static mp_obj_t supervisor_runtime_get_display_property(mp_obj_t self) {
     return common_hal_supervisor_runtime_get_display();
 }
-MP_DEFINE_CONST_FUN_OBJ_1(supervisor_runtime_get_display_obj, supervisor_runtime_get_display_property);
 static mp_obj_t supervisor_runtime_set_display_property(mp_obj_t self, mp_obj_t new_primary_display) {
     common_hal_supervisor_runtime_set_display(new_primary_display, true);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(supervisor_runtime_set_display_obj, supervisor_runtime_set_display_property);
 
-MP_PROPERTY_GETSET(supervisor_runtime_display_obj,
-    (mp_obj_t)&supervisor_runtime_get_display_obj,
-    (mp_obj_t)&supervisor_runtime_set_display_obj);
+MP_PROPERTY_GETSET_FN(supervisor_runtime_display_obj,
+    supervisor_runtime_get_display_property,
+    supervisor_runtime_set_display_property);
 #endif
 
 MP_WEAK mp_obj_t common_hal_supervisor_runtime_get_audio(void) {
@@ -273,10 +258,8 @@ MP_WEAK mp_obj_t common_hal_supervisor_runtime_get_audio(void) {
 static mp_obj_t supervisor_runtime_get_audio(mp_obj_t self) {
     return common_hal_supervisor_runtime_get_audio();
 }
-MP_DEFINE_CONST_FUN_OBJ_1(supervisor_runtime_get_audio_obj, supervisor_runtime_get_audio);
 
-MP_PROPERTY_GETTER(supervisor_runtime_audio_obj,
-    (mp_obj_t)&supervisor_runtime_get_audio_obj);
+MP_PROPERTY_GETTER_FN(supervisor_runtime_audio_obj, supervisor_runtime_get_audio);
 
 static const mp_rom_map_elem_t supervisor_runtime_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_usb_connected), MP_ROM_PTR(&supervisor_runtime_usb_connected_obj) },

@@ -106,10 +106,7 @@ static mp_obj_t bleio_uuid_get_uuid16(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(common_hal_bleio_uuid_get_uuid16(self));
 }
 
-MP_DEFINE_CONST_FUN_OBJ_1(bleio_uuid_get_uuid16_obj, bleio_uuid_get_uuid16);
-
-MP_PROPERTY_GETTER(bleio_uuid_uuid16_obj,
-    (mp_obj_t)&bleio_uuid_get_uuid16_obj);
+MP_PROPERTY_GETTER_FN(bleio_uuid_uuid16_obj, bleio_uuid_get_uuid16);
 
 //|     uuid128: bytes
 //|     """The 128-bit value of the UUID
@@ -127,10 +124,7 @@ static mp_obj_t bleio_uuid_get_uuid128(mp_obj_t self_in) {
     return mp_obj_new_bytes(uuid128, 16);
 }
 
-MP_DEFINE_CONST_FUN_OBJ_1(bleio_uuid_get_uuid128_obj, bleio_uuid_get_uuid128);
-
-MP_PROPERTY_GETTER(bleio_uuid_uuid128_obj,
-    (mp_obj_t)&bleio_uuid_get_uuid128_obj);
+MP_PROPERTY_GETTER_FN(bleio_uuid_uuid128_obj, bleio_uuid_get_uuid128);
 
 //|     size: int
 //|     """128 if this UUID represents a 128-bit vendor-specific UUID. 16 if this UUID represents a
@@ -143,10 +137,7 @@ static mp_obj_t bleio_uuid_get_size(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(common_hal_bleio_uuid_get_size(self));
 }
 
-MP_DEFINE_CONST_FUN_OBJ_1(bleio_uuid_get_size_obj, bleio_uuid_get_size);
-
-MP_PROPERTY_GETTER(bleio_uuid_size_obj,
-    (mp_obj_t)&bleio_uuid_get_size_obj);
+MP_PROPERTY_GETTER_FN(bleio_uuid_size_obj, bleio_uuid_get_size);
 
 
 //|     def pack_into(self, buffer: WriteableBuffer, offset: int = 0) -> None:

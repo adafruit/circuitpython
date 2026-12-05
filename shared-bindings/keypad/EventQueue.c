@@ -113,10 +113,8 @@ static mp_obj_t keypad_eventqueue_get_overflowed(mp_obj_t self_in) {
     keypad_eventqueue_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_bool(common_hal_keypad_eventqueue_get_overflowed(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(keypad_eventqueue_get_overflowed_obj, keypad_eventqueue_get_overflowed);
 
-MP_PROPERTY_GETTER(keypad_eventqueue_overflowed_obj,
-    (mp_obj_t)&keypad_eventqueue_get_overflowed_obj);
+MP_PROPERTY_GETTER_FN(keypad_eventqueue_overflowed_obj, keypad_eventqueue_get_overflowed);
 
 static const mp_rom_map_elem_t keypad_eventqueue_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_clear),      MP_ROM_PTR(&keypad_eventqueue_clear_obj) },

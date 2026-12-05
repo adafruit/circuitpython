@@ -165,18 +165,16 @@ static mp_obj_t audiodelays_flanger_obj_get_min_delay_ms(mp_obj_t self_in) {
 
     return common_hal_audiodelays_flanger_get_min_delay_ms(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_flanger_get_min_delay_ms_obj, audiodelays_flanger_obj_get_min_delay_ms);
 
 static mp_obj_t audiodelays_flanger_obj_set_min_delay_ms(mp_obj_t self_in, mp_obj_t min_delay_ms_in) {
     audiodelays_flanger_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiodelays_flanger_set_min_delay_ms(self, min_delay_ms_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiodelays_flanger_set_min_delay_ms_obj, audiodelays_flanger_obj_set_min_delay_ms);
 
-MP_PROPERTY_GETSET(audiodelays_flanger_min_delay_ms_obj,
-    (mp_obj_t)&audiodelays_flanger_get_min_delay_ms_obj,
-    (mp_obj_t)&audiodelays_flanger_set_min_delay_ms_obj);
+MP_PROPERTY_GETSET_FN(audiodelays_flanger_min_delay_ms_obj,
+    audiodelays_flanger_obj_get_min_delay_ms,
+    audiodelays_flanger_obj_set_min_delay_ms);
 
 //|     rate: synthio.BlockInput
 //|     """The frequency of the delay sweep in hertz. Clamped between 0.0 and 20.0. A rate of 0.0
@@ -185,18 +183,16 @@ MP_PROPERTY_GETSET(audiodelays_flanger_min_delay_ms_obj,
 static mp_obj_t audiodelays_flanger_obj_get_rate(mp_obj_t self_in) {
     return common_hal_audiodelays_flanger_get_rate(self_in);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_flanger_get_rate_obj, audiodelays_flanger_obj_get_rate);
 
 static mp_obj_t audiodelays_flanger_obj_set_rate(mp_obj_t self_in, mp_obj_t rate_in) {
     audiodelays_flanger_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiodelays_flanger_set_rate(self, rate_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiodelays_flanger_set_rate_obj, audiodelays_flanger_obj_set_rate);
 
-MP_PROPERTY_GETSET(audiodelays_flanger_rate_obj,
-    (mp_obj_t)&audiodelays_flanger_get_rate_obj,
-    (mp_obj_t)&audiodelays_flanger_set_rate_obj);
+MP_PROPERTY_GETSET_FN(audiodelays_flanger_rate_obj,
+    audiodelays_flanger_obj_get_rate,
+    audiodelays_flanger_obj_set_rate);
 
 //|     depth: synthio.BlockInput
 //|     """How much of the range between ``min_delay_ms`` and ``max_delay_ms`` the sweep covers, from
@@ -205,18 +201,16 @@ MP_PROPERTY_GETSET(audiodelays_flanger_rate_obj,
 static mp_obj_t audiodelays_flanger_obj_get_depth(mp_obj_t self_in) {
     return common_hal_audiodelays_flanger_get_depth(self_in);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_flanger_get_depth_obj, audiodelays_flanger_obj_get_depth);
 
 static mp_obj_t audiodelays_flanger_obj_set_depth(mp_obj_t self_in, mp_obj_t depth_in) {
     audiodelays_flanger_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiodelays_flanger_set_depth(self, depth_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiodelays_flanger_set_depth_obj, audiodelays_flanger_obj_set_depth);
 
-MP_PROPERTY_GETSET(audiodelays_flanger_depth_obj,
-    (mp_obj_t)&audiodelays_flanger_get_depth_obj,
-    (mp_obj_t)&audiodelays_flanger_set_depth_obj);
+MP_PROPERTY_GETSET_FN(audiodelays_flanger_depth_obj,
+    audiodelays_flanger_obj_get_depth,
+    audiodelays_flanger_obj_set_depth);
 
 //|     feedback: synthio.BlockInput
 //|     """How much of the delayed signal is fed back into the delay line, clamped between -0.95 and
@@ -226,18 +220,16 @@ MP_PROPERTY_GETSET(audiodelays_flanger_depth_obj,
 static mp_obj_t audiodelays_flanger_obj_get_feedback(mp_obj_t self_in) {
     return common_hal_audiodelays_flanger_get_feedback(self_in);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_flanger_get_feedback_obj, audiodelays_flanger_obj_get_feedback);
 
 static mp_obj_t audiodelays_flanger_obj_set_feedback(mp_obj_t self_in, mp_obj_t feedback_in) {
     audiodelays_flanger_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiodelays_flanger_set_feedback(self, feedback_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiodelays_flanger_set_feedback_obj, audiodelays_flanger_obj_set_feedback);
 
-MP_PROPERTY_GETSET(audiodelays_flanger_feedback_obj,
-    (mp_obj_t)&audiodelays_flanger_get_feedback_obj,
-    (mp_obj_t)&audiodelays_flanger_set_feedback_obj);
+MP_PROPERTY_GETSET_FN(audiodelays_flanger_feedback_obj,
+    audiodelays_flanger_obj_get_feedback,
+    audiodelays_flanger_obj_set_feedback);
 
 //|     mix: synthio.BlockInput
 //|     """How much of the wet audio to include along with the original signal, clamped between 0.0
@@ -246,18 +238,16 @@ MP_PROPERTY_GETSET(audiodelays_flanger_feedback_obj,
 static mp_obj_t audiodelays_flanger_obj_get_mix(mp_obj_t self_in) {
     return common_hal_audiodelays_flanger_get_mix(self_in);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_flanger_get_mix_obj, audiodelays_flanger_obj_get_mix);
 
 static mp_obj_t audiodelays_flanger_obj_set_mix(mp_obj_t self_in, mp_obj_t mix_in) {
     audiodelays_flanger_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiodelays_flanger_set_mix(self, mix_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiodelays_flanger_set_mix_obj, audiodelays_flanger_obj_set_mix);
 
-MP_PROPERTY_GETSET(audiodelays_flanger_mix_obj,
-    (mp_obj_t)&audiodelays_flanger_get_mix_obj,
-    (mp_obj_t)&audiodelays_flanger_set_mix_obj);
+MP_PROPERTY_GETSET_FN(audiodelays_flanger_mix_obj,
+    audiodelays_flanger_obj_get_mix,
+    audiodelays_flanger_obj_set_mix);
 
 //|     invert: bool
 //|     """Whether the wet signal is subtracted from the dry signal instead of added to it. This
@@ -268,18 +258,16 @@ static mp_obj_t audiodelays_flanger_obj_get_invert(mp_obj_t self_in) {
     audiodelays_flanger_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_bool(common_hal_audiodelays_flanger_get_invert(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_flanger_get_invert_obj, audiodelays_flanger_obj_get_invert);
 
 static mp_obj_t audiodelays_flanger_obj_set_invert(mp_obj_t self_in, mp_obj_t invert_in) {
     audiodelays_flanger_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiodelays_flanger_set_invert(self, mp_obj_is_true(invert_in));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiodelays_flanger_set_invert_obj, audiodelays_flanger_obj_set_invert);
 
-MP_PROPERTY_GETSET(audiodelays_flanger_invert_obj,
-    (mp_obj_t)&audiodelays_flanger_get_invert_obj,
-    (mp_obj_t)&audiodelays_flanger_set_invert_obj);
+MP_PROPERTY_GETSET_FN(audiodelays_flanger_invert_obj,
+    audiodelays_flanger_obj_get_invert,
+    audiodelays_flanger_obj_set_invert);
 
 //|     lfo_value: float
 //|     """The current value of the internal LFO that sweeps the delay time, from 0.0 at
@@ -291,10 +279,8 @@ static mp_obj_t audiodelays_flanger_obj_get_lfo_value(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_float(common_hal_audiodelays_flanger_get_lfo_value(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_flanger_get_lfo_value_obj, audiodelays_flanger_obj_get_lfo_value);
 
-MP_PROPERTY_GETTER(audiodelays_flanger_lfo_value_obj,
-    (mp_obj_t)&audiodelays_flanger_get_lfo_value_obj);
+MP_PROPERTY_GETTER_FN(audiodelays_flanger_lfo_value_obj, audiodelays_flanger_obj_get_lfo_value);
 
 //|     playing: bool
 //|     """True when the effect is playing a sample. (read-only)"""
@@ -304,10 +290,8 @@ static mp_obj_t audiodelays_flanger_obj_get_playing(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_audiodelays_flanger_get_playing(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_flanger_get_playing_obj, audiodelays_flanger_obj_get_playing);
 
-MP_PROPERTY_GETTER(audiodelays_flanger_playing_obj,
-    (mp_obj_t)&audiodelays_flanger_get_playing_obj);
+MP_PROPERTY_GETTER_FN(audiodelays_flanger_playing_obj, audiodelays_flanger_obj_get_playing);
 
 //|     def play(self, sample: circuitpython_typing.AudioSample, *, loop: bool = False) -> Flanger:
 //|         """Plays the sample once when loop=False and continuously when loop=True.

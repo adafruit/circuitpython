@@ -113,7 +113,6 @@ static mp_obj_t rotaryio_incrementalencoder_obj_get_divisor(mp_obj_t self_in) {
 
     return mp_obj_new_int(common_hal_rotaryio_incrementalencoder_get_divisor(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(rotaryio_incrementalencoder_get_divisor_obj, rotaryio_incrementalencoder_obj_get_divisor);
 
 static mp_obj_t rotaryio_incrementalencoder_obj_set_divisor(mp_obj_t self_in, mp_obj_t new_divisor) {
     rotaryio_incrementalencoder_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -122,11 +121,10 @@ static mp_obj_t rotaryio_incrementalencoder_obj_set_divisor(mp_obj_t self_in, mp
     common_hal_rotaryio_incrementalencoder_set_divisor(self, mp_obj_get_int(new_divisor));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(rotaryio_incrementalencoder_set_divisor_obj, rotaryio_incrementalencoder_obj_set_divisor);
 
-MP_PROPERTY_GETSET(rotaryio_incrementalencoder_divisor_obj,
-    (mp_obj_t)&rotaryio_incrementalencoder_get_divisor_obj,
-    (mp_obj_t)&rotaryio_incrementalencoder_set_divisor_obj);
+MP_PROPERTY_GETSET_FN(rotaryio_incrementalencoder_divisor_obj,
+    rotaryio_incrementalencoder_obj_get_divisor,
+    rotaryio_incrementalencoder_obj_set_divisor);
 
 //|     position: int
 //|     """The current position in terms of pulses. The number of pulses per rotation is defined by the
@@ -139,7 +137,6 @@ static mp_obj_t rotaryio_incrementalencoder_obj_get_position(mp_obj_t self_in) {
 
     return mp_obj_new_int(common_hal_rotaryio_incrementalencoder_get_position(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(rotaryio_incrementalencoder_get_position_obj, rotaryio_incrementalencoder_obj_get_position);
 
 static mp_obj_t rotaryio_incrementalencoder_obj_set_position(mp_obj_t self_in, mp_obj_t new_position) {
     rotaryio_incrementalencoder_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -148,11 +145,10 @@ static mp_obj_t rotaryio_incrementalencoder_obj_set_position(mp_obj_t self_in, m
     common_hal_rotaryio_incrementalencoder_set_position(self, mp_obj_get_int(new_position));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(rotaryio_incrementalencoder_set_position_obj, rotaryio_incrementalencoder_obj_set_position);
 
-MP_PROPERTY_GETSET(rotaryio_incrementalencoder_position_obj,
-    (mp_obj_t)&rotaryio_incrementalencoder_get_position_obj,
-    (mp_obj_t)&rotaryio_incrementalencoder_set_position_obj);
+MP_PROPERTY_GETSET_FN(rotaryio_incrementalencoder_position_obj,
+    rotaryio_incrementalencoder_obj_get_position,
+    rotaryio_incrementalencoder_obj_set_position);
 
 static const mp_rom_map_elem_t rotaryio_incrementalencoder_locals_dict_table[] = {
     // Methods

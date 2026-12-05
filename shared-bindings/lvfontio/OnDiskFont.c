@@ -39,10 +39,8 @@ static mp_obj_t lvfontio_ondiskfont_obj_get_bitmap(mp_obj_t self_in) {
     lvfontio_ondiskfont_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_lvfontio_ondiskfont_get_bitmap(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(lvfontio_ondiskfont_get_bitmap_obj, lvfontio_ondiskfont_obj_get_bitmap);
 
-MP_PROPERTY_GETTER(lvfontio_ondiskfont_bitmap_obj,
-    (mp_obj_t)&lvfontio_ondiskfont_get_bitmap_obj);
+MP_PROPERTY_GETTER_FN(lvfontio_ondiskfont_bitmap_obj, lvfontio_ondiskfont_obj_get_bitmap);
 
 //|     def get_bounding_box(self) -> Tuple[int, int]:
 //|         """Returns the maximum bounds of all glyphs in the font in a tuple of two values: width, height."""

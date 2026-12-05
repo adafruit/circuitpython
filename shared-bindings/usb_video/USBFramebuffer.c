@@ -62,9 +62,7 @@ static mp_obj_t usb_video_uvcframebuffer_get_width(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(shared_module_usb_video_uvcframebuffer_get_width(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(usb_video_uvcframebuffer_get_width_obj, usb_video_uvcframebuffer_get_width);
-MP_PROPERTY_GETTER(usb_video_uvcframebuffer_width_obj,
-    (mp_obj_t)&usb_video_uvcframebuffer_get_width_obj);
+MP_PROPERTY_GETTER_FN(usb_video_uvcframebuffer_width_obj, usb_video_uvcframebuffer_get_width);
 
 //|     height: int
 //|     """The height of the display, in pixels"""
@@ -75,10 +73,8 @@ static mp_obj_t usb_video_uvcframebuffer_get_height(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(shared_module_usb_video_uvcframebuffer_get_height(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(usb_video_uvcframebuffer_get_height_obj, usb_video_uvcframebuffer_get_height);
 
-MP_PROPERTY_GETTER(usb_video_uvcframebuffer_height_obj,
-    (mp_obj_t)&usb_video_uvcframebuffer_get_height_obj);
+MP_PROPERTY_GETTER_FN(usb_video_uvcframebuffer_height_obj, usb_video_uvcframebuffer_get_height);
 
 static const mp_rom_map_elem_t usb_video_uvcframebuffer_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_refresh), MP_ROM_PTR(&usb_video_uvcframebuffer_refresh_obj) },

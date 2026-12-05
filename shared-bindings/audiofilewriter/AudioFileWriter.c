@@ -220,10 +220,9 @@ static mp_obj_t audiofilewriter_audiofilewriter_obj_get_playing(mp_obj_t self_in
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_audiofilewriter_audiofilewriter_get_playing(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(audiofilewriter_audiofilewriter_get_playing_obj, audiofilewriter_audiofilewriter_obj_get_playing);
 
-MP_PROPERTY_GETTER(audiofilewriter_audiofilewriter_playing_obj,
-    (mp_obj_t)&audiofilewriter_audiofilewriter_get_playing_obj);
+MP_PROPERTY_GETTER_FN(audiofilewriter_audiofilewriter_playing_obj,
+    audiofilewriter_audiofilewriter_obj_get_playing);
 
 static const mp_rom_map_elem_t audiofilewriter_audiofilewriter_locals_dict_table[] = {
     // Methods

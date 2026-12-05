@@ -80,7 +80,6 @@ static mp_obj_t espnow_peer_get_mac(const mp_obj_t self_in) {
     espnow_peer_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_bytes(self->peer_info.peer_addr, MP_ARRAY_SIZE(self->peer_info.peer_addr));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(espnow_peer_get_mac_obj, espnow_peer_get_mac);
 
 static mp_obj_t espnow_peer_set_mac(const mp_obj_t self_in, const mp_obj_t value) {
     espnow_peer_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -90,11 +89,8 @@ static mp_obj_t espnow_peer_set_mac(const mp_obj_t self_in, const mp_obj_t value
 
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(espnow_peer_set_mac_obj, espnow_peer_set_mac);
 
-MP_PROPERTY_GETSET(espnow_peer_mac_obj,
-    (mp_obj_t)&espnow_peer_get_mac_obj,
-    (mp_obj_t)&espnow_peer_set_mac_obj);
+MP_PROPERTY_GETSET_FN(espnow_peer_mac_obj, espnow_peer_get_mac, espnow_peer_set_mac);
 
 //|     lmk: ReadableBuffer
 //|     """The WiFi lmk to use."""
@@ -103,7 +99,6 @@ static mp_obj_t espnow_peer_get_lmk(const mp_obj_t self_in) {
     espnow_peer_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_bytes(self->peer_info.lmk, MP_ARRAY_SIZE(self->peer_info.lmk));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(espnow_peer_get_lmk_obj, espnow_peer_get_lmk);
 
 static mp_obj_t espnow_peer_set_lmk(const mp_obj_t self_in, const mp_obj_t value) {
     espnow_peer_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -113,11 +108,8 @@ static mp_obj_t espnow_peer_set_lmk(const mp_obj_t self_in, const mp_obj_t value
 
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(espnow_peer_set_lmk_obj, espnow_peer_set_lmk);
 
-MP_PROPERTY_GETSET(espnow_peer_lmk_obj,
-    (mp_obj_t)&espnow_peer_get_lmk_obj,
-    (mp_obj_t)&espnow_peer_set_lmk_obj);
+MP_PROPERTY_GETSET_FN(espnow_peer_lmk_obj, espnow_peer_get_lmk, espnow_peer_set_lmk);
 
 //|     channel: int
 //|     """The WiFi channel to use."""
@@ -126,7 +118,6 @@ static mp_obj_t espnow_peer_get_channel(const mp_obj_t self_in) {
     espnow_peer_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return MP_OBJ_NEW_SMALL_INT(self->peer_info.channel);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(espnow_peer_get_channel_obj, espnow_peer_get_channel);
 
 static mp_obj_t espnow_peer_set_channel(const mp_obj_t self_in, const mp_obj_t value) {
     espnow_peer_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -136,11 +127,8 @@ static mp_obj_t espnow_peer_set_channel(const mp_obj_t self_in, const mp_obj_t v
 
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(espnow_peer_set_channel_obj, espnow_peer_set_channel);
 
-MP_PROPERTY_GETSET(espnow_peer_channel_obj,
-    (mp_obj_t)&espnow_peer_get_channel_obj,
-    (mp_obj_t)&espnow_peer_set_channel_obj);
+MP_PROPERTY_GETSET_FN(espnow_peer_channel_obj, espnow_peer_get_channel, espnow_peer_set_channel);
 
 //|     interface: int
 //|     """The WiFi interface to use."""
@@ -149,7 +137,6 @@ static mp_obj_t espnow_peer_get_interface(const mp_obj_t self_in) {
     espnow_peer_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return MP_OBJ_NEW_SMALL_INT(self->peer_info.ifidx);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(espnow_peer_get_interface_obj, espnow_peer_get_interface);
 
 static mp_obj_t espnow_peer_set_interface(const mp_obj_t self_in, const mp_obj_t value) {
     espnow_peer_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -159,11 +146,10 @@ static mp_obj_t espnow_peer_set_interface(const mp_obj_t self_in, const mp_obj_t
 
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(espnow_peer_set_interface_obj, espnow_peer_set_interface);
 
-MP_PROPERTY_GETSET(espnow_peer_interface_obj,
-    (mp_obj_t)&espnow_peer_get_interface_obj,
-    (mp_obj_t)&espnow_peer_set_interface_obj);
+MP_PROPERTY_GETSET_FN(espnow_peer_interface_obj,
+    espnow_peer_get_interface,
+    espnow_peer_set_interface);
 
 //|     encrypted: bool
 //|     """Whether or not to use encryption."""
@@ -173,7 +159,6 @@ static mp_obj_t espnow_peer_get_encrypted(const mp_obj_t self_in) {
     espnow_peer_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_bool(self->peer_info.encrypt);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(espnow_peer_get_encrypted_obj, espnow_peer_get_encrypted);
 
 static mp_obj_t espnow_peer_set_encrypted(const mp_obj_t self_in, const mp_obj_t value) {
     espnow_peer_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -188,11 +173,10 @@ static mp_obj_t espnow_peer_set_encrypted(const mp_obj_t self_in, const mp_obj_t
 
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(espnow_peer_set_encrypted_obj, espnow_peer_set_encrypted);
 
-MP_PROPERTY_GETSET(espnow_peer_encrypted_obj,
-    (mp_obj_t)&espnow_peer_get_encrypted_obj,
-    (mp_obj_t)&espnow_peer_set_encrypted_obj);
+MP_PROPERTY_GETSET_FN(espnow_peer_encrypted_obj,
+    espnow_peer_get_encrypted,
+    espnow_peer_set_encrypted);
 
 static const mp_rom_map_elem_t espnow_peer_locals_dict_table[] = {
     // Peer parameters

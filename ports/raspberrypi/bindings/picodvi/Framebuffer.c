@@ -183,9 +183,7 @@ static mp_obj_t picodvi_framebuffer_get_width(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_picodvi_framebuffer_get_width(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(picodvi_framebuffer_get_width_obj, picodvi_framebuffer_get_width);
-MP_PROPERTY_GETTER(picodvi_framebuffer_width_obj,
-    (mp_obj_t)&picodvi_framebuffer_get_width_obj);
+MP_PROPERTY_GETTER_FN(picodvi_framebuffer_width_obj, picodvi_framebuffer_get_width);
 
 //|     height: int
 //|     """The width of the framebuffer, in pixels. It may be doubled for output."""
@@ -195,10 +193,8 @@ static mp_obj_t picodvi_framebuffer_get_height(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_picodvi_framebuffer_get_height(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(picodvi_framebuffer_get_height_obj, picodvi_framebuffer_get_height);
 
-MP_PROPERTY_GETTER(picodvi_framebuffer_height_obj,
-    (mp_obj_t)&picodvi_framebuffer_get_height_obj);
+MP_PROPERTY_GETTER_FN(picodvi_framebuffer_height_obj, picodvi_framebuffer_get_height);
 
 //|     color_depth: int
 //|     """The color depth of the framebuffer."""
@@ -208,9 +204,7 @@ static mp_obj_t picodvi_framebuffer_get_color_depth(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_picodvi_framebuffer_get_color_depth(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(picodvi_framebuffer_get_color_depth_obj, picodvi_framebuffer_get_color_depth);
-MP_PROPERTY_GETTER(picodvi_framebuffer_color_depth_obj,
-    (mp_obj_t)&picodvi_framebuffer_get_color_depth_obj);
+MP_PROPERTY_GETTER_FN(picodvi_framebuffer_color_depth_obj, picodvi_framebuffer_get_color_depth);
 
 //|     def wait_for_vblank(self) -> None:
 //|         """Block until the next frame boundary (vertical blank), then return. Call this right

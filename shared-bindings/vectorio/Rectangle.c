@@ -152,7 +152,6 @@ static mp_obj_t vectorio_rectangle_obj_get_width(mp_obj_t self_in) {
     vectorio_rectangle_t *self = native_rectangle(self_in);
     return mp_obj_new_int(common_hal_vectorio_rectangle_get_width(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(vectorio_rectangle_get_width_obj, vectorio_rectangle_obj_get_width);
 
 static mp_obj_t vectorio_rectangle_obj_set_width(mp_obj_t self_in, mp_obj_t width) {
     vectorio_rectangle_t *self = native_rectangle(self_in);
@@ -161,11 +160,10 @@ static mp_obj_t vectorio_rectangle_obj_set_width(mp_obj_t self_in, mp_obj_t widt
     common_hal_vectorio_rectangle_set_width(self, new_width);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(vectorio_rectangle_set_width_obj, vectorio_rectangle_obj_set_width);
 
-MP_PROPERTY_GETSET(vectorio_rectangle_width_obj,
-    (mp_obj_t)&vectorio_rectangle_get_width_obj,
-    (mp_obj_t)&vectorio_rectangle_set_width_obj);
+MP_PROPERTY_GETSET_FN(vectorio_rectangle_width_obj,
+    vectorio_rectangle_obj_get_width,
+    vectorio_rectangle_obj_set_width);
 
 //|     height: int
 //|     """The height of the rectangle in pixels."""
@@ -173,7 +171,6 @@ static mp_obj_t vectorio_rectangle_obj_get_height(mp_obj_t self_in) {
     vectorio_rectangle_t *self = native_rectangle(self_in);
     return mp_obj_new_int(common_hal_vectorio_rectangle_get_height(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(vectorio_rectangle_get_height_obj, vectorio_rectangle_obj_get_height);
 
 static mp_obj_t vectorio_rectangle_obj_set_height(mp_obj_t self_in, mp_obj_t height) {
     vectorio_rectangle_t *self = native_rectangle(self_in);
@@ -182,11 +179,10 @@ static mp_obj_t vectorio_rectangle_obj_set_height(mp_obj_t self_in, mp_obj_t hei
     common_hal_vectorio_rectangle_set_height(self, new_height);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(vectorio_rectangle_set_height_obj, vectorio_rectangle_obj_set_height);
 
-MP_PROPERTY_GETSET(vectorio_rectangle_height_obj,
-    (mp_obj_t)&vectorio_rectangle_get_height_obj,
-    (mp_obj_t)&vectorio_rectangle_set_height_obj);
+MP_PROPERTY_GETSET_FN(vectorio_rectangle_height_obj,
+    vectorio_rectangle_obj_get_height,
+    vectorio_rectangle_obj_set_height);
 
 //|     radius: int
 //|     """The radius of the rectangle's corners in pixels. 0 is square corners.
@@ -196,7 +192,6 @@ static mp_obj_t vectorio_rectangle_obj_get_radius(mp_obj_t self_in) {
     vectorio_rectangle_t *self = native_rectangle(self_in);
     return mp_obj_new_int(common_hal_vectorio_rectangle_get_radius(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(vectorio_rectangle_get_radius_obj, vectorio_rectangle_obj_get_radius);
 
 static mp_obj_t vectorio_rectangle_obj_set_radius(mp_obj_t self_in, mp_obj_t radius) {
     vectorio_rectangle_t *self = native_rectangle(self_in);
@@ -205,11 +200,10 @@ static mp_obj_t vectorio_rectangle_obj_set_radius(mp_obj_t self_in, mp_obj_t rad
     common_hal_vectorio_rectangle_set_radius(self, new_radius);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(vectorio_rectangle_set_radius_obj, vectorio_rectangle_obj_set_radius);
 
-MP_PROPERTY_GETSET(vectorio_rectangle_radius_obj,
-    (mp_obj_t)&vectorio_rectangle_get_radius_obj,
-    (mp_obj_t)&vectorio_rectangle_set_radius_obj);
+MP_PROPERTY_GETSET_FN(vectorio_rectangle_radius_obj,
+    vectorio_rectangle_obj_get_radius,
+    vectorio_rectangle_obj_set_radius);
 
 //|     outline_width: int
 //|     """The width of the border in pixels. The border is drawn inside the rectangle, so it
@@ -219,7 +213,6 @@ static mp_obj_t vectorio_rectangle_obj_get_outline_width(mp_obj_t self_in) {
     vectorio_rectangle_t *self = native_rectangle(self_in);
     return mp_obj_new_int(common_hal_vectorio_rectangle_get_outline_width(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(vectorio_rectangle_get_outline_width_obj, vectorio_rectangle_obj_get_outline_width);
 
 static mp_obj_t vectorio_rectangle_obj_set_outline_width(mp_obj_t self_in, mp_obj_t outline_width) {
     vectorio_rectangle_t *self = native_rectangle(self_in);
@@ -228,11 +221,10 @@ static mp_obj_t vectorio_rectangle_obj_set_outline_width(mp_obj_t self_in, mp_ob
     common_hal_vectorio_rectangle_set_outline_width(self, new_outline_width);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(vectorio_rectangle_set_outline_width_obj, vectorio_rectangle_obj_set_outline_width);
 
-MP_PROPERTY_GETSET(vectorio_rectangle_outline_width_obj,
-    (mp_obj_t)&vectorio_rectangle_get_outline_width_obj,
-    (mp_obj_t)&vectorio_rectangle_set_outline_width_obj);
+MP_PROPERTY_GETSET_FN(vectorio_rectangle_outline_width_obj,
+    vectorio_rectangle_obj_get_outline_width,
+    vectorio_rectangle_obj_set_outline_width);
 
 //|     outline_color_index: Optional[int]
 //|     """The 0 based palette index of the border color, or ``None`` for no border. Only used
@@ -241,7 +233,6 @@ static mp_obj_t vectorio_rectangle_obj_get_outline_color_index(mp_obj_t self_in)
     vectorio_rectangle_t *self = native_rectangle(self_in);
     return outline_color_index_to_obj(common_hal_vectorio_rectangle_get_outline_color_index(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(vectorio_rectangle_get_outline_color_index_obj, vectorio_rectangle_obj_get_outline_color_index);
 
 static mp_obj_t vectorio_rectangle_obj_set_outline_color_index(mp_obj_t self_in, mp_obj_t outline_color_index) {
     vectorio_rectangle_t *self = native_rectangle(self_in);
@@ -249,11 +240,10 @@ static mp_obj_t vectorio_rectangle_obj_set_outline_color_index(mp_obj_t self_in,
         parse_outline_color_index(outline_color_index));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(vectorio_rectangle_set_outline_color_index_obj, vectorio_rectangle_obj_set_outline_color_index);
 
-MP_PROPERTY_GETSET(vectorio_rectangle_outline_color_index_obj,
-    (mp_obj_t)&vectorio_rectangle_get_outline_color_index_obj,
-    (mp_obj_t)&vectorio_rectangle_set_outline_color_index_obj);
+MP_PROPERTY_GETSET_FN(vectorio_rectangle_outline_color_index_obj,
+    vectorio_rectangle_obj_get_outline_color_index,
+    vectorio_rectangle_obj_set_outline_color_index);
 
 //|     color_index: int
 //|     """The color_index of the rectangle in 1 based index of the palette."""
@@ -261,18 +251,16 @@ static mp_obj_t vectorio_rectangle_obj_get_color_index(mp_obj_t self_in) {
     vectorio_rectangle_t *self = native_rectangle(self_in);
     return mp_obj_new_int(common_hal_vectorio_rectangle_get_color_index(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(vectorio_rectangle_get_color_index_obj, vectorio_rectangle_obj_get_color_index);
 
 static mp_obj_t vectorio_rectangle_obj_set_color_index(mp_obj_t self_in, mp_obj_t color_index) {
     vectorio_rectangle_t *self = native_rectangle(self_in);
     common_hal_vectorio_rectangle_set_color_index(self, mp_obj_get_int(color_index));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(vectorio_rectangle_set_color_index_obj, vectorio_rectangle_obj_set_color_index);
 
-MP_PROPERTY_GETSET(vectorio_rectangle_color_index_obj,
-    (mp_obj_t)&vectorio_rectangle_get_color_index_obj,
-    (mp_obj_t)&vectorio_rectangle_set_color_index_obj);
+MP_PROPERTY_GETSET_FN(vectorio_rectangle_color_index_obj,
+    vectorio_rectangle_obj_get_color_index,
+    vectorio_rectangle_obj_set_color_index);
 
 // Documentation for properties inherited from VectorShape.
 

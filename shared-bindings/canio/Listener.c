@@ -128,7 +128,6 @@ static mp_obj_t canio_listener_timeout_get(mp_obj_t self_in) {
     common_hal_canio_listener_check_for_deinit(self);
     return mp_obj_new_float(common_hal_canio_listener_get_timeout(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(canio_listener_timeout_get_obj, canio_listener_timeout_get);
 
 static mp_obj_t canio_listener_timeout_set(mp_obj_t self_in, mp_obj_t timeout_in) {
     canio_listener_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -136,11 +135,10 @@ static mp_obj_t canio_listener_timeout_set(mp_obj_t self_in, mp_obj_t timeout_in
     common_hal_canio_listener_set_timeout(self, mp_obj_get_float(timeout_in));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(canio_listener_timeout_set_obj, canio_listener_timeout_set);
 
-MP_PROPERTY_GETSET(canio_listener_timeout_obj,
-    (mp_obj_t)&canio_listener_timeout_get_obj,
-    (mp_obj_t)&canio_listener_timeout_set_obj);
+MP_PROPERTY_GETSET_FN(canio_listener_timeout_obj,
+    canio_listener_timeout_get,
+    canio_listener_timeout_set);
 
 
 
