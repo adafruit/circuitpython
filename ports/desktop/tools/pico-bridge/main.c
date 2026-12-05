@@ -104,6 +104,18 @@ void tud_cdc_line_coding_cb(uint8_t itf, cdc_line_coding_t const *coding) {
     }
 }
 
+// A host opening the port starts afresh: half a frame from a program that died is dropped.
+void tud_cdc_line_state_cb(uint8_t itf, bool dtr, bool rts) {
+    (void)rts;
+    if (itf == CDC_PROTOCOL && dtr) {
+        pb_reader_next(&_reader);
+        tud_cdc_n_read_flush(CDC_PROTOCOL);
+    }
+}
+
+// Half a frame with nothing more for this long is left over from a program that died.
+#define PARTIAL_FRAME_US 200000
+
 int main(void) {
     pb_gpio_reset(0);
     #if PB_HAS_BLE
@@ -111,9 +123,14 @@ int main(void) {
     #endif
     tusb_init();
     uint8_t chunk[64];
+    uint64_t last_byte = 0;
     for (;;) {
         tud_task();
+        if (_reader.have > 0 && time_us_64() - last_byte > PARTIAL_FRAME_US) {
+            pb_reader_next(&_reader);
+        }
         while (tud_cdc_n_available(CDC_PROTOCOL)) {
+            last_byte = time_us_64();
             uint32_t got = tud_cdc_n_read(CDC_PROTOCOL, chunk, sizeof(chunk));
             size_t at = 0;
             while (at < got) {

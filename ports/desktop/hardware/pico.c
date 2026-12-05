@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "py/mperrno.h"
+#include "supervisor/port.h"
 
 #include "frame.h"
 #include "pico.h"
@@ -32,6 +33,11 @@ static pb_reader_t _reader;
 static uint8_t _in[4096];
 static size_t _in_len, _in_at;
 static char _ble_path[64];
+// The bridge has one bus of each kind: whether it is in use, and the SPI settings it has.
+static bool _i2c_open, _spi_open;
+static uint32_t _i2c_hz;
+static uint8_t _spi_sent[6];            // sck, mosi, miso, mode, bits, valid
+static uint32_t _spi_sent_hz, _spi_actual_hz;
 
 void pico_bridge_choose(const char *serial) {
     _chosen = serial;
@@ -121,11 +127,23 @@ static bool _reply(int timeout_ms, uint8_t expect_seq) {
     return true;
 }
 
+// How long a reply may take: REPLY_MS, plus twice the longest transfer at the buses' clocks.
+static int _reply_ms(void) {
+    uint32_t ms = REPLY_MS;
+    if (_spi_open && _spi_actual_hz > 0) {
+        ms += (uint32_t)(2ull * PB_PAYLOAD_MAX * 8 * 1000 / _spi_actual_hz);
+    }
+    if (_i2c_open && _i2c_hz > 0) {
+        ms += (uint32_t)(2ull * PB_PAYLOAD_MAX * 9 * 1000 / _i2c_hz);
+    }
+    return (int)ms;
+}
+
 // The replies to the unwaited requests: each must be OK.
 static bool _drain(unsigned keep) {
     while (_unanswered > keep) {
         uint8_t seq = (uint8_t)(_seq - _unanswered + 1);
-        if (!_reply(REPLY_MS, seq)) {
+        if (!_reply(_reply_ms(), seq)) {
             return false;
         }
         if (pb_frame_payload(&_reader)[0] != PB_OK) {
@@ -176,7 +194,33 @@ static bool _request(uint8_t cmd, const uint8_t *payload, size_t len, uint8_t *r
 }
 
 bool pico_bridge_request(uint8_t cmd, const uint8_t *payload, size_t len, uint8_t *reply, size_t cap, size_t *got) {
-    return _request(cmd, payload, len, reply, cap, got, REPLY_MS);
+    return _request(cmd, payload, len, reply, cap, got, _reply_ms());
+}
+
+// HELLO's reply, skipping anything left over from an earlier session until the deadline.
+static bool _hello(uint8_t *reply, size_t cap, size_t *got) {
+    if (!_send(PB_HELLO, NULL, 0)) {
+        return false;
+    }
+    uint64_t end = port_get_raw_ticks(NULL) + HELLO_MS * 1024 / 1000;
+    for (;;) {
+        uint64_t now = port_get_raw_ticks(NULL);
+        if (now >= end) {
+            return false;
+        }
+        if (!_next_frame((int)((end - now) * 1000 / 1024) + 1)) {
+            continue;
+        }
+        if (pb_frame_seq(&_reader) == _seq && pb_frame_cmd(&_reader) == PB_HELLO && pb_frame_payload_len(&_reader) > 0) {
+            break;
+        }
+    }
+    _unanswered = 0;
+    size_t n = pb_frame_payload_len(&_reader);
+    n = n > cap ? cap : n;
+    memcpy(reply, pb_frame_payload(&_reader), n);
+    *got = n;
+    return true;
 }
 
 // Pins 0-28 are the board's; on a W board 23-25 belong to the radio.
@@ -254,7 +298,7 @@ static bool _backend_open(void) {
     pb_reader_next(&_reader);
     uint8_t hello[16];
     size_t got = 0;
-    if (!_request(PB_HELLO, NULL, 0, hello, sizeof(hello), &got, HELLO_MS) || got < 7 || hello[0] != PB_OK) {
+    if (!_hello(hello, sizeof(hello), &got) || got < 7 || hello[0] != PB_OK) {
         fprintf(stderr, "circuitpython: --board pico: the Pico on %s runs other firmware (u2if?); %s\n", path, _uf2_hint());
         serial_host_close(&_port);
         _open = false;
@@ -294,6 +338,9 @@ static void _backend_reset(uint32_t keep_mask) {
     uint8_t keep[4] = { keep_mask, keep_mask >> 8, keep_mask >> 16, keep_mask >> 24 };
     uint8_t status;
     pico_bridge_request(PB_RESET, keep, sizeof(keep), &status, 1, NULL);
+    // RESET turns the bridge's buses off.
+    _i2c_open = _spi_open = false;
+    _spi_sent[5] = 0;
 }
 
 static digitalinout_result_t _backend_configure(uint8_t pin, bool output, bool open_drain, digitalio_pull_t pull) {
@@ -348,6 +395,10 @@ static int _status_errno(uint8_t status) {
 static uint8_t _i2c_pins[2];
 
 static bool _i2c_use_pins(uint8_t scl, uint8_t sda) {
+    if (_i2c_open) {
+        // The bridge has one I2C bus: a second one would move the first to these pins.
+        return false;
+    }
     _i2c_pins[0] = scl;
     _i2c_pins[1] = sda;
     return _pin_ok(scl) && _pin_ok(sda) && sda % 2 == 0 && scl % 2 == 1 && sda / 2 % 2 == scl / 2 % 2;
@@ -366,12 +417,15 @@ static bool _i2c_construct(uint32_t frequency, uint32_t *actual_hz) {
         return false;
     }
     *actual_hz = _get32(reply + 1);
+    _i2c_hz = *actual_hz;
+    _i2c_open = true;
     return true;
 }
 
 static void _i2c_deinit(void) {
     uint8_t status;
     pico_bridge_request(PB_I2C_DEINIT, NULL, 0, &status, 1, NULL);
+    _i2c_open = false;
 }
 
 static int _i2c_write(uint16_t address, const uint8_t *data, size_t len, bool stop) {
@@ -429,6 +483,10 @@ static bool _spi_role_ok(uint8_t pin, uint8_t role, uint8_t block) {
 }
 
 static bool _spi_use_pins(uint8_t sck, uint8_t mosi, uint8_t miso) {
+    if (_spi_open) {
+        // The bridge has one SPI bus: a second one would move the first to these pins.
+        return false;
+    }
     _spi_pins[0] = sck;
     _spi_pins[1] = mosi;
     _spi_pins[2] = miso;
@@ -450,6 +508,13 @@ static desktop_spi_result_t _spi_configure(uint32_t hz, uint8_t polarity, uint8_
     _put32(req + 3, hz);
     req[7] = (uint8_t)(polarity << 1 | phase);
     req[8] = bits;
+    // Displays and SPIDevice configure before every transfer: the same settings again change
+    // nothing, so they are not sent (sending them would wait for every write still on its way).
+    uint8_t sent[6] = { req[0], req[1], req[2], req[7], req[8], 1 };
+    if (_spi_open && hz == _spi_sent_hz && memcmp(sent, _spi_sent, sizeof(sent)) == 0) {
+        *actual_hz = _spi_actual_hz;
+        return DESKTOP_SPI_OK;
+    }
     uint8_t reply[5];
     size_t got;
     if (!pico_bridge_request(PB_SPI_CONFIG, req, sizeof(req), reply, sizeof(reply), &got)) {
@@ -460,12 +525,18 @@ static desktop_spi_result_t _spi_configure(uint32_t hz, uint8_t polarity, uint8_
         return DESKTOP_SPI_FAILED;
     }
     *actual_hz = _get32(reply + 1);
+    memcpy(_spi_sent, sent, sizeof(sent));
+    _spi_sent_hz = hz;
+    _spi_actual_hz = *actual_hz;
+    _spi_open = true;
     return DESKTOP_SPI_OK;
 }
 
 static void _spi_deinit(void) {
     uint8_t status;
     pico_bridge_request(PB_SPI_DEINIT, NULL, 0, &status, 1, NULL);
+    _spi_open = false;
+    _spi_sent[5] = 0;
 }
 
 // Writes go out in frames without waiting; a transfer that reads waits for each frame's bytes.

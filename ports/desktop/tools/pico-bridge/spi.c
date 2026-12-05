@@ -52,7 +52,7 @@ size_t pb_handle_spi(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) {
             uint8_t sck = in[0], mosi = in[1], miso = in[2];
             uint32_t hz = in[3] | in[4] << 8 | in[5] << 16 | (uint32_t)in[6] << 24;
             uint8_t mode = in[7], bits = in[8];
-            pb_spi_off();
+            // Everything is checked before the bus in use is touched, so a refused request leaves it working.
             uint8_t block = sck / 8 % 2;
             if (sck == PB_NO_PIN || (mosi == PB_NO_PIN && miso == PB_NO_PIN)
                 || !_role_ok(sck, 2, block) || !_role_ok(mosi, 3, block) || !_role_ok(miso, 0, block)) {
@@ -63,15 +63,34 @@ size_t pb_handle_spi(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) {
                 out[0] = PB_BAD_ARG;
                 return 1;
             }
-            _pins[0] = sck;
-            _pins[1] = mosi;
-            _pins[2] = miso;
-            if (pb_bus_pins & _mask()) {
+            uint32_t actual;
+            if (_bus != NULL && _pins[0] == sck && _pins[1] == mosi && _pins[2] == miso) {
+                // The same pins: only the clock and mode change; the pins never float.
+                actual = spi_set_baudrate(_bus, hz);
+                spi_set_format(_bus, 8, mode >> 1, mode & 1, SPI_MSB_FIRST);
+                for (int i = 0; i < 4; i++) {
+                    out[1 + i] = actual >> (8 * i);
+                }
+                return 5;
+            }
+            uint32_t own = _bus != NULL ? _mask() : 0;
+            uint8_t want[3] = { sck, mosi, miso };
+            uint32_t want_mask = 0;
+            for (int i = 0; i < 3; i++) {
+                if (want[i] != PB_NO_PIN) {
+                    want_mask |= 1u << want[i];
+                }
+            }
+            if (pb_bus_pins & ~own & want_mask) {
                 out[0] = PB_PIN_IN_USE;
                 return 1;
             }
+            pb_spi_off();
+            _pins[0] = sck;
+            _pins[1] = mosi;
+            _pins[2] = miso;
             _bus = block ? spi1 : spi0;
-            uint32_t actual = spi_init(_bus, hz);
+            actual = spi_init(_bus, hz);
             spi_set_format(_bus, 8, mode >> 1, mode & 1, SPI_MSB_FIRST);
             for (int i = 0; i < 3; i++) {
                 if (_pins[i] != PB_NO_PIN) {

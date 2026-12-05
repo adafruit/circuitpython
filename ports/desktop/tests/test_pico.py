@@ -8,9 +8,9 @@ through the environment:
   PICO_BME280=0x77       a BME280 on GP4 (SDA) / GP5 (SCL)
 """
 
-import os, sys
+import os, subprocess, sys
 
-from harness import HEADLESS, Run, check, drive
+from harness import BIN, HEADLESS, Run, check, drive
 
 ON_PTY = sys.platform != "win32"
 
@@ -149,6 +149,53 @@ def fake_buses():
     check("a failed SPI write shows at the next waited call", "Pico bridge lost" in text, text)
     f.close()
 
+    f = FakeBridge("pico")
+    ok, text = fake_run(
+        f,
+        "import board, busio\n"
+        "a = busio.I2C(board.GP5, board.GP4)\n"
+        "try:\n    b = busio.I2C(board.GP7, board.GP6)\n    print('second made')\n"
+        "except ValueError as e:\n    print('VE', e)\n"
+        "s = busio.SPI(board.GP18, MOSI=board.GP19)\n"
+        "try:\n    t = busio.SPI(board.GP10, MOSI=board.GP11)\n    print('second made')\n"
+        "except ValueError as e:\n    print('VE', e)\n"
+        "a.deinit()\nb = busio.I2C(board.GP7, board.GP6)\nprint('after deinit ok')\n",
+        "after deinit",
+    )
+    check(
+        "a second I2C or SPI while one is open: ValueError",
+        text.count("VE ") == 2 and "second made" not in text,
+        text,
+    )
+    check("after deinit() a new I2C can be made", "after deinit ok" in text, text)
+    f.close()
+
+    f = FakeBridge("pico")
+    ok, text = fake_run(
+        f,
+        "import board, busio\n"
+        "spi = busio.SPI(board.GP18, MOSI=board.GP19)\nwhile not spi.try_lock():\n    pass\n"
+        "for _ in range(5):\n    spi.configure(baudrate=8000000, polarity=0, phase=0)\n    spi.write(b'abc')\n"
+        "spi.configure(baudrate=4000000)\nspi.write(b'd')\nprint('done')\n",
+        "done",
+    )
+    configs = [c for c, _ in f.requests if c == bridge_pb().SPI_CONFIG]
+    check(
+        "SPI configure() with the same settings is not sent again", len(configs) == 3, len(configs)
+    )
+    f.close()
+
+    f = FakeBridge("pico", stale=True)
+    ok, text = fake_run(f, 'print("started")\n', "started")
+    check("a stale reply before HELLO's does not stop the start", ok, text)
+    f.close()
+
+
+def bridge_pb():
+    import fake_pico_bridge
+
+    return fake_pico_bridge.pb
+
 
 def hardware_tier():
     d = drive('print("pico up")\n')
@@ -173,6 +220,19 @@ def hardware_tier():
         "first True" in text and "second False" in text,
         text,
     )
+    # A program killed in the middle of a 4 KB write leaves half a frame in the bridge.
+    try:
+        import serial
+    except ImportError:
+        serial = None
+    found = subprocess.run(
+        [BIN, "--list-usb", "CAFE:4005:0"], capture_output=True, text=True
+    ).stdout.split()
+    if serial is not None and found:
+        with serial.Serial(found[0]) as s:
+            s.write((4096 + 2).to_bytes(2, "little") + bytes([1, 0x31]) + bytes(100))
+        ok, text = run_with({}, 'print("restarted")\n', "restarted")
+        check("a start after half a frame was left in the bridge", ok, text)
     loop = os.environ.get("PICO_LOOP")
     if loop:
         a, b = loop.split(",")

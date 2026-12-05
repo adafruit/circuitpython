@@ -9,10 +9,14 @@
 
 #include "bridge_fw.h"
 
-#define TIMEOUT_US 100000
-
 static i2c_inst_t *_bus;
 static uint8_t _scl, _sda;
+static uint32_t _hz;
+
+// A deadline for a transfer of len bytes: twice its time on the wire (9 clocks a byte), plus 10 ms.
+static uint32_t _timeout_us(size_t len) {
+    return 10000 + (uint32_t)(2ull * (len + 1) * 9 * 1000000 / _hz);
+}
 
 void pb_i2c_off(void) {
     if (_bus == NULL) {
@@ -45,8 +49,9 @@ size_t pb_handle_i2c(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) {
             }
             uint8_t scl = in[0], sda = in[1];
             uint32_t hz = in[2] | in[3] << 8 | in[4] << 16 | (uint32_t)in[5] << 24;
-            pb_i2c_off();
-            uint32_t others = pb_bus_pins;
+            // Checked before the bus in use is turned off, so a refused request leaves it working.
+            uint32_t own = _bus != NULL ? (1u << _scl) | (1u << _sda) : 0;
+            uint32_t others = pb_bus_pins & ~own;
             if (!_pins_ok(scl, sda) || (others & ((1u << scl) | (1u << sda)))) {
                 out[0] = _pins_ok(scl, sda) ? PB_PIN_IN_USE : PB_BAD_PIN;
                 return 1;
@@ -55,10 +60,12 @@ size_t pb_handle_i2c(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) {
                 out[0] = PB_BAD_ARG;
                 return 1;
             }
+            pb_i2c_off();
             _bus = (sda / 2 % 2) ? i2c1 : i2c0;
             _scl = scl;
             _sda = sda;
             uint32_t actual = i2c_init(_bus, hz);
+            _hz = actual;
             gpio_set_function(scl, GPIO_FUNC_I2C);
             gpio_set_function(sda, GPIO_FUNC_I2C);
             gpio_pull_up(scl);
@@ -78,9 +85,9 @@ size_t pb_handle_i2c(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) {
             if (len == 2) {
                 // The block cannot send a write of no bytes: a one-byte read addresses the device instead.
                 uint8_t ignored;
-                r = i2c_read_timeout_us(_bus, in[0], &ignored, 1, false, TIMEOUT_US);
+                r = i2c_read_timeout_us(_bus, in[0], &ignored, 1, false, _timeout_us(1));
             } else {
-                r = i2c_write_timeout_us(_bus, in[0], in + 2, len - 2, in[1] == 0, TIMEOUT_US);
+                r = i2c_write_timeout_us(_bus, in[0], in + 2, len - 2, in[1] == 0, _timeout_us(len - 2));
             }
             if (r < 0) {
                 out[0] = _status(r);
@@ -100,7 +107,7 @@ size_t pb_handle_i2c(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) {
             if (want == 0) {
                 return 1;
             }
-            int r = i2c_read_timeout_us(_bus, in[0], out + 1, want, false, TIMEOUT_US);
+            int r = i2c_read_timeout_us(_bus, in[0], out + 1, want, false, _timeout_us(want));
             if (r < 0) {
                 out[0] = _status(r);
                 return 1;

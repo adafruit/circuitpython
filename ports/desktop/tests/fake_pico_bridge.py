@@ -20,8 +20,15 @@ W_RESERVED = (23, 24, 25, 29)
 
 class FakeBridge:
     def __init__(
-        self, board="pico", present=(0x77,), close_after=None, silent=False, fail_spi_write=None
+        self,
+        board="pico",
+        present=(0x77,),
+        close_after=None,
+        silent=False,
+        fail_spi_write=None,
+        stale=False,
     ):
+        self.stale = stale  # a reply left from an earlier session comes before HELLO's
         self.board = pb.BOARDS.index(board)
         self.present = set(present)
         self.close_after = close_after  # stop answering and close after this many requests
@@ -34,6 +41,8 @@ class FakeBridge:
         self.spi_writes = 0
         self.requests = []
         self.bus_pins = set()
+        self.i2c_pins = set()
+        self.spi_pins = set()
         self.master, slave = os.openpty()
         tty.setraw(slave)
         self.path = os.ttyname(slave)
@@ -69,6 +78,11 @@ class FakeBridge:
                     return
                 if self.silent:
                     continue
+                if self.stale and cmd == pb.HELLO:
+                    self.stale = False
+                    os.write(
+                        self.master, pb.encode((seq + 100) & 0xFF, pb.GPIO_READ, bytes([pb.OK, 1]))
+                    )
                 reply = self._answer(cmd, payload)
                 try:
                     os.write(self.master, pb.encode(seq, cmd, reply))
@@ -112,7 +126,9 @@ class FakeBridge:
             scl, sda = p[0], p[1]
             if not (sda % 2 == 0 and scl % 2 == 1 and sda // 2 % 2 == scl // 2 % 2):
                 return bytes([pb.BAD_PIN])
-            self.bus_pins |= {scl, sda}
+            self.bus_pins -= self.i2c_pins
+            self.i2c_pins = {scl, sda}
+            self.bus_pins |= self.i2c_pins
             return OK + p[2:6]
         if cmd == pb.I2C_WRITE:
             return OK if p[0] in self.present else bytes([pb.NACK])
@@ -128,7 +144,9 @@ class FakeBridge:
                 or (miso != pb.NO_PIN and miso % 4 != 0)
             ):
                 return bytes([pb.BAD_PIN])
-            self.bus_pins |= {x for x in (sck, mosi, miso) if x != pb.NO_PIN}
+            self.bus_pins -= self.spi_pins
+            self.spi_pins = {x for x in (sck, mosi, miso) if x != pb.NO_PIN}
+            self.bus_pins |= self.spi_pins
             return OK + p[3:7]
         if cmd == pb.SPI_WRITE:
             self.spi_writes += 1
@@ -141,6 +159,10 @@ class FakeBridge:
             out = p[3:] if len(p) > 3 else bytes([p[0]]) * n
             self.spi_data += out
             return OK + bytes(out)
-        if cmd in (pb.I2C_DEINIT, pb.SPI_DEINIT):
+        if cmd == pb.I2C_DEINIT:
+            self.bus_pins -= self.i2c_pins
+            return OK
+        if cmd == pb.SPI_DEINIT:
+            self.bus_pins -= self.spi_pins
             return OK
         return bytes([pb.BAD_COMMAND])
