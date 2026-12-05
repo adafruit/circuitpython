@@ -69,6 +69,8 @@ const char *desktop_board_names(void);
 bool board_file_apply(void);
 // --list-boards: every board and whether its adapter is plugged in, one per line, tab-separated.
 void desktop_board_list(void);
+// --list-usb VID:PID:INTERFACE: one "path serial" line per serial port found; the exit status.
+int desktop_list_usb(const char *spec);
 // The serial port busio.UART opens: --uart, else on --board mcp2221 or mcp2222 the chip's own;
 // NULL = none.
 const char *desktop_uart_path(void);

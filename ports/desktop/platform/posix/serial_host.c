@@ -145,7 +145,7 @@ static unsigned _read_hex(const char *path) {
     return v;
 }
 
-// A CDC device is a ttyACM whose USB device (one above its interface in sysfs) has the IDs.
+// A CDC device is a ttyACM whose USB device (one above its iface in sysfs) has the IDs.
 bool serial_host_find_usb(uint16_t vid, uint16_t pid, char *path, size_t len) {
     DIR *dir = opendir("/sys/class/tty");
     if (dir == NULL) {
@@ -165,6 +165,42 @@ bool serial_host_find_usb(uint16_t vid, uint16_t pid, char *path, size_t len) {
         if (v == vid && p == pid) {
             snprintf(path, len, "/dev/%s", entry->d_name);
             found = true;
+        }
+    }
+    closedir(dir);
+    return found;
+}
+
+int serial_host_list_usb(uint16_t vid, uint16_t pid, uint8_t iface, serial_host_usb_t *out, int max) {
+    DIR *dir = opendir("/sys/class/tty");
+    if (dir == NULL) {
+        return 0;
+    }
+    int found = 0;
+    struct dirent *entry;
+    while (found < max && (entry = readdir(dir)) != NULL) {
+        if (strncmp(entry->d_name, "ttyACM", 6) != 0) {
+            continue;
+        }
+        char file[512];
+        snprintf(file, sizeof(file), "/sys/class/tty/%s/device/../idVendor", entry->d_name);
+        unsigned v = _read_hex(file);
+        snprintf(file, sizeof(file), "/sys/class/tty/%s/device/../idProduct", entry->d_name);
+        unsigned p = _read_hex(file);
+        snprintf(file, sizeof(file), "/sys/class/tty/%s/device/bInterfaceNumber", entry->d_name);
+        if (v != vid || p != pid || _read_hex(file) != iface) {
+            continue;
+        }
+        serial_host_usb_t *u = &out[found++];
+        snprintf(u->path, sizeof(u->path), "/dev/%.58s", entry->d_name);
+        u->serial[0] = '\0';
+        snprintf(file, sizeof(file), "/sys/class/tty/%s/device/../serial", entry->d_name);
+        FILE *f = fopen(file, "r");
+        if (f != NULL) {
+            if (fgets(u->serial, sizeof(u->serial), f) != NULL) {
+                u->serial[strcspn(u->serial, "\r\n")] = '\0';
+            }
+            fclose(f);
         }
     }
     closedir(dir);

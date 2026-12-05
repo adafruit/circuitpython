@@ -29,3 +29,12 @@ void serial_host_flush_input(serial_host_t *port);
 
 // The serial port of a USB device (its CDC interface), by VID and PID: "COM7" or "/dev/ttyACM0".
 bool serial_host_find_usb(uint16_t vid, uint16_t pid, char *path, size_t len);
+
+typedef struct {
+    char path[64];              // "COM7", "/dev/ttyACM0", "/dev/cu.usbmodem1101"
+    char serial[32];            // the USB serial number, "" when the system does not say
+} serial_host_usb_t;
+
+// The serial ports of USB devices with these IDs whose CDC interface is number `iface`, at
+// most max of them: how many were found.
+int serial_host_list_usb(uint16_t vid, uint16_t pid, uint8_t iface, serial_host_usb_t *out, int max);

@@ -127,6 +127,21 @@ void desktop_board_list(void) {
     }
 }
 
+int desktop_list_usb(const char *spec) {
+    unsigned vid, pid, iface;
+    char end;
+    if (sscanf(spec, "%x:%x:%u%c", &vid, &pid, &iface, &end) != 3 || vid > 0xffff || pid > 0xffff || iface > 255) {
+        fprintf(stderr, "circuitpython: --list-usb %s: expected VID:PID:INTERFACE, as CAFE:4005:0\n", spec);
+        return 2;
+    }
+    serial_host_usb_t found[16];
+    int n = serial_host_list_usb(vid, pid, iface, found, 16);
+    for (int i = 0; i < n; i++) {
+        printf("%s %s\n", found[i].path, found[i].serial[0] ? found[i].serial : "-");
+    }
+    return 0;
+}
+
 const char *desktop_uart_path(void) {
     if (desktop_options.uart_path != NULL) {
         return desktop_options.uart_path;

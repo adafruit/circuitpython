@@ -64,6 +64,7 @@ static void usage(const char *prog) {
         "                    on USB),\n"
         "                    gpiochip (this computer's own GPIO, I2C and SPI, as on a Raspberry Pi)\n"
         "  --list-boards     the boards, and whether each one's adapter is plugged in\n"
+        "  --list-usb V:P:I  the serial ports of USB devices VID:PID on interface I, with serial numbers\n"
         "  --board-file FILE more pin names ([pins]), NeoPixel layouts and parts, TOML; more than\n"
         "                    one are read in order, a later one's part replacing an earlier one's\n"
         "  --neopixel N=L    the NeoPixels on pin N laid out as L: 10, 8x8, \"16x16 serpentine GRBW\"\n"
@@ -195,6 +196,8 @@ int main(int argc, char **argv) {
         if (strcmp(argv[i], "--list-boards") == 0) {
             desktop_board_list();
             return 0;
+        } else if (strcmp(argv[i], "--list-usb") == 0) {
+            return desktop_list_usb(i + 1 < argc ? argv[i + 1] : "");
         } else if (strcmp(argv[i], "--board") == 0 && i + 1 < argc) {
             desktop_options.board_name = argv[++i];
         } else if (strcmp(argv[i], "--trace-bus") == 0 && i + 1 < argc) {

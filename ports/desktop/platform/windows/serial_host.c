@@ -12,6 +12,7 @@
 #include <initguid.h>
 #include <devguid.h>
 #include <setupapi.h>
+#include <cfgmgr32.h>
 
 #define H(port) ((HANDLE)(port)->handle)
 
@@ -145,6 +146,59 @@ bool serial_host_find_usb(uint16_t vid, uint16_t pid, char *path, size_t len) {
             found = true;
         }
         RegCloseKey(key);
+    }
+    SetupDiDestroyDeviceInfoList(set);
+    return found;
+}
+
+int serial_host_list_usb(uint16_t vid, uint16_t pid, uint8_t iface, serial_host_usb_t *out, int max) {
+    char want[48];
+    snprintf(want, sizeof(want), "VID_%04X&PID_%04X&MI_%02X", vid, pid, iface);
+    HDEVINFO set = SetupDiGetClassDevsA(&GUID_DEVCLASS_PORTS, NULL, NULL, DIGCF_PRESENT);
+    if (set == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    int found = 0;
+    SP_DEVINFO_DATA dev = { .cbSize = sizeof(SP_DEVINFO_DATA) };
+    for (DWORD i = 0; found < max && SetupDiEnumDeviceInfo(set, i, &dev); i++) {
+        char ids[1024] = { 0 };
+        if (!SetupDiGetDeviceRegistryPropertyA(set, &dev, SPDRP_HARDWAREID, NULL, (BYTE *)ids, sizeof(ids) - 2, NULL)) {
+            continue;
+        }
+        bool match = false;
+        for (char *id = ids; *id != '\0'; id += strlen(id) + 1) {
+            if (strstr(CharUpperA(id), want) != NULL) {
+                match = true;
+            }
+        }
+        if (!match) {
+            continue;
+        }
+        HKEY key = SetupDiOpenDevRegKey(set, &dev, DICS_FLAG_GLOBAL, 0, DIREG_DEV, KEY_READ);
+        if (key == INVALID_HANDLE_VALUE) {
+            continue;
+        }
+        serial_host_usb_t *u = &out[found];
+        DWORD size = sizeof(u->path);
+        DWORD type = 0;
+        LONG r = RegQueryValueExA(key, "PortName", NULL, &type, (BYTE *)u->path, &size);
+        RegCloseKey(key);
+        if (r != ERROR_SUCCESS || type != REG_SZ) {
+            continue;
+        }
+        u->path[sizeof(u->path) - 1] = '\0';
+        u->serial[0] = '\0';
+        DEVINST parent;
+        char parent_id[MAX_DEVICE_ID_LEN];
+        if (CM_Get_Parent(&parent, dev.DevInst, 0) == CR_SUCCESS
+            && CM_Get_Device_IDA(parent, parent_id, sizeof(parent_id), 0) == CR_SUCCESS) {
+            const char *last = strrchr(parent_id, '\\');
+            // Windows makes up an ID with '&' in it for a device with no serial number.
+            if (last != NULL && strchr(last + 1, '&') == NULL) {
+                snprintf(u->serial, sizeof(u->serial), "%s", last + 1);
+            }
+        }
+        found++;
     }
     SetupDiDestroyDeviceInfoList(set);
     return found;

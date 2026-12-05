@@ -50,3 +50,42 @@ bool serial_host_find_usb(uint16_t vid, uint16_t pid, char *path, size_t len) {
     IOObjectRelease(ports);
     return found;
 }
+
+// A string property of the service or the first of its parents that has it, into out.
+static void _parent_string(io_object_t service, CFStringRef key, char *out, size_t len) {
+    out[0] = '\0';
+    CFTypeRef value = IORegistryEntrySearchCFProperty(service, kIOServicePlane, key, NULL,
+        kIORegistryIterateRecursively | kIORegistryIterateParents);
+    if (value != NULL) {
+        if (CFGetTypeID(value) != CFStringGetTypeID() || !CFStringGetCString(value, out, (CFIndex)len, kCFStringEncodingUTF8)) {
+            out[0] = '\0';
+        }
+        CFRelease(value);
+    }
+}
+
+int serial_host_list_usb(uint16_t vid, uint16_t pid, uint8_t iface, serial_host_usb_t *out, int max) {
+    io_iterator_t ports;
+    if (IOServiceGetMatchingServices(MACH_PORT_NULL, IOServiceMatching(kIOSerialBSDServiceValue), &ports) != KERN_SUCCESS) {
+        return 0;
+    }
+    int found = 0;
+    io_object_t port;
+    while (found < max && (port = IOIteratorNext(ports)) != 0) {
+        if (_parent_number(port, CFSTR(kUSBVendorID)) == vid && _parent_number(port, CFSTR(kUSBProductID)) == pid
+            && _parent_number(port, CFSTR("bInterfaceNumber")) == iface) {
+            serial_host_usb_t *u = &out[found];
+            CFTypeRef name = IORegistryEntryCreateCFProperty(port, CFSTR(kIOCalloutDeviceKey), NULL, 0);
+            if (name != NULL) {
+                if (CFStringGetCString(name, u->path, sizeof(u->path), kCFStringEncodingUTF8)) {
+                    _parent_string(port, CFSTR("USB Serial Number"), u->serial, sizeof(u->serial));
+                    found++;
+                }
+                CFRelease(name);
+            }
+        }
+        IOObjectRelease(port);
+    }
+    IOObjectRelease(ports);
+    return found;
+}

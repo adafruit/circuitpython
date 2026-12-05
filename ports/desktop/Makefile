@@ -320,7 +320,7 @@ ifeq ($(WINDOWS),1)
 # winpthreads linked in, so the program needs no DLL of the toolchain's beside it.
 # hid and setupapi are the system's HID support (platform/windows/hid_host.c), iphlpapi its network's
 # (platform/windows/host_net.c), present on every Windows.
-LIBS = -lm $(shell $(CC) -print-file-name=libwinpthread.a) -lws2_32 -liphlpapi -lbcrypt -lwinmm -lhid -lsetupapi -ladvapi32 $(SDL_LIBS)
+LIBS = -lm $(shell $(CC) -print-file-name=libwinpthread.a) -lws2_32 -liphlpapi -lbcrypt -lwinmm -lhid -lsetupapi -lcfgmgr32 -ladvapi32 $(SDL_LIBS)
 # The VM runs on the main thread, whose stack size is fixed here.
 LDFLAGS += -Wl,--stack,8388608
 else ifeq ($(MACOS),1)
