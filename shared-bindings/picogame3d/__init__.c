@@ -132,7 +132,8 @@ static mp_obj_t picogame3d_road_fn(size_t n, const mp_obj_t *a) {
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(picogame3d_road_obj, 8, 8, picogame3d_road_fn);
 
-#if !CIRCUITPY_PICOGAME3D_FLOAT
+// Only Cortex-M0/M0+ lack a 32x32->64 multiply; elsewhere the call costs more than it saves.
+#if !CIRCUITPY_PICOGAME3D_FLOAT && defined(__ARM_ARCH_6M__)
 // ((int64_t)a * b) >> 16 with two 32-bit multiplies. Exact for |b| <= 65536.
 static __attribute__((noinline)) int32_t pg_fmul_basis(int32_t a, int32_t b) {
     uint32_t hi = (uint32_t)(a >> 16) * (uint32_t)b;      // modulo 2^32 on purpose
@@ -169,7 +170,11 @@ static __attribute__((noinline)) void pg_project_points(const pg_num_t *cam, con
     // FMULB: same result as FMUL for |b| <= 65536 (every basis component), without
     // __aeabi_lmul. The products by k keep FMUL because k is not bounded.
     #define FMUL(a, b) ((int32_t)(((int64_t)(a) * (b)) >> 16))
+    #if defined(__ARM_ARCH_6M__)
     #define FMULB(a, b) pg_fmul_basis((a), (b))
+    #else
+    #define FMULB(a, b) FMUL(a, b)
+    #endif
     #endif
     for (int i = 0; i < n; i++) {
         pg_num_t X = pts[i * 3] - ex, Y = pts[i * 3 + 1] - ey, Z = pts[i * 3 + 2] - ez;
