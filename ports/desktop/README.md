@@ -266,6 +266,37 @@ it with `spidev.bufsiz=` on the kernel's command line). Other pins raise, and `b
 share the pin with a strip. Checked on the Pi without LEDs attached; on a Pi 4 a changing core
 clock can upset the timing (`core_freq_min=500` in `config.txt` holds it).
 
+## Real pins with a Pico: --board pico
+
+`--board pico` uses a Raspberry Pi Pico, Pico W, Pico 2 or Pico 2 W as the program's pins. The
+Pico runs a small firmware of its own, the Pico bridge (`tools/pico-bridge`): copy
+`pico-bridge-pico.uf2`, `-picow.uf2`, `-pico2.uf2` or `-pico2w.uf2` from the release to the
+board's `RPI-RP2` (`RP2350`) drive while BOOTSEL is held. No driver is needed anywhere.
+
+The pins have the names CircuitPython's Pico boards give them: `GP0`-`GP28`, `A0`-`A2` (=
+`GP26`-`GP28`) and `LED` (= `GP25`). On a W board `GP23`-`GP25` belong to the radio and are
+refused, `LED` with them. What works:
+
+- `digitalio` on any pin, with `Pull.UP`, `Pull.DOWN` and open drain.
+- One `busio.I2C` on any SDA/SCL pair the chip allows, as `busio.I2C(board.GP5, board.GP4)`.
+  An address that does not answer raises `OSError` 19, as on a board.
+- One `busio.SPI` on any pins the chip allows for SPI, 8-bit words, modes 0-3.
+- On a W board, Bluetooth (`_bleio`) through the same cable, unless `--ble` names another
+  controller.
+
+There is no `board.I2C()` or `board.SPI()`, as on CircuitPython's Pico boards. Analog, PWM,
+UART, NeoPixels, pulses and encoders are not there yet.
+
+Speed, measured on Windows with an RP2040: a pin write and read take 0.33 ms; a 240x240 RGB565
+frame over SPI takes about 270 ms (3.7 frames a second). USB carries about 500 KB/s here, which
+sets the frame rate more than the SPI clock does.
+
+With several bridges plugged in the program does not start but lists them;
+`--board pico=SERIAL` picks one, and `--list-boards` shows each one's serial number. A Pico with
+other firmware (u2if, CircuitPython) is reported as such. If the bridge is unplugged while a
+program runs, the next pin or bus call raises `OSError: Pico bridge lost; restart the program`.
+Opening its serial port at 1200 baud puts the Pico back in its bootloader.
+
 ## A serial port as busio.UART
 
 `--uart PORT` (`COM5`, `/dev/ttyUSB0`, a pseudo-terminal) puts `busio.UART(board.TX, board.RX,

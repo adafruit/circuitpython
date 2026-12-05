@@ -169,7 +169,7 @@ like pointers (`gc_measure_reachable`).
 
 ## The FT232H and the next transports
 
-`--board ft232h`, `--board mcp2221`, `--board mcp2222` and `--board gpiochip` are done (designs and plans in
+`--board ft232h`, `--board mcp2221`, `--board mcp2222`, `--board gpiochip` and `--board pico` are done (designs and plans in
 `docs/superpowers/`): `desktop_pin_backend_t` is the seam. A backend owns open/close, a bank-wide
 reset, per-pin configure/write/read, a lost flag, which pins `digitalio` may take, and optional
 I2C and SPI ops tables (`desktop_i2c_ops_t`, `desktop_spi_ops_t`, each naming its pins) that
@@ -177,8 +177,26 @@ I2C and SPI ops tables (`desktop_i2c_ops_t`, `desktop_spi_ops_t`, each naming it
 is still written against the MCP2221 and would get the same ops treatment with a second
 provider.
 
-Candidates next: a Pico running U2IF (the same HID style as the MCP2221, with SPI and PWM). With
-the libusb transport in
+`--board pico` (stage 1) talks to `tools/pico-bridge`, a Pico SDK program, over its USB serial
+port. The protocol is in `tools/pico-bridge/protocol.h`: each request is a frame (length,
+sequence, command, payload) and gets one reply, status first, in order. `frame.c` is compiled
+into both the firmware and the port; `bridge.py` is the same in Python for the tests and
+`check_device.py`. Pin writes and SPI writes are sent without waiting; every read waits and
+checks the earlier replies first, so a failed write shows at the next read. A bus on pins the
+program picks uses `DESKTOP_BUS_CHOSEN_PIN` and the ops' `use_pins()`. `tests/test_pico.py` runs
+against a pretend bridge on a pty (`tests/fake_pico_bridge.py`) on Linux and macOS, and on a real
+one when it is plugged in; `tests/bench_pico.py` measures. Build the firmware with
+`cmake -S tools/pico-bridge -B build -DPICO_BOARD=pico` (or `pico_w`, `pico2`, `pico2_w`), the
+SDK paths as for the HCI bridge (see the CI job `pico-bridge`).
+
+The USB link is the limit: about 500 KB/s from Windows to an RP2040, the same with no SPI at all,
+so a full 240x240 frame takes about 270 ms. Raising TinyUSB's endpoint buffer from 64 to 512 bytes
+gained about 10 %. The W boards' Bluetooth through the bridge (CDC 1) is built but not yet tried
+on a board; `tools/hci-bridge/pico` stays until it has been. Next stages (design in
+`docs/superpowers/specs/2026-11-02-pico-bridge-design.md`): analog, PWM, UART, NeoPixel, pulses,
+encoder; then u2if on a HID interface for Blinka.
+
+With the libusb transport in
 place, CP's `usb.core` (shared-bindings/usb/core) can get a host implementation almost for free.
 FTDI's D2XX was the alternative transport on Windows; libusb with WinUSB made it unnecessary.
 Selecting among several FT232H (by bus address; the user's chip has a blank EEPROM, so not by
