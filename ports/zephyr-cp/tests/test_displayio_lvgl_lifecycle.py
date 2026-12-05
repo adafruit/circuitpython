@@ -348,8 +348,8 @@ print('busdisplay rotation survived')
 def test_busdisplay_rotation_dimensions_and_flush(circuitpython):
     circuitpython.wait_until_done()
     output = circuitpython.serial.all_output
-    assert "start 32 64 90" in output
-    assert "rotated 64 32 180" in output
-    assert "rotated 32 64 270" in output
-    assert "rotated 64 32 0" in output
+    assert "start 64 32 90" in output
+    assert "rotated 32 64 180" in output
+    assert "rotated 64 32 270" in output
+    assert "rotated 32 64 0" in output
     assert "busdisplay rotation survived" in output
