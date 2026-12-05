@@ -101,14 +101,22 @@ const qstr_hash_t mp_qstr_const_hashes_static[] = {
 // CIRCUITPY-CHANGE: The ROM pools store their strings in one NUL-separated blob
 // per pool instead of a pointer array plus a length array. The blob is built by
 // the preprocessor concatenating each QDEF's string literal followed by "\0", in
-// file order; makeqstrdata.py computes the matching offsets, which are emitted as
-// the QDEF offset argument. The offsets array has one extra trailing entry, the
-// total blob length, so that qstr_len() is a difference of adjacent offsets. The
-// string literal's own implicit NUL accounts for the "- 1" in sizeof() below.
+// file order. makeqstrdata.py computes the matching offsets and stores each as a
+// 16-bit base per group of (1 << MP_QSTR_POOLn_SHIFT) qstrs (the QBASEn lines) plus
+// an 8-bit delta per qstr (the QDEF delta argument). The deltas array has one extra
+// trailing entry, for the total blob length, so that qstr_len() is a difference of
+// adjacent offsets.
+#ifdef NO_QSTR
+#define MP_QSTR_POOL0_SHIFT 0
+#define MP_QSTR_POOL0_END_DELTA 0
+#define MP_QSTR_POOL1_SHIFT 0
+#define MP_QSTR_POOL1_END_DELTA 0
+#endif
+
 const char mp_qstr_const_blob_static[] =
     #ifndef NO_QSTR
-#define QDEF0(id, hash, len, offset, str) str "\0"
-#define QDEF1(id, hash, len, offset, str)
+#define QDEF0(id, hash, len, delta, str) str "\0"
+#define QDEF1(id, hash, len, delta, str)
 #define TRANSLATION(id, length, compressed ...)
     #include "genhdr/qstrdefs.generated.h"
 #undef QDEF0
@@ -119,17 +127,33 @@ const char mp_qstr_const_blob_static[] =
     #endif
 ;
 
-const qstr_offset_t mp_qstr_const_offsets_static[] = {
+const qstr_delta_t mp_qstr_const_deltas_static[] = {
     #ifndef NO_QSTR
-#define QDEF0(id, hash, len, offset, str) offset,
-#define QDEF1(id, hash, len, offset, str)
+#define QDEF0(id, hash, len, delta, str) delta,
+#define QDEF1(id, hash, len, delta, str)
 #define TRANSLATION(id, length, compressed ...)
     #include "genhdr/qstrdefs.generated.h"
 #undef QDEF0
 #undef QDEF1
 #undef TRANSLATION
     #endif
-    sizeof(mp_qstr_const_blob_static) - 1,
+    MP_QSTR_POOL0_END_DELTA,
+};
+
+const qstr_offset_t mp_qstr_const_bases_static[] = {
+    #ifndef NO_QSTR
+#define QDEF0(id, hash, len, delta, str)
+#define QDEF1(id, hash, len, delta, str)
+#define QBASE0(base) base,
+#define TRANSLATION(id, length, compressed ...)
+    #include "genhdr/qstrdefs.generated.h"
+#undef QDEF0
+#undef QDEF1
+#undef QBASE0
+#undef TRANSLATION
+    #else
+    0,
+    #endif
 };
 
 const qstr_pool_t mp_qstr_const_pool_static = {
@@ -144,7 +168,9 @@ const qstr_pool_t mp_qstr_const_pool_static = {
     // CIRCUITPY-CHANGE: strings live in the blob; no lengths array or qstrs[]
     NULL,               // lengths
     mp_qstr_const_blob_static,
-    mp_qstr_const_offsets_static,
+    mp_qstr_const_bases_static,
+    mp_qstr_const_deltas_static,
+    MP_QSTR_POOL0_SHIFT,
 };
 
 // The next pool is the remainder of the qstrs defined in the firmware. This
@@ -166,11 +192,11 @@ const qstr_hash_t mp_qstr_const_hashes[] = {
 };
 #endif
 
-// CIRCUITPY-CHANGE: blob and offsets, see above
+// CIRCUITPY-CHANGE: blob, deltas and bases, see above
 const char mp_qstr_const_blob[] =
     #ifndef NO_QSTR
-#define QDEF0(id, hash, len, offset, str)
-#define QDEF1(id, hash, len, offset, str) str "\0"
+#define QDEF0(id, hash, len, delta, str)
+#define QDEF1(id, hash, len, delta, str) str "\0"
 #define TRANSLATION(id, length, compressed ...)
     #include "genhdr/qstrdefs.generated.h"
 #undef QDEF0
@@ -181,17 +207,33 @@ const char mp_qstr_const_blob[] =
     #endif
 ;
 
-const qstr_offset_t mp_qstr_const_offsets[] = {
+const qstr_delta_t mp_qstr_const_deltas[] = {
     #ifndef NO_QSTR
-#define QDEF0(id, hash, len, offset, str)
-#define QDEF1(id, hash, len, offset, str) offset,
+#define QDEF0(id, hash, len, delta, str)
+#define QDEF1(id, hash, len, delta, str) delta,
 #define TRANSLATION(id, length, compressed ...)
     #include "genhdr/qstrdefs.generated.h"
 #undef QDEF0
 #undef QDEF1
 #undef TRANSLATION
     #endif
-    sizeof(mp_qstr_const_blob) - 1,
+    MP_QSTR_POOL1_END_DELTA,
+};
+
+const qstr_offset_t mp_qstr_const_bases[] = {
+    #ifndef NO_QSTR
+#define QDEF0(id, hash, len, delta, str)
+#define QDEF1(id, hash, len, delta, str)
+#define QBASE1(base) base,
+#define TRANSLATION(id, length, compressed ...)
+    #include "genhdr/qstrdefs.generated.h"
+#undef QDEF0
+#undef QDEF1
+#undef QBASE1
+#undef TRANSLATION
+    #else
+    0,
+    #endif
 };
 
 const qstr_pool_t mp_qstr_const_pool = {
@@ -206,7 +248,9 @@ const qstr_pool_t mp_qstr_const_pool = {
     // CIRCUITPY-CHANGE: strings live in the blob; no lengths array or qstrs[]
     NULL,               // lengths
     mp_qstr_const_blob,
-    mp_qstr_const_offsets,
+    mp_qstr_const_bases,
+    mp_qstr_const_deltas,
+    MP_QSTR_POOL1_SHIFT,
 };
 
 // If frozen code is enabled, then there is an additional, sorted, ROM pool
@@ -246,16 +290,20 @@ static const qstr_pool_t *find_qstr(qstr *q) {
 
 // CIRCUITPY-CHANGE: ROM pools keep their strings in a blob addressed by offsets;
 // runtime pools keep a pointer array and a length array. See qstr_pool_t.
-static inline const char *pool_str(const qstr_pool_t *pool, size_t at) {
+static inline size_t pool_offset(const qstr_pool_t *pool, size_t at) {
+    return pool->bases[at >> pool->group_shift] + pool->deltas[at];
+}
+
+MP_NOINLINE static const char *pool_str(const qstr_pool_t *pool, size_t at) {
     if (pool->blob != NULL) {
-        return pool->blob + pool->offsets[at];
+        return pool->blob + pool_offset(pool, at);
     }
     return pool->qstrs[at];
 }
 
-static inline size_t pool_len(const qstr_pool_t *pool, size_t at) {
+MP_NOINLINE static size_t pool_len(const qstr_pool_t *pool, size_t at) {
     if (pool->blob != NULL) {
-        return pool->offsets[at + 1] - pool->offsets[at] - 1;
+        return pool_offset(pool, at + 1) - pool_offset(pool, at) - 1;
     }
     return pool->lengths[at];
 }
@@ -301,7 +349,9 @@ static qstr qstr_add(mp_uint_t len, const char *q_ptr) {
         #endif
         // CIRCUITPY-CHANGE: runtime pools use qstrs[] and lengths, not a blob
         pool->blob = NULL;
-        pool->offsets = NULL;
+        pool->bases = NULL;
+        pool->deltas = NULL;
+        pool->group_shift = 0;
         pool->prev = MP_STATE_VM(last_pool);
         pool->total_prev_len = MP_STATE_VM(last_pool)->total_prev_len + MP_STATE_VM(last_pool)->len;
         pool->alloc = new_alloc;
