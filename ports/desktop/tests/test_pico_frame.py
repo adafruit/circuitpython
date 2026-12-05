@@ -7,7 +7,10 @@ checks tools/pico-bridge/bridge.py against the same bytes. Needs no program and 
 import os, subprocess, sys, tempfile
 
 T = os.path.dirname(os.path.abspath(__file__))
-PB = os.path.join(T, "..", "tools", "pico-bridge")
+# Beside the tests when ci-test.sh copied them, else in the port's tools.
+PB = os.path.join(T, "pico-bridge")
+if not os.path.isdir(PB):
+    PB = os.path.join(T, "..", "tools", "pico-bridge")
 sys.path.insert(0, PB)
 
 

@@ -41,6 +41,16 @@ void common_hal_busio_i2c_construct(busio_i2c_obj_t *self,
         // The virtual board's virtual bus: any two free pins, the placeholders too.
         assert_pin_free(scl);
         assert_pin_free(sda);
+    } else if (ops->scl == DESKTOP_BUS_CHOSEN_PIN) {
+        // Real pins the program picks: free ones, a pair the backend can use.
+        if (scl->number >= DESKTOP_PIN_COUNT || sda->number >= DESKTOP_PIN_COUNT) {
+            raise_ValueError_invalid_pins();
+        }
+        assert_pin_free(scl);
+        assert_pin_free(sda);
+        if (!ops->use_pins(scl->number, sda->number)) {
+            raise_ValueError_invalid_pins();
+        }
     } else {
         if (scl->number >= DESKTOP_PIN_COUNT || sda->number >= DESKTOP_PIN_COUNT) {
             // board.I2C(): the board's own bus pins, which nobody may be using.

@@ -21,12 +21,14 @@ lb = subprocess.run(
     timeout=15,
 )
 lines = lb.stdout.decode(errors="replace").replace("\r", "").strip().splitlines()
+# A plugged-in Pico bridge adds a pico=SERIAL line with its port.
+lines = [l for l in lines if not l.startswith("pico=")]
 names = [l.split("\t")[0] for l in lines]
 states = [l.split("\t")[1] for l in lines if "\t" in l]
 check(
     "list boards",
     lb.returncode == 0
-    and names == ["virtual", "ft232h", "mcp2221", "mcp2222", "gpiochip"]
+    and names == ["virtual", "ft232h", "mcp2221", "mcp2222", "gpiochip", "pico"]
     and lines[0] == "virtual\talways"
     and all(s in ("connected", "not connected") for s in states[1:]),
     repr(lb.stdout),

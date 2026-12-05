@@ -13,12 +13,15 @@
 
 // A bus a backend offers: the pins are checked and claimed by common-hal/busio before these run.
 #define DESKTOP_BUS_ANY_PIN 0xff          // a virtual bus: on any pins
+#define DESKTOP_BUS_CHOSEN_PIN 0xfe       // a real bus on the pins the program picks (use_pins says which may)
 typedef struct {
-    uint8_t scl, sda;                   // the pin numbers the bus is on, or DESKTOP_BUS_ANY_PIN
+    uint8_t scl, sda;                   // the pin numbers the bus is on, or one of the two above
     bool (*construct)(uint32_t frequency, uint32_t *actual_hz);
     void (*deinit)(void);
     int (*write)(uint16_t address, const uint8_t *data, size_t len, bool stop);   // 0 or -MP_E*
     int (*read)(uint16_t address, uint8_t *data, size_t len);                     // after write(stop=false): a repeated start
+    // DESKTOP_BUS_CHOSEN_PIN: the pins, before construct(); false = not a pair this bus can use.
+    bool (*use_pins)(uint8_t scl, uint8_t sda);
 } desktop_i2c_ops_t;
 
 typedef enum {
@@ -29,12 +32,14 @@ typedef enum {
 } desktop_spi_result_t;
 
 typedef struct {
-    uint8_t sck, mosi, miso;            // the pin numbers the bus is on, or DESKTOP_BUS_ANY_PIN
+    uint8_t sck, mosi, miso;            // the pin numbers the bus is on, or DESKTOP_BUS_ANY_PIN / _CHOSEN_PIN
     bool (*construct)(bool has_mosi, bool has_miso);    // false = the device is lost
     void (*deinit)(void);
     desktop_spi_result_t (*configure)(uint32_t hz, uint8_t polarity, uint8_t phase, uint8_t bits, uint32_t *actual_hz);
     // len bytes: out (or fill when NULL) goes out, in (when not NULL) comes in. false = failed.
     bool (*transfer)(const uint8_t *out, uint8_t fill, uint8_t *in, size_t len);
+    // DESKTOP_BUS_CHOSEN_PIN: the pins (0xff for none), before construct(); false = not usable.
+    bool (*use_pins)(uint8_t sck, uint8_t mosi, uint8_t miso);
 } desktop_spi_ops_t;
 
 // What is behind the pins: the virtual pins the console's buttons drive, or a transport to real

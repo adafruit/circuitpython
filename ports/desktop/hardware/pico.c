@@ -11,6 +11,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "py/mperrno.h"
+
 #include "frame.h"
 #include "pico.h"
 #include "serial_host.h"
@@ -326,6 +328,201 @@ static void _backend_release(uint8_t pin) {
     _backend_configure(pin, false, false, PULL_NONE);
 }
 
+static void _put32(uint8_t *out, uint32_t value) {
+    for (int i = 0; i < 4; i++) {
+        out[i] = value >> (8 * i);
+    }
+}
+
+static uint32_t _get32(const uint8_t *in) {
+    return in[0] | in[1] << 8 | in[2] << 16 | (uint32_t)in[3] << 24;
+}
+
+static int _status_errno(uint8_t status) {
+    return status == PB_NACK ? -MP_ENODEV : status == PB_TIMEOUT ? -MP_ETIMEDOUT : -MP_EIO;
+}
+
+// I2C: one bus on the pins the program picks (SDA even, SCL odd, of the same block).
+static uint8_t _i2c_pins[2];
+
+static bool _i2c_use_pins(uint8_t scl, uint8_t sda) {
+    _i2c_pins[0] = scl;
+    _i2c_pins[1] = sda;
+    return _pin_ok(scl) && _pin_ok(sda) && sda % 2 == 0 && scl % 2 == 1 && sda / 2 % 2 == scl / 2 % 2;
+}
+
+static bool _i2c_construct(uint32_t frequency, uint32_t *actual_hz) {
+    uint8_t req[6] = { _i2c_pins[0], _i2c_pins[1] };
+    _put32(req + 2, frequency);
+    uint8_t reply[5];
+    size_t got;
+    if (!pico_bridge_request(PB_I2C_CONFIG, req, sizeof(req), reply, sizeof(reply), &got)) {
+        return false;
+    }
+    if (reply[0] != PB_OK || got < 5) {
+        snprintf(desktop_bus_error, sizeof(desktop_bus_error), "the Pico refused I2C on GP%d/GP%d", _i2c_pins[0], _i2c_pins[1]);
+        return false;
+    }
+    *actual_hz = _get32(reply + 1);
+    return true;
+}
+
+static void _i2c_deinit(void) {
+    uint8_t status;
+    pico_bridge_request(PB_I2C_DEINIT, NULL, 0, &status, 1, NULL);
+}
+
+static int _i2c_write(uint16_t address, const uint8_t *data, size_t len, bool stop) {
+    static uint8_t req[PB_PAYLOAD_MAX];
+    if (len > PB_PAYLOAD_MAX - 2) {
+        return -MP_EINVAL;
+    }
+    req[0] = (uint8_t)address;
+    req[1] = stop;
+    if (len > 0) {
+        memcpy(req + 2, data, len);
+    }
+    uint8_t status;
+    if (!pico_bridge_request(PB_I2C_WRITE, req, 2 + len, &status, 1, NULL)) {
+        return -MP_EIO;
+    }
+    return status == PB_OK ? 0 : _status_errno(status);
+}
+
+static int _i2c_read(uint16_t address, uint8_t *data, size_t len) {
+    static uint8_t reply[PB_PAYLOAD_MAX];
+    if (len > PB_PAYLOAD_MAX - 1) {
+        return -MP_EINVAL;
+    }
+    uint8_t req[3] = { (uint8_t)address, len & 0xff, len >> 8 };
+    size_t got;
+    if (!pico_bridge_request(PB_I2C_READ, req, sizeof(req), reply, sizeof(reply), &got)) {
+        return -MP_EIO;
+    }
+    if (reply[0] != PB_OK) {
+        return _status_errno(reply[0]);
+    }
+    if (got != 1 + len) {
+        return -MP_EIO;
+    }
+    memcpy(data, reply + 1, len);
+    return 0;
+}
+
+static const desktop_i2c_ops_t _i2c_ops = {
+    .scl = DESKTOP_BUS_CHOSEN_PIN,
+    .sda = DESKTOP_BUS_CHOSEN_PIN,
+    .construct = _i2c_construct,
+    .deinit = _i2c_deinit,
+    .write = _i2c_write,
+    .read = _i2c_read,
+    .use_pins = _i2c_use_pins,
+};
+
+// SPI: one bus on the pins the program picks (GPn: n % 4 is 0 MISO, 2 SCK, 3 MOSI; one block).
+static uint8_t _spi_pins[3];
+
+static bool _spi_role_ok(uint8_t pin, uint8_t role, uint8_t block) {
+    return pin == PB_NO_PIN || (_pin_ok(pin) && pin % 4 == role && pin / 8 % 2 == block);
+}
+
+static bool _spi_use_pins(uint8_t sck, uint8_t mosi, uint8_t miso) {
+    _spi_pins[0] = sck;
+    _spi_pins[1] = mosi;
+    _spi_pins[2] = miso;
+    uint8_t block = sck / 8 % 2;
+    return _spi_role_ok(sck, 2, block) && _spi_role_ok(mosi, 3, block) && _spi_role_ok(miso, 0, block);
+}
+
+static bool _spi_construct(bool has_mosi, bool has_miso) {
+    (void)has_mosi;
+    (void)has_miso;
+    return !_lost;
+}
+
+static desktop_spi_result_t _spi_configure(uint32_t hz, uint8_t polarity, uint8_t phase, uint8_t bits, uint32_t *actual_hz) {
+    if (bits != 8) {
+        return DESKTOP_SPI_BAD_BITS;
+    }
+    uint8_t req[9] = { _spi_pins[0], _spi_pins[1], _spi_pins[2] };
+    _put32(req + 3, hz);
+    req[7] = (uint8_t)(polarity << 1 | phase);
+    req[8] = bits;
+    uint8_t reply[5];
+    size_t got;
+    if (!pico_bridge_request(PB_SPI_CONFIG, req, sizeof(req), reply, sizeof(reply), &got)) {
+        return DESKTOP_SPI_FAILED;
+    }
+    if (reply[0] != PB_OK || got < 5) {
+        snprintf(desktop_bus_error, sizeof(desktop_bus_error), "the Pico refused these SPI settings (status %d)", reply[0]);
+        return DESKTOP_SPI_FAILED;
+    }
+    *actual_hz = _get32(reply + 1);
+    return DESKTOP_SPI_OK;
+}
+
+static void _spi_deinit(void) {
+    uint8_t status;
+    pico_bridge_request(PB_SPI_DEINIT, NULL, 0, &status, 1, NULL);
+}
+
+// Writes go out in frames without waiting; a transfer that reads waits for each frame's bytes.
+static bool _spi_transfer(const uint8_t *out, uint8_t fill, uint8_t *in, size_t len) {
+    static uint8_t buf[PB_PAYLOAD_MAX];
+    while (len > 0) {
+        if (in == NULL) {
+            size_t n = len < PB_PAYLOAD_MAX ? len : PB_PAYLOAD_MAX;
+            const uint8_t *data = out;
+            if (data == NULL) {
+                memset(buf, fill, n);
+                data = buf;
+            }
+            if (!pico_bridge_send(PB_SPI_WRITE, data, n)) {
+                return false;
+            }
+            if (out != NULL) {
+                out += n;
+            }
+            len -= n;
+            continue;
+        }
+        size_t n = len < PB_PAYLOAD_MAX - 3 ? len : PB_PAYLOAD_MAX - 3;
+        buf[0] = fill;
+        buf[1] = n & 0xff;
+        buf[2] = n >> 8;
+        if (out != NULL) {
+            memcpy(buf + 3, out, n);
+        }
+        static uint8_t reply[PB_PAYLOAD_MAX];
+        size_t got;
+        if (!pico_bridge_request(PB_SPI_TRANSFER, buf, out != NULL ? 3 + n : 3, reply, sizeof(reply), &got)) {
+            return false;
+        }
+        if (reply[0] != PB_OK || got != 1 + n) {
+            _set_lost("an SPI transfer it could not do");
+            return false;
+        }
+        memcpy(in, reply + 1, n);
+        in += n;
+        if (out != NULL) {
+            out += n;
+        }
+        len -= n;
+    }
+    return true;
+}
+
+static const desktop_spi_ops_t _spi_ops = {
+    .sck = DESKTOP_BUS_CHOSEN_PIN,
+    .mosi = DESKTOP_BUS_CHOSEN_PIN,
+    .miso = DESKTOP_BUS_CHOSEN_PIN,
+    .construct = _spi_construct,
+    .deinit = _spi_deinit,
+    .configure = _spi_configure,
+    .transfer = _spi_transfer,
+    .use_pins = _spi_use_pins,
+};
+
 const desktop_pin_backend_t desktop_pico_backend = {
     .name = "Pico bridge",
     .present = _backend_present,
@@ -338,4 +535,6 @@ const desktop_pin_backend_t desktop_pico_backend = {
     .lost = _lost_now,
     .pin_ok = _pin_ok,
     .release = _backend_release,
+    .i2c = &_i2c_ops,
+    .spi = &_spi_ops,
 };

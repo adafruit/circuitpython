@@ -54,6 +54,22 @@ void common_hal_busio_spi_construct(busio_spi_obj_t *self,
         if (miso != NULL) {
             assert_pin_free(miso);
         }
+    } else if (ops->sck == DESKTOP_BUS_CHOSEN_PIN) {
+        // Real pins the program picks: free ones the backend can use.
+        const mcu_pin_obj_t *pins[3] = { clock, mosi, miso };
+        uint8_t numbers[3];
+        for (int i = 0; i < 3; i++) {
+            numbers[i] = pins[i] == NULL ? 0xff : pins[i]->number;
+            if (pins[i] != NULL) {
+                if (pins[i]->number >= DESKTOP_PIN_COUNT) {
+                    raise_ValueError_invalid_pins();
+                }
+                assert_pin_free(pins[i]);
+            }
+        }
+        if (!ops->use_pins(numbers[0], numbers[1], numbers[2])) {
+            raise_ValueError_invalid_pins();
+        }
     } else {
         clock = _bus_pin(clock);
         mosi = _bus_pin(mosi);

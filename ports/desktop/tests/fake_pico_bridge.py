@@ -7,8 +7,11 @@ The program opens .path (CIRCUITPY_PICO_BRIDGE=path) as it would the real CDC 0.
 
 import os, sys, threading, tty
 
+_HERE = os.path.dirname(os.path.abspath(__file__))
+# Beside the tests when ci-test.sh copied them, else in the port's tools.
+_PB = os.path.join(_HERE, "pico-bridge")
 sys.path.insert(
-    0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "pico-bridge")
+    0, _PB if os.path.isdir(_PB) else os.path.join(_HERE, "..", "tools", "pico-bridge")
 )
 import bridge as pb
 
