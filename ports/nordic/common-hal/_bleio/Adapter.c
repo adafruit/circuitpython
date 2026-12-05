@@ -604,6 +604,9 @@ mp_obj_t common_hal_bleio_adapter_connect(bleio_adapter_obj_t *self, bleio_addre
     _convert_address(address, &addr);
 
     ble_gap_scan_params_t scan_params = {
+        // Include extended advertisements in the connect scan, so that we can
+        // connect to devices that use them.
+        .extended = 1,
         .interval = MSEC_TO_UNITS(100, UNIT_0_625_MS),
         .window = MSEC_TO_UNITS(100, UNIT_0_625_MS),
         .scan_phys = BLE_GAP_PHY_1MBPS,
