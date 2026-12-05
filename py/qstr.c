@@ -294,14 +294,14 @@ static inline size_t pool_offset(const qstr_pool_t *pool, size_t at) {
     return pool->bases[at >> pool->group_shift] + pool->deltas[at];
 }
 
-static inline const char *pool_str(const qstr_pool_t *pool, size_t at) {
+MP_NOINLINE static const char *pool_str(const qstr_pool_t *pool, size_t at) {
     if (pool->blob != NULL) {
         return pool->blob + pool_offset(pool, at);
     }
     return pool->qstrs[at];
 }
 
-static inline size_t pool_len(const qstr_pool_t *pool, size_t at) {
+MP_NOINLINE static size_t pool_len(const qstr_pool_t *pool, size_t at) {
     if (pool->blob != NULL) {
         return pool_offset(pool, at + 1) - pool_offset(pool, at) - 1;
     }
