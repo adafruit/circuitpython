@@ -7,6 +7,7 @@
 // A Pico as the desktop port's pins: requests come in frames on CDC 0 (protocol.h), each is done
 // at once and answered in order. A plain loop: USB, then whatever has arrived.
 
+#include "pico/bootrom.h"
 #include "pico/stdlib.h"
 #include "tusb.h"
 
@@ -19,7 +20,7 @@ static pb_reader_t _reader;
 static uint8_t _reply[PB_HEADER + PB_PAYLOAD_MAX];
 
 static uint32_t _capabilities(void) {
-    return PB_CAP_GPIO;
+    return PB_CAP_GPIO | PB_CAP_I2C | PB_CAP_SPI;
 }
 
 static size_t _handle_system(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) {
@@ -34,6 +35,8 @@ static size_t _handle_system(uint8_t cmd, const uint8_t *in, size_t len, uint8_t
         return 7;
     }
     if (cmd == PB_RESET && len == 4) {
+        pb_i2c_off();
+        pb_spi_off();
         pb_gpio_reset(in[0] | in[1] << 8 | in[2] << 16 | (uint32_t)in[3] << 24);
         out[0] = PB_OK;
         return 1;
@@ -48,6 +51,10 @@ static pb_handler_t _handler(uint8_t cmd) {
             return _handle_system;
         case 1:
             return pb_handle_gpio;
+        case 2:
+            return pb_handle_i2c;
+        case 3:
+            return pb_handle_spi;
         default:
             return NULL;
     }
@@ -86,6 +93,13 @@ static void _serve(void) {
     _reply[2] = seq;
     _reply[3] = cmd;
     _send(_reply, PB_HEADER + n);
+}
+
+// The Pico convention: CDC 0 opened at 1200 baud restarts into the UF2 bootloader.
+void tud_cdc_line_coding_cb(uint8_t itf, cdc_line_coding_t const *coding) {
+    if (itf == CDC_PROTOCOL && coding->bit_rate == 1200) {
+        reset_usb_boot(0, 0);
+    }
 }
 
 int main(void) {

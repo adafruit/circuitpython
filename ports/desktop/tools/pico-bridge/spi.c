@@ -1,0 +1,118 @@
+// This file is part of the CircuitPython project: https://circuitpython.org
+//
+// SPDX-FileCopyrightText: Copyright (c) 2026 Vladimir Smitka
+//
+// SPDX-License-Identifier: MIT
+
+#include "hardware/gpio.h"
+#include "hardware/spi.h"
+
+#include "bridge_fw.h"
+
+static spi_inst_t *_bus;
+static uint8_t _pins[3];                // sck, mosi, miso (PB_NO_PIN for none)
+
+static uint32_t _mask(void) {
+    uint32_t mask = 0;
+    for (int i = 0; i < 3; i++) {
+        if (_pins[i] != PB_NO_PIN) {
+            mask |= 1u << _pins[i];
+        }
+    }
+    return mask;
+}
+
+void pb_spi_off(void) {
+    if (_bus == NULL) {
+        return;
+    }
+    spi_deinit(_bus);
+    for (int i = 0; i < 3; i++) {
+        if (_pins[i] != PB_NO_PIN) {
+            gpio_init(_pins[i]);
+        }
+    }
+    pb_bus_pins &= ~_mask();
+    _bus = NULL;
+}
+
+// GPn carries SPI(n / 8 % 2); n % 4 is its role: 0 MISO, 2 SCK, 3 MOSI.
+static bool _role_ok(uint8_t pin, uint8_t role, uint8_t block) {
+    return pin == PB_NO_PIN || (pb_pin_ok(pin) && pin % 4 == role && pin / 8 % 2 == block);
+}
+
+size_t pb_handle_spi(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) {
+    out[0] = PB_OK;
+    switch (cmd) {
+        case PB_SPI_CONFIG: {
+            if (len != 9) {
+                out[0] = PB_BAD_ARG;
+                return 1;
+            }
+            uint8_t sck = in[0], mosi = in[1], miso = in[2];
+            uint32_t hz = in[3] | in[4] << 8 | in[5] << 16 | (uint32_t)in[6] << 24;
+            uint8_t mode = in[7], bits = in[8];
+            pb_spi_off();
+            uint8_t block = sck / 8 % 2;
+            if (sck == PB_NO_PIN || (mosi == PB_NO_PIN && miso == PB_NO_PIN)
+                || !_role_ok(sck, 2, block) || !_role_ok(mosi, 3, block) || !_role_ok(miso, 0, block)) {
+                out[0] = PB_BAD_PIN;
+                return 1;
+            }
+            if (bits != 8 || mode > 3 || hz == 0) {
+                out[0] = PB_BAD_ARG;
+                return 1;
+            }
+            _pins[0] = sck;
+            _pins[1] = mosi;
+            _pins[2] = miso;
+            if (pb_bus_pins & _mask()) {
+                out[0] = PB_PIN_IN_USE;
+                return 1;
+            }
+            _bus = block ? spi1 : spi0;
+            uint32_t actual = spi_init(_bus, hz);
+            spi_set_format(_bus, 8, mode >> 1, mode & 1, SPI_MSB_FIRST);
+            for (int i = 0; i < 3; i++) {
+                if (_pins[i] != PB_NO_PIN) {
+                    gpio_set_function(_pins[i], GPIO_FUNC_SPI);
+                }
+            }
+            pb_bus_pins |= _mask();
+            for (int i = 0; i < 4; i++) {
+                out[1 + i] = actual >> (8 * i);
+            }
+            return 5;
+        }
+        case PB_SPI_WRITE:
+            if (_bus == NULL) {
+                out[0] = PB_BAD_ARG;
+                return 1;
+            }
+            spi_write_blocking(_bus, in, len);
+            return 1;
+        case PB_SPI_TRANSFER: {
+            size_t want = len >= 3 ? (size_t)(in[1] | in[2] << 8) : 0;
+            if (_bus == NULL || len < 3 || (len != 3 && len - 3 != want)) {
+                out[0] = PB_BAD_ARG;
+                return 1;
+            }
+            if (want > PB_PAYLOAD_MAX - 1) {
+                out[0] = PB_TOO_LONG;
+                return 1;
+            }
+            if (len == 3) {
+                spi_read_blocking(_bus, in[0], out + 1, want);
+            } else {
+                spi_write_read_blocking(_bus, in + 3, out + 1, want);
+            }
+            return 1 + want;
+        }
+        case PB_SPI_DEINIT:
+            pb_spi_off();
+            return 1;
+        default:
+            out[0] = PB_BAD_COMMAND;
+            return 1;
+    }
+}

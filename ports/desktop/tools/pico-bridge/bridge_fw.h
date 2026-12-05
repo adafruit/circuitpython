@@ -19,6 +19,11 @@
 typedef size_t (*pb_handler_t)(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out);
 
 size_t pb_handle_gpio(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out);
+size_t pb_handle_i2c(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out);
+size_t pb_handle_spi(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out);
+// A bus off, its pins back to inputs.
+void pb_i2c_off(void);
+void pb_spi_off(void);
 
 // A pin a program may use: under 30, and on a W board not one the CYW43 holds (23, 24, 25, 29).
 bool pb_pin_ok(uint8_t pin);
