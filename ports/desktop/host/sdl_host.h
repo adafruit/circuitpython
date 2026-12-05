@@ -7,6 +7,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 // The one window of the process, through SDL2: SDL picks X11, Wayland, KMS/DRM or fbdev, and
@@ -35,6 +36,10 @@ void desktop_sdl_task(void);
 
 // Save the next frame as a BMP (CIRCUITPY_SCREENSHOT names the file). Safe from any thread.
 void desktop_sdl_request_screenshot(void);
+// The next screenshot-NNN.bmp in the starting directory, as F12 names it.
+void desktop_sdl_screenshot_path(char *path, size_t size);
+// RGB565 pixels to a file: PNG when the path ends in .png, BMP otherwise. False if it cannot.
+bool desktop_sdl_save_picture(const uint16_t *pixels, int width, int height, const char *path);
 // CIRCUITPY_SDL_KEYS, once a window is open (the display or the board panel).
 void desktop_sdl_start_script(void);
 // What board.DISPLAY shows, RGB565; false while nothing does. On the VM thread.

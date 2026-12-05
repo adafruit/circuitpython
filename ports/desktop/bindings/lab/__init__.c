@@ -4,9 +4,12 @@
 //
 // SPDX-License-Identifier: MIT
 
+#include <limits.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include "py/obj.h"
 #include "py/runtime.h"
@@ -21,6 +24,11 @@
 #include "fault.h"
 #include "heap_walk.h"
 #include "panel.h"
+#include "platform.h"
+#if CIRCUITPY_SDL
+#include "sdl_host.h"
+#include "vdisplay.h"
+#endif
 
 //| """The lab, from the program
 //|
@@ -196,6 +204,72 @@ static mp_obj_t _info(void) {
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(_info_obj, _info);
 
+#if CIRCUITPY_SDL
+//| def screenshot(path: str | None = None, display: str = "DISPLAY") -> str:
+//|     """Saves what a display shows now and returns the file's path. A path ending in ``.png``
+//|     is a PNG, any other a BMP; without one, ``screenshot-NNN.bmp`` as F12 saves. A relative
+//|     path is in the directory the lab started in. ``display`` names a board file's display.
+//|     With auto_refresh off, call the display's refresh() first. RuntimeError when that display
+//|     shows nothing, OSError when the file cannot be written."""
+//|     ...
+//|
+//|
+static mp_obj_t _screenshot(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
+    enum { ARG_path, ARG_display };
+    static const mp_arg_t allowed_args[] = {
+        { MP_QSTR_path, MP_ARG_OBJ, {.u_obj = mp_const_none} },
+        { MP_QSTR_display, MP_ARG_OBJ, {.u_obj = MP_OBJ_NULL} },
+    };
+    mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
+    mp_arg_parse_all(n_args, pos_args, kw_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
+    const char *name = args[ARG_display].u_obj == MP_OBJ_NULL ? "DISPLAY" : mp_obj_str_get_str(args[ARG_display].u_obj);
+
+    uint16_t w = 0, h = 0;
+    const uint16_t *pixels = NULL;
+    bool on = true;
+    if (strcasecmp(name, "DISPLAY") == 0) {
+        desktop_sdl_frame(&w, &h, &pixels);
+    } else {
+        const vdisplay_t *d = vdisplay_by_name(name);
+        if (d != NULL) {
+            w = d->width;
+            h = d->height;
+            pixels = d->pixels;
+            on = d->on;
+        }
+    }
+    if (pixels == NULL) {
+        mp_raise_RuntimeError_varg(MP_ERROR_TEXT("%s shows nothing"), name);
+    }
+
+    char file[PATH_MAX];
+    if (args[ARG_path].u_obj == mp_const_none) {
+        desktop_sdl_screenshot_path(file, sizeof(file));
+    } else {
+        const char *given = mp_obj_str_get_str(args[ARG_path].u_obj);
+        int len = platform_is_absolute(given)
+            ? snprintf(file, sizeof(file), "%s", given)
+            : snprintf(file, sizeof(file), "%s/%s", desktop_options.start_dir, given);
+        if (len < 0 || (size_t)len >= sizeof(file)) {
+            mp_raise_ValueError(MP_ERROR_TEXT("path too long"));
+        }
+    }
+
+    // As the panel shows it: an off display is dark.
+    uint16_t *dark = on ? NULL : calloc((size_t)w * h, 2);
+    if (!on && dark == NULL) {
+        mp_raise_msg(&mp_type_MemoryError, NULL);
+    }
+    bool ok = desktop_sdl_save_picture(on ? pixels : dark, w, h, file);
+    free(dark);
+    if (!ok) {
+        mp_raise_OSError_msg_varg(MP_ERROR_TEXT("cannot write %s"), file);
+    }
+    return mp_obj_new_str_from_cstr(file);
+}
+static MP_DEFINE_CONST_FUN_OBJ_KW(_screenshot_obj, 0, _screenshot);
+#endif
+
 static const mp_rom_map_elem_t lab_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR___name__), MP_ROM_QSTR(MP_QSTR_lab) },
     { MP_ROM_QSTR(MP_QSTR_parts), MP_ROM_PTR(&lab_parts_module) },
@@ -210,6 +284,9 @@ static const mp_rom_map_elem_t lab_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_audio), MP_ROM_PTR(&_audio_obj) },
     { MP_ROM_QSTR(MP_QSTR_heap), MP_ROM_PTR(&_heap_obj) },
     { MP_ROM_QSTR(MP_QSTR_info), MP_ROM_PTR(&_info_obj) },
+    #if CIRCUITPY_SDL
+    { MP_ROM_QSTR(MP_QSTR_screenshot), MP_ROM_PTR(&_screenshot_obj) },
+    #endif
     // lab.attached
     { MP_ROM_QSTR(MP_QSTR___getattr__), MP_ROM_PTR(&lab_getattr_obj) },
 };

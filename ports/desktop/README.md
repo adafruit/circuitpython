@@ -160,7 +160,7 @@ display's. `examples/gamepad` flies a ship with them, and `examples/picogame` th
 `audioio.AudioOut(board.SPEAKER)` plays through SDL2 audio: samples, `audiomixer` and `synthio`.
 
 F12 or `kill -USR1` saves a screenshot, `screenshot-NNN.bmp` or the file named by
-`CIRCUITPY_SCREENSHOT`.
+`CIRCUITPY_SCREENSHOT`. The program saves one with `lab.screenshot()`.
 
 ## Real pins with an FT232H
 
@@ -1033,6 +1033,10 @@ lab's own things are here:
   (board, profile, limits, fast time). Each is the control API's answer (`/api/claimed`,
   `/api/heap`, `/api/audio`, `/api/info`) read as JSON, so the program and `cpapi`
   (`b.claimed()`, `b.heap()`, `b.audio()`, `b.info()`) see the same.
+- `lab.screenshot(path=None, display="DISPLAY")`: saves what a display shows now and returns
+  the file's path. A path ending in `.png` is a PNG, any other a BMP; without a path it is
+  `screenshot-NNN.bmp`, as F12 names it. A relative path is in the directory the lab started in.
+  `display` names a board file's display. With `auto_refresh` off, call `refresh()` first.
 - `lab.exit(status=0)`: ends the process.
 
 ```python

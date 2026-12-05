@@ -4,8 +4,8 @@ lab is the program's view of the lab: parts, panel lines, the run's result and t
 board has the board's pins and buses only, as on a board.
 """
 
-import os, subprocess, sys
-from harness import BIN, T, check, launch
+import os, re, subprocess, sys
+from harness import BIN, T, check, launch, png
 
 # Beside the tests when they are copied out, else in the port's tools/
 CPAPI = os.path.join(T, "cpapi.py")
@@ -23,7 +23,7 @@ with launch('print("ready")\n') as b:
     check(
         "lab has them",
         "['attach', 'attached', 'audio', 'claimed', 'detach', 'exit', 'fired', 'heap', 'info', 'panel', "
-        "'parts', 'result', 'trace']" in out,
+        "'parts', 'result', 'screenshot', 'trace']" in out,
         out,
     )
     out = b.exec(
@@ -106,6 +106,65 @@ with launch('print("ready")\n', args=["--profile", "rp2040"]) as b:
         " h['largest_free'] <= h['free'] < h['total'])"
     )
     check("lab.heap(): used, free and largest_free in bytes", "sizes True True True" in out, out)
+
+# lab.screenshot: what a display shows, as PNG or BMP, a relative path in the starting directory.
+SHOT = """import board, displayio, lab
+bitmap = displayio.Bitmap(board.DISPLAY.width, board.DISPLAY.height, 1)
+palette = displayio.Palette(1); palette[0] = 0xff0000
+group = displayio.Group(); group.append(displayio.TileGrid(bitmap, pixel_shader=palette))
+board.DISPLAY.auto_refresh = False
+board.DISPLAY.root_group = group
+board.DISPLAY.refresh()
+print("shot", lab.screenshot("lab_shot.png"))
+print("shot", lab.screenshot("lab_shot.bmp"))
+print("shot", lab.screenshot("lab_oled.png", display="OLED"))
+try:
+    lab.screenshot("lab_nope.png", display="NOPE")
+except RuntimeError as e:
+    print("err", e)
+"""
+with launch(SHOT, '[i2c]\nOLED = "ssd1306 128x64"\n') as b:
+    out = b.wait("Code done running.", timeout=15)
+    drive = b.info()["drive"]
+# The first line comes after the terminal title's escape sequence.
+shots = re.findall(r"shot (\S+\.(?:png|bmp))", out)
+try:
+    check(
+        "lab.screenshot returns each path, in the directory the lab started in (the drive's)",
+        [os.path.basename(p) for p in shots] == ["lab_shot.png", "lab_shot.bmp", "lab_oled.png"]
+        and all(
+            os.path.normcase(os.path.dirname(os.path.abspath(p)))
+            == os.path.normcase(os.path.dirname(os.path.abspath(drive)))
+            for p in shots
+        ),
+        (shots, drive),
+    )
+    check(
+        "lab.screenshot: RuntimeError for a display that is not there",
+        "err NOPE shows nothing" in out,
+        out,
+    )
+    if len(shots) == 3 and all(os.path.exists(p) for p in shots):
+        w, h, px = png(open(shots[0], "rb").read())
+        check(
+            "the PNG: 320x240, red",
+            (w, h, px(160, 120)) == (320, 240, (255, 0, 0)),
+            (w, h, px(160, 120)),
+        )
+        bmp = open(shots[1], "rb").read()
+        check("the BMP: a bitmap file", bmp[:2] == b"BM" and len(bmp) > 320 * 240 * 2, len(bmp))
+        w, h, px = png(open(shots[2], "rb").read())
+        check(
+            "a board file's display, dark while off",
+            (w, h, px(0, 0)) == (128, 64, (0, 0, 0)),
+            (w, h, px(0, 0)),
+        )
+    else:
+        check("lab.screenshot wrote the files", False, [p for p in shots if not os.path.exists(p)])
+finally:
+    for p in shots:
+        if os.path.exists(p):
+            os.remove(p)
 
 # The result: the run's, from the run that reported it; gone in a run that does not.
 REPORT = """import lab, supervisor

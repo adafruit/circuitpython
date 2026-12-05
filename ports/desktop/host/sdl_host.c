@@ -20,6 +20,7 @@
 #include "midi_in.h"
 #include "panel.h"
 #include "parts.h"
+#include "png_write.h"
 #include "sdl_host.h"
 #include "touch.h"
 
@@ -78,20 +79,42 @@ static int _pad_button(uint8_t button) {
     }
 }
 
+void desktop_sdl_screenshot_path(char *path, size_t size) {
+    // In the starting directory: CIRCUITPY may be the working directory now.
+    snprintf(path, size, "%s/screenshot-%03d.bmp", desktop_options.start_dir, _screenshot_count++);
+}
+
+bool desktop_sdl_save_picture(const uint16_t *pixels, int width, int height, const char *path) {
+    size_t n = strlen(path);
+    if (n >= 4 && SDL_strcasecmp(path + n - 4, ".png") == 0) {
+        uint8_t *png = NULL;
+        size_t len = png_write_rgb565(pixels, width, height, &png);
+        // SDL_RWFromFile, as SDL_SaveBMP: a UTF-8 path on Windows too.
+        SDL_RWops *f = len > 0 ? SDL_RWFromFile(path, "wb") : NULL;
+        bool ok = f != NULL && SDL_RWwrite(f, png, 1, len) == len;
+        if (f != NULL && SDL_RWclose(f) != 0) {
+            ok = false;
+        }
+        free(png);
+        return ok;
+    }
+    SDL_Surface *surface = SDL_CreateRGBSurfaceWithFormatFrom((void *)pixels, width, height, 16,
+        width * 2, SDL_PIXELFORMAT_RGB565);
+    bool ok = surface != NULL && SDL_SaveBMP(surface, path) == 0;
+    SDL_FreeSurface(surface);
+    return ok;
+}
+
 static void _save_screenshot(void) {
     char name[PATH_MAX];
     const char *path = getenv("CIRCUITPY_SCREENSHOT");
     if (path == NULL) {
-        // In the starting directory: CIRCUITPY may be the working directory now.
-        snprintf(name, sizeof(name), "%s/screenshot-%03d.bmp", desktop_options.start_dir, _screenshot_count++);
+        desktop_sdl_screenshot_path(name, sizeof(name));
         path = name;
     }
-    SDL_Surface *surface = SDL_CreateRGBSurfaceWithFormatFrom(_pixels, _width, _height, 16,
-        _width * 2, SDL_PIXELFORMAT_RGB565);
-    if (surface != NULL && SDL_SaveBMP(surface, path) == 0) {
+    if (desktop_sdl_save_picture(_pixels, _width, _height, path)) {
         fprintf(stderr, "circuitpython: screenshot %s\r\n", path);
     }
-    SDL_FreeSurface(surface);
 }
 
 // CIRCUITPY_SDL_KEYS names a file or FIFO of the panel's lines (panel.h: "down Z", "set A0 100"
