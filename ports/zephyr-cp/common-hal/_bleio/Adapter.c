@@ -518,10 +518,12 @@ uint32_t _common_hal_bleio_adapter_start_advertising(bleio_adapter_obj_t *self,
     bool connectable, bool anonymous, uint32_t timeout, float interval,
     const uint8_t *advertising_data, uint16_t advertising_data_len,
     const uint8_t *scan_response_data, uint16_t scan_response_data_len,
-    mp_int_t tx_power, const bleio_address_obj_t *directed_to) {
+    mp_int_t tx_power, const bleio_address_obj_t *directed_to, uint8_t secondary_phy) {
     (void)directed_to;
     (void)interval;
     (void)anonymous;
+    // Only extended advertisements use a secondary PHY.
+    (void)secondary_phy;
     (void)timeout;
 
     if (advertising_data_len > BLEIO_ADV_MAX_DATA_LEN ||
@@ -613,7 +615,7 @@ void common_hal_bleio_adapter_start_advertising(bleio_adapter_obj_t *self,
     bool connectable, bool anonymous, uint32_t timeout, mp_float_t interval,
     mp_buffer_info_t *advertising_data_bufinfo,
     mp_buffer_info_t *scan_response_data_bufinfo,
-    mp_int_t tx_power, const bleio_address_obj_t *directed_to) {
+    mp_int_t tx_power, const bleio_address_obj_t *directed_to, uint8_t secondary_phy) {
     (void)directed_to;
     (void)interval;
 
@@ -649,7 +651,8 @@ void common_hal_bleio_adapter_start_advertising(bleio_adapter_obj_t *self,
         scan_response_data_bufinfo->buf,
         scan_response_data_bufinfo->len,
         tx_power,
-        directed_to);
+        directed_to,
+        secondary_phy);
     if (status == (uint32_t)EINVAL) {
         mp_raise_ValueError(MP_ERROR_TEXT("Invalid advertising data"));
     }

@@ -261,7 +261,8 @@ uint32_t _common_hal_bleio_adapter_start_advertising(
     const uint8_t *scan_response_data,
     uint16_t scan_response_data_len,
     mp_int_t tx_power,
-    const bleio_address_obj_t *directed_to) {
+    const bleio_address_obj_t *directed_to,
+    uint8_t secondary_phy) {
 
     sl_status_t sc = SL_STATUS_FAIL;
     int16_t power = tx_power * 10; // TX power in 0.1 dBm steps
@@ -379,7 +380,8 @@ void common_hal_bleio_adapter_start_advertising(
     mp_buffer_info_t *advertising_data_bufinfo,
     mp_buffer_info_t *scan_response_data_bufinfo,
     mp_int_t tx_power,
-    const bleio_address_obj_t *directed_to) {
+    const bleio_address_obj_t *directed_to,
+    uint8_t secondary_phy) {
 
     if (self->user_advertising) {
         common_hal_bleio_adapter_stop_advertising(self);
@@ -417,7 +419,8 @@ void common_hal_bleio_adapter_start_advertising(
         scan_response_data_bufinfo->buf,
         scan_response_data_bufinfo->len,
         tx_power,
-        directed_to);
+        directed_to,
+        secondary_phy);
 }
 
 // Stop advertising
