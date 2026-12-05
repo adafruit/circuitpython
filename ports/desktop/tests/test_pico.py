@@ -160,6 +160,19 @@ def hardware_tier():
         print("SKIP hardware tier: no Pico bridge found")
         return
     check("program starts with --board pico", up, text)
+    # switch_to_output() sends the level before the direction: the bridge must keep it.
+    ok, text = run_with(
+        {},
+        "import board, digitalio\n"
+        "d = digitalio.DigitalInOut(board.GP2)\nd.switch_to_output(True)\nprint('first', d.value)\n"
+        "d.switch_to_input()\nd.switch_to_output(False)\nprint('second', d.value)\n",
+        "second",
+    )
+    check(
+        "switch_to_output(True) drives high, (False) low",
+        "first True" in text and "second False" in text,
+        text,
+    )
     loop = os.environ.get("PICO_LOOP")
     if loop:
         a, b = loop.split(",")
