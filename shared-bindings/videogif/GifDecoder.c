@@ -148,10 +148,8 @@ static mp_obj_t videogif_gifdecoder_get_width(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_videogif_gifdecoder_get_width(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(videogif_gifdecoder_get_width_obj, videogif_gifdecoder_get_width);
 
-MP_PROPERTY_GETTER(videogif_gifdecoder_width_obj,
-    (mp_obj_t)&videogif_gifdecoder_get_width_obj);
+MP_PROPERTY_GETTER_FN(videogif_gifdecoder_width_obj, videogif_gifdecoder_get_width);
 
 //|     height: int
 //|     """Height of the GIF in pixels. (read-only)"""
@@ -162,10 +160,8 @@ static mp_obj_t videogif_gifdecoder_get_height(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_videogif_gifdecoder_get_height(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(videogif_gifdecoder_get_height_obj, videogif_gifdecoder_get_height);
 
-MP_PROPERTY_GETTER(videogif_gifdecoder_height_obj,
-    (mp_obj_t)&videogif_gifdecoder_get_height_obj);
+MP_PROPERTY_GETTER_FN(videogif_gifdecoder_height_obj, videogif_gifdecoder_get_height);
 
 static const mp_rom_map_elem_t videogif_gifdecoder_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR___del__), MP_ROM_PTR(&videogif_gifdecoder_deinit_obj) },

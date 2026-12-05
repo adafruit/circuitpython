@@ -150,7 +150,6 @@ static mp_obj_t displayio_tilegrid_obj_get_hidden(mp_obj_t self_in) {
     displayio_tilegrid_t *self = native_tilegrid(self_in);
     return mp_obj_new_bool(common_hal_displayio_tilegrid_get_hidden(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(displayio_tilegrid_get_hidden_obj, displayio_tilegrid_obj_get_hidden);
 
 static mp_obj_t displayio_tilegrid_obj_set_hidden(mp_obj_t self_in, mp_obj_t hidden_obj) {
     displayio_tilegrid_t *self = native_tilegrid(self_in);
@@ -158,11 +157,10 @@ static mp_obj_t displayio_tilegrid_obj_set_hidden(mp_obj_t self_in, mp_obj_t hid
     common_hal_displayio_tilegrid_set_hidden(self, mp_obj_is_true(hidden_obj));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(displayio_tilegrid_set_hidden_obj, displayio_tilegrid_obj_set_hidden);
 
-MP_PROPERTY_GETSET(displayio_tilegrid_hidden_obj,
-    (mp_obj_t)&displayio_tilegrid_get_hidden_obj,
-    (mp_obj_t)&displayio_tilegrid_set_hidden_obj);
+MP_PROPERTY_GETSET_FN(displayio_tilegrid_hidden_obj,
+    displayio_tilegrid_obj_get_hidden,
+    displayio_tilegrid_obj_set_hidden);
 
 //|     x: int
 //|     """X position of the left edge in the parent."""
@@ -170,7 +168,6 @@ static mp_obj_t displayio_tilegrid_obj_get_x(mp_obj_t self_in) {
     displayio_tilegrid_t *self = native_tilegrid(self_in);
     return MP_OBJ_NEW_SMALL_INT(common_hal_displayio_tilegrid_get_x(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(displayio_tilegrid_get_x_obj, displayio_tilegrid_obj_get_x);
 
 static mp_obj_t displayio_tilegrid_obj_set_x(mp_obj_t self_in, mp_obj_t x_obj) {
     displayio_tilegrid_t *self = native_tilegrid(self_in);
@@ -179,11 +176,10 @@ static mp_obj_t displayio_tilegrid_obj_set_x(mp_obj_t self_in, mp_obj_t x_obj) {
     common_hal_displayio_tilegrid_set_x(self, x);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(displayio_tilegrid_set_x_obj, displayio_tilegrid_obj_set_x);
 
-MP_PROPERTY_GETSET(displayio_tilegrid_x_obj,
-    (mp_obj_t)&displayio_tilegrid_get_x_obj,
-    (mp_obj_t)&displayio_tilegrid_set_x_obj);
+MP_PROPERTY_GETSET_FN(displayio_tilegrid_x_obj,
+    displayio_tilegrid_obj_get_x,
+    displayio_tilegrid_obj_set_x);
 
 //|     y: int
 //|     """Y position of the top edge in the parent."""
@@ -191,7 +187,6 @@ static mp_obj_t displayio_tilegrid_obj_get_y(mp_obj_t self_in) {
     displayio_tilegrid_t *self = native_tilegrid(self_in);
     return MP_OBJ_NEW_SMALL_INT(common_hal_displayio_tilegrid_get_y(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(displayio_tilegrid_get_y_obj, displayio_tilegrid_obj_get_y);
 
 static mp_obj_t displayio_tilegrid_obj_set_y(mp_obj_t self_in, mp_obj_t y_obj) {
     displayio_tilegrid_t *self = native_tilegrid(self_in);
@@ -200,11 +195,10 @@ static mp_obj_t displayio_tilegrid_obj_set_y(mp_obj_t self_in, mp_obj_t y_obj) {
     common_hal_displayio_tilegrid_set_y(self, y);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(displayio_tilegrid_set_y_obj, displayio_tilegrid_obj_set_y);
 
-MP_PROPERTY_GETSET(displayio_tilegrid_y_obj,
-    (mp_obj_t)&displayio_tilegrid_get_y_obj,
-    (mp_obj_t)&displayio_tilegrid_set_y_obj);
+MP_PROPERTY_GETSET_FN(displayio_tilegrid_y_obj,
+    displayio_tilegrid_obj_get_y,
+    displayio_tilegrid_obj_set_y);
 
 //|     width: int
 //|     """Width of the tilegrid in tiles."""
@@ -212,10 +206,8 @@ static mp_obj_t displayio_tilegrid_obj_get_width(mp_obj_t self_in) {
     displayio_tilegrid_t *self = native_tilegrid(self_in);
     return MP_OBJ_NEW_SMALL_INT(common_hal_displayio_tilegrid_get_width(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(displayio_tilegrid_get_width_obj, displayio_tilegrid_obj_get_width);
 
-MP_PROPERTY_GETTER(displayio_tilegrid_width_obj,
-    (mp_obj_t)&displayio_tilegrid_get_width_obj);
+MP_PROPERTY_GETTER_FN(displayio_tilegrid_width_obj, displayio_tilegrid_obj_get_width);
 
 //|     height: int
 //|     """Height of the tilegrid in tiles."""
@@ -223,10 +215,8 @@ static mp_obj_t displayio_tilegrid_obj_get_height(mp_obj_t self_in) {
     displayio_tilegrid_t *self = native_tilegrid(self_in);
     return MP_OBJ_NEW_SMALL_INT(common_hal_displayio_tilegrid_get_height(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(displayio_tilegrid_get_height_obj, displayio_tilegrid_obj_get_height);
 
-MP_PROPERTY_GETTER(displayio_tilegrid_height_obj,
-    (mp_obj_t)&displayio_tilegrid_get_height_obj);
+MP_PROPERTY_GETTER_FN(displayio_tilegrid_height_obj, displayio_tilegrid_obj_get_height);
 
 //|     tile_width: int
 //|     """Width of a single tile in pixels."""
@@ -234,10 +224,8 @@ static mp_obj_t displayio_tilegrid_obj_get_tile_width(mp_obj_t self_in) {
     displayio_tilegrid_t *self = native_tilegrid(self_in);
     return MP_OBJ_NEW_SMALL_INT(common_hal_displayio_tilegrid_get_tile_width(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(displayio_tilegrid_get_tile_width_obj, displayio_tilegrid_obj_get_tile_width);
 
-MP_PROPERTY_GETTER(displayio_tilegrid_tile_width_obj,
-    (mp_obj_t)&displayio_tilegrid_get_tile_width_obj);
+MP_PROPERTY_GETTER_FN(displayio_tilegrid_tile_width_obj, displayio_tilegrid_obj_get_tile_width);
 
 //|     tile_height: int
 //|     """Height of a single tile in pixels."""
@@ -245,10 +233,8 @@ static mp_obj_t displayio_tilegrid_obj_get_tile_height(mp_obj_t self_in) {
     displayio_tilegrid_t *self = native_tilegrid(self_in);
     return MP_OBJ_NEW_SMALL_INT(common_hal_displayio_tilegrid_get_tile_height(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(displayio_tilegrid_get_tile_height_obj, displayio_tilegrid_obj_get_tile_height);
 
-MP_PROPERTY_GETTER(displayio_tilegrid_tile_height_obj,
-    (mp_obj_t)&displayio_tilegrid_get_tile_height_obj);
+MP_PROPERTY_GETTER_FN(displayio_tilegrid_tile_height_obj, displayio_tilegrid_obj_get_tile_height);
 
 //|     flip_x: bool
 //|     """If true, the left edge rendered will be the right edge of the right-most tile."""
@@ -256,7 +242,6 @@ static mp_obj_t displayio_tilegrid_obj_get_flip_x(mp_obj_t self_in) {
     displayio_tilegrid_t *self = native_tilegrid(self_in);
     return mp_obj_new_bool(common_hal_displayio_tilegrid_get_flip_x(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(displayio_tilegrid_get_flip_x_obj, displayio_tilegrid_obj_get_flip_x);
 
 static mp_obj_t displayio_tilegrid_obj_set_flip_x(mp_obj_t self_in, mp_obj_t flip_x_obj) {
     displayio_tilegrid_t *self = native_tilegrid(self_in);
@@ -264,11 +249,10 @@ static mp_obj_t displayio_tilegrid_obj_set_flip_x(mp_obj_t self_in, mp_obj_t fli
     common_hal_displayio_tilegrid_set_flip_x(self, mp_obj_is_true(flip_x_obj));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(displayio_tilegrid_set_flip_x_obj, displayio_tilegrid_obj_set_flip_x);
 
-MP_PROPERTY_GETSET(displayio_tilegrid_flip_x_obj,
-    (mp_obj_t)&displayio_tilegrid_get_flip_x_obj,
-    (mp_obj_t)&displayio_tilegrid_set_flip_x_obj);
+MP_PROPERTY_GETSET_FN(displayio_tilegrid_flip_x_obj,
+    displayio_tilegrid_obj_get_flip_x,
+    displayio_tilegrid_obj_set_flip_x);
 
 //|     flip_y: bool
 //|     """If true, the top edge rendered will be the bottom edge of the bottom-most tile."""
@@ -276,7 +260,6 @@ static mp_obj_t displayio_tilegrid_obj_get_flip_y(mp_obj_t self_in) {
     displayio_tilegrid_t *self = native_tilegrid(self_in);
     return mp_obj_new_bool(common_hal_displayio_tilegrid_get_flip_y(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(displayio_tilegrid_get_flip_y_obj, displayio_tilegrid_obj_get_flip_y);
 
 static mp_obj_t displayio_tilegrid_obj_set_flip_y(mp_obj_t self_in, mp_obj_t flip_y_obj) {
     displayio_tilegrid_t *self = native_tilegrid(self_in);
@@ -284,11 +267,10 @@ static mp_obj_t displayio_tilegrid_obj_set_flip_y(mp_obj_t self_in, mp_obj_t fli
     common_hal_displayio_tilegrid_set_flip_y(self, mp_obj_is_true(flip_y_obj));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(displayio_tilegrid_set_flip_y_obj, displayio_tilegrid_obj_set_flip_y);
 
-MP_PROPERTY_GETSET(displayio_tilegrid_flip_y_obj,
-    (mp_obj_t)&displayio_tilegrid_get_flip_y_obj,
-    (mp_obj_t)&displayio_tilegrid_set_flip_y_obj);
+MP_PROPERTY_GETSET_FN(displayio_tilegrid_flip_y_obj,
+    displayio_tilegrid_obj_get_flip_y,
+    displayio_tilegrid_obj_set_flip_y);
 
 
 //|     transpose_xy: bool
@@ -299,7 +281,6 @@ static mp_obj_t displayio_tilegrid_obj_get_transpose_xy(mp_obj_t self_in) {
     displayio_tilegrid_t *self = native_tilegrid(self_in);
     return mp_obj_new_bool(common_hal_displayio_tilegrid_get_transpose_xy(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(displayio_tilegrid_get_transpose_xy_obj, displayio_tilegrid_obj_get_transpose_xy);
 
 static mp_obj_t displayio_tilegrid_obj_set_transpose_xy(mp_obj_t self_in, mp_obj_t transpose_xy_obj) {
     displayio_tilegrid_t *self = native_tilegrid(self_in);
@@ -307,11 +288,10 @@ static mp_obj_t displayio_tilegrid_obj_set_transpose_xy(mp_obj_t self_in, mp_obj
     common_hal_displayio_tilegrid_set_transpose_xy(self, mp_obj_is_true(transpose_xy_obj));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(displayio_tilegrid_set_transpose_xy_obj, displayio_tilegrid_obj_set_transpose_xy);
 
-MP_PROPERTY_GETSET(displayio_tilegrid_transpose_xy_obj,
-    (mp_obj_t)&displayio_tilegrid_get_transpose_xy_obj,
-    (mp_obj_t)&displayio_tilegrid_set_transpose_xy_obj);
+MP_PROPERTY_GETSET_FN(displayio_tilegrid_transpose_xy_obj,
+    displayio_tilegrid_obj_get_transpose_xy,
+    displayio_tilegrid_obj_set_transpose_xy);
 
 //|     def contains(self, touch_tuple: tuple) -> bool:
 //|         """Returns True if the first two values in ``touch_tuple`` represent an x,y coordinate
@@ -337,7 +317,6 @@ static mp_obj_t displayio_tilegrid_obj_get_pixel_shader(mp_obj_t self_in) {
     displayio_tilegrid_t *self = native_tilegrid(self_in);
     return common_hal_displayio_tilegrid_get_pixel_shader(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(displayio_tilegrid_get_pixel_shader_obj, displayio_tilegrid_obj_get_pixel_shader);
 
 static mp_obj_t displayio_tilegrid_obj_set_pixel_shader(mp_obj_t self_in, mp_obj_t pixel_shader) {
     displayio_tilegrid_t *self = native_tilegrid(self_in);
@@ -346,11 +325,10 @@ static mp_obj_t displayio_tilegrid_obj_set_pixel_shader(mp_obj_t self_in, mp_obj
 
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(displayio_tilegrid_set_pixel_shader_obj, displayio_tilegrid_obj_set_pixel_shader);
 
-MP_PROPERTY_GETSET(displayio_tilegrid_pixel_shader_obj,
-    (mp_obj_t)&displayio_tilegrid_get_pixel_shader_obj,
-    (mp_obj_t)&displayio_tilegrid_set_pixel_shader_obj);
+MP_PROPERTY_GETSET_FN(displayio_tilegrid_pixel_shader_obj,
+    displayio_tilegrid_obj_get_pixel_shader,
+    displayio_tilegrid_obj_set_pixel_shader);
 
 //|     bitmap: Union[Bitmap, OnDiskBitmap]
 //|     """The bitmap of the tilegrid."""
@@ -359,7 +337,6 @@ static mp_obj_t displayio_tilegrid_obj_get_bitmap(mp_obj_t self_in) {
     displayio_tilegrid_t *self = native_tilegrid(self_in);
     return common_hal_displayio_tilegrid_get_bitmap(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(displayio_tilegrid_get_bitmap_obj, displayio_tilegrid_obj_get_bitmap);
 
 static mp_obj_t displayio_tilegrid_obj_set_bitmap(mp_obj_t self_in, mp_obj_t bitmap) {
     displayio_tilegrid_t *self = native_tilegrid(self_in);
@@ -394,11 +371,10 @@ static mp_obj_t displayio_tilegrid_obj_set_bitmap(mp_obj_t self_in, mp_obj_t bit
 
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(displayio_tilegrid_set_bitmap_obj, displayio_tilegrid_obj_set_bitmap);
 
-MP_PROPERTY_GETSET(displayio_tilegrid_bitmap_obj,
-    (mp_obj_t)&displayio_tilegrid_get_bitmap_obj,
-    (mp_obj_t)&displayio_tilegrid_set_bitmap_obj);
+MP_PROPERTY_GETSET_FN(displayio_tilegrid_bitmap_obj,
+    displayio_tilegrid_obj_get_bitmap,
+    displayio_tilegrid_obj_set_bitmap);
 
 //|     def __getitem__(self, index: Union[Tuple[int, int], int]) -> int:
 //|         """Returns the tile index at the given index. The index can either be an x,y tuple or an int equal

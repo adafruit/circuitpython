@@ -153,36 +153,32 @@ static mp_obj_t audiodelays_echo_obj_get_delay_ms(mp_obj_t self_in) {
     return common_hal_audiodelays_echo_get_delay_ms(self);
 
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_echo_get_delay_ms_obj, audiodelays_echo_obj_get_delay_ms);
 
 static mp_obj_t audiodelays_echo_obj_set_delay_ms(mp_obj_t self_in, mp_obj_t delay_ms_in) {
     audiodelays_echo_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiodelays_echo_set_delay_ms(self, delay_ms_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiodelays_echo_set_delay_ms_obj, audiodelays_echo_obj_set_delay_ms);
 
-MP_PROPERTY_GETSET(audiodelays_echo_delay_ms_obj,
-    (mp_obj_t)&audiodelays_echo_get_delay_ms_obj,
-    (mp_obj_t)&audiodelays_echo_set_delay_ms_obj);
+MP_PROPERTY_GETSET_FN(audiodelays_echo_delay_ms_obj,
+    audiodelays_echo_obj_get_delay_ms,
+    audiodelays_echo_obj_set_delay_ms);
 
 //|     decay: synthio.BlockInput
 //|     """The rate the echo fades between 0 and 1 where 0 is instant and 1 is never."""
 static mp_obj_t audiodelays_echo_obj_get_decay(mp_obj_t self_in) {
     return common_hal_audiodelays_echo_get_decay(self_in);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_echo_get_decay_obj, audiodelays_echo_obj_get_decay);
 
 static mp_obj_t audiodelays_echo_obj_set_decay(mp_obj_t self_in, mp_obj_t decay_in) {
     audiodelays_echo_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiodelays_echo_set_decay(self, decay_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiodelays_echo_set_decay_obj, audiodelays_echo_obj_set_decay);
 
-MP_PROPERTY_GETSET(audiodelays_echo_decay_obj,
-    (mp_obj_t)&audiodelays_echo_get_decay_obj,
-    (mp_obj_t)&audiodelays_echo_set_decay_obj);
+MP_PROPERTY_GETSET_FN(audiodelays_echo_decay_obj,
+    audiodelays_echo_obj_get_decay,
+    audiodelays_echo_obj_set_decay);
 
 
 //|     filter: synthio.Biquad | Tuple[synthio.Biquad] | None
@@ -193,18 +189,16 @@ static mp_obj_t audiodelays_echo_obj_get_filter(mp_obj_t self_in) {
     check_for_deinit(self);
     return common_hal_audiodelays_echo_get_filter(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_echo_get_filter_obj, audiodelays_echo_obj_get_filter);
 
 static mp_obj_t audiodelays_echo_obj_set_filter(mp_obj_t self_in, mp_obj_t filter_in) {
     audiodelays_echo_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiodelays_echo_set_filter(self, filter_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiodelays_echo_set_filter_obj, audiodelays_echo_obj_set_filter);
 
-MP_PROPERTY_GETSET(audiodelays_echo_filter_obj,
-    (mp_obj_t)&audiodelays_echo_get_filter_obj,
-    (mp_obj_t)&audiodelays_echo_set_filter_obj);
+MP_PROPERTY_GETSET_FN(audiodelays_echo_filter_obj,
+    audiodelays_echo_obj_get_filter,
+    audiodelays_echo_obj_set_filter);
 
 
 //|     mix: synthio.BlockInput
@@ -212,18 +206,16 @@ MP_PROPERTY_GETSET(audiodelays_echo_filter_obj,
 static mp_obj_t audiodelays_echo_obj_get_mix(mp_obj_t self_in) {
     return common_hal_audiodelays_echo_get_mix(self_in);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_echo_get_mix_obj, audiodelays_echo_obj_get_mix);
 
 static mp_obj_t audiodelays_echo_obj_set_mix(mp_obj_t self_in, mp_obj_t mix_in) {
     audiodelays_echo_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiodelays_echo_set_mix(self, mix_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiodelays_echo_set_mix_obj, audiodelays_echo_obj_set_mix);
 
-MP_PROPERTY_GETSET(audiodelays_echo_mix_obj,
-    (mp_obj_t)&audiodelays_echo_get_mix_obj,
-    (mp_obj_t)&audiodelays_echo_set_mix_obj);
+MP_PROPERTY_GETSET_FN(audiodelays_echo_mix_obj,
+    audiodelays_echo_obj_get_mix,
+    audiodelays_echo_obj_set_mix);
 
 
 
@@ -232,18 +224,16 @@ MP_PROPERTY_GETSET(audiodelays_echo_mix_obj,
 static mp_obj_t audiodelays_echo_obj_get_freq_shift(mp_obj_t self_in) {
     return mp_obj_new_bool(common_hal_audiodelays_echo_get_freq_shift(self_in));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_echo_get_freq_shift_obj, audiodelays_echo_obj_get_freq_shift);
 
 static mp_obj_t audiodelays_echo_obj_set_freq_shift(mp_obj_t self_in, mp_obj_t freq_shift_in) {
     audiodelays_echo_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiodelays_echo_set_freq_shift(self, mp_obj_is_true(freq_shift_in));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiodelays_echo_set_freq_shift_obj, audiodelays_echo_obj_set_freq_shift);
 
-MP_PROPERTY_GETSET(audiodelays_echo_freq_shift_obj,
-    (mp_obj_t)&audiodelays_echo_get_freq_shift_obj,
-    (mp_obj_t)&audiodelays_echo_set_freq_shift_obj);
+MP_PROPERTY_GETSET_FN(audiodelays_echo_freq_shift_obj,
+    audiodelays_echo_obj_get_freq_shift,
+    audiodelays_echo_obj_set_freq_shift);
 
 
 
@@ -255,10 +245,8 @@ static mp_obj_t audiodelays_echo_obj_get_playing(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_audiodelays_echo_get_playing(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_echo_get_playing_obj, audiodelays_echo_obj_get_playing);
 
-MP_PROPERTY_GETTER(audiodelays_echo_playing_obj,
-    (mp_obj_t)&audiodelays_echo_get_playing_obj);
+MP_PROPERTY_GETTER_FN(audiodelays_echo_playing_obj, audiodelays_echo_obj_get_playing);
 
 //|     def play(self, sample: circuitpython_typing.AudioSample, *, loop: bool = False) -> Echo:
 //|         """Plays the sample once when loop=False and continuously when loop=True.

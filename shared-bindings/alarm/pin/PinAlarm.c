@@ -78,10 +78,8 @@ static mp_obj_t alarm_pin_pinalarm_obj_get_pin(mp_obj_t self_in) {
     }
     return MP_OBJ_FROM_PTR(pin);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(alarm_pin_pinalarm_get_pin_obj, alarm_pin_pinalarm_obj_get_pin);
 
-MP_PROPERTY_GETTER(alarm_pin_pinalarm_pin_obj,
-    (mp_obj_t)&alarm_pin_pinalarm_get_pin_obj);
+MP_PROPERTY_GETTER_FN(alarm_pin_pinalarm_pin_obj, alarm_pin_pinalarm_obj_get_pin);
 
 //|     value: bool
 //|     """The value on which to trigger."""
@@ -91,10 +89,8 @@ static mp_obj_t alarm_pin_pinalarm_obj_get_value(mp_obj_t self_in) {
     alarm_pin_pinalarm_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_bool(common_hal_alarm_pin_pinalarm_get_value(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(alarm_pin_pinalarm_get_value_obj, alarm_pin_pinalarm_obj_get_value);
 
-MP_PROPERTY_GETTER(alarm_pin_pinalarm_value_obj,
-    (mp_obj_t)&alarm_pin_pinalarm_get_value_obj);
+MP_PROPERTY_GETTER_FN(alarm_pin_pinalarm_value_obj, alarm_pin_pinalarm_obj_get_value);
 
 static const mp_rom_map_elem_t alarm_pin_pinalarm_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_pin), MP_ROM_PTR(&alarm_pin_pinalarm_pin_obj) },

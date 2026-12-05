@@ -200,9 +200,7 @@ static mp_obj_t mipidsi_display_get_width(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_mipidsi_display_get_width(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(mipidsi_display_get_width_obj, mipidsi_display_get_width);
-MP_PROPERTY_GETTER(mipidsi_display_width_obj,
-    (mp_obj_t)&mipidsi_display_get_width_obj);
+MP_PROPERTY_GETTER_FN(mipidsi_display_width_obj, mipidsi_display_get_width);
 
 //|     height: int
 //|     """The height of the framebuffer, in pixels."""
@@ -212,10 +210,8 @@ static mp_obj_t mipidsi_display_get_height(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_mipidsi_display_get_height(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(mipidsi_display_get_height_obj, mipidsi_display_get_height);
 
-MP_PROPERTY_GETTER(mipidsi_display_height_obj,
-    (mp_obj_t)&mipidsi_display_get_height_obj);
+MP_PROPERTY_GETTER_FN(mipidsi_display_height_obj, mipidsi_display_get_height);
 
 //|     color_depth: int
 //|     """The color depth of the framebuffer."""
@@ -224,9 +220,7 @@ static mp_obj_t mipidsi_display_get_color_depth(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_mipidsi_display_get_color_depth(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(mipidsi_display_get_color_depth_obj, mipidsi_display_get_color_depth);
-MP_PROPERTY_GETTER(mipidsi_display_color_depth_obj,
-    (mp_obj_t)&mipidsi_display_get_color_depth_obj);
+MP_PROPERTY_GETTER_FN(mipidsi_display_color_depth_obj, mipidsi_display_get_color_depth);
 
 //|     pixel_clock_frequency: int
 //|     """The pixel clock frequency the DSI host actually generates, in Hz. This
@@ -239,9 +233,8 @@ static mp_obj_t mipidsi_display_get_pixel_clock_frequency(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_int_from_uint(common_hal_mipidsi_display_get_pixel_clock_frequency(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(mipidsi_display_get_pixel_clock_frequency_obj, mipidsi_display_get_pixel_clock_frequency);
-MP_PROPERTY_GETTER(mipidsi_display_pixel_clock_frequency_obj,
-    (mp_obj_t)&mipidsi_display_get_pixel_clock_frequency_obj);
+MP_PROPERTY_GETTER_FN(mipidsi_display_pixel_clock_frequency_obj,
+    mipidsi_display_get_pixel_clock_frequency);
 
 
 static const mp_rom_map_elem_t mipidsi_display_locals_dict_table[] = {

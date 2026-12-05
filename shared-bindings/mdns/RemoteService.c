@@ -29,10 +29,8 @@ static mp_obj_t mdns_remoteservice_get_hostname(mp_obj_t self_in) {
     const char *hostname = common_hal_mdns_remoteservice_get_hostname(self);
     return mp_obj_new_str(hostname, strlen(hostname));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(mdns_remoteservice_get_hostname_obj, mdns_remoteservice_get_hostname);
 
-MP_PROPERTY_GETTER(mdns_remoteservice_hostname_obj,
-    (mp_obj_t)&mdns_remoteservice_get_hostname_obj);
+MP_PROPERTY_GETTER_FN(mdns_remoteservice_hostname_obj, mdns_remoteservice_get_hostname);
 
 //|     instance_name: str
 //|     """The human readable instance name for the service. (read-only)"""
@@ -41,10 +39,8 @@ static mp_obj_t remoteservice_get_instance_name(mp_obj_t self_in) {
     const char *instance_name = common_hal_mdns_remoteservice_get_instance_name(self);
     return mp_obj_new_str(instance_name, strlen(instance_name));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(mdns_remoteservice_get_instance_name_obj, remoteservice_get_instance_name);
 
-MP_PROPERTY_GETTER(mdns_remoteservice_instance_name_obj,
-    (mp_obj_t)&mdns_remoteservice_get_instance_name_obj);
+MP_PROPERTY_GETTER_FN(mdns_remoteservice_instance_name_obj, remoteservice_get_instance_name);
 
 //|     service_type: str
 //|     """The service type string such as ``_http``. (read-only)"""
@@ -53,10 +49,8 @@ static mp_obj_t remoteservice_get_service_type(mp_obj_t self_in) {
     const char *service_type = common_hal_mdns_remoteservice_get_service_type(self);
     return mp_obj_new_str(service_type, strlen(service_type));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(mdns_remoteservice_get_service_type_obj, remoteservice_get_service_type);
 
-MP_PROPERTY_GETTER(mdns_remoteservice_service_type_obj,
-    (mp_obj_t)&mdns_remoteservice_get_service_type_obj);
+MP_PROPERTY_GETTER_FN(mdns_remoteservice_service_type_obj, remoteservice_get_service_type);
 
 //|     protocol: str
 //|     """The protocol string such as ``_tcp``. (read-only)"""
@@ -65,10 +59,8 @@ static mp_obj_t remoteservice_get_protocol(mp_obj_t self_in) {
     const char *protocol = common_hal_mdns_remoteservice_get_protocol(self);
     return mp_obj_new_str(protocol, strlen(protocol));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(mdns_remoteservice_get_protocol_obj, remoteservice_get_protocol);
 
-MP_PROPERTY_GETTER(mdns_remoteservice_protocol_obj,
-    (mp_obj_t)&mdns_remoteservice_get_protocol_obj);
+MP_PROPERTY_GETTER_FN(mdns_remoteservice_protocol_obj, remoteservice_get_protocol);
 
 //|     port: int
 //|     """Port number used for the service. (read-only)"""
@@ -76,10 +68,8 @@ static mp_obj_t remoteservice_get_port(mp_obj_t self_in) {
     mdns_remoteservice_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return MP_OBJ_NEW_SMALL_INT(common_hal_mdns_remoteservice_get_port(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(mdns_remoteservice_get_port_obj, remoteservice_get_port);
 
-MP_PROPERTY_GETTER(mdns_remoteservice_port_obj,
-    (mp_obj_t)&mdns_remoteservice_get_port_obj);
+MP_PROPERTY_GETTER_FN(mdns_remoteservice_port_obj, remoteservice_get_port);
 
 //|     ipv4_address: Optional[ipaddress.IPv4Address]
 //|     """IP v4 Address of the remote service. None if no A records are found."""
@@ -88,10 +78,8 @@ static mp_obj_t _mdns_remoteservice_get_ipv4_address(mp_obj_t self) {
     return common_hal_mdns_remoteservice_get_ipv4_address(self);
 
 }
-MP_DEFINE_CONST_FUN_OBJ_1(mdns_remoteservice_get_ipv4_address_obj, _mdns_remoteservice_get_ipv4_address);
 
-MP_PROPERTY_GETTER(mdns_remoteservice_ipv4_address_obj,
-    (mp_obj_t)&mdns_remoteservice_get_ipv4_address_obj);
+MP_PROPERTY_GETTER_FN(mdns_remoteservice_ipv4_address_obj, _mdns_remoteservice_get_ipv4_address);
 
 static const mp_rom_map_elem_t mdns_remoteservice_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_hostname),       MP_ROM_PTR(&mdns_remoteservice_hostname_obj) },

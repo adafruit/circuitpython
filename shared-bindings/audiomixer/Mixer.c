@@ -132,10 +132,8 @@ static mp_obj_t audiomixer_mixer_obj_get_playing(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_audiomixer_mixer_get_playing(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiomixer_mixer_get_playing_obj, audiomixer_mixer_obj_get_playing);
 
-MP_PROPERTY_GETTER(audiomixer_mixer_playing_obj,
-    (mp_obj_t)&audiomixer_mixer_get_playing_obj);
+MP_PROPERTY_GETTER_FN(audiomixer_mixer_playing_obj, audiomixer_mixer_obj_get_playing);
 
 //|     sample_rate: int
 //|     """32 bit value that dictates how quickly samples are played in Hertz (cycles per second)."""
@@ -153,10 +151,8 @@ static mp_obj_t audiomixer_mixer_obj_get_voice(mp_obj_t self_in) {
     check_for_deinit(self);
     return self->voice_tuple;
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiomixer_mixer_get_voice_obj, audiomixer_mixer_obj_get_voice);
 
-MP_PROPERTY_GETTER(audiomixer_mixer_voice_obj,
-    (mp_obj_t)&audiomixer_mixer_get_voice_obj);
+MP_PROPERTY_GETTER_FN(audiomixer_mixer_voice_obj, audiomixer_mixer_obj_get_voice);
 
 //|     def play(
 //|         self, sample: circuitpython_typing.AudioSample, *, voice: int = 0, loop: bool = False

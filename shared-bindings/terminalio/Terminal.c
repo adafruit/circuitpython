@@ -214,10 +214,8 @@ static mp_obj_t terminalio_terminal_obj_get_cursor_x(mp_obj_t self_in) {
     terminalio_terminal_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return MP_OBJ_NEW_SMALL_INT(common_hal_terminalio_terminal_get_cursor_x(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(terminalio_terminal_get_cursor_x_obj, terminalio_terminal_obj_get_cursor_x);
 
-MP_PROPERTY_GETTER(terminalio_terminal_cursor_x_obj,
-    (mp_obj_t)&terminalio_terminal_get_cursor_x_obj);
+MP_PROPERTY_GETTER_FN(terminalio_terminal_cursor_x_obj, terminalio_terminal_obj_get_cursor_x);
 
 //|     cursor_y: int
 //|     """The y position of the cursor."""
@@ -226,10 +224,8 @@ static mp_obj_t terminalio_terminal_obj_get_cursor_y(mp_obj_t self_in) {
     terminalio_terminal_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return MP_OBJ_NEW_SMALL_INT(common_hal_terminalio_terminal_get_cursor_y(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(terminalio_terminal_get_cursor_y_obj, terminalio_terminal_obj_get_cursor_y);
 
-MP_PROPERTY_GETTER(terminalio_terminal_cursor_y_obj,
-    (mp_obj_t)&terminalio_terminal_get_cursor_y_obj);
+MP_PROPERTY_GETTER_FN(terminalio_terminal_cursor_y_obj, terminalio_terminal_obj_get_cursor_y);
 
 static mp_uint_t terminalio_terminal_ioctl(mp_obj_t self_in, mp_uint_t request, uintptr_t arg, int *errcode) {
     terminalio_terminal_obj_t *self = MP_OBJ_TO_PTR(self_in);

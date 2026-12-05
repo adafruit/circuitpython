@@ -232,7 +232,6 @@ static mp_obj_t aesio_aes_get_mode(mp_obj_t self_in) {
 
     return MP_OBJ_NEW_SMALL_INT(self->mode);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(aesio_aes_get_mode_obj, aesio_aes_get_mode);
 
 static mp_obj_t aesio_aes_set_mode(mp_obj_t self_in, mp_obj_t mode_obj) {
     aesio_aes_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -250,11 +249,8 @@ static mp_obj_t aesio_aes_set_mode(mp_obj_t self_in, mp_obj_t mode_obj) {
     common_hal_aesio_aes_set_mode(self, mode);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(aesio_aes_set_mode_obj, aesio_aes_set_mode);
 
-MP_PROPERTY_GETSET(aesio_aes_mode_obj,
-    (mp_obj_t)&aesio_aes_get_mode_obj,
-    (mp_obj_t)&aesio_aes_set_mode_obj);
+MP_PROPERTY_GETSET_FN(aesio_aes_mode_obj, aesio_aes_get_mode, aesio_aes_set_mode);
 
 static const mp_rom_map_elem_t aesio_locals_dict_table[] = {
     // Methods

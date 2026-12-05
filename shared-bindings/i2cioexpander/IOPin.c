@@ -108,7 +108,6 @@ static mp_obj_t i2cioexpander_iopin_obj_get_direction(mp_obj_t self_in) {
     }
     return MP_OBJ_FROM_PTR(&digitalio_direction_output_obj);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(i2cioexpander_iopin_get_direction_obj, i2cioexpander_iopin_obj_get_direction);
 
 static mp_obj_t i2cioexpander_iopin_obj_set_direction(mp_obj_t self_in, mp_obj_t value) {
     i2cioexpander_iopin_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -122,11 +121,10 @@ static mp_obj_t i2cioexpander_iopin_obj_set_direction(mp_obj_t self_in, mp_obj_t
     }
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(i2cioexpander_iopin_set_direction_obj, i2cioexpander_iopin_obj_set_direction);
 
-MP_PROPERTY_GETSET(i2cioexpander_iopin_direction_obj,
-    (mp_obj_t)&i2cioexpander_iopin_get_direction_obj,
-    (mp_obj_t)&i2cioexpander_iopin_set_direction_obj);
+MP_PROPERTY_GETSET_FN(i2cioexpander_iopin_direction_obj,
+    i2cioexpander_iopin_obj_get_direction,
+    i2cioexpander_iopin_obj_set_direction);
 
 //|     value: bool
 //|     """The digital logic level of the pin."""
@@ -140,7 +138,6 @@ static mp_obj_t i2cioexpander_iopin_obj_get_value(mp_obj_t self_in) {
     }
     return mp_obj_new_bool(value);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(i2cioexpander_iopin_get_value_obj, i2cioexpander_iopin_obj_get_value);
 
 static mp_obj_t i2cioexpander_iopin_obj_set_value(mp_obj_t self_in, mp_obj_t value) {
     i2cioexpander_iopin_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -155,11 +152,10 @@ static mp_obj_t i2cioexpander_iopin_obj_set_value(mp_obj_t self_in, mp_obj_t val
     }
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(i2cioexpander_iopin_set_value_obj, i2cioexpander_iopin_obj_set_value);
 
-MP_PROPERTY_GETSET(i2cioexpander_iopin_value_obj,
-    (mp_obj_t)&i2cioexpander_iopin_get_value_obj,
-    (mp_obj_t)&i2cioexpander_iopin_set_value_obj);
+MP_PROPERTY_GETSET_FN(i2cioexpander_iopin_value_obj,
+    i2cioexpander_iopin_obj_get_value,
+    i2cioexpander_iopin_obj_set_value);
 
 //|     drive_mode: digitalio.DriveMode
 //|     """The pin drive mode."""
@@ -176,7 +172,6 @@ static mp_obj_t i2cioexpander_iopin_obj_get_drive_mode(mp_obj_t self_in) {
     }
     return MP_OBJ_FROM_PTR(&digitalio_drive_mode_open_drain_obj);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(i2cioexpander_iopin_get_drive_mode_obj, i2cioexpander_iopin_obj_get_drive_mode);
 
 static mp_obj_t i2cioexpander_iopin_obj_set_drive_mode(mp_obj_t self_in, mp_obj_t drive_mode) {
     i2cioexpander_iopin_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -192,11 +187,10 @@ static mp_obj_t i2cioexpander_iopin_obj_set_drive_mode(mp_obj_t self_in, mp_obj_
     check_result(common_hal_i2cioexpander_iopin_set_drive_mode(self, c_drive_mode));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(i2cioexpander_iopin_set_drive_mode_obj, i2cioexpander_iopin_obj_set_drive_mode);
 
-MP_PROPERTY_GETSET(i2cioexpander_iopin_drive_mode_obj,
-    (mp_obj_t)&i2cioexpander_iopin_get_drive_mode_obj,
-    (mp_obj_t)&i2cioexpander_iopin_set_drive_mode_obj);
+MP_PROPERTY_GETSET_FN(i2cioexpander_iopin_drive_mode_obj,
+    i2cioexpander_iopin_obj_get_drive_mode,
+    i2cioexpander_iopin_obj_set_drive_mode);
 
 //|     pull: Optional[digitalio.Pull]
 //|     """The pin pull direction."""
@@ -215,7 +209,6 @@ static mp_obj_t i2cioexpander_iopin_obj_get_pull(mp_obj_t self_in) {
     }
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_1(i2cioexpander_iopin_get_pull_obj, i2cioexpander_iopin_obj_get_pull);
 
 static mp_obj_t i2cioexpander_iopin_obj_set_pull(mp_obj_t self_in, mp_obj_t pull_obj) {
     i2cioexpander_iopin_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -227,11 +220,10 @@ static mp_obj_t i2cioexpander_iopin_obj_set_pull(mp_obj_t self_in, mp_obj_t pull
     check_result(common_hal_i2cioexpander_iopin_set_pull(self, validate_pull(pull_obj, MP_QSTR_pull)));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(i2cioexpander_iopin_set_pull_obj, i2cioexpander_iopin_obj_set_pull);
 
-MP_PROPERTY_GETSET(i2cioexpander_iopin_pull_obj,
-    (mp_obj_t)&i2cioexpander_iopin_get_pull_obj,
-    (mp_obj_t)&i2cioexpander_iopin_set_pull_obj);
+MP_PROPERTY_GETSET_FN(i2cioexpander_iopin_pull_obj,
+    i2cioexpander_iopin_obj_get_pull,
+    i2cioexpander_iopin_obj_set_pull);
 
 // Protocol implementation for DigitalInOutProtocol
 static void iopin_protocol_deinit(mp_obj_t self_in) {

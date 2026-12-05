@@ -143,7 +143,6 @@ static mp_obj_t vectorio_vector_shape_obj_get_x(mp_obj_t wrapper_shape) {
 
     return MP_OBJ_NEW_SMALL_INT(common_hal_vectorio_vector_shape_get_x(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(vectorio_vector_shape_get_x_obj, vectorio_vector_shape_obj_get_x);
 
 static mp_obj_t vectorio_vector_shape_obj_set_x(mp_obj_t wrapper_shape, mp_obj_t x_obj) {
     vectorio_vector_shape_t *self = _wrapper_shape(wrapper_shape);
@@ -152,11 +151,10 @@ static mp_obj_t vectorio_vector_shape_obj_set_x(mp_obj_t wrapper_shape, mp_obj_t
     common_hal_vectorio_vector_shape_set_x(self, x);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(vectorio_vector_shape_set_x_obj, vectorio_vector_shape_obj_set_x);
 
-MP_PROPERTY_GETSET(vectorio_vector_shape_x_obj,
-    (mp_obj_t)&vectorio_vector_shape_get_x_obj,
-    (mp_obj_t)&vectorio_vector_shape_set_x_obj);
+MP_PROPERTY_GETSET_FN(vectorio_vector_shape_x_obj,
+    vectorio_vector_shape_obj_get_x,
+    vectorio_vector_shape_obj_set_x);
 
 
 //     y: int
@@ -167,7 +165,6 @@ static mp_obj_t vectorio_vector_shape_obj_get_y(mp_obj_t wrapper_shape) {
 
     return MP_OBJ_NEW_SMALL_INT(common_hal_vectorio_vector_shape_get_y(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(vectorio_vector_shape_get_y_obj, vectorio_vector_shape_obj_get_y);
 
 static mp_obj_t vectorio_vector_shape_obj_set_y(mp_obj_t wrapper_shape, mp_obj_t y_obj) {
     vectorio_vector_shape_t *self = _wrapper_shape(wrapper_shape);
@@ -176,11 +173,10 @@ static mp_obj_t vectorio_vector_shape_obj_set_y(mp_obj_t wrapper_shape, mp_obj_t
     common_hal_vectorio_vector_shape_set_y(self, y);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(vectorio_vector_shape_set_y_obj, vectorio_vector_shape_obj_set_y);
 
-MP_PROPERTY_GETSET(vectorio_vector_shape_y_obj,
-    (mp_obj_t)&vectorio_vector_shape_get_y_obj,
-    (mp_obj_t)&vectorio_vector_shape_set_y_obj);
+MP_PROPERTY_GETSET_FN(vectorio_vector_shape_y_obj,
+    vectorio_vector_shape_obj_get_y,
+    vectorio_vector_shape_obj_set_y);
 
 
 //     location: Tuple[int, int]
@@ -191,7 +187,6 @@ static mp_obj_t vectorio_vector_shape_obj_get_location(mp_obj_t wrapper_shape) {
 
     return MP_OBJ_TO_PTR(common_hal_vectorio_vector_shape_get_location(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(vectorio_vector_shape_get_location_obj, vectorio_vector_shape_obj_get_location);
 
 static mp_obj_t vectorio_vector_shape_obj_set_location(mp_obj_t wrapper_shape, mp_obj_t location_obj) {
     vectorio_vector_shape_t *self = _wrapper_shape(wrapper_shape);
@@ -199,11 +194,10 @@ static mp_obj_t vectorio_vector_shape_obj_set_location(mp_obj_t wrapper_shape, m
     common_hal_vectorio_vector_shape_set_location(self, location_obj);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(vectorio_vector_shape_set_location_obj, vectorio_vector_shape_obj_set_location);
 
-MP_PROPERTY_GETSET(vectorio_vector_shape_location_obj,
-    (mp_obj_t)&vectorio_vector_shape_get_location_obj,
-    (mp_obj_t)&vectorio_vector_shape_set_location_obj);
+MP_PROPERTY_GETSET_FN(vectorio_vector_shape_location_obj,
+    vectorio_vector_shape_obj_get_location,
+    vectorio_vector_shape_obj_set_location);
 
 
 // Stub checker does not approve of these shared properties.
@@ -214,7 +208,6 @@ static mp_obj_t vectorio_vector_shape_obj_get_hidden(mp_obj_t wrapper_shape) {
     vectorio_vector_shape_t *self = _wrapper_shape(wrapper_shape);
     return mp_obj_new_bool(common_hal_vectorio_vector_shape_get_hidden(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(vectorio_vector_shape_get_hidden_obj, vectorio_vector_shape_obj_get_hidden);
 
 static mp_obj_t vectorio_vector_shape_obj_set_hidden(mp_obj_t wrapper_shape, mp_obj_t hidden_obj) {
     vectorio_vector_shape_t *self = _wrapper_shape(wrapper_shape);
@@ -222,11 +215,10 @@ static mp_obj_t vectorio_vector_shape_obj_set_hidden(mp_obj_t wrapper_shape, mp_
     common_hal_vectorio_vector_shape_set_hidden(self, mp_obj_is_true(hidden_obj));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(vectorio_vector_shape_set_hidden_obj, vectorio_vector_shape_obj_set_hidden);
 
-MP_PROPERTY_GETSET(vectorio_vector_shape_hidden_obj,
-    (mp_obj_t)&vectorio_vector_shape_get_hidden_obj,
-    (mp_obj_t)&vectorio_vector_shape_set_hidden_obj);
+MP_PROPERTY_GETSET_FN(vectorio_vector_shape_hidden_obj,
+    vectorio_vector_shape_obj_get_hidden,
+    vectorio_vector_shape_obj_set_hidden);
 
 
 //     pixel_shader: Union[ColorConverter, Palette]
@@ -237,7 +229,6 @@ static mp_obj_t vectorio_vector_shape_obj_get_pixel_shader(mp_obj_t wrapper_shap
 
     return common_hal_vectorio_vector_shape_get_pixel_shader(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(vectorio_vector_shape_get_pixel_shader_obj, vectorio_vector_shape_obj_get_pixel_shader);
 
 static mp_obj_t vectorio_vector_shape_obj_set_pixel_shader(mp_obj_t wrapper_shape, mp_obj_t pixel_shader) {
     vectorio_vector_shape_t *self = _wrapper_shape(wrapper_shape);
@@ -250,11 +241,10 @@ static mp_obj_t vectorio_vector_shape_obj_set_pixel_shader(mp_obj_t wrapper_shap
 
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(vectorio_vector_shape_set_pixel_shader_obj, vectorio_vector_shape_obj_set_pixel_shader);
 
-MP_PROPERTY_GETSET(vectorio_vector_shape_pixel_shader_obj,
-    (mp_obj_t)&vectorio_vector_shape_get_pixel_shader_obj,
-    (mp_obj_t)&vectorio_vector_shape_set_pixel_shader_obj);
+MP_PROPERTY_GETSET_FN(vectorio_vector_shape_pixel_shader_obj,
+    vectorio_vector_shape_obj_get_pixel_shader,
+    vectorio_vector_shape_obj_set_pixel_shader);
 
 
 static const mp_rom_map_elem_t vectorio_vector_shape_locals_dict_table[] = {

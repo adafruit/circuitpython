@@ -42,7 +42,6 @@ static mp_obj_t supervisor_status_bar_get_console(mp_obj_t self_in) {
     mp_raise_NotImplementedError(NULL);
     #endif
 }
-MP_DEFINE_CONST_FUN_OBJ_1(supervisor_status_bar_get_console_obj, supervisor_status_bar_get_console);
 
 static mp_obj_t supervisor_status_bar_set_console(mp_obj_t self_in, mp_obj_t state_in) {
     #if CIRCUITPY_STATUS_BAR
@@ -53,11 +52,10 @@ static mp_obj_t supervisor_status_bar_set_console(mp_obj_t self_in, mp_obj_t sta
     mp_raise_NotImplementedError(NULL);
     #endif
 }
-MP_DEFINE_CONST_FUN_OBJ_2(supervisor_status_bar_set_console_obj, supervisor_status_bar_set_console);
 
-MP_PROPERTY_GETSET(supervisor_status_bar_console_obj,
-    (mp_obj_t)&supervisor_status_bar_get_console_obj,
-    (mp_obj_t)&supervisor_status_bar_set_console_obj);
+MP_PROPERTY_GETSET_FN(supervisor_status_bar_console_obj,
+    supervisor_status_bar_get_console,
+    supervisor_status_bar_set_console);
 
 //|     display: bool
 //|     """Whether status bar information is displayed on the top line of the display.
@@ -75,7 +73,6 @@ static mp_obj_t supervisor_status_bar_get_display(mp_obj_t self_in) {
     mp_raise_NotImplementedError(NULL);
     #endif
 }
-MP_DEFINE_CONST_FUN_OBJ_1(supervisor_status_bar_get_display_obj, supervisor_status_bar_get_display);
 
 static mp_obj_t supervisor_status_bar_set_display(mp_obj_t self_in, mp_obj_t state_in) {
     #if CIRCUITPY_STATUS_BAR && CIRCUITPY_TERMINALIO
@@ -86,11 +83,10 @@ static mp_obj_t supervisor_status_bar_set_display(mp_obj_t self_in, mp_obj_t sta
     mp_raise_NotImplementedError(NULL);
     #endif
 }
-MP_DEFINE_CONST_FUN_OBJ_2(supervisor_status_bar_set_display_obj, supervisor_status_bar_set_display);
 
-MP_PROPERTY_GETSET(supervisor_status_bar_display_obj,
-    (mp_obj_t)&supervisor_status_bar_get_display_obj,
-    (mp_obj_t)&supervisor_status_bar_set_display_obj);
+MP_PROPERTY_GETSET_FN(supervisor_status_bar_display_obj,
+    supervisor_status_bar_get_display,
+    supervisor_status_bar_set_display);
 
 
 static const mp_rom_map_elem_t supervisor_status_bar_locals_dict_table[] = {

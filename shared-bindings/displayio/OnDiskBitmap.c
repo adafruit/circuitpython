@@ -111,10 +111,7 @@ static mp_obj_t displayio_ondiskbitmap_obj_get_width(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(common_hal_displayio_ondiskbitmap_get_width(self));
 }
 
-MP_DEFINE_CONST_FUN_OBJ_1(displayio_ondiskbitmap_get_width_obj, displayio_ondiskbitmap_obj_get_width);
-
-MP_PROPERTY_GETTER(displayio_ondiskbitmap_width_obj,
-    (mp_obj_t)&displayio_ondiskbitmap_get_width_obj);
+MP_PROPERTY_GETTER_FN(displayio_ondiskbitmap_width_obj, displayio_ondiskbitmap_obj_get_width);
 
 //|     height: int
 //|     """Height of the bitmap. (read only)"""
@@ -124,10 +121,7 @@ static mp_obj_t displayio_ondiskbitmap_obj_get_height(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(common_hal_displayio_ondiskbitmap_get_height(self));
 }
 
-MP_DEFINE_CONST_FUN_OBJ_1(displayio_ondiskbitmap_get_height_obj, displayio_ondiskbitmap_obj_get_height);
-
-MP_PROPERTY_GETTER(displayio_ondiskbitmap_height_obj,
-    (mp_obj_t)&displayio_ondiskbitmap_get_height_obj);
+MP_PROPERTY_GETTER_FN(displayio_ondiskbitmap_height_obj, displayio_ondiskbitmap_obj_get_height);
 
 //|     pixel_shader: Union[ColorConverter, Palette]
 //|     """The image's pixel_shader.  The type depends on the underlying
@@ -141,10 +135,8 @@ static mp_obj_t displayio_ondiskbitmap_obj_get_pixel_shader(mp_obj_t self_in) {
     return common_hal_displayio_ondiskbitmap_get_pixel_shader(self);
 }
 
-MP_DEFINE_CONST_FUN_OBJ_1(displayio_ondiskbitmap_get_pixel_shader_obj, displayio_ondiskbitmap_obj_get_pixel_shader);
-
-MP_PROPERTY_GETTER(displayio_ondiskbitmap_pixel_shader_obj,
-    (mp_obj_t)&displayio_ondiskbitmap_get_pixel_shader_obj);
+MP_PROPERTY_GETTER_FN(displayio_ondiskbitmap_pixel_shader_obj,
+    displayio_ondiskbitmap_obj_get_pixel_shader);
 
 static const mp_rom_map_elem_t displayio_ondiskbitmap_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_deinit), MP_ROM_PTR(&displayio_ondiskbitmap_deinit_obj) },
