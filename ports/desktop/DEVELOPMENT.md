@@ -191,8 +191,8 @@ SDK paths as for the HCI bridge (see the CI job `pico-bridge`).
 
 The USB link is the limit: about 500 KB/s from Windows to an RP2040, the same with no SPI at all,
 so a full 240x240 frame takes about 270 ms. Raising TinyUSB's endpoint buffer from 64 to 512 bytes
-gained about 10 %. The W boards' Bluetooth through the bridge (CDC 1) is built but not yet tried
-on a board; `tools/hci-bridge/pico` stays until it has been. Next stages (design in
+gained about 10 %. On the W boards CDC 1 is the Bluetooth controller that the HCI bridge firmware
+used to be (checked on a Pico W: its own address, a scan, pins at the same time). Next stages (design in
 `docs/superpowers/specs/2026-11-02-pico-bridge-design.md`): analog, PWM, UART, NeoPixel, pulses,
 encoder; then u2if on a HID interface for Blinka.
 

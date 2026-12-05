@@ -149,37 +149,6 @@ jobs:
           7z x -y circuitpython-measure-windows.zip > /dev/null
           python ports/desktop/tests/check_measure.py circuitpython-measure-windows
 
-  hci-bridge:
-    # The Pico W and Pico 2 W Bluetooth controllers for --ble PORT (ports/desktop/tools/hci-bridge), on the
-    # Pico SDK and the drivers this repository has as submodules.
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          show-progress: false
-          fetch-depth: 1
-      - name: Packages
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -yq gcc-arm-none-eabi cmake
-      - name: Build
-        run: |
-          git submodule update --init --depth 1 ports/raspberrypi/sdk ports/raspberrypi/lib/cyw43-driver \
-              ports/raspberrypi/lib/lwip lib/tinyusb
-          export PICO_SDK_PATH=$PWD/ports/raspberrypi/sdk PICO_TINYUSB_PATH=$PWD/lib/tinyusb
-          export PICO_CYW43_DRIVER_PATH=$PWD/ports/raspberrypi/lib/cyw43-driver PICO_LWIP_PATH=$PWD/ports/raspberrypi/lib/lwip
-          mkdir -p dist
-          for board in pico2_w pico_w; do
-            cmake -S ports/desktop/tools/hci-bridge/pico -B build-hci-bridge-$board -DPICO_BOARD=$board
-            make -C build-hci-bridge-$board -j4
-            cp build-hci-bridge-$board/hci_bridge.uf2 dist/hci-bridge-${board/_/}.uf2
-          done
-      - uses: actions/upload-artifact@v7
-        with:
-          name: hci-bridge
-          path: dist/*.uf2
-          if-no-files-found: error
-
   pico-bridge:
     # A Pico, Pico W, Pico 2 or Pico 2 W as the pins of --board pico (ports/desktop/tools/pico-bridge).
     runs-on: ubuntu-22.04
@@ -212,7 +181,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/desktop-v')
-    needs: [build, test-windows, hci-bridge]
+    needs: [build, test-windows, pico-bridge]
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -227,4 +196,4 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --prerelease \
             --title "CircuitPython desktop $GITHUB_REF_NAME" \
-            --notes "Experimental, unofficial build of ports/desktop. Linux: libsdl2-2.0-0 must be installed (libsdl2-2.0-0:i386 for the i386 package). The -debug packages have the same programs with their symbols, for a crash's backtrace. hci-bridge-pico2w.uf2 and hci-bridge-picow.uf2 make a Pico 2 W or a Pico W a Bluetooth controller for --ble PORT (ports/desktop/tools/hci-bridge). macOS: see README.txt in the package (xattr)."
+            --notes "Experimental, unofficial build of ports/desktop. Linux: libsdl2-2.0-0 must be installed (libsdl2-2.0-0:i386 for the i386 package). The -debug packages have the same programs with their symbols, for a crash's backtrace. pico-bridge-pico.uf2, -picow.uf2, -pico2.uf2 and -pico2w.uf2 make a Pico the pins of --board pico, and a Pico W or Pico 2 W also a Bluetooth controller (ports/desktop/tools/pico-bridge). macOS: see README.txt in the package (xattr)."

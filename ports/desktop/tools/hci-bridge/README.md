@@ -5,32 +5,15 @@ HCI (H4, as on a UART) to a real Bluetooth controller on a serial port of the co
 program in the lab advertises to and serves a real phone, and every packet is in the trace and,
 with `--ble-log PATH`, in a btsnoop file for Wireshark. Two boards make good controllers.
 
-## A Pico 2 W or a Pico W
+## A Pico W or a Pico 2 W
 
-`pico/` is a bridge between the board's USB serial port and its CYW43439's Bluetooth core, on the
-Pico SDK. It reaches the core through `ports/raspberrypi/common-hal/_bleio/cyw43_hci.c`, the code
-the raspberrypi port's own `_bleio` uses. The release has it built: `hci-bridge-pico2w.uf2` for a Pico 2 W, `hci-bridge-picow.uf2`
-for a Pico W (the same chip on an RP2040).
-
-1. Hold BOOTSEL, plug the board in, copy its `.uf2` to the `RP2350` (`RPI-RP2`) drive. Its LED
-   lights when the Bluetooth core is up, and it is a serial port named "Pico HCI bridge" (USB
-   2E8A:0009 on a Pico 2 W, 2E8A:000A on a Pico W). A 1200-baud open of the port puts it back in
-   the bootloader.
-2. `circuitpython --ble COM7` (`/dev/ttyACM0` on Linux, `/dev/cu.usbmodem…` on macOS).
-
-Its address is the board's own, from the chip (88:A2:9E:… on a Raspberry Pi board). The bridge
-reads the core only when the driver says it has packets: reading it without a pause crashes it.
-
-To build it (Linux or WSL, `cmake`, an ARM GCC; the Pico SDK is a submodule of this repository):
-
-```
-git submodule update --init ports/raspberrypi/sdk ports/raspberrypi/lib/cyw43-driver ports/raspberrypi/lib/lwip lib/tinyusb
-export PICO_SDK_PATH=$PWD/ports/raspberrypi/sdk PICO_TINYUSB_PATH=$PWD/lib/tinyusb
-export PICO_CYW43_DRIVER_PATH=$PWD/ports/raspberrypi/lib/cyw43-driver PICO_LWIP_PATH=$PWD/ports/raspberrypi/lib/lwip
-cmake -S ports/desktop/tools/hci-bridge/pico -B build-hci-bridge && make -C build-hci-bridge
-```
-
-`-DPICO_BOARD=pico_w` on the `cmake` line builds it for a Pico W.
+The Pico bridge (`../pico-bridge`, the release's `pico-bridge-picow.uf2` and
+`pico-bridge-pico2w.uf2`) is a Bluetooth controller on its second serial port (CDC 1), next to
+the board's pins on the first. With `--board pico` the lab uses it by itself. With any other
+board, `--ble PORT` names that second port (the one `--list-usb CAFE:4005:2` prints). The
+bridge reaches the Bluetooth core through `ports/raspberrypi/common-hal/_bleio/cyw43_hci.c`,
+the code the raspberrypi port's own `_bleio` uses, and its address is the board's own
+(28:CD:C1:... on a Raspberry Pi board). How to build it: `../pico-bridge/CMakeLists.txt`.
 
 ## An nRF52840 board with Zephyr's `hci_uart`
 
