@@ -44,6 +44,9 @@
 
 #define PB_NO_PIN 0xff
 
+// CDC 1's interface number (Bluetooth H4, W boards only), as usb_descriptors.c lays it out.
+#define PB_BLE_INTERFACE 2
+
 // Statuses.
 #define PB_OK 0
 #define PB_BAD_COMMAND 1

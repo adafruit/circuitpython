@@ -19,8 +19,10 @@
 static pb_reader_t _reader;
 static uint8_t _reply[PB_HEADER + PB_PAYLOAD_MAX];
 
+static bool _ble_up;
+
 static uint32_t _capabilities(void) {
-    return PB_CAP_GPIO | PB_CAP_I2C | PB_CAP_SPI;
+    return PB_CAP_GPIO | PB_CAP_I2C | PB_CAP_SPI | (_ble_up ? PB_CAP_BLE : 0);
 }
 
 static size_t _handle_system(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) {
@@ -104,6 +106,9 @@ void tud_cdc_line_coding_cb(uint8_t itf, cdc_line_coding_t const *coding) {
 
 int main(void) {
     pb_gpio_reset(0);
+    #if PB_HAS_BLE
+    _ble_up = pb_ble_init();
+    #endif
     tusb_init();
     uint8_t chunk[64];
     for (;;) {
@@ -121,5 +126,8 @@ int main(void) {
                 }
             }
         }
+        #if PB_HAS_BLE
+        pb_ble_task();
+        #endif
     }
 }

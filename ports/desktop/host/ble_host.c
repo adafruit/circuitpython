@@ -28,6 +28,7 @@
 
 #include "ble_controller.h"
 #include "desktop_port.h"
+#include "pico.h"
 #include "platform.h"
 #include "serial_host.h"
 
@@ -119,6 +120,10 @@ bool ble_host_board_setting(const char *value) {
 
 const char *ble_host_port(void) {
     const char *ble = desktop_options.ble;
+    if (ble == NULL && desktop_pin_backend == &desktop_pico_backend) {
+        // --board pico on a W board: the bridge's own Bluetooth, unless --ble says otherwise.
+        return pico_bridge_ble_path();
+    }
     return ble == NULL || strcmp(ble, "off") == 0 || strcmp(ble, "virtual") == 0 ? NULL : ble;
 }
 

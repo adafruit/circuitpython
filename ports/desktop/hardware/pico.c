@@ -41,7 +41,17 @@ uint8_t pico_bridge_board(void) {
     return _board;
 }
 
+// Looked up before the bridge is opened (Bluetooth starts first): the CDC 1 of the chosen bridge,
+// or of the only one plugged in. Only W boards have it.
 const char *pico_bridge_ble_path(void) {
+    serial_host_usb_t found[8];
+    int n = serial_host_list_usb(PB_VID, PB_PID, PB_BLE_INTERFACE, found, 8);
+    _ble_path[0] = '\0';
+    for (int i = 0; i < n; i++) {
+        if (_chosen != NULL ? strcmp(found[i].serial, _chosen) == 0 : n == 1) {
+            snprintf(_ble_path, sizeof(_ble_path), "%s", found[i].path);
+        }
+    }
     return _ble_path[0] != '\0' ? _ble_path : NULL;
 }
 
@@ -257,14 +267,6 @@ static bool _backend_open(void) {
         return false;
     }
     _board = hello[2];
-    _ble_path[0] = '\0';
-    serial_host_usb_t ble[8];
-    int n = _w_board() && serial[0] != '\0' ? serial_host_list_usb(PB_VID, PB_PID, 2, ble, 8) : 0;
-    for (int i = 0; i < n; i++) {
-        if (strcmp(ble[i].serial, serial) == 0) {
-            snprintf(_ble_path, sizeof(_ble_path), "%s", ble[i].path);
-        }
-    }
     uint8_t keep[4] = { 0 };
     uint8_t status;
     if (!pico_bridge_request(PB_RESET, keep, sizeof(keep), &status, 1, NULL)) {
