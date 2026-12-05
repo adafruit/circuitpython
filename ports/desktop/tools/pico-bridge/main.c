@@ -1,0 +1,111 @@
+// This file is part of the CircuitPython project: https://circuitpython.org
+//
+// SPDX-FileCopyrightText: Copyright (c) 2026 Vladimir Smitka
+//
+// SPDX-License-Identifier: MIT
+
+// A Pico as the desktop port's pins: requests come in frames on CDC 0 (protocol.h), each is done
+// at once and answered in order. A plain loop: USB, then whatever has arrived.
+
+#include "pico/stdlib.h"
+#include "tusb.h"
+
+#include "bridge_fw.h"
+#include "frame.h"
+
+#define CDC_PROTOCOL 0
+
+static pb_reader_t _reader;
+static uint8_t _reply[PB_HEADER + PB_PAYLOAD_MAX];
+
+static uint32_t _capabilities(void) {
+    return PB_CAP_GPIO;
+}
+
+static size_t _handle_system(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) {
+    if (cmd == PB_HELLO) {
+        uint32_t caps = _capabilities();
+        out[0] = PB_OK;
+        out[1] = PB_VERSION;
+        out[2] = PB_BOARD;
+        for (int i = 0; i < 4; i++) {
+            out[3 + i] = caps >> (8 * i);
+        }
+        return 7;
+    }
+    if (cmd == PB_RESET && len == 4) {
+        pb_gpio_reset(in[0] | in[1] << 8 | in[2] << 16 | (uint32_t)in[3] << 24);
+        out[0] = PB_OK;
+        return 1;
+    }
+    out[0] = cmd == PB_RESET ? PB_BAD_ARG : PB_BAD_COMMAND;
+    return 1;
+}
+
+static pb_handler_t _handler(uint8_t cmd) {
+    switch (cmd >> 4) {
+        case 0:
+            return _handle_system;
+        case 1:
+            return pb_handle_gpio;
+        default:
+            return NULL;
+    }
+}
+
+// The whole reply goes out, USB serviced while the buffer is full.
+static void _send(const uint8_t *data, size_t len) {
+    while (len > 0) {
+        if (!tud_cdc_n_connected(CDC_PROTOCOL) && !tud_mounted()) {
+            return;
+        }
+        uint32_t n = tud_cdc_n_write(CDC_PROTOCOL, data, len);
+        data += n;
+        len -= n;
+        if (len > 0) {
+            tud_task();
+        }
+    }
+    tud_cdc_n_write_flush(CDC_PROTOCOL);
+}
+
+static void _serve(void) {
+    uint8_t seq = pb_frame_seq(&_reader);
+    uint8_t cmd = pb_frame_cmd(&_reader);
+    pb_handler_t handler = _handler(cmd);
+    size_t n;
+    if (handler == NULL) {
+        _reply[PB_HEADER] = PB_BAD_COMMAND;
+        n = 1;
+    } else {
+        n = handler(cmd, pb_frame_payload(&_reader), pb_frame_payload_len(&_reader), _reply + PB_HEADER);
+    }
+    // The payload is in place already: only the header is written around it.
+    _reply[0] = (n + 2) & 0xff;
+    _reply[1] = (n + 2) >> 8;
+    _reply[2] = seq;
+    _reply[3] = cmd;
+    _send(_reply, PB_HEADER + n);
+}
+
+int main(void) {
+    pb_gpio_reset(0);
+    tusb_init();
+    uint8_t chunk[64];
+    for (;;) {
+        tud_task();
+        while (tud_cdc_n_available(CDC_PROTOCOL)) {
+            uint32_t got = tud_cdc_n_read(CDC_PROTOCOL, chunk, sizeof(chunk));
+            size_t at = 0;
+            while (at < got) {
+                size_t used;
+                int r = pb_reader_feed(&_reader, chunk + at, got - at, &used);
+                at += used;
+                if (r == 1) {
+                    _serve();
+                    pb_reader_next(&_reader);
+                }
+            }
+        }
+    }
+}
