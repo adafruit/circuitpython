@@ -813,6 +813,10 @@ uint32_t _common_hal_bleio_adapter_start_advertising(bleio_adapter_obj_t *self,
         .duration = SEC_TO_UNITS(timeout, UNIT_10_MS),
         .filter_policy = BLE_GAP_ADV_FP_ANY,
         .primary_phy = BLE_GAP_PHY_1MBPS,
+        // An extended advertisement sends its data in a second part, on the
+        // secondary PHY. Use 2M there, because iOS doesn't receive the data on 1M.
+        // Legacy advertisements have no second part.
+        .secondary_phy = extended ? BLE_GAP_PHY_2MBPS : BLE_GAP_PHY_1MBPS,
         .p_peer_addr = peer,
     };
 

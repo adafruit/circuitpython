@@ -685,7 +685,10 @@ uint32_t _common_hal_bleio_adapter_start_advertising(bleio_adapter_obj_t *self,
         .peer = peer,
         .filter_policy = BLE_HCI_CONN_FILT_NO_WL,
         .primary_phy = BLE_HCI_LE_PHY_1M,
-        .secondary_phy = BLE_HCI_LE_PHY_1M,
+        // An extended advertisement sends its data in a second part, on the
+        // secondary PHY. Use 2M there, because iOS doesn't receive the data on 1M.
+        // Legacy advertisements have no second part.
+        .secondary_phy = extended ? BLE_HCI_LE_PHY_2M : BLE_HCI_LE_PHY_1M,
         .tx_power = tx_power,
         .sid = 0,
     };
