@@ -55,6 +55,9 @@ static void busdisplay_lvgl_flush_cb(lv_display_t *disp, const lv_area_t *area, 
     }
     uint16_t w = area->x2 - area->x1 + 1;
     uint16_t h = area->y2 - area->y1 + 1;
+    if (self->color_depth == 8 && self->lv_color_format == LV_COLOR_FORMAT_RGB565) {
+        displayio_lvgl_pack_rgb332(px_map, w, h);
+    }
     size_t len = (size_t)w * h * ((self->color_depth + 7) / 8);
     if (self->color_depth == 16 && self->reverse_bytes_in_word) {
         // reverse_bytes_in_word (the default) sends the high byte first.
@@ -117,7 +120,8 @@ static lv_color_format_t busdisplay_lvgl_color_format(busdisplay_busdisplay_obj_
         case 32:
             return LV_COLOR_FORMAT_ARGB8888;
         case 8:
-            return LV_COLOR_FORMAT_L8;
+            // LVGL has no RGB332, so render RGB565 and pack it while flushing.
+            return self->grayscale ? LV_COLOR_FORMAT_L8 : LV_COLOR_FORMAT_RGB565;
         case 1:
             return LV_COLOR_FORMAT_I1;
         default:
@@ -231,10 +235,8 @@ void common_hal_busdisplay_busdisplay_construct(busdisplay_busdisplay_obj_t *sel
 
     // Allocate draw buffers via port_malloc. Displays outlive the VM, so these
     // can't come from the garbage collected heap.
-    size_t bpp = (color_depth + 7) / 8;
-    if (bpp == 0) {
-        bpp = 1;
-    }
+    // Sized for what LVGL renders, which is RGB565 for 8-bit color.
+    size_t bpp = lv_color_format_get_size(self->lv_color_format);
     size_t buf_lines = LVGL_DRAW_BUF_LINES;
     if (buf_lines > height) {
         buf_lines = height;
