@@ -1,0 +1,12 @@
+-1 True ValueError: channel_count must be 1-2
+-1 False ValueError: channel_count must be 1-2
+0 True ValueError: channel_count must be 1-2
+0 False ValueError: channel_count must be 1-2
+1 True 1
+1 False 1
+2 True 2
+2 False 2
+3 True ValueError: channel_count must be 1-2
+3 False ValueError: channel_count must be 1-2
+256 True ValueError: channel_count must be 1-2
+256 False ValueError: channel_count must be 1-2
