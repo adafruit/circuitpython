@@ -15,8 +15,8 @@ typedef struct {
     uint8_t number;
 } mcu_pin_obj_t;
 
-// GPIO numbers 0-27: an FT232H uses 0-15, a Raspberry Pi's header 0-27 (BCM numbering).
-#define DESKTOP_PIN_COUNT 28
+// GPIO numbers 0-28: an FT232H uses 0-15, a Raspberry Pi's header 0-27 (BCM numbering), a Pico 0-28.
+#define DESKTOP_PIN_COUNT 29
 
 extern const mcu_pin_obj_t pin_GPIO0;
 extern const mcu_pin_obj_t pin_GPIO1;
@@ -46,6 +46,7 @@ extern const mcu_pin_obj_t pin_GPIO24;
 extern const mcu_pin_obj_t pin_GPIO25;
 extern const mcu_pin_obj_t pin_GPIO26;
 extern const mcu_pin_obj_t pin_GPIO27;
+extern const mcu_pin_obj_t pin_GPIO28;
 
 // A host serial port's lines (busio.UART): numbered past the GPIO, so nothing configures them.
 #define DESKTOP_PIN_UART_TX 30

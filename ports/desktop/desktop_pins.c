@@ -50,6 +50,7 @@ PIN(24);
 PIN(25);
 PIN(26);
 PIN(27);
+PIN(28);
 const mcu_pin_obj_t pin_UART_TX = { .base = { .type = &mcu_pin_type }, .number = DESKTOP_PIN_UART_TX };
 const mcu_pin_obj_t pin_UART_RX = { .base = { .type = &mcu_pin_type }, .number = DESKTOP_PIN_UART_RX };
 #define BUS_PIN(name) const mcu_pin_obj_t pin_BUS_##name = { .base = { .type = &mcu_pin_type }, .number = DESKTOP_PIN_BUS_##name }
@@ -63,7 +64,7 @@ static const mcu_pin_obj_t *const _gpio[DESKTOP_PIN_COUNT] = {
     &pin_GPIO0, &pin_GPIO1, &pin_GPIO2, &pin_GPIO3, &pin_GPIO4, &pin_GPIO5, &pin_GPIO6, &pin_GPIO7,
     &pin_GPIO8, &pin_GPIO9, &pin_GPIO10, &pin_GPIO11, &pin_GPIO12, &pin_GPIO13, &pin_GPIO14, &pin_GPIO15,
     &pin_GPIO16, &pin_GPIO17, &pin_GPIO18, &pin_GPIO19, &pin_GPIO20, &pin_GPIO21, &pin_GPIO22, &pin_GPIO23,
-    &pin_GPIO24, &pin_GPIO25, &pin_GPIO26, &pin_GPIO27,
+    &pin_GPIO24, &pin_GPIO25, &pin_GPIO26, &pin_GPIO27, &pin_GPIO28,
 };
 
 static const mcu_pin_obj_t *const _virtual_only[] = {

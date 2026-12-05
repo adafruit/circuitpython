@@ -18,6 +18,8 @@
 
 #include "desktop_pins.h"
 #include "desktop_port.h"
+#include "pico.h"
+#include "protocol.h"
 #include "serial_host.h"
 
 extern mp_map_elem_t virtual_board_table[];
@@ -34,6 +36,8 @@ extern const desktop_pin_backend_t desktop_mcp2222_backend;
 extern mp_map_elem_t gpiochip_board_table[];
 extern const size_t gpiochip_board_table_count;
 extern const desktop_pin_backend_t gpiochip_backend;
+extern mp_map_elem_t pico_board_table[];
+extern const size_t pico_board_table_count;
 
 typedef struct {
     const char *name;
@@ -48,6 +52,7 @@ static const desktop_board_t _boards[] = {
     { "mcp2221", mcp2221_board_table, &mcp2221_board_table_count, &desktop_mcp2221_backend },
     { "mcp2222", mcp2222_board_table, &mcp2222_board_table_count, &desktop_mcp2222_backend },
     { "gpiochip", gpiochip_board_table, &gpiochip_board_table_count, &gpiochip_backend },
+    { "pico", pico_board_table, &pico_board_table_count, &desktop_pico_backend },
 };
 
 // sys.platform: the host's, as CPython names it, or the real board's a board file names.
@@ -106,8 +111,17 @@ const char *port_board_id(void) {
 }
 
 bool desktop_board_select(const char *name) {
+    // pico=SERIAL: the Pico bridge with that USB serial number.
+    const char *serial = strchr(name, '=');
+    size_t len = serial != NULL ? (size_t)(serial - name) : strlen(name);
+    if (serial != NULL) {
+        if (len != 4 || strncmp(name, "pico", 4) != 0 || serial[1] == '\0') {
+            return false;
+        }
+        pico_bridge_choose(serial + 1);
+    }
     for (size_t i = 0; i < MP_ARRAY_SIZE(_boards); i++) {
-        if (strcmp(_boards[i].name, name) == 0) {
+        if (strlen(_boards[i].name) == len && strncmp(_boards[i].name, name, len) == 0) {
             _board_id = _boards[i].name;
             board_module_globals.map.table = _boards[i].table;
             board_module_globals.map.used = *_boards[i].count;
@@ -124,6 +138,14 @@ void desktop_board_list(void) {
         const desktop_pin_backend_t *backend = _boards[i].backend;
         const char *state = backend->present == NULL ? "always" : backend->present() ? "connected" : "not connected";
         printf("%s\t%s\n", _boards[i].name, state);
+        if (backend == &desktop_pico_backend) {
+            // Each bridge, for --board pico=SERIAL.
+            serial_host_usb_t found[8];
+            int n = serial_host_list_usb(PB_VID, PB_PID, 0, found, 8);
+            for (int j = 0; j < n; j++) {
+                printf("pico=%s\t%s\n", found[j].serial[0] ? found[j].serial : "-", found[j].path);
+            }
+        }
     }
 }
 

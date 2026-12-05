@@ -44,6 +44,7 @@ INC += \
 	-I./boards/$(BOARD) \
 	-Ihost \
 	-Ihardware \
+	-Itools/pico-bridge \
 	-Ivirtual
 
 SRC_C += \
@@ -64,6 +65,8 @@ SRC_C += \
 	hardware/mpsse.c \
 	hardware/mpsse_i2c.c \
 	hardware/mpsse_spi.c \
+	hardware/pico.c \
+	tools/pico-bridge/frame.c \
 	hardware/usb_host.c \
 	host/after_run.c \
 	host/audio_capture.c \
@@ -108,6 +111,7 @@ SRC_C += \
 	boards/$(BOARD)/mcp2221_pins.c \
 	boards/$(BOARD)/mcp2222_pins.c \
 	boards/$(BOARD)/gpiochip_pins.c \
+	boards/$(BOARD)/pico_pins.c \
 	shared/runtime/gchelper_generic.c
 
 # A cross build for Windows: make CROSS_COMPILE=x86_64-w64-mingw32- SDL_DIR=.../SDL2-2.x/x86_64-w64-mingw32
