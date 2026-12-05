@@ -84,6 +84,9 @@ CIRCUITPY_PICODVI ?= 1
 # Audio over the DVI cable. Boards without a DVI connector may turn it off.
 CIRCUITPY_PICODVI_AUDIOOUT ?= $(call enable-if-all,$(CIRCUITPY_PICODVI) $(CIRCUITPY_AUDIOCORE))
 
+# The 2D game engine fits on every RP2350 board.
+CIRCUITPY_PICOGAME ?= 1
+
 # delay in ms before calling cyw43_arch_init_with_country
 CIRCUITPY_CYW43_INIT_DELAY ?= 0
 
