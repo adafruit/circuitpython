@@ -290,6 +290,8 @@ refused, `LED` with them. What works:
 - One `pulseio.PulseIn`, timed on the Pico, and `pulseio.PulseOut` with its carrier.
 - PulseIn and the encoders see edges up to about 200 kHz; a faster signal loses edges but the
   Pico keeps answering.
+- `countio.Counter` on an odd pin (a PWM slice's channel B), RISE or FALL, counted by the Pico's
+  PWM as on a board.
 - `onewireio.OneWire` on any free pin (with a pull-up, as on a board): resets and bits are timed
   on the Pico, a bit takes about 0.3 ms.
 - On a W board, Bluetooth (`_bleio`) through the same cable, unless `--ble` names another
@@ -1369,7 +1371,7 @@ file. `CIRCUITPY_SDL_KEYS` names a file or FIFO of panel lines (above; `down Z`,
 - mDNS over IPv6; CircuitPython's own use of an AirLift (`_airlift`, the web workflow over it).
 - Bluetooth LE: pairing as a central, LE Secure Connections (numeric comparison, passkeys), long
   writes.
-- `pwmio`, `touchio`, `pulseio`, `countio`, `rgbmatrix`, `picodvi` and the SD card on the virtual board
-  only; `usb` (USB host) and `espcamera` not at all; `alarm` without touch alarms.
+- `touchio`, `rgbmatrix`, `picodvi` and the SD card on the virtual board only (`pwmio`, `pulseio`
+  and `countio` on it and a Pico); `usb` (USB host) and `espcamera` not at all; `alarm` without touch alarms.
 - Builds and packages for handhelds: the port needs a cross compiler with the device's SDL2
   (PortMaster for Anbernic and others, the OnionOS toolchain for the Miyoo Mini).

@@ -58,6 +58,9 @@ class FakeBridge:
         self.ow_present = False  # a 1-Wire device answers a reset
         self.ow_bits = []  # what 1-Wire reads get, then 1s
         self.ow_written = []  # (pin, bit) of 1-Wire writes
+        self.counters = {}  # pin: (edge, pull) of a running countio
+        self.counts = {}  # pin: the edges the Pico has counted since its start
+        self.count_starts = []  # (pin, edge, pull) of each COUNT_START taken
         self.i2c_pins = set()
         self.spi_pins = set()
         self.master, slave = os.openpty()
@@ -123,7 +126,8 @@ class FakeBridge:
             self.uart = None
             self.encoders.clear()
             self.pulsein = None
-            keep = int.from_bytes(p[:4], "little")
+            self.counters.clear()
+            keep =int.from_bytes(p[:4], "little")
             for pin in range(30):
                 if not keep & (1 << pin):
                     self.outputs.discard(pin)
@@ -292,5 +296,23 @@ class FakeBridge:
             if cmd == pb.OW_READ_BIT:
                 return OK + bytes([self.ow_bits.pop(0) if self.ow_bits else 1])
             self.ow_written.append((p[0], p[1]))
+            return OK
+        if cmd == pb.COUNT_START:
+            pin, edge, pull = p[0], p[1], p[2]
+            if pin > 29 or pin % 2 == 0:
+                return bytes([pb.BAD_PIN])
+            if edge > 1:
+                return bytes([pb.BAD_ARG])
+            if pin in self.counters or (pin - 1) in self.pwm or pin in self.pwm:
+                return bytes([pb.PIN_IN_USE])
+            self.counters[pin] = (edge, pull)
+            self.count_starts.append((pin, edge, pull))
+            return OK
+        if cmd == pb.COUNT_READ:
+            if p[0] not in self.counters:
+                return bytes([pb.BAD_ARG])
+            return OK + (self.counts.get(p[0], 0) & 0xFFFFFFFF).to_bytes(4, "little")
+        if cmd == pb.COUNT_STOP:
+            self.counters.pop(p[0], None)
             return OK
         return bytes([pb.BAD_COMMAND])

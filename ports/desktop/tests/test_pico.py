@@ -324,6 +324,25 @@ def fake_stage2():
     check("OneWire: reset and bits are timed on the bridge", "ow False [True, False, True, True]" in text, text)
     check("OneWire: written bits reach the bridge", f.ow_written == [(4, 1), (4, 0)], f.ow_written)
 
+    f.counts[5] = 1234
+    ok, text = fake_run(
+        f,
+        "import board, countio, digitalio\n"
+        "c = countio.Counter(board.GP5, edge=countio.Edge.FALL, pull=digitalio.Pull.UP)\n"
+        "print('count', c.count)\nc.count = 10\nprint('set', c.count)\n"
+        "for pin, kw in ((board.GP4, {}), (board.GP7, {'edge': countio.Edge.RISE_AND_FALL})):\n"
+        "    try:\n        countio.Counter(pin, **kw)\n    except Exception as e:\n"
+        "        print('refused', type(e).__name__, e)\n"
+        "c.deinit()\nc = countio.Counter(board.GP5)\nprint('again', c.count)\nprint('cdone')\n",
+        "cdone",
+    )
+    check("Counter: what the Pico counted", "count 1234" in text, text)
+    check("Counter: FALL with a pull-up reaches the Pico", f.count_starts[:1] == [(5, 1, 1)], f.count_starts)
+    check("Counter: count = n counts on from n", "set 10" in text, text)
+    check("Counter: an even pin is refused as on a Pico", "refused RuntimeError Pin must be on PWM Channel B" in text, text)
+    check("Counter: RISE_AND_FALL is refused as on a Pico", "refused NotImplementedError RISE_AND_FALL not available on this chip" in text, text)
+    check("Counter: deinit lets the pin go; a new one starts from the Pico's count", "again 1234" in text, text)
+
     # Contact bounce at a detent: one quarter step back must not move the position.
     # The program waits for GP10, reads, waits for GP11, reads; the test turns the knob in between.
     f.enc_steps[2] = 0

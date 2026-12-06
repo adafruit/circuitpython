@@ -20,6 +20,9 @@ typedef struct {
     mp_int_t count;
     uint8_t edge;           // countio_edge_t
     bool level;
+    // On a backend with counter ops: the count is offset + the edges it counted since the start.
+    bool bridge;
+    uint32_t offset;
 } countio_counter_obj_t;
 
 // The pin's level is now level: the counters there count the edge.

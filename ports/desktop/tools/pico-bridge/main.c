@@ -23,7 +23,7 @@ static bool _ble_up;
 
 static uint32_t _capabilities(void) {
     return PB_CAP_GPIO | PB_CAP_I2C | PB_CAP_SPI | PB_CAP_ADC | PB_CAP_PWM | PB_CAP_NEOPIXEL
-           | PB_CAP_UART | PB_CAP_ENCODER | PB_CAP_PULSE | PB_CAP_ONEWIRE | (_ble_up ? PB_CAP_BLE : 0);
+           | PB_CAP_UART | PB_CAP_ENCODER | PB_CAP_PULSE | PB_CAP_ONEWIRE | PB_CAP_COUNT | (_ble_up ? PB_CAP_BLE : 0);
 }
 
 static size_t _handle_system(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) {
@@ -44,6 +44,7 @@ static size_t _handle_system(uint8_t cmd, const uint8_t *in, size_t len, uint8_t
         pb_uart_off();
         pb_encoder_off();
         pb_pulse_off();
+        pb_counter_off();
         pb_gpio_reset(in[0] | in[1] << 8 | in[2] << 16 | (uint32_t)in[3] << 24);
         out[0] = PB_OK;
         return 1;
@@ -77,6 +78,8 @@ static pb_handler_t _handler(uint8_t cmd) {
             return cmd == PB_PULSEOUT ? pb_handle_pwm : pb_handle_pulse;
         case 10:
             return pb_handle_onewire;
+        case 11:
+            return pb_handle_counter;
         default:
             return NULL;
     }

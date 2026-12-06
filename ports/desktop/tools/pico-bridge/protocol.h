@@ -53,6 +53,9 @@
 #define PB_OW_RESET 0xA0                // pin -> status, 1 when nothing answered
 #define PB_OW_READ_BIT 0xA1             // pin -> status, bit
 #define PB_OW_WRITE_BIT 0xA2            // pin, bit -> status
+#define PB_COUNT_START 0xB0             // pin (PWM channel B), edge (0 rise, 1 fall), pull -> status
+#define PB_COUNT_READ 0xB1              // pin -> status, u32 edges since the start
+#define PB_COUNT_STOP 0xB2              // pin -> status
 
 // GPIO_CONFIG flags.
 #define PB_GPIO_OUTPUT 0x01
@@ -100,3 +103,4 @@
 #define PB_CAP_ENCODER (1u << 8)
 #define PB_CAP_PULSE (1u << 9)
 #define PB_CAP_ONEWIRE (1u << 10)
+#define PB_CAP_COUNT (1u << 11)

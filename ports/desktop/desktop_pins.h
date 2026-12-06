@@ -89,6 +89,13 @@ typedef struct {
     int (*write_bit)(uint8_t pin, bool bit);                    // 0 = sent
 } desktop_onewire_ops_t;
 
+// countio, counted where the pin is. BAD_PIN: not a pin it counts on; BAD_ARG: an edge it cannot.
+typedef struct {
+    desktop_hw_result_t (*start)(uint8_t pin, uint8_t edge, uint8_t pull);   // countio_edge_t, digitalio_pull_t
+    bool (*read)(uint8_t pin, uint32_t *edges);                // since the start; false = device lost
+    void (*stop)(uint8_t pin);
+} desktop_counter_ops_t;
+
 // What is behind the pins: the virtual pins the console's buttons drive, or a transport to real
 // GPIO. No entry raises: reset runs outside any exception handler.
 typedef struct {
@@ -119,6 +126,7 @@ typedef struct {
     const desktop_encoder_ops_t *encoder;
     const desktop_pulsein_ops_t *pulsein;
     const desktop_onewire_ops_t *onewire;
+    const desktop_counter_ops_t *counter;
 } desktop_pin_backend_t;
 
 extern const desktop_pin_backend_t *desktop_pin_backend;

@@ -82,6 +82,18 @@ static void _stop(uint8_t pin) {
     pb_bus_pins &= ~(1u << pin);
 }
 
+bool pb_pwm_claim_slice(uint8_t s) {
+    if (_channels[s] != 0) {
+        return false;
+    }
+    _channels[s] = 3;
+    return true;
+}
+
+void pb_pwm_release_slice(uint8_t s) {
+    _channels[s] = 0;
+}
+
 void pb_pwm_off(void) {
     for (uint8_t pin = 0; pin < PB_PIN_COUNT; pin++) {
         if (_pins & (1u << pin)) {

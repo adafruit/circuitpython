@@ -951,6 +951,36 @@ static const desktop_onewire_ops_t _onewire_ops = {
     .write_bit = _onewire_write_bit,
 };
 
+// countio: a PWM slice counts a channel B pin's edges, as on a Pico.
+static desktop_hw_result_t _counter_start(uint8_t pin, uint8_t edge, uint8_t pull) {
+    uint8_t req[3] = { pin, edge, pull };
+    return _simple(PB_COUNT_START, req, sizeof(req));
+}
+
+static bool _counter_read(uint8_t pin, uint32_t *edges) {
+    uint8_t reply[5];
+    size_t got;
+    if (!pico_bridge_request(PB_COUNT_READ, &pin, 1, reply, sizeof(reply), &got)) {
+        return false;
+    }
+    if (reply[0] != PB_OK || got != 5) {
+        _set_lost("a counter it did not have");
+        return false;
+    }
+    *edges = reply[1] | reply[2] << 8 | reply[3] << 16 | (uint32_t)reply[4] << 24;
+    return true;
+}
+
+static void _counter_stop(uint8_t pin) {
+    _stop(PB_COUNT_STOP, &pin, 1);
+}
+
+static const desktop_counter_ops_t _counter_ops = {
+    .start = _counter_start,
+    .read = _counter_read,
+    .stop = _counter_stop,
+};
+
 const desktop_pin_backend_t desktop_pico_backend = {
     .name = "Pico bridge",
     .present = _backend_present,
@@ -973,4 +1003,5 @@ const desktop_pin_backend_t desktop_pico_backend = {
     .encoder = &_encoder_ops,
     .pulsein = &_pulsein_ops,
     .onewire = &_onewire_ops,
+    .counter = &_counter_ops,
 };

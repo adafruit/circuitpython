@@ -18,10 +18,34 @@ static countio_counter_obj_t *_counters[COUNTERS];
 
 void common_hal_countio_counter_construct(countio_counter_obj_t *self,
     const mcu_pin_obj_t *pin, countio_edge_t edge, digitalio_pull_t pull) {
+    const desktop_counter_ops_t *ops = desktop_pin_backend->counter;
+    if (ops != NULL) {
+        // The bridge's refusals, as ports/raspberrypi words them.
+        switch (ops->start(pin->number, (uint8_t)edge, (uint8_t)pull)) {
+            case DESKTOP_HW_OK:
+                break;
+            case DESKTOP_HW_BAD_PIN:
+                mp_raise_RuntimeError(MP_ERROR_TEXT("Pin must be on PWM Channel B"));
+            case DESKTOP_HW_BAD_ARG:
+                mp_raise_NotImplementedError(MP_ERROR_TEXT("RISE_AND_FALL not available on this chip"));
+            case DESKTOP_HW_IN_USE:
+                mp_raise_RuntimeError(MP_ERROR_TEXT("PWM slice already in use"));
+            default:
+                desktop_hw_raise(DESKTOP_HW_LOST);
+        }
+        common_hal_mcu_pin_claim(pin);
+        self->pin = pin;
+        self->edge = edge;
+        self->bridge = true;
+        self->offset = 0;
+        self->count = 0;
+        return;
+    }
     bool output, level;
     if (!desktop_pin_is_gpio(pin->number) || !desktop_virtual_pin(pin->number, &output, &level)) {
-        mp_raise_ValueError(MP_ERROR_TEXT("countio needs the virtual board's pins"));
+        mp_raise_ValueError(MP_ERROR_TEXT("countio needs the virtual board's pins or a Pico"));
     }
+    self->bridge = false;
     size_t slot = 0;
     while (slot < COUNTERS && _counters[slot] != NULL) {
         slot++;
@@ -47,6 +71,9 @@ void common_hal_countio_counter_deinit(countio_counter_obj_t *self) {
     if (common_hal_countio_counter_deinited(self)) {
         return;
     }
+    if (self->bridge) {
+        desktop_pin_backend->counter->stop(self->pin->number);
+    }
     for (size_t i = 0; i < COUNTERS; i++) {
         if (_counters[i] == self) {
             _counters[i] = NULL;
@@ -56,11 +83,27 @@ void common_hal_countio_counter_deinit(countio_counter_obj_t *self) {
     self->pin = NULL;
 }
 
+// The edges the bridge has counted since the start.
+static uint32_t _bridge_edges(countio_counter_obj_t *self) {
+    uint32_t edges = 0;
+    if (!desktop_pin_backend->counter->read(self->pin->number, &edges)) {
+        desktop_hw_raise(DESKTOP_HW_LOST);
+    }
+    return edges;
+}
+
 mp_int_t common_hal_countio_counter_get_count(countio_counter_obj_t *self) {
+    if (self->bridge) {
+        return (mp_int_t)(int32_t)(self->offset + _bridge_edges(self));
+    }
     return self->count;
 }
 
 void common_hal_countio_counter_set_count(countio_counter_obj_t *self, mp_int_t new_count) {
+    if (self->bridge) {
+        self->offset = (uint32_t)new_count - _bridge_edges(self);
+        return;
+    }
     self->count = new_count;
 }
 

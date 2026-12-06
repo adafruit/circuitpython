@@ -28,6 +28,11 @@ size_t pb_handle_uart(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out);
 size_t pb_handle_encoder(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out);
 size_t pb_handle_pulse(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out);
 size_t pb_handle_onewire(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out);
+size_t pb_handle_counter(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out);
+// countio takes a whole PWM slice: false when a PWM pin has it.
+bool pb_pwm_claim_slice(uint8_t slice);
+void pb_pwm_release_slice(uint8_t slice);
+void pb_counter_off(void);
 // A peripheral off, its pins back to inputs.
 void pb_i2c_off(void);
 void pb_spi_off(void);
