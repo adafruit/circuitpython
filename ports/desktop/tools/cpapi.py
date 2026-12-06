@@ -1469,7 +1469,9 @@ class Ble:
                 if "advertises nothing" not in e.message or time.time() > end:
                     raise
                 time.sleep(0.05)
-        p = Peer(self.board, address=address, identity=identity, bond=bond, auto_pair=auto_pair, sc=sc)
+        p = Peer(
+            self.board, address=address, identity=identity, bond=bond, auto_pair=auto_pair, sc=sc
+        )
         if pair and bond is None:
             p.pair()
         return p

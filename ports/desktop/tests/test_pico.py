@@ -366,7 +366,11 @@ def fake_stage2():
         "print('converting', not ow.reset(), sum(ow.read_bit() for _ in range(200)))\nprint('zdone')\n",
         "zdone",
     )
-    check("OneWire: zeros alone give no hint", "converting True 0" in text and "pull-up" not in text, text)
+    check(
+        "OneWire: zeros alone give no hint",
+        "converting True 0" in text and "pull-up" not in text,
+        text,
+    )
     f.ow_zero = False
 
     # Nobody answers and the line stays low: the library reads no bits, the reset says it.
@@ -377,7 +381,11 @@ def fake_stage2():
         "import board, onewireio\now = onewireio.OneWire(board.GP4)\nprint('low', ow.reset())\n",
         "low",
     )
-    check("OneWire: a line low after a reset: the hint", "stays low" in text and "low True" in text, text)
+    check(
+        "OneWire: a line low after a reset: the hint",
+        "stays low" in text and "low True" in text,
+        text,
+    )
     check("OneWire: the hint once", text.count("4.7 kOhm") == 1, text)
     f.ow_line_low = False
 
@@ -391,7 +399,11 @@ def fake_stage2():
         "weak",
         args=("--board-file", bf),
     )
-    check("OneWire: internal-pullup reaches the bridge", f.ow_flags == {pb.OW_INTERNAL_PULLUP}, f.ow_flags)
+    check(
+        "OneWire: internal-pullup reaches the bridge",
+        f.ow_flags == {pb.OW_INTERNAL_PULLUP},
+        f.ow_flags,
+    )
     check("OneWire: internal-pullup is said to be out of spec", "out of spec" in text, text)
 
     f.count_preset[5] = 1234

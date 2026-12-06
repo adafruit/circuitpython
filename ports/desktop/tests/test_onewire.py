@@ -111,6 +111,10 @@ print("edge done")
 out, _ = run(EDGE, "", "edge done", BOARD, FILES)
 check("ALARM SEARCH finds nobody before a conversion", "alarm at power on True True" in out, out)
 check("a reset forgets a half-written byte", "half a byte forgotten True" in out, out)
-check("SKIP ROM + READ SCRATCHPAD with two collide (CRC fails)", "skip rom collides True" in out, out)
+check(
+    "SKIP ROM + READ SCRATCHPAD with two collide (CRC fails)", "skip rom collides True" in out, out
+)
 check("a thermometer detached mid-transaction stops answering", "detached stops True" in out, out)
-check("set NAME nan and set NAME abc are refused", "refused nan" in out and "refused abc" in out, out)
+check(
+    "set NAME nan and set NAME abc are refused", "refused nan" in out and "refused abc" in out, out
+)
