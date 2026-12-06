@@ -357,7 +357,7 @@ def fake_stage2():
     )
     check("OneWire: written bits reach the bridge", f.ow_written == [(4, 1), (4, 0)], f.ow_written)
 
-    f.counts[5] = 1234
+    f.count_preset[5] = 1234
     ok, text = fake_run(
         f,
         "import board, countio, digitalio\n"
@@ -387,8 +387,8 @@ def fake_stage2():
         text,
     )
     check(
-        "Counter: deinit lets the pin go; a new one starts from the Pico's count",
-        "again 1234" in text,
+        "Counter: deinit lets the pin go; a new one counts from 0",
+        "again 0" in text,
         text,
     )
 

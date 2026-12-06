@@ -47,12 +47,14 @@ void pb_encoder_edge(unsigned pin) {
 }
 
 void pb_encoder_resync(unsigned pin) {
+    uint32_t irq = save_and_disable_interrupts();
     for (int i = 0; i < ENCODERS; i++) {
         encoder_t *e = &_enc[i];
         if (e->a == pin || e->b == pin) {
             e->state = _read(e);
         }
     }
+    restore_interrupts(irq);
 }
 
 static void _stop(encoder_t *e) {

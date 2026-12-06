@@ -87,7 +87,7 @@ typedef struct {
     void (*stop)(void);
 } desktop_pulsein_ops_t;
 
-// onewireio, timed where the pin is. -1 = device lost.
+// onewireio, timed where the pin is. -1 = device lost, -2 = the pin refused (in use).
 typedef struct {
     int (*reset)(uint8_t pin);                                  // 1 = nothing answered, as reset() returns
     int (*read_bit)(uint8_t pin);

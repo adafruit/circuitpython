@@ -948,8 +948,11 @@ static int _onewire(uint8_t cmd, uint8_t pin, int bit) {
     if (!pico_bridge_request(cmd, req, bit < 0 ? 1 : 2, reply, sizeof(reply), &got)) {
         return -1;
     }
+    if (reply[0] == PB_BAD_PIN || reply[0] == PB_PIN_IN_USE) {
+        return -2;
+    }
     if (reply[0] != PB_OK || got != (bit < 0 ? 2u : 1u)) {
-        _set_lost("a 1-Wire pin it would not use");
+        _set_lost("a 1-Wire answer it could not give");
         return -1;
     }
     return bit < 0 ? reply[1] : 0;

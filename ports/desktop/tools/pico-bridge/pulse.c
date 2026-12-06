@@ -21,14 +21,20 @@ static uint16_t _ring[RING];
 static volatile uint16_t _head, _tail;  // written at head (interrupt), read at tail
 static uint32_t _last_us;
 static bool _started;                   // an edge has come since the start
+static bool _idle;                      // the level between pulses
+static bool _level;                     // the level after the last edge taken
 
 bool pb_pulse_owns(unsigned pin) {
     return _pin != PB_NO_PIN && pin == _pin;
 }
 
-void pb_pulse_edge(unsigned pin) {
-    (void)pin;
-    uint32_t now = time_us_32();
+// The line is now at level: one duration ends (the first change, away from idle, only starts).
+// Each duration taken is one change of level, so they alternate away from idle and back.
+static void _changed(bool level, uint32_t now) {
+    if (level == _level) {
+        return;
+    }
+    _level = level;
     if (_started) {
         uint32_t d = now - _last_us;
         uint16_t next = (_head + 1) % RING;
@@ -41,9 +47,16 @@ void pb_pulse_edge(unsigned pin) {
     _last_us = now;
 }
 
+void pb_pulse_edge(unsigned pin) {
+    // Edges too close for the interrupt come as one: an unchanged level is a pulse missed whole.
+    _changed(gpio_get(pin), time_us_32());
+}
+
 void pb_pulse_resync(unsigned pin) {
-    (void)pin;
-    _started = false;
+    // The interrupt was off: the level it missed ends a duration of about the time since.
+    uint32_t irq = save_and_disable_interrupts();
+    _changed(gpio_get(pin), time_us_32());
+    restore_interrupts(irq);
 }
 
 void pb_pulse_off(void) {
@@ -90,6 +103,8 @@ size_t pb_handle_pulse(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out)
             }
             gpio_set_pulls(pin, idle, !idle);
             _pin = pin;
+            _idle = idle;
+            _level = idle;
             _started = false;
             pb_bus_pins |= 1u << pin;
             gpio_set_irq_enabled(pin, GPIO_IRQ_EDGE_RISE | GPIO_IRQ_EDGE_FALL, true);

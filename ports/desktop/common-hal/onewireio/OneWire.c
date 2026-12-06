@@ -8,6 +8,7 @@
 // shared-module/onewireio, with the timing left to a backend that has it: over USB a bit timed
 // here would be milliseconds late.
 
+#include "py/runtime.h"
 #include "common-hal/microcontroller/Pin.h"
 #include "shared-bindings/onewireio/OneWire.h"
 #include "shared-bindings/microcontroller/__init__.h"
@@ -37,6 +38,9 @@ static const desktop_onewire_ops_t *_ops(void) {
 }
 
 static bool _checked(int r) {
+    if (r == -2) {
+        mp_raise_ValueError_varg(MP_ERROR_TEXT("%q in use"), MP_QSTR_pin);
+    }
     if (r < 0) {
         desktop_pin_backend_raise_if_lost();
     }

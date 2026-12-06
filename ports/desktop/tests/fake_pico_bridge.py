@@ -60,6 +60,7 @@ class FakeBridge:
         self.ow_written = []  # (pin, bit) of 1-Wire writes
         self.counters = {}  # pin: (edge, pull) of a running countio
         self.counts = {}  # pin: the edges the Pico has counted since its start
+        self.count_preset = {}  # pin: what the next start has counted by the first read
         self.count_starts = []  # (pin, edge, pull) of each COUNT_START taken
         self.i2c_pins = set()
         self.spi_pins = set()
@@ -314,6 +315,7 @@ class FakeBridge:
             if pin in self.counters or (pin - 1) in self.pwm or pin in self.pwm:
                 return bytes([pb.PIN_IN_USE])
             self.counters[pin] = (edge, pull)
+            self.counts[pin] = self.count_preset.pop(pin, 0)  # a start counts from 0
             self.count_starts.append((pin, edge, pull))
             return OK
         if cmd == pb.COUNT_READ:

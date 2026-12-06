@@ -82,7 +82,7 @@ size_t pb_handle_counter(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *ou
                 out[0] = PB_BAD_PIN;
                 return 1;
             }
-            if (edge > 1) {
+            if (edge > 1 || pull > PB_PULL_DOWN) {
                 out[0] = PB_BAD_ARG;
                 return 1;
             }

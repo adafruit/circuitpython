@@ -153,7 +153,15 @@ size_t pb_handle_uart(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) 
     if (cmd == PB_UART_START) {
         return _start(in, len, out);
     }
-    if (len < 1 || in[0] > 1 || !_ports[in[0]].on) {
+    if (len < 1 || in[0] > 1) {
+        out[0] = PB_BAD_ARG;
+        return 1;
+    }
+    if (cmd == PB_UART_STOP) {
+        _off(in[0]);
+        return 1;
+    }
+    if (!_ports[in[0]].on) {
         out[0] = PB_BAD_ARG;
         return 1;
     }
@@ -183,9 +191,6 @@ size_t pb_handle_uart(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) 
             }
             return 1 + n;
         }
-        case PB_UART_STOP:
-            _off(u);
-            return 1;
         default:
             out[0] = PB_BAD_COMMAND;
             return 1;
