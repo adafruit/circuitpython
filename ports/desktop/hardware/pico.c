@@ -942,18 +942,34 @@ static const desktop_pulsein_ops_t _pulsein_ops = {
 
 // onewireio: the bridge times each reset and bit.
 static int _onewire(uint8_t cmd, uint8_t pin, int bit) {
-    uint8_t req[2] = { pin, (uint8_t)bit };
-    uint8_t reply[2];
+    static bool said;
+    uint8_t flags = desktop_onewire_internal_pullup ? PB_OW_INTERNAL_PULLUP : 0;
+    if (flags && !said) {
+        said = true;
+        fprintf(stderr, "circuitpython: 1-Wire on the Pico's internal pull-up, read late: out of spec, for a short cable; "
+            "a board needs 4.7 kOhm from the pin to 3.3 V\n");
+    }
+    uint8_t req[3] = { pin };
+    size_t n = 1;
+    if (bit >= 0) {
+        req[n++] = (uint8_t)bit;
+    }
+    req[n++] = flags;
+    uint8_t reply[3];
     size_t got;
-    if (!pico_bridge_request(cmd, req, bit < 0 ? 1 : 2, reply, sizeof(reply), &got)) {
+    if (!pico_bridge_request(cmd, req, n, reply, sizeof(reply), &got)) {
         return -1;
     }
     if (reply[0] == PB_BAD_PIN || reply[0] == PB_PIN_IN_USE) {
         return -2;
     }
-    if (reply[0] != PB_OK || got != (bit < 0 ? 2u : 1u)) {
+    size_t want = cmd == PB_OW_RESET ? 3u : bit < 0 ? 2u : 1u;
+    if (reply[0] != PB_OK || got != want) {
         _set_lost("a 1-Wire answer it could not give");
         return -1;
+    }
+    if (cmd == PB_OW_RESET) {
+        return reply[1] | (reply[2] ? DESKTOP_ONEWIRE_LINE_LOW : 0);
     }
     return bit < 0 ? reply[1] : 0;
 }

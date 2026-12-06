@@ -87,9 +87,15 @@ typedef struct {
     void (*stop)(void);
 } desktop_pulsein_ops_t;
 
+// [board] onewire = "internal-pullup": 1-Wire on the Pico's own pull-up, sampled late (out of spec).
+extern bool desktop_onewire_internal_pullup;
+bool desktop_set_onewire(const char *value);
+
+// A reset's line stayed low: no pull-up, or a short to ground.
+#define DESKTOP_ONEWIRE_LINE_LOW 2
 // onewireio, timed where the pin is. -1 = device lost, -2 = the pin refused (in use).
 typedef struct {
-    int (*reset)(uint8_t pin);                                  // 1 = nothing answered, as reset() returns
+    int (*reset)(uint8_t pin);                                  // 1 = nothing answered, as reset() returns; | LINE_LOW
     int (*read_bit)(uint8_t pin);
     int (*write_bit)(uint8_t pin, bool bit);                    // 0 = sent
 } desktop_onewire_ops_t;

@@ -51,9 +51,10 @@
 #define PB_PULSEIN_READ 0x91            // u16 most -> status, u16 durations in us
 #define PB_PULSEIN_STOP 0x92            // -> status
 #define PB_PULSEOUT 0x93                // pin (running PWM), u16 durations in us... -> status
-#define PB_OW_RESET 0xA0                // pin -> status, 1 when nothing answered
-#define PB_OW_READ_BIT 0xA1             // pin -> status, bit
-#define PB_OW_WRITE_BIT 0xA2            // pin, bit -> status
+// 1-Wire: the last byte is flags, PB_OW_INTERNAL_PULLUP or 0.
+#define PB_OW_RESET 0xA0                // pin, flags -> status, 1 when nothing answered, 1 when the line stayed low
+#define PB_OW_READ_BIT 0xA1             // pin, flags -> status, bit
+#define PB_OW_WRITE_BIT 0xA2            // pin, bit, flags -> status
 #define PB_COUNT_START 0xB0             // pin (PWM channel B), edge (0 rise, 1 fall), pull -> status
 #define PB_COUNT_READ 0xB1              // pin -> status, u32 edges since the start
 #define PB_COUNT_STOP 0xB2              // pin -> status
@@ -67,6 +68,10 @@
 #define PB_PULL_DOWN 2
 
 #define PB_NO_PIN 0xff
+
+// 1-Wire flags: the Pico's own pull-up and a read sampled at 25 us, out of spec, for a line
+// without its 4.7 kOhm pull-up.
+#define PB_OW_INTERNAL_PULLUP 0x01
 
 // UART_START parity.
 #define PB_PARITY_NONE 0

@@ -58,6 +58,9 @@ class FakeBridge:
         self.ow_present = False  # a 1-Wire device answers a reset
         self.ow_bits = []  # what 1-Wire reads get, then 1s
         self.ow_written = []  # (pin, bit) of 1-Wire writes
+        self.ow_flags = set()  # the flags 1-Wire requests came with
+        self.ow_zero = False  # every 1-Wire bit reads 0, as with no pull-up on the line
+        self.ow_line_low = False  # a 1-Wire reset finds the line low, as with no pull-up
         self.counters = {}  # pin: (edge, pull) of a running countio
         self.counts = {}  # pin: the edges the Pico has counted since its start
         self.count_preset = {}  # pin: what the next start has counted by the first read
@@ -300,9 +303,12 @@ class FakeBridge:
         if cmd in (pb.OW_RESET, pb.OW_READ_BIT, pb.OW_WRITE_BIT):
             if p[0] > 29:
                 return bytes([pb.BAD_PIN])
+            self.ow_flags.add(p[-1])  # the last byte: OW_INTERNAL_PULLUP or 0
             if cmd == pb.OW_RESET:
-                return OK + bytes([0 if self.ow_present else 1])
+                return OK + bytes([0 if self.ow_present else 1, 1 if self.ow_line_low else 0])
             if cmd == pb.OW_READ_BIT:
+                if self.ow_zero:
+                    return OK + bytes([0])
                 return OK + bytes([self.ow_bits.pop(0) if self.ow_bits else 1])
             self.ow_written.append((p[0], p[1]))
             return OK

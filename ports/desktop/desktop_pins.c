@@ -194,6 +194,17 @@ const desktop_pin_backend_t desktop_virtual_backend = {
 };
 
 const desktop_pin_backend_t *desktop_pin_backend = &desktop_virtual_backend;
+
+bool desktop_onewire_internal_pullup;
+
+bool desktop_set_onewire(const char *value) {
+    if (strcmp(value, "standard") != 0 && strcmp(value, "internal-pullup") != 0) {
+        fprintf(stderr, "circuitpython: [board] onewire is \"standard\" or \"internal-pullup\", not \"%s\"\n", value);
+        return false;
+    }
+    desktop_onewire_internal_pullup = value[0] == 'i';
+    return true;
+}
 char desktop_bus_error[96];
 
 void desktop_raise_bus_error(void) {

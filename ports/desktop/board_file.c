@@ -449,6 +449,7 @@ static bool _load(const char *path) {
             // ble: off for a board without Bluetooth.
             // ble_workflow: on, discover or off, as --ble-workflow (which wins).
             // mdns: on or off, as --mdns (which wins).
+            // onewire: standard, or internal-pullup (a Pico's own pull-up, out of spec).
             if (strcmp(key, "platform") == 0) {
                 ok = desktop_set_platform(value);
             } else if (strcmp(key, "machine") == 0) {
@@ -461,8 +462,10 @@ static bool _load(const char *path) {
                 ok = ble_host_board_workflow(value);
             } else if (strcmp(key, "mdns") == 0) {
                 ok = mdns_host_board_setting(value);
+            } else if (strcmp(key, "onewire") == 0) {
+                ok = desktop_set_onewire(value);
             } else {
-                fprintf(stderr, "circuitpython: %s: unknown [board] setting %s (platform, machine, display, ble, ble_workflow or mdns)\n", where, key);
+                fprintf(stderr, "circuitpython: %s: unknown [board] setting %s (platform, machine, display, ble, ble_workflow, mdns or onewire)\n", where, key);
                 ok = false;
             }
         } else if (section == SPI) {

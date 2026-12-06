@@ -294,7 +294,10 @@ refused, `LED` with them. What works:
 - `countio.Counter` on an odd pin (a PWM slice's channel B), RISE or FALL, counted by the Pico's
   PWM as on a board.
 - `onewireio.OneWire` on any free pin (with a pull-up, as on a board): resets and bits are timed
-  on the Pico, a bit takes about 0.3 ms.
+  on the Pico, a bit takes about 0.3 ms. Without the pull-up every bit reads 0, and the program says
+  so. `[board] onewire = "internal-pullup"` in a board file uses
+  the Pico's own pull-up and samples a bit late: out of spec and not what a board does, but a
+  DS18B20 on a short cable reads.
 - On a W board, Bluetooth (`_bleio`) through the same cable, unless `--ble` names another
   controller.
 
