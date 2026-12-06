@@ -39,10 +39,11 @@
 #define PB_PWM_FREQ 0x52                // pin, u32 hz -> status, u32 actual hz
 #define PB_PWM_STOP 0x53                // pin -> status
 #define PB_NEOPIXEL 0x60                // pin, bytes... -> status
-#define PB_UART_START 0x70              // tx, rx (0xff none), u32 baud, bits, parity, stop -> status, u32 actual baud
-#define PB_UART_WRITE 0x71              // bytes... -> status
-#define PB_UART_READ 0x72               // u16 most -> status, the bytes that have arrived
-#define PB_UART_STOP 0x73               // -> status
+// UART: the first byte is the UART, 0 or 1 ((pin + 4) / 8 % 2 of its pins).
+#define PB_UART_START 0x70              // uart, tx, rx (0xff none), u32 baud, bits, parity, stop -> status, u32 actual baud
+#define PB_UART_WRITE 0x71              // uart, bytes... -> status
+#define PB_UART_READ 0x72               // uart, u16 most -> status, the bytes that have arrived
+#define PB_UART_STOP 0x73               // uart -> status
 #define PB_ENC_START 0x80               // pin a, pin b -> status
 #define PB_ENC_READ 0x81                // pin a -> status, i32 quarter steps
 #define PB_ENC_STOP 0x82                // pin a -> status

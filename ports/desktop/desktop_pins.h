@@ -60,14 +60,19 @@ typedef struct {
     bool (*pulses)(uint8_t pin, uint16_t duty, const uint16_t *durations, size_t count);
 } desktop_pwm_ops_t;
 
+// A backend's UARTs, by number. use_pins: the UART these pins (0xff for none) belong to, or
+// DESKTOP_UART_BAD_PINS, or DESKTOP_UART_IN_USE when that UART is running.
+#define DESKTOP_UART_BAD_PINS -1
+#define DESKTOP_UART_IN_USE -2
 typedef struct {
-    bool (*use_pins)(uint8_t tx, uint8_t rx);  // 0xff for none; false = not a pair it can use
-    desktop_hw_result_t (*start)(uint32_t baud, uint8_t bits, char parity, uint8_t stop, uint32_t *actual);
-    void (*stop)(void);
-    bool (*write)(const uint8_t *data, size_t len);             // false = device lost
-    int (*available)(void);                                     // bytes arrived; -1 = device lost
-    size_t (*read)(uint8_t *data, size_t len);                  // of those, up to len
-    void (*clear)(void);
+    int (*use_pins)(uint8_t tx, uint8_t rx);
+    desktop_hw_result_t (*start)(int uart, uint8_t tx, uint8_t rx, uint32_t baud, uint8_t bits, char parity, uint8_t stop,
+        uint32_t *actual);
+    void (*stop)(int uart);
+    bool (*write)(int uart, const uint8_t *data, size_t len);   // false = device lost
+    int (*available)(int uart);                                 // bytes arrived; -1 = device lost
+    size_t (*read)(int uart, uint8_t *data, size_t len);        // of those, up to len
+    void (*clear)(int uart);
 } desktop_uart_ops_t;
 
 typedef struct {

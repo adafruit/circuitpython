@@ -257,7 +257,32 @@ def fake_stage2():
         text,
     )
     check("UART on GP2/GP3: Invalid pins", "VE Invalid pins" in text, text)
+
+    ok, text = fake_run(
+        f,
+        "import board, busio\n"
+        "a = busio.UART(board.GP0, board.GP1, timeout=0.5)\nb = busio.UART(board.GP4, board.GP5, timeout=0.5)\n"
+        "a.write(b'aa')\nb.write(b'bbb')\nprint('two', a.read(2), b.read(3))\n"
+        "try:\n    busio.UART(board.GP12, board.GP13)\nexcept ValueError as e:\n    print('VE', e)\n"
+        "b.deinit()\nc = busio.UART(board.GP8, board.GP9)\nprint('twodone')\n",
+        "twodone",
+    )
+    check("two UARTs at once, each gets its own bytes", "two b'aa' b'bbb'" in text, text)
+    check("a third UART: UART peripheral in use", "VE UART peripheral in use" in text, text)
+    check("a UART let go is there for another pin pair", "twodone" in text and "Error" not in text, text)
     f.uart_echo = False
+
+    # RP2350: TX also on GPn with n % 4 == 2, RX on 3 (the UART_AUX function).
+    f2 = FakeBridge("pico2")
+    f2.uart_echo = True
+    ok, text = fake_run(
+        f2,
+        "import board, busio\nu = busio.UART(board.GP2, board.GP3, timeout=0.5)\n"
+        "u.write(b'aux')\nprint('aux', u.read(3))\n",
+        "aux",
+    )
+    f2.close()
+    check("Pico 2: UART on GP2/GP3 (UART_AUX)", "aux b'aux'" in text, text)
 
     f.enc_steps[2] = 8
     ok, text = fake_run(

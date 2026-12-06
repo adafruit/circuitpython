@@ -38,7 +38,7 @@ static bool _i2c_open, _spi_open;
 static uint32_t _i2c_hz;
 static uint8_t _spi_sent[6];            // sck, mosi, miso, mode, bits, valid
 static uint32_t _spi_sent_hz, _spi_actual_hz;
-static uint32_t _uart_baud;             // 0: no UART
+static uint32_t _uart_baud[2];          // 0: that UART is off
 
 void pico_bridge_choose(const char *serial) {
     _chosen = serial;
@@ -140,9 +140,15 @@ static int _reply_ms(void) {
     if (_i2c_open && _i2c_hz > 0) {
         ms += (uint32_t)(2ull * PB_PAYLOAD_MAX * 9 * 1000 / _i2c_hz);
     }
-    if (_uart_baud > 0) {
+    uint32_t slowest = 0;
+    for (int u = 0; u < 2; u++) {
+        if (_uart_baud[u] > 0 && (slowest == 0 || _uart_baud[u] < slowest)) {
+            slowest = _uart_baud[u];
+        }
+    }
+    if (slowest > 0) {
         // Up to 12 bits a byte: 8 data, parity, start and two stop bits.
-        ms += (uint32_t)(2ull * PB_PAYLOAD_MAX * 12 * 1000 / _uart_baud);
+        ms += (uint32_t)(2ull * PB_PAYLOAD_MAX * 12 * 1000 / slowest);
     }
     return (int)ms;
 }
@@ -349,7 +355,7 @@ static void _backend_reset(uint32_t keep_mask) {
     // RESET turns everything the bridge runs off.
     _i2c_open = _spi_open = false;
     _spi_sent[5] = 0;
-    _uart_baud = 0;
+    _uart_baud[0] = _uart_baud[1] = 0;
 }
 
 static digitalinout_result_t _backend_configure(uint8_t pin, bool output, bool open_drain, digitalio_pull_t pull) {
@@ -752,29 +758,41 @@ static bool _neopixel(uint8_t pin, const uint8_t *pixels, size_t len, const char
     return true;
 }
 
-// busio.UART: one UART on the pins the program picks; what arrives waits in _rx.
-static uint8_t _uart_pins[2];
-static uint8_t _rx[PB_PAYLOAD_MAX];
-static size_t _rx_len;
+// busio.UART: two UARTs on the pins the program picks; what arrives waits in _rx.
+static uint8_t _rx[2][PB_PAYLOAD_MAX];
+static size_t _rx_len[2];
 
-static bool _uart_use_pins(uint8_t tx, uint8_t rx) {
-    if (_uart_baud > 0 || (tx == PB_NO_PIN && rx == PB_NO_PIN)) {
-        return false;
-    }
-    _uart_pins[0] = tx;
-    _uart_pins[1] = rx;
-    bool tx_ok = tx == PB_NO_PIN || (_pin_ok(tx) && tx % 4 == 0);
-    bool rx_ok = rx == PB_NO_PIN || (_pin_ok(rx) && rx % 4 == 1);
-    bool same = tx == PB_NO_PIN || rx == PB_NO_PIN || (tx + 4) / 8 % 2 == (rx + 4) / 8 % 2;
-    return tx_ok && rx_ok && same;
+static bool _rp2350(void) {
+    return _board == PB_BOARD_PICO2 || _board == PB_BOARD_PICO2_W;
 }
 
-static desktop_hw_result_t _uart_start(uint32_t baud, uint8_t bits, char parity, uint8_t stop, uint32_t *actual) {
-    uint8_t req[9] = { _uart_pins[0], _uart_pins[1] };
-    _put32(req + 2, baud);
-    req[6] = bits;
-    req[7] = parity == 'E' ? PB_PARITY_EVEN : parity == 'O' ? PB_PARITY_ODD : PB_PARITY_NONE;
-    req[8] = stop;
+// GPn: TX where n % 4 is 0, RX 1, and on an RP2350 also TX 2, RX 3 (UART_AUX); UART (n + 4) / 8 % 2.
+static int _uart_of(uint8_t pin, int role) {
+    if (pin == PB_NO_PIN) {
+        return 2;
+    }
+    if (!_pin_ok(pin) || (pin % 4 != role && !(_rp2350() && pin % 4 == role + 2))) {
+        return DESKTOP_UART_BAD_PINS;
+    }
+    return (pin + 4) / 8 % 2;
+}
+
+static int _uart_use_pins(uint8_t tx, uint8_t rx) {
+    int a = _uart_of(tx, 0), b = _uart_of(rx, 1);
+    if (a < 0 || b < 0 || (a == 2 && b == 2) || (a != 2 && b != 2 && a != b)) {
+        return DESKTOP_UART_BAD_PINS;
+    }
+    int u = a != 2 ? a : b;
+    return _uart_baud[u] > 0 ? DESKTOP_UART_IN_USE : u;
+}
+
+static desktop_hw_result_t _uart_start(int u, uint8_t tx, uint8_t rx, uint32_t baud, uint8_t bits, char parity, uint8_t stop,
+    uint32_t *actual) {
+    uint8_t req[10] = { (uint8_t)u, tx, rx };
+    _put32(req + 3, baud);
+    req[7] = bits;
+    req[8] = parity == 'E' ? PB_PARITY_EVEN : parity == 'O' ? PB_PARITY_ODD : PB_PARITY_NONE;
+    req[9] = stop;
     uint8_t reply[5];
     size_t got;
     if (!pico_bridge_request(PB_UART_START, req, sizeof(req), reply, sizeof(reply), &got)) {
@@ -782,22 +800,26 @@ static desktop_hw_result_t _uart_start(uint32_t baud, uint8_t bits, char parity,
     }
     if (reply[0] == PB_OK && got == 5) {
         *actual = _get32(reply + 1);
-        _uart_baud = *actual > 0 ? *actual : baud;
-        _rx_len = 0;
+        _uart_baud[u] = *actual > 0 ? *actual : baud;
+        _rx_len[u] = 0;
     }
     return _hw_result(reply[0]);
 }
 
-static void _uart_stop(void) {
-    _stop(PB_UART_STOP, NULL, 0);
-    _uart_baud = 0;
-    _rx_len = 0;
+static void _uart_stop(int u) {
+    uint8_t id = (uint8_t)u;
+    _stop(PB_UART_STOP, &id, 1);
+    _uart_baud[u] = 0;
+    _rx_len[u] = 0;
 }
 
-static bool _uart_write(const uint8_t *data, size_t len) {
+static bool _uart_write(int u, const uint8_t *data, size_t len) {
+    static uint8_t req[PB_PAYLOAD_MAX];
+    req[0] = (uint8_t)u;
     while (len > 0) {
-        size_t n = len < PB_PAYLOAD_MAX ? len : PB_PAYLOAD_MAX;
-        if (!pico_bridge_send(PB_UART_WRITE, data, n)) {
+        size_t n = len < PB_PAYLOAD_MAX - 1 ? len : PB_PAYLOAD_MAX - 1;
+        memcpy(req + 1, data, n);
+        if (!pico_bridge_send(PB_UART_WRITE, req, 1 + n)) {
             return false;
         }
         data += n;
@@ -806,11 +828,11 @@ static bool _uart_write(const uint8_t *data, size_t len) {
     return true;
 }
 
-static int _uart_available(void) {
+static int _uart_available(int u) {
     static uint8_t reply[PB_PAYLOAD_MAX];
-    if (_rx_len < sizeof(_rx)) {
-        size_t room = sizeof(_rx) - _rx_len;
-        uint8_t req[2] = { room & 0xff, room >> 8 };
+    if (_rx_len[u] < sizeof(_rx[u])) {
+        size_t room = sizeof(_rx[u]) - _rx_len[u];
+        uint8_t req[3] = { (uint8_t)u, room & 0xff, room >> 8 };
         size_t got;
         if (!pico_bridge_request(PB_UART_READ, req, sizeof(req), reply, sizeof(reply), &got)) {
             return -1;
@@ -819,24 +841,24 @@ static int _uart_available(void) {
             _set_lost("a UART read it could not do");
             return -1;
         }
-        memcpy(_rx + _rx_len, reply + 1, got - 1);
-        _rx_len += got - 1;
+        memcpy(_rx[u] + _rx_len[u], reply + 1, got - 1);
+        _rx_len[u] += got - 1;
     }
-    return (int)_rx_len;
+    return (int)_rx_len[u];
 }
 
-static size_t _uart_read(uint8_t *data, size_t len) {
-    size_t n = len < _rx_len ? len : _rx_len;
-    memcpy(data, _rx, n);
-    memmove(_rx, _rx + n, _rx_len - n);
-    _rx_len -= n;
+static size_t _uart_read(int u, uint8_t *data, size_t len) {
+    size_t n = len < _rx_len[u] ? len : _rx_len[u];
+    memcpy(data, _rx[u], n);
+    memmove(_rx[u], _rx[u] + n, _rx_len[u] - n);
+    _rx_len[u] -= n;
     return n;
 }
 
-static void _uart_clear(void) {
+static void _uart_clear(int u) {
     // What has arrived so far; a few rounds, as more may keep coming.
-    for (int i = 0; i < 8 && _uart_available() > 0; i++) {
-        _rx_len = 0;
+    for (int i = 0; i < 8 && _uart_available(u) > 0; i++) {
+        _rx_len[u] = 0;
     }
 }
 

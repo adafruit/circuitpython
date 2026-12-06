@@ -25,4 +25,5 @@ typedef struct {
     bool open;
     bool virtual_port;          // the virtual board with no --uart: nothing on the other end
     bool bridge;                // the pin backend's own UART (a Pico's) on the pins the program picked
+    int8_t bridge_uart;         // which of its UARTs
 } busio_uart_obj_t;

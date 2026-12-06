@@ -45,9 +45,9 @@ class FakeBridge:
         self.pwm = {}  # pin -> [hz, duty]
         self.pulses_out = []  # (pin, duty, durations)
         self.neopixels = []  # (pin, bytes)
-        self.uart = None  # (tx, rx, baud, bits, parity, stop)
+        self.uarts = {}  # id: (tx, rx, baud, bits, parity, stop)
         self.uart_out = bytearray()
-        self.uart_in = bytearray()
+        self.uart_in = {}  # id: what has arrived
         self.uart_echo = False  # what is written comes back, as a wire from TX to RX would
         self.encoders = set()  # pin a of each running encoder
         self.enc_steps = {}
@@ -123,7 +123,7 @@ class FakeBridge:
             return bytes([pb.OK, pb.VERSION, self.board]) + caps.to_bytes(4, "little")
         if cmd == pb.RESET:
             self.pwm.clear()
-            self.uart = None
+            self.uarts.clear()
             self.encoders.clear()
             self.pulsein = None
             self.counters.clear()
@@ -236,29 +236,33 @@ class FakeBridge:
             self.neopixels.append((p[0], bytes(p[1:])))
             return OK
         if cmd == pb.UART_START:
-            tx, rx = p[0], p[1]
-            if (tx != pb.NO_PIN and tx % 4 != 0) or (rx != pb.NO_PIN and rx % 4 != 1):
-                return bytes([pb.BAD_PIN])
-            if self.uart is not None:
+            uid, tx, rx = p[0], p[1], p[2]
+            aux = self.board in (2, 3)  # RP2350: TX also on n % 4 == 2, RX on 3
+            for pin, roles in ((tx, (0, 2) if aux else (0,)), (rx, (1, 3) if aux else (1,))):
+                if pin != pb.NO_PIN and (pin % 4 not in roles or (pin + 4) // 8 % 2 != uid):
+                    return bytes([pb.BAD_PIN])
+            if uid in self.uarts:
                 return bytes([pb.PIN_IN_USE])
-            self.uart = (tx, rx, int.from_bytes(p[2:6], "little"), p[6], p[7], p[8])
+            self.uarts[uid] = (tx, rx, int.from_bytes(p[3:7], "little"), p[7], p[8], p[9])
+            self.uart_in[uid] = bytearray()
             self.bus_pins |= {x for x in (tx, rx) if x != pb.NO_PIN}
-            return OK + p[2:6]
-        if cmd in (pb.UART_WRITE, pb.UART_READ, pb.UART_STOP) and self.uart is None:
+            return OK + p[3:7]
+        if cmd in (pb.UART_WRITE, pb.UART_READ, pb.UART_STOP) and p[0] not in self.uarts:
             return bytes([pb.BAD_ARG])
         if cmd == pb.UART_WRITE:
-            self.uart_out += p
+            self.uart_out += p[1:]
             if self.uart_echo:
-                self.uart_in += p
+                self.uart_in[p[0]] += p[1:]
             return OK
         if cmd == pb.UART_READ:
-            n = min(int.from_bytes(p[:2], "little"), len(self.uart_in), pb.PAYLOAD_MAX - 1)
-            got = bytes(self.uart_in[:n])
-            del self.uart_in[:n]
+            buf = self.uart_in[p[0]]
+            n = min(int.from_bytes(p[1:3], "little"), len(buf), pb.PAYLOAD_MAX - 1)
+            got = bytes(buf[:n])
+            del buf[:n]
             return OK + got
         if cmd == pb.UART_STOP:
-            self.bus_pins -= {x for x in self.uart[:2] if x != pb.NO_PIN}
-            self.uart = None
+            self.bus_pins -= {x for x in self.uarts[p[0]][:2] if x != pb.NO_PIN}
+            del self.uarts[p[0]]
             return OK
         if cmd == pb.ENC_START:
             if len(self.encoders) >= 4:

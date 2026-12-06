@@ -281,8 +281,9 @@ refused, `LED` with them. What works:
 - One `busio.I2C` on any SDA/SCL pair the chip allows, as `busio.I2C(board.GP5, board.GP4)`.
   An address that does not answer raises `OSError` 19, as on a board.
 - One `busio.SPI` on any pins the chip allows for SPI, 8-bit words, modes 0-3.
-- One `busio.UART` on a TX/RX pair the chip allows, as `busio.UART(board.GP0, board.GP1)`.
-  What arrives is kept on the Pico (4 KB) until the program reads it.
+- Both UARTs as `busio.UART` on TX/RX pairs the chip allows, as `busio.UART(board.GP0, board.GP1)`
+  (a Pico 2 also on `GP2`/`GP3` and the like, through UART_AUX). What arrives is kept on the Pico
+  (4 KB each) until the program reads it.
 - `analogio.AnalogIn` on `GP26`-`GP28` (12 bits, shown as 16).
 - `pwmio.PWMOut` on any pin; two pins of one PWM slice share a frequency, as on a Pico.
 - `neopixel_write`, up to 4095 bytes (1365 RGB pixels) at once.
@@ -529,7 +530,7 @@ code, or `255,2,127,128`), `pulses PIN 9000,4500,560` (any durations in microsec
 `countio.Counter` on that pin, which also counts the edges a button there makes), `tap KEYS C4` (a MIDI keyboard's note), `down KEY`/`up KEY` (a computer key, by its
 position on a US keyboard), `touch NAME X Y` and `untouch NAME` (a touchscreen, below), `dump NAME PATH` and `close` (the panel window, as its close button does), so a test moves
 the panel without a window. These panel lines are the same in `POST /api/panel` and the
-program's `lab.panel()`; faults are panel lines too (see [Faults](#faults)). `pwmio`, `touchio`, `pulseio` and `countio` exist on the virtual board only, `audiobusio` on every board (a record of
+program's `lab.panel()`; faults are panel lines too (see [Faults](#faults)). `touchio` exists on the virtual board only, `pwmio`, `pulseio` and `countio` there and on a Pico, `audiobusio` on every board (a record of
 the generator takes as long as its samples last, as on a board); `analogio`
 uses the MCP2221's ADC and DAC on `--board mcp2221`.
 

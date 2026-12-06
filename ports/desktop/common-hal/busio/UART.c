@@ -58,13 +58,19 @@ void common_hal_busio_uart_construct(busio_uart_obj_t *self,
         if (rx != NULL) {
             assert_pin_free(rx);
         }
-        if (!ops->use_pins(tx != NULL ? tx->number : 0xff, rx != NULL ? rx->number : 0xff)) {
+        uint8_t tx_pin = tx != NULL ? tx->number : 0xff, rx_pin = rx != NULL ? rx->number : 0xff;
+        int uart = ops->use_pins(tx_pin, rx_pin);
+        if (uart == DESKTOP_UART_IN_USE) {
+            mp_raise_ValueError(MP_ERROR_TEXT("UART peripheral in use"));
+        }
+        if (uart < 0) {
             raise_ValueError_invalid_pins();
         }
         char p = parity == BUSIO_UART_PARITY_EVEN ? 'E' : parity == BUSIO_UART_PARITY_ODD ? 'O' : 'N';
         uint32_t actual = baudrate;
-        desktop_hw_raise(ops->start(baudrate, bits, p, stop, &actual));
+        desktop_hw_raise(ops->start(uart, tx_pin, rx_pin, baudrate, bits, p, stop, &actual));
         self->bridge = true;
+        self->bridge_uart = (int8_t)uart;
         self->virtual_port = false;
         self->tx = tx;
         self->rx = rx;
@@ -136,7 +142,7 @@ void common_hal_busio_uart_deinit(busio_uart_obj_t *self) {
     }
     if (self->bridge) {
         // Off on the bridge first: until then the pins are not its GPIO's.
-        desktop_pin_backend->uart->stop();
+        desktop_pin_backend->uart->stop(self->bridge_uart);
     } else if (!self->virtual_port) {
         serial_host_close(&self->port);
     }
@@ -166,9 +172,9 @@ size_t common_hal_busio_uart_read(busio_uart_obj_t *self, uint8_t *data, size_t 
         int n = 0;
         if (self->bridge) {
             const desktop_uart_ops_t *ops = desktop_pin_backend->uart;
-            n = ops->available();
+            n = ops->available(self->bridge_uart);
             if (n > 0) {
-                n = (int)ops->read(data + got, len - got);
+                n = (int)ops->read(self->bridge_uart, data + got, len - got);
             } else if (n == 0) {
                 // Polled: a little while between asks.
                 mp_hal_delay_ms(slice < BRIDGE_POLL_MS ? slice : BRIDGE_POLL_MS);
@@ -211,7 +217,7 @@ size_t common_hal_busio_uart_write(busio_uart_obj_t *self, const uint8_t *data, 
     int timeout = 1000 + (int)((uint64_t)len * 10 * 1000 / (self->baudrate != 0 ? self->baudrate : 9600));
     int n = (int)len;
     if (self->bridge) {
-        if (!desktop_pin_backend->uart->write(data, len)) {
+        if (!desktop_pin_backend->uart->write(self->bridge_uart, data, len)) {
             n = -1;
         }
     } else if (self->virtual_port) {
@@ -237,10 +243,10 @@ void common_hal_busio_uart_set_baudrate(busio_uart_obj_t *self, uint32_t baudrat
     if (self->bridge) {
         // Started again at the new rate, on the same pins.
         const desktop_uart_ops_t *ops = desktop_pin_backend->uart;
-        ops->stop();
+        ops->stop(self->bridge_uart);
         uint32_t actual = baudrate;
-        ops->use_pins(self->tx != NULL ? self->tx->number : 0xff, self->rx != NULL ? self->rx->number : 0xff);
-        desktop_hw_raise(ops->start(baudrate, self->bits, self->parity, self->stop, &actual));
+        desktop_hw_raise(ops->start(self->bridge_uart, self->tx != NULL ? self->tx->number : 0xff,
+            self->rx != NULL ? self->rx->number : 0xff, baudrate, self->bits, self->parity, self->stop, &actual));
         self->baudrate = baudrate;
         return;
     }
@@ -260,7 +266,7 @@ void common_hal_busio_uart_set_timeout(busio_uart_obj_t *self, mp_float_t timeou
 
 uint32_t common_hal_busio_uart_rx_characters_available(busio_uart_obj_t *self) {
     if (self->bridge) {
-        int n = desktop_pin_backend->uart->available();
+        int n = desktop_pin_backend->uart->available(self->bridge_uart);
         desktop_pin_backend_raise_if_lost();
         return n > 0 ? (uint32_t)n : 0;
     }
@@ -270,7 +276,7 @@ uint32_t common_hal_busio_uart_rx_characters_available(busio_uart_obj_t *self) {
 
 void common_hal_busio_uart_clear_rx_buffer(busio_uart_obj_t *self) {
     if (self->bridge) {
-        desktop_pin_backend->uart->clear();
+        desktop_pin_backend->uart->clear(self->bridge_uart);
     } else if (!self->virtual_port) {
         serial_host_flush_input(&self->port);
     }
