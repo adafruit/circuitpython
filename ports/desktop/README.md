@@ -451,6 +451,10 @@ reloads `code.py` and the phone stays connected, as on a CLUE; a program with se
 restarts the stack at its reload, and the phone connects again. The host and the phone can both
 edit the drive, with no lock between them: the last one to write wins.
 
+On Windows, pair the board in Settings (Bluetooth > Add device > `CIRC`) before connecting from
+code.circuitpython.org in Chrome or Edge: Windows asks the user to confirm a Just Works pairing,
+and Web Bluetooth answers no (Pairing Failed 0x0c).
+
 ```python
 with cpapi.Board.launch("circuitpython", "CIRCUITPY", args=["--ble-workflow", "on"]) as b:
     p = b.ble.connect()                       # pairs at the first refusal
