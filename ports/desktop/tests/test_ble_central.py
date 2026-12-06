@@ -780,7 +780,7 @@ check(
 
 # ---- a controller with extended advertising (Zephyr's on an nRF52840) ----
 
-EXTENDED = {"CIRCUITPY_BLE_VIRTUAL_FAULT": "extended"}
+EXTENDED = {"CIRCUITPY_TEST_BLE_FAULT": "extended"}
 EXTENDED_LOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "extended.btsnoop")
 with start(env=EXTENDED, args=["--ble-log", EXTENDED_LOG]) as b, cpapi.Air(b) as air:
     air.add(cpapi.devices.beacon(IBEACON, rssi=-60, address="c1:22:33:44:55:66"))

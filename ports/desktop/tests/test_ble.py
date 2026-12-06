@@ -148,7 +148,7 @@ check(
 )
 
 # A controller without a public address (Zephyr's on an nRF): the host takes a static random one.
-with launch(PERIPHERAL, env=dict(HEADLESS, CIRCUITPY_BLE_VIRTUAL_FAULT="no-public-address")) as b:
+with launch(PERIPHERAL, env=dict(HEADLESS, CIRCUITPY_TEST_BLE_FAULT="no-public-address")) as b:
     seen(b, "advertising")
     seen(b, "\n")
     out = b.console(since=0)["data"]
@@ -561,7 +561,7 @@ with launch(ANONYMOUS) as b:
     anonymous = adv_address(b, "anonymous")
     irk = bytes.fromhex(b.request("GET", "/api/ble/bonds?keys=1").get("irk", ""))
     normal = adv_address(b, "normal")
-with launch(ANONYMOUS, env=dict(HEADLESS, CIRCUITPY_BLE_VIRTUAL_FAULT="no-public-address")) as b:
+with launch(ANONYMOUS, env=dict(HEADLESS, CIRCUITPY_TEST_BLE_FAULT="no-public-address")) as b:
     anonymous_static = adv_address(b, "anonymous")
     normal_static = adv_address(b, "normal")
 check(
@@ -757,7 +757,7 @@ print("ready")
 while True:
     time.sleep(0.1)
 """
-with launch(LONG_VALUE, env=dict(HEADLESS, CIRCUITPY_BLE_VIRTUAL_FAULT="small-buffers")) as b:
+with launch(LONG_VALUE, env=dict(HEADLESS, CIRCUITPY_TEST_BLE_FAULT="small-buffers")) as b:
     b.wait("ready", timeout=15)
     p = b.ble.connect()
     long_c, write_c = p.characteristic(0x1271), p.characteristic(0x1272)

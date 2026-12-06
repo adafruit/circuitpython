@@ -7,6 +7,10 @@ picture, a start that should fail, `Run`, the program as a process of its own fo
 API does not show (a drive's first start, a reload, a reset), and `Chip`, the runs of the two
 USB-adapter tests.
 
+Test-only hooks, for these tests and not a stable interface of the lab: `CIRCUITPY_TEST_HARD_FAULT`
+(the program crashes on purpose), `CIRCUITPY_TEST_BLE_FAULT` (another virtual controller),
+`CIRCUITPY_TEST_KEYS` (the key script) and `GET /api/ble/test-crypto`.
+
 Each script takes the program and works in its own directory, so run them from a scratch copy:
 
     cp -r ports/desktop/tests /tmp/cplt && cp ports/desktop/tools/cpapi.py ports/desktop/tools/cp_mcp.py /tmp/cplt && cd /tmp/cplt
@@ -24,12 +28,12 @@ Each script takes the program and works in its own directory, so run them from a
   0xFF when new, kept for the next process, not on the drive.
 - `test_erase.py`: `storage.erase_filesystem()` leaves a directory alone.
 - `test_ble.py`: Bluetooth LE: `_bleio`'s adapter, `--ble`, the virtual controller and the phone
-  of the control API and cpapi; `CIRCUITPY_BLE_VIRTUAL_FAULT=no-public-address` gives the virtual
+  of the control API and cpapi; `CIRCUITPY_TEST_BLE_FAULT=no-public-address` gives the virtual
   controller no public address, as Zephyr's on an nRF, `=small-buffers` ACL buffers of 27 bytes;
   `CIRCUITPY_LIB` (or `frozen/Adafruit_CircuitPython_BLE` fetched) gives it `adafruit_ble`.
 - `test_ble_smp.py`: pairing (Just Works, LE Legacy and LE Secure Connections), bonds and
   `CIRCUITPY.bonds`, encryption, with cpapi's phone; the crypto on the Bluetooth Core's sample
-  data and RFC 4493's; `CIRCUITPY_BLE_VIRTUAL_FAULT=no-sc` leaves the host without P-256,
+  data and RFC 4493's; `CIRCUITPY_TEST_BLE_FAULT=no-sc` leaves the host without P-256,
   `no-static-address` gives the virtual controller neither a public
   nor a static address; `CIRCUITPY_LIB` with `adafruit_ble` adds an HID keyboard.
 - `test_ble_workflow.py`: the BLE workflow (`--ble-workflow`): its advertisement and services,

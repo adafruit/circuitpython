@@ -657,7 +657,7 @@ if os.path.exists(other):
 # A controller with neither a public nor a static address of its own: the host's static address,
 # made once, is kept with the bonds: the same on the next start.
 NAME = 'import _bleio\n_bleio.adapter.enabled = True\nprint("address", bytes(_bleio.adapter.address.address_bytes).hex(), "!")\n'
-fault = dict(HEADLESS, CIRCUITPY_BLE_VIRTUAL_FAULT="no-static-address")
+fault = dict(HEADLESS, CIRCUITPY_TEST_BLE_FAULT="no-static-address")
 with launch(NAME, env=fault) as b:
     seen(b, "address")
     first = b.console(since=0)["data"]
@@ -864,7 +864,7 @@ check(
 )
 
 # The 65-byte public keys in 27-byte ACL packets.
-with launch(SECURE, env=dict(HEADLESS, CIRCUITPY_BLE_VIRTUAL_FAULT="small-buffers")) as b:
+with launch(SECURE, env=dict(HEADLESS, CIRCUITPY_TEST_BLE_FAULT="small-buffers")) as b:
     seen(b, "ready")
     p = b.ble.connect(identity=cpapi.Identity(), auto_pair=False, sc=True)
     small = pair_error(p.pair)
@@ -877,7 +877,7 @@ check(
 
 # A port without P-256 (the lab's no-sc fault): Windows' request answered LE Legacy, which pairs;
 # pair()'s Security Request asks for no SC.
-with launch(SECURE, env=dict(HEADLESS, CIRCUITPY_BLE_VIRTUAL_FAULT="no-sc")) as b:
+with launch(SECURE, env=dict(HEADLESS, CIRCUITPY_TEST_BLE_FAULT="no-sc")) as b:
     seen(b, "ready")
     p = b.ble.connect(identity=cpapi.Identity(), auto_pair=False, sc=True)
     p.write(0x1246, b"pair")

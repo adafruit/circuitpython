@@ -21,7 +21,7 @@ SERVICE = READY.replace(
 FT, SERIAL, GUARD = "0000febb", "adaf0001", "adaf0004"
 BIG = bytes(range(256)) * 12  # 3072 bytes: several reads of 512
 FILES = {"lib/neopixel.py": "x = 1\n", "big.bin": BIG, "notes.txt": "hello\n"}
-SMALL_BUFFERS = dict(HEADLESS, CIRCUITPY_BLE_VIRTUAL_FAULT="small-buffers")
+SMALL_BUFFERS = dict(HEADLESS, CIRCUITPY_TEST_BLE_FAULT="small-buffers")
 # The drive in the system's temporary directory: a native file system, where the host's edits are
 # seen at once (a drive under /mnt/c in WSL has no inotify).
 DRIVE = os.path.join(tempfile.mkdtemp(), "CIRCUITPY")

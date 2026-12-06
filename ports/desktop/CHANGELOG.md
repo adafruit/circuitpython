@@ -82,3 +82,17 @@ trace. Nothing renamed below keeps its old name; a script that uses one needs th
 - An analog input's slider is `ANALOG`, as an `AnalogOut` is: `PANEL A0 = 40000 (2.014 V)` ->
   `ANALOG A0 = 40000 (2.014 V)`. `PANEL` is left to sensors, the mic and the DS18B20.
 - The VS Code extension passes `--trace`.
+
+### The command line and the environment
+
+- `--spi PATH` -> `--spidev PATH` (the gpiochip board's spidev device).
+- Every option also takes `--opt=value`. Sizes take `K`, `M` or `G` (`--heap 512K`, `--ram 64M`,
+  `--drive-size 32M`); a bare number keeps the option's unit (MB for `--ram` and
+  `--drive-size`, KB for `--heap`).
+- A wrong option or value prints one line naming it (`--sockets takes 1 to 1024, not 2000`,
+  `--board needs a value`, `unknown option --x`) and exits 2, where it printed the whole usage. A
+  ninth `--neopixel` and a non-numeric `--i2c-bus` are such errors, no longer the usage.
+- `--ble on` is the virtual controller, as `[board] ble = "on"` is (it was taken for a port name).
+- `CIRCUITPY_BLE_VIRTUAL_FAULT` -> `CIRCUITPY_TEST_BLE_FAULT`; with `CIRCUITPY_TEST_HARD_FAULT`,
+  `CIRCUITPY_TEST_KEYS` and `GET /api/ble/test-crypto` it is test-only: for the lab's own tests,
+  not a stable interface.

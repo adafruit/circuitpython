@@ -11,6 +11,7 @@
 #include <ctype.h>
 #include <errno.h>
 #include <limits.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <sys/stat.h>
 #include <stdlib.h>
@@ -59,7 +60,7 @@ uint8_t *desktop_stack_top;
 
 static void usage(const char *prog) {
     fprintf(stderr,
-        "usage: %s [--board NAME] [--drive PATH] [--drive-size MB] [--nvm PATH] [--ram MB]\n"
+        "usage: %s [OPTION]...   (--opt VALUE or --opt=VALUE; sizes take K, M or G)\n"
         "  --board NAME      virtual (default), ft232h, mcp2221, mcp2222 or pico[=SERIAL] (real pins through\n"
         "                    that chip on USB),\n"
         "                    gpiochip (this computer's own GPIO, I2C and SPI, as on a Raspberry Pi)\n"
@@ -72,7 +73,7 @@ static void usage(const char *prog) {
         "                    Bluetooth, the network, faults\n"
         "  --uart PORT       busio.UART on board.TX/board.RX uses this serial port (COM5, /dev/ttyUSB0)\n"
         "  --ble PORT        _bleio's Bluetooth controller on this serial port (a Pico 2 W bridge,\n"
-        "                    Zephyr's hci_uart); off for none; default the virtual one\n"
+        "                    Zephyr's hci_uart); off for none; on or virtual (default) the virtual one\n"
         "  --ble-log PATH    write every Bluetooth HCI packet to PATH as btsnoop (Wireshark)\n"
         "  --ble-bonds PATH  the Bluetooth bonds' file (default the drive's path + .bonds, beside it)\n"
         "  --ble-workflow M  the BLE workflow (files and the REPL over Bluetooth, as on a CLUE): on,\n"
@@ -82,13 +83,14 @@ static void usage(const char *prog) {
         "  --code FILE       run FILE on the drive (games/snake.py) in place of code.py, every run\n"
         "  --gpiochip PATH   --board gpiochip: the GPIO chip (default /dev/gpiochip0)\n"
         "  --i2c-bus N       --board gpiochip: /dev/i2c-N (default 1)\n"
-        "  --spi PATH        --board gpiochip: the spidev device (default /dev/spidev0.0)\n"
+        "  --spidev PATH     --board gpiochip: the spidev device (default /dev/spidev0.0)\n"
         "  --drive PATH      CIRCUITPY: a directory (default ./CIRCUITPY), or a FAT image file;\n"
         "                    a missing PATH is created, as an image if it ends in .img\n"
-        "  --drive-size MB   size of a newly created image (default 16)\n"
+        "  --drive-size SIZE size of a newly created image (default 16, in MB; 512K, 64M)\n"
         "  --nvm PATH        microcontroller.nvm's file (default the drive's path + .nvm, beside it)\n"
-        "  --ram MB          heap for CircuitPython (default 16)\n"
-        "  --heap KB         the VM's heap grows to KB at most (default: as far as --ram allows)\n"
+        "  --ram SIZE        heap for CircuitPython (default 16, in MB; 512K, 64M)\n"
+        "  --heap SIZE       the VM's heap grows to SIZE at most (in KB; 512K, 2M; default: as far\n"
+        "                    as --ram allows)\n"
         "  --profile NAME    the VM's heap as large as a board's, and as many sockets: rp2040,\n"
         "                    samd51, esp32s3, rp2350\n"
         "  --sockets N       the program may open N sockets at once (default: no limit)\n"
@@ -169,14 +171,62 @@ static const struct {
     { "rp2350", 8266 * 1024, 8 },
 };
 
-static size_t parse_mib(const char *s, const char *prog) {
+// A bad command line: what is wrong, and exit status 2.
+NORETURN __attribute__((format(printf, 1, 2))) static void bad_option(const char *fmt, ...) {
+    va_list args;
+    va_start(args, fmt);
+    fprintf(stderr, "circuitpython: ");
+    vfprintf(stderr, fmt, args);
+    fprintf(stderr, " (--help lists the options)\n");
+    va_end(args);
+    exit(2);
+}
+
+// A size: a number in unit bytes, or with K, M or G; 0 when it is not one or over max.
+static size_t parse_size(const char *option, const char *s, size_t unit, size_t max) {
     char *end;
-    unsigned long v = strtoul(s, &end, 10);
-    if (*end != '\0' || v == 0 || v > 4096) {
-        usage(prog);
-        exit(2);
+    unsigned long long v = strtoull(s, &end, 10);
+    size_t scale = unit;
+    if (end != s && (*end == 'K' || *end == 'k')) {
+        scale = 1024, end++;
+    } else if (end != s && (*end == 'M' || *end == 'm')) {
+        scale = MIB, end++;
+    } else if (end != s && (*end == 'G' || *end == 'g')) {
+        scale = 1024 * MIB, end++;
     }
-    return (size_t)v * MIB;
+    if (end == s || *end != '\0' || v == 0 || v > max / scale || v * scale > max) {
+        bad_option("%s takes a size such as 16 (in its unit), 512K or 64M, not %s", option, s);
+    }
+    return (size_t)(v * scale);
+}
+
+// The options that take a value, for a message when it is missing.
+static const char *const _valued[] = {
+    "--board", "--board-file", "--neopixel", "--trace", "--uart", "--ble", "--ble-log", "--ble-bonds",
+    "--ble-workflow", "--mdns", "--code", "--gpiochip", "--i2c-bus", "--spidev", "--drive", "--drive-size",
+    "--nvm", "--ram", "--heap", "--profile", "--sockets", "--api-host", "--record", "--record-display",
+    "--record-fps", "--record-scale", "--ffmpeg", "--playbook",
+};
+
+// argv with each --opt=value split in two (the first = only: --neopixel=N=L is --neopixel N=L).
+static char **split_equals(int argc, char **argv) {
+    char **out = malloc(sizeof(char *) * (2 * (size_t)argc + 1));
+    int n = 0;
+    for (int i = 0; i < argc; i++) {
+        char *eq = strchr(argv[i], '=');
+        if (i > 0 && strncmp(argv[i], "--", 2) == 0 && eq != NULL) {
+            size_t len = (size_t)(eq - argv[i]);
+            char *name = malloc(len + 1);
+            memcpy(name, argv[i], len);
+            name[len] = '\0';
+            out[n++] = name;
+            out[n++] = eq + 1;
+        } else {
+            out[n++] = argv[i];
+        }
+    }
+    out[n] = NULL;
+    return out;
 }
 
 // Map the stack below this frame now, page by page from the top: CircuitPython writes a canary at
@@ -193,6 +243,10 @@ __attribute__((noinline)) static uintptr_t grow_stack(size_t bytes) {
 int main(int argc, char **argv) {
     desktop_options.argv = argv;
     platform_mark_vm_thread();
+    char **given = argv;
+    argv = split_equals(argc, given);
+    for (argc = 0; argv[argc] != NULL; argc++) {
+    }
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--list-boards") == 0) {
             desktop_board_list();
@@ -227,22 +281,32 @@ int main(int argc, char **argv) {
                 return 2;
             }
             desktop_options.board_files[desktop_options.board_file_count++] = argv[++i];
-        } else if (strcmp(argv[i], "--neopixel") == 0 && i + 1 < argc && desktop_options.neopixel_count < 8) {
+        } else if (strcmp(argv[i], "--neopixel") == 0 && i + 1 < argc) {
+            if (desktop_options.neopixel_count == 8) {
+                bad_option("more than 8 --neopixel options");
+            }
             desktop_options.neopixel[desktop_options.neopixel_count++] = argv[++i];
         } else if (strcmp(argv[i], "--gpiochip") == 0 && i + 1 < argc) {
             desktop_options.gpiochip = argv[++i];
-        } else if (strcmp(argv[i], "--i2c-bus") == 0 && i + 1 < argc && isdigit((unsigned char)argv[i + 1][0])) {
-            desktop_options.i2c_bus = atoi(argv[++i]);
-        } else if (strcmp(argv[i], "--spi") == 0 && i + 1 < argc) {
+        } else if (strcmp(argv[i], "--i2c-bus") == 0 && i + 1 < argc) {
+            char *end;
+            long bus = strtol(argv[++i], &end, 10);
+            if (end == argv[i] || *end != '\0' || bus < 0) {
+                bad_option("%s takes a number (1 for /dev/i2c-1), not %s", "--i2c-bus", argv[i]);
+            }
+            desktop_options.i2c_bus = (int)bus;
+        } else if (strcmp(argv[i], "--spidev") == 0 && i + 1 < argc) {
             desktop_options.spidev = argv[++i];
         } else if (strcmp(argv[i], "--drive") == 0 && i + 1 < argc) {
             desktop_options.drive_path = argv[++i];
         } else if (strcmp(argv[i], "--nvm") == 0 && i + 1 < argc) {
             desktop_options.nvm_path = argv[++i];
         } else if (strcmp(argv[i], "--drive-size") == 0 && i + 1 < argc) {
-            desktop_options.drive_size = parse_mib(argv[++i], argv[0]);
+            desktop_options.drive_size = parse_size(argv[i], argv[i + 1], MIB, (size_t)4096 * MIB);
+            i++;
         } else if (strcmp(argv[i], "--ram") == 0 && i + 1 < argc) {
-            desktop_options.ram_size = parse_mib(argv[++i], argv[0]);
+            desktop_options.ram_size = parse_size(argv[i], argv[i + 1], MIB, (size_t)4096 * MIB);
+            i++;
         } else if (strcmp(argv[i], "--debug") == 0) {
             desktop_options.debug_port = optional_port(argc, argv, &i, DEBUG_PORT);
         } else if (strcmp(argv[i], "--api") == 0) {
@@ -250,13 +314,8 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[i], "--api-host") == 0 && i + 1 < argc) {
             desktop_options.api_host = argv[++i];
         } else if (strcmp(argv[i], "--heap") == 0 && i + 1 < argc) {
-            char *end;
-            unsigned long kb = strtoul(argv[++i], &end, 10);
-            if (*end != '\0' || kb == 0) {
-                usage(argv[0]);
-                return 2;
-            }
-            desktop_options.heap_limit = (size_t)kb * 1024;
+            desktop_options.heap_limit = parse_size(argv[i], argv[i + 1], 1024, (size_t)4096 * MIB);
+            i++;
         } else if (strcmp(argv[i], "--profile") == 0 && i + 1 < argc) {
             const char *name = argv[++i];
             for (size_t k = 0; k < MP_ARRAY_SIZE(_profiles); k++) {
@@ -278,8 +337,7 @@ int main(int argc, char **argv) {
             char *end;
             unsigned long n = strtoul(argv[++i], &end, 10);
             if (*end != '\0' || n == 0 || n > 1024) {
-                usage(argv[0]);
-                return 2;
+                bad_option("%s takes 1 to 1024, not %s", "--sockets", argv[i]);
             }
             desktop_options.sockets = n;
         } else if (strcmp(argv[i], "--fast-time") == 0) {
@@ -305,9 +363,16 @@ int main(int argc, char **argv) {
             if (!playbook_load(argv[++i])) {
                 return 2;
             }
-        } else {
+        } else if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
             usage(argv[0]);
-            return strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0 ? 0 : 2;
+            return 0;
+        } else {
+            for (size_t k = 0; k < MP_ARRAY_SIZE(_valued); k++) {
+                if (strcmp(argv[i], _valued[k]) == 0) {
+                    bad_option("%s needs a value", argv[i]);
+                }
+            }
+            bad_option("unknown option %s", argv[i]);
         }
     }
 

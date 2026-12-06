@@ -109,7 +109,7 @@ for make in (lambda: busio.I2C(board.SCL, board.SDA), lambda: busio.SPI(board.SC
         print("refused:", e)
 print("buses done")
 """)
-    r = Run(["--board", "gpiochip", "--i2c-bus", "99", "--spi", "/dev/spidev9.9", "--drive", D])
+    r = Run(["--board", "gpiochip", "--i2c-bus", "99", "--spidev", "/dev/spidev9.9", "--drive", D])
     r.wait_for("buses done", 15)
     r.stop()
     check(
@@ -162,4 +162,38 @@ check(
     "KNOB is now GPIO21, over an earlier board file's GPIO20" in said,
     said,
 )
+
+# The command line: --opt=value, unit suffixes, and an error that names the option
+with launch(
+    'print("started")\n',
+    args=["--heap=512K", "--ram", "8M", "--sockets=4"],
+) as b:
+    check(
+        "--heap=512K, --ram 8M, --sockets=4 start the program", "started" in b.wait("started"), ""
+    )
+    info = b.info()
+check(
+    "... and in info: 512 KB of heap, 4 sockets",
+    info.get("heap_limit") == 512 * 1024 and info.get("sockets") == 4,
+    info,
+)
+for args, why in (
+    (["--heap", "0"], "--heap"),
+    (["--sockets", "2000"], "--sockets takes 1 to 1024"),
+    (["--i2c-bus", "x"], "--i2c-bus"),
+    (["--board"], "--board needs a value"),
+    (["--frobnicate"], "unknown option --frobnicate"),
+    (["--trace-bus", "-"], "unknown option --trace-bus"),
+    (["--spi", "/dev/spidev0.0"], "unknown option --spi"),
+):
+    status, out = refused(args)
+    check(
+        "a bad option: status 2 and a line naming it, no usage: " + " ".join(args),
+        status == 2 and why in out and "usage:" not in out,
+        (status, out),
+    )
+status, out = refused(
+    ["--ble", "on"], code='import _bleio\nprint("ble", _bleio.adapter is not None)\n'
+)
+check("--ble on is the virtual controller", "ble True" in out, (status, out))
 print("DONE")

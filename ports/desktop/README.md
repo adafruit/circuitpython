@@ -46,18 +46,26 @@ make BUILD=build-macos SDL_FRAMEWORK_DIR=/path/to/dir/with/SDL2.framework
 ## Run
 
 ```
-build-linux/circuitpython [--board NAME] [--drive PATH] [--drive-size MB] [--nvm PATH] [--ram MB]
+build-linux/circuitpython [OPTION]...
 ```
 
+`--help` lists every option. An option's value follows it (`--board ft232h`) or joins it with `=`
+(`--board=ft232h`); a size takes `K`, `M` or `G` (`--heap 512K`, `--ram 64M`), and without one is
+in the option's unit (`--ram` and `--drive-size` MB, `--heap` KB). A wrong option or value stops
+the start with a line that names it, exit status 2.
+
 `--board` is `virtual` (the default: the window, the keyboard and game controllers as buttons),
-`ft232h` or `mcp2221` (real pins through that chip on USB, see below).
+`ft232h`, `mcp2221`, `mcp2222` or `pico` (real pins through that chip or board on USB; `pico=SERIAL`
+picks one of several), or `gpiochip` (this computer's own GPIO, as on a Raspberry Pi); see below.
+`--list-boards` lists them and whether each one's adapter is plugged in, and `--list-usb
+VID:PID:IF` the serial ports of a USB device's interface with their serial numbers.
 
 The heap may take all of `--ram` (16 MB), far more than a board has. `--profile NAME` lets it grow
 only as large as a board's, so a program runs out of memory where it would there: `rp2040`
 (a PicoPad), `samd51` (a PyBadge), `esp32s3` (a Feather ESP32-S3 TFT, 2 MB PSRAM) and `rp2350`
 (a Fruit Jam, 8 MB PSRAM), each set so that as many 4 KB buffers fit as at the board's REPL.
 Pointers are 8 bytes here, so small objects (lists, dicts, instances) take up to twice the room;
-the i386 program has the board's object sizes. `--heap KB` sets the limit directly.
+the i386 program has the board's object sizes. `--heap SIZE` sets the limit directly.
 
 A profile limits the sockets too: `rp2040`, `esp32s3` and `rp2350` let the program open 8 at
 once, as their ports do, and the ninth raises `RuntimeError: Out of sockets`; `--sockets N` sets
@@ -250,7 +258,7 @@ Microchip's `pymcp2222`; `tests/test_mcp2222.py` checks it on one.
 
 `--board gpiochip` runs on a Linux computer that has pins of its own, through the kernel's
 interfaces and no library: the GPIO character device (`--gpiochip`, default `/dev/gpiochip0`),
-an i2c-dev bus (`--i2c-bus`, default 1) and a spidev device (`--spi`, default
+an i2c-dev bus (`--i2c-bus`, default 1) and a spidev device (`--spidev`, default
 `/dev/spidev0.0`). The pins are named as Blinka names a Raspberry Pi's header: `D0`-`D27` (BCM
 numbers, the chip's line offsets), `SDA` = `D2`, `SCL` = `D3`, `SCK`, `MOSI`, `MISO`, `CE0`,
 `CE1`, and `board.I2C()`, `board.SPI()`; `board.TX`/`board.RX` are `/dev/serial0` unless `--uart`
@@ -316,7 +324,8 @@ version 3 or newer and uses what the bridge says it has: on older bridge firmwar
 firmware lacks (say `onewireio`) raises `NotImplementedError` asking for the new `.uf2`, and the
 rest keeps working; a bridge older than version 3 is refused. If the bridge is unplugged while a
 program runs, the next pin or bus call raises `OSError: Pico bridge lost; restart the program`.
-Opening its serial port at 1200 baud puts the Pico back in its bootloader.
+Opening its serial port at 1200 baud puts the Pico back in its bootloader. `CIRCUITPY_PICO_BRIDGE=PORT` uses the
+bridge on that serial port without looking for it by its USB IDs.
 
 ## A serial port as busio.UART
 
@@ -340,7 +349,7 @@ first use and stays across reloads. Its controller:
 
 | option | `_bleio.adapter` is |
 |---|---|
-| (none) | the virtual controller inside the lab |
+| (none), `--ble on`, `--ble virtual` | the virtual controller inside the lab |
 | `--ble PORT` (`COM48`, `/dev/ttyACM0`) | a real controller on that serial port (H4 over USB CDC) |
 | `--ble off` | `None`, as on a board without Bluetooth |
 
@@ -394,7 +403,8 @@ with cpapi.Board.launch("circuitpython", "CIRCUITPY") as b, cpapi.Air(b) as air:
 The MCP server has `ble_scan`, `ble_connect`, `ble_services`, `ble_read`, `ble_write`,
 `ble_notifications`, `ble_disconnect`, `ble_pair`, `ble_bonds`, `ble_erase_bonds`, and
 `ble_device_add`, `ble_device_notify`, `ble_device_written`, `ble_device_remove` for the devices.
-`CIRCUITPY_BLE_VIRTUAL_FAULT` makes the virtual controller a different one: `no-public-address`
+`CIRCUITPY_TEST_BLE_FAULT` (test-only, for the lab's own tests, not a stable interface) makes the
+virtual controller a different one: `no-public-address`
 (as Zephyr's on an nRF), `no-static-address`, `extended` (extended advertising only, as an
 nRF52840's) or `small-buffers` (27-byte ACL packets); `no-sc` takes P-256 from the host, which
 then pairs as a port without it does: LE Legacy only.
@@ -1338,8 +1348,9 @@ is not exact. The window shows at most 60 pictures a second of the computer's ti
 display picture is always the latest. Output written faster than a test reads it can fall off the
 console ring.
 
-Real hardware runs in real time: `--fast-time` is refused on the `ft232h`, `mcp2221` and `gpiochip`
-boards, with `--uart` and with the computer's microphone (`[mic]` `"mic"`).
+Real hardware runs in real time: `--fast-time` is refused on the `ft232h`, `mcp2221`, `mcp2222`,
+`pico` and `gpiochip` boards, with `--uart`, with `--ble PORT` and with the computer's microphone
+(`[mic]` `"mic"`).
 
 ## Measuring the RAM of a library
 
@@ -1368,6 +1379,9 @@ module                           own  in this program  with its imports
 adafruit_scd30                  4073             4320              4320
 adafruit_hts221                 4236             3936              8592  adafruit_register ...
 ```
+
+`measure.py`'s `--board` names the board whose RAM is measured (a measurement profile, such as
+`pybadge`), not the program's `--board`.
 
 Bytes of RAM:
 

@@ -77,7 +77,7 @@ static uint8_t _out[65536];
 static size_t _out_head;
 static size_t _out_count;
 
-// CIRCUITPY_BLE_VIRTUAL_FAULT=no-public-address: a controller without a public address, as
+// CIRCUITPY_TEST_BLE_FAULT=no-public-address: a controller without a public address, as
 // Zephyr's on an nRF; =no-static-address: nor a static one of its own to give. =extended: one
 // with LE Extended Advertising (feature bit 12), as Zephyr's on an nRF52840, which refuses the
 // legacy advertising, scanning and connecting commands. =small-buffers: ACL buffers of 27 bytes,
@@ -940,7 +940,7 @@ void ble_controller_reset(void) {
         _encrypt_result[i] = -1;
     }
     _le_mask = 0x1f;
-    const char *fault = getenv("CIRCUITPY_BLE_VIRTUAL_FAULT");
+    const char *fault = getenv("CIRCUITPY_TEST_BLE_FAULT");
     _no_static_address = fault != NULL && strcmp(fault, "no-static-address") == 0;
     _no_public_address = _no_static_address || (fault != NULL && strcmp(fault, "no-public-address") == 0);
     _extended = fault != NULL && strcmp(fault, "extended") == 0;

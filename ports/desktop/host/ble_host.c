@@ -127,7 +127,7 @@ const char *ble_host_port(void) {
         // --board pico on a W board: the bridge's own Bluetooth, unless --ble says otherwise.
         return pico_bridge_ble_path();
     }
-    return ble == NULL || strcmp(ble, "off") == 0 || strcmp(ble, "virtual") == 0 ? NULL : ble;
+    return ble == NULL || strcmp(ble, "off") == 0 || strcmp(ble, "virtual") == 0 || strcmp(ble, "on") == 0 ? NULL : ble;
 }
 
 bool ble_host_board_workflow(const char *value) {
@@ -284,9 +284,9 @@ bool bleio_hci_bonding_storage_write(const uint8_t *buf, size_t len) {
 }
 
 // LE Secure Connections' P-256 (devices/ble_hci smp.h) with p256-m: no heap, so it works between
-// VMs too, where the BLE workflow pairs. CIRCUITPY_BLE_VIRTUAL_FAULT=no-sc: a port without it.
+// VMs too, where the BLE workflow pairs. CIRCUITPY_TEST_BLE_FAULT=no-sc: a port without it.
 bool bleio_hci_sc_available(void) {
-    const char *fault = getenv("CIRCUITPY_BLE_VIRTUAL_FAULT");
+    const char *fault = getenv("CIRCUITPY_TEST_BLE_FAULT");
     return fault == NULL || strcmp(fault, "no-sc") != 0;
 }
 
