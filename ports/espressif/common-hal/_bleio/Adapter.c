@@ -290,7 +290,7 @@ static int _scan_event(struct ble_gap_event *event, void *scan_results_in) {
         shared_module_bleio_scanresults_append(scan_results,
             supervisor_ticks_ms64(),
             (disc->props & BLE_HCI_ADV_CONN_MASK) != 0,
-            (disc->props & BLE_HCI_ADV_SCAN_MASK) != 0,
+            (disc->props & BLE_HCI_ADV_SCAN_RSP_MASK) != 0,
             disc->rssi,
             disc->addr.val,
             disc->addr.type,
@@ -316,18 +316,21 @@ mp_obj_t common_hal_bleio_adapter_start_scan(bleio_adapter_obj_t *self, uint8_t 
     // size_t max_packet_size = extended ? BLE_HCI_MAX_EXT_ADV_DATA_LEN : BLE_HCI_MAX_ADV_DATA_LEN;
 
     uint8_t own_addr_type;
-    struct ble_gap_disc_params disc_params;
+    struct ble_gap_disc_params disc_params = {
+        .itvl = interval / 0.625,
+        .window = window / 0.625,
+        .filter_policy = 0,
+        .limited = 0,
+        .passive = !active,
+        .filter_duplicates = 0,
+        // Report all advertisements. When this is 1, NimBLE drops any advertisement
+        // whose Flags don't say it is discoverable.
+        .disable_observer_mode = 0,
+    };
 
     /* Figure out address to use while advertising (no privacy for now) */
     int privacy = 0;
     CHECK_NIMBLE_ERROR(ble_hs_id_infer_auto(privacy, &own_addr_type));
-
-    disc_params.filter_duplicates = 0;
-    disc_params.passive = !active;
-    disc_params.itvl = interval / 0.625;
-    disc_params.window = window / 0.625;
-    disc_params.filter_policy = 0;
-    disc_params.limited = 0;
 
     size_t duration_ms = timeout * 1000;
     if (duration_ms == 0) {
