@@ -290,7 +290,7 @@ static int _scan_event(struct ble_gap_event *event, void *scan_results_in) {
         shared_module_bleio_scanresults_append(scan_results,
             supervisor_ticks_ms64(),
             (disc->props & BLE_HCI_ADV_CONN_MASK) != 0,
-            (disc->props & BLE_HCI_ADV_SCAN_MASK) != 0,
+            (disc->props & BLE_HCI_ADV_SCAN_RSP_MASK) != 0,
             disc->rssi,
             disc->addr.val,
             disc->addr.type,
