@@ -127,7 +127,7 @@ class FakeBridge:
             self.encoders.clear()
             self.pulsein = None
             self.counters.clear()
-            keep =int.from_bytes(p[:4], "little")
+            keep = int.from_bytes(p[:4], "little")
             for pin in range(30):
                 if not keep & (1 << pin):
                     self.outputs.discard(pin)
@@ -292,6 +292,10 @@ class FakeBridge:
         if cmd == pb.PULSEIN_STOP:
             self.pulsein = None
             return OK
+        return self._answer3(cmd, p)
+
+    def _answer3(self, cmd, p):
+        OK = bytes([pb.OK])
         if cmd in (pb.OW_RESET, pb.OW_READ_BIT, pb.OW_WRITE_BIT):
             if p[0] > 29:
                 return bytes([pb.BAD_PIN])

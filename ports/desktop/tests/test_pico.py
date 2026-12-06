@@ -269,7 +269,11 @@ def fake_stage2():
     )
     check("two UARTs at once, each gets its own bytes", "two b'aa' b'bbb'" in text, text)
     check("a third UART: UART peripheral in use", "VE UART peripheral in use" in text, text)
-    check("a UART let go is there for another pin pair", "twodone" in text and "Error" not in text, text)
+    check(
+        "a UART let go is there for another pin pair",
+        "twodone" in text and "Error" not in text,
+        text,
+    )
     f.uart_echo = False
 
     # RP2350: TX also on GPn with n % 4 == 2, RX on 3 (the UART_AUX function).
@@ -346,7 +350,11 @@ def fake_stage2():
         "ow = onewireio.OneWire(board.GP4)\nprint('owdone')\n",
         "owdone",
     )
-    check("OneWire: reset and bits are timed on the bridge", "ow False [True, False, True, True]" in text, text)
+    check(
+        "OneWire: reset and bits are timed on the bridge",
+        "ow False [True, False, True, True]" in text,
+        text,
+    )
     check("OneWire: written bits reach the bridge", f.ow_written == [(4, 1), (4, 0)], f.ow_written)
 
     f.counts[5] = 1234
@@ -362,11 +370,27 @@ def fake_stage2():
         "cdone",
     )
     check("Counter: what the Pico counted", "count 1234" in text, text)
-    check("Counter: FALL with a pull-up reaches the Pico", f.count_starts[:1] == [(5, 1, 1)], f.count_starts)
+    check(
+        "Counter: FALL with a pull-up reaches the Pico",
+        f.count_starts[:1] == [(5, 1, 1)],
+        f.count_starts,
+    )
     check("Counter: count = n counts on from n", "set 10" in text, text)
-    check("Counter: an even pin is refused as on a Pico", "refused RuntimeError Pin must be on PWM Channel B" in text, text)
-    check("Counter: RISE_AND_FALL is refused as on a Pico", "refused NotImplementedError RISE_AND_FALL not available on this chip" in text, text)
-    check("Counter: deinit lets the pin go; a new one starts from the Pico's count", "again 1234" in text, text)
+    check(
+        "Counter: an even pin is refused as on a Pico",
+        "refused RuntimeError Pin must be on PWM Channel B" in text,
+        text,
+    )
+    check(
+        "Counter: RISE_AND_FALL is refused as on a Pico",
+        "refused NotImplementedError RISE_AND_FALL not available on this chip" in text,
+        text,
+    )
+    check(
+        "Counter: deinit lets the pin go; a new one starts from the Pico's count",
+        "again 1234" in text,
+        text,
+    )
 
     # Contact bounce at a detent: one quarter step back must not move the position.
     # The program waits for GP10, reads, waits for GP11, reads; the test turns the knob in between.
