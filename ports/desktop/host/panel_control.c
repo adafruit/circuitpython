@@ -9,6 +9,7 @@
 
 #include "panel.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -191,7 +192,13 @@ static bool _apply(const char *line, bool inside, char *err, size_t errlen) {
             snprintf(err, errlen, "set %s needs a value", name);
             return false;
         }
-        parts_set_sensor(p, strtod(number, NULL));
+        char *end;
+        double v = strtod(number, &end);
+        if (*end != '\0' || !isfinite(v)) {
+            snprintf(err, errlen, "set %s needs a number, not %s", name, number);
+            return false;
+        }
+        parts_set_sensor(p, v);
     } else if (strcmp(verb, "set") == 0 && n == 3) {
         parts_set(p, (uint32_t)value);
     } else if (strcmp(verb, "turn") == 0 && n == 3) {

@@ -8,6 +8,7 @@
 #include "onewire_virtual.h"
 
 #include <ctype.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -627,7 +628,7 @@ void parts_set_sensor(part_t *p, double value) {
     if (p->kind == PART_SENSOR) {
         i2c_virtual_set(p->device, p->channel, value);
         panel_changed();
-    } else if (p->kind == PART_DS18B20) {
+    } else if (p->kind == PART_DS18B20 && isfinite(value)) {
         p->celsius = value < PARTS_DS18B20_MIN ? PARTS_DS18B20_MIN : value > PARTS_DS18B20_MAX ? PARTS_DS18B20_MAX : value;
         bus_trace_text("PANEL %s = %.2f C", p->name, p->celsius);
         panel_changed();
@@ -643,6 +644,18 @@ part_t *parts_add_ds18b20(uint8_t pin, const char *name, double celsius, const c
     }
     if (p == NULL && _count == PARTS_MAX) {
         *why = "too many parts";
+        return NULL;
+    }
+    if (!isfinite(celsius)) {
+        *why = "the temperature is not a number";
+        return NULL;
+    }
+    int on_pin = 0;
+    for (int i = 0; i < _count; i++) {
+        on_pin += _parts[i].kind == PART_DS18B20 && !_parts[i].detached && _parts[i].pin == pin && &_parts[i] != p;
+    }
+    if (on_pin >= ONEWIRE_VIRTUAL_DEVICES) {
+        *why = "at most 32 DS18B20 on one pin";
         return NULL;
     }
     // The last wins: a part of the name, or of another kind on the pin, is pulled out.

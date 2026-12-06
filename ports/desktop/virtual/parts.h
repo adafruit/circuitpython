@@ -103,6 +103,7 @@ typedef struct {
     uint8_t th, tl, config;
     uint8_t ee_th, ee_tl, ee_config;
     int16_t raw;
+    bool alarm;         // the last conversion was outside TL..TH
 } part_t;
 
 #define PARTS_MAX 48

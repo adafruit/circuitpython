@@ -9,8 +9,7 @@
 #include <math.h>
 #include <string.h>
 
-#define BUSES 8
-#define DEVICES 16                      // on one pin
+#define BUSES 32                        // one per pin
 
 typedef enum {
     BUS_IDLE,                           // after a reset: a ROM command comes
@@ -26,13 +25,13 @@ typedef struct {
     bool used;
     uint8_t pin;
     bus_state_t state;
-    part_t *dev[DEVICES];               // on the pin at the reset
+    part_t *dev[ONEWIRE_VIRTUAL_DEVICES];   // on the pin at the reset
     int count;
-    uint32_t selected;                  // bit i: dev[i] still listens
+    uint32_t selected;                  // bit i: dev[i] still listens (if still on the pin)
     uint8_t octet, bits;                // a byte the master is writing
     uint8_t rom_at;                     // MATCH: bits of the ROM compared so far
     uint8_t search_bit, search_step;    // SEARCH: the ROM bit, and 0 bit / 1 complement / 2 choice
-    uint8_t out[9];                     // what BUS_SEND reads give
+    uint8_t out[ONEWIRE_VIRTUAL_DEVICES][9];    // what each device sends in BUS_SEND
     uint8_t out_len, out_at;            // out_len in bytes, out_at in bits
 } bus_t;
 
@@ -111,13 +110,14 @@ static int16_t _raw(const part_t *p) {
     return (int16_t)(raw & ~((1 << unused) - 1));
 }
 
-static bool _alarm(const part_t *p) {
-    int t = p->raw >> 4;
-    return t >= (int8_t)p->th || t <= (int8_t)p->tl;
+// Device i is still on the bus (not detached or moved since the reset) and listening.
+static bool _listening(const bus_t *b, int i) {
+    const part_t *p = b->dev[i];
+    return (b->selected & (1u << i)) && !p->detached && p->kind == PART_DS18B20 && p->pin == b->pin;
 }
 
-static void _send(bus_t *b, const uint8_t *data, uint8_t len) {
-    memcpy(b->out, data, len);
+// Each listening device sends its out[i]: the line is their wired AND.
+static void _send(bus_t *b, uint8_t len) {
     b->out_len = len;
     b->out_at = 0;
     b->state = BUS_SEND;
@@ -129,35 +129,32 @@ int onewire_virtual_reset(uint8_t pin) {
         return 1;
     }
     b->count = 0;
-    for (int i = 0; i < parts_count() && b->count < DEVICES; i++) {
+    for (int i = 0; i < parts_count() && b->count < ONEWIRE_VIRTUAL_DEVICES; i++) {
         part_t *p = parts_at(i);
         if (p->kind == PART_DS18B20 && p->pin == pin) {
             b->dev[b->count++] = p;
         }
     }
     b->state = BUS_IDLE;
+    b->octet = 0;
     b->bits = 0;
     b->selected = 0;
-    return b->count == 0;
+    if (b->count == 0) {
+        b->used = false;                // the slot is free for another pin
+        return 1;
+    }
+    return 0;
 }
 
 static void _rom_command(bus_t *b, uint8_t cmd) {
     uint32_t all = b->count >= 32 ? 0xffffffffu : (1u << b->count) - 1;
     switch (cmd) {
         case 0x33:                      // READ ROM: right with one device, a wired AND with more
-            if (b->count == 0) {
-                b->state = BUS_DONE;
-                return;
-            }
-            uint8_t rom[8];
-            memset(rom, 0xff, sizeof(rom));
             for (int i = 0; i < b->count; i++) {
-                for (int k = 0; k < 8; k++) {
-                    rom[k] &= b->dev[i]->rom[k];
-                }
+                memcpy(b->out[i], b->dev[i]->rom, 8);
             }
             b->selected = all;
-            _send(b, rom, 8);
+            _send(b, 8);
             return;
         case 0x55:                      // MATCH ROM
             b->selected = all;
@@ -172,7 +169,7 @@ static void _rom_command(bus_t *b, uint8_t cmd) {
         case 0xec:                      // ALARM SEARCH
             b->selected = 0;
             for (int i = 0; i < b->count; i++) {
-                if (cmd == 0xf0 || _alarm(b->dev[i])) {
+                if (cmd == 0xf0 || b->dev[i]->alarm) {
                     b->selected |= 1u << i;
                 }
             }
@@ -186,42 +183,45 @@ static void _rom_command(bus_t *b, uint8_t cmd) {
 }
 
 static void _function(bus_t *b, uint8_t cmd) {
-    part_t *one = NULL;
+    bool any = false;
     for (int i = 0; i < b->count; i++) {
-        if (b->selected & (1u << i)) {
-            one = b->dev[i];
-            break;
-        }
+        any |= _listening(b, i);
     }
-    if (one == NULL) {
+    if (!any) {
         b->state = BUS_DONE;
         return;
     }
     switch (cmd) {
         case 0x44:                      // CONVERT T: at once; reads after it say done
             for (int i = 0; i < b->count; i++) {
-                if (b->selected & (1u << i)) {
-                    b->dev[i]->raw = _raw(b->dev[i]);
+                if (_listening(b, i)) {
+                    part_t *p = b->dev[i];
+                    p->raw = _raw(p);
+                    // The alarm flag: T <= TL or T >= TH, in whole degrees.
+                    int t = p->raw >> 4;
+                    p->alarm = t >= (int8_t)p->th || t <= (int8_t)p->tl;
                 }
             }
             b->state = BUS_DONE;
             return;
-        case 0xbe: {                    // READ SCRATCHPAD
-            uint8_t s[9] = {
-                (uint8_t)one->raw, (uint8_t)(one->raw >> 8), one->th, one->tl, one->config,
-                0xff, 0x0c, 0x10, 0,
-            };
-            s[8] = onewire_virtual_crc8(s, 8);
-            _send(b, s, 9);
+        case 0xbe:                      // READ SCRATCHPAD: with several selected they collide
+            for (int i = 0; i < b->count; i++) {
+                part_t *p = b->dev[i];
+                uint8_t s[9] = {
+                    (uint8_t)p->raw, (uint8_t)(p->raw >> 8), p->th, p->tl, p->config, 0xff, 0x0c, 0x10, 0,
+                };
+                s[8] = onewire_virtual_crc8(s, 8);
+                memcpy(b->out[i], s, 9);
+            }
+            _send(b, 9);
             return;
-        }
         case 0x4e:                      // WRITE SCRATCHPAD
             b->out_at = 0;
             b->state = BUS_WRITE_SCRATCH;
             return;
         case 0x48:                      // COPY SCRATCHPAD
             for (int i = 0; i < b->count; i++) {
-                if (b->selected & (1u << i)) {
+                if (_listening(b, i)) {
                     part_t *p = b->dev[i];
                     p->ee_th = p->th;
                     p->ee_tl = p->tl;
@@ -232,7 +232,7 @@ static void _function(bus_t *b, uint8_t cmd) {
             return;
         case 0xb8:                      // RECALL E2
             for (int i = 0; i < b->count; i++) {
-                if (b->selected & (1u << i)) {
+                if (_listening(b, i)) {
                     part_t *p = b->dev[i];
                     p->th = p->ee_th;
                     p->tl = p->ee_tl;
@@ -259,7 +259,7 @@ static void _byte_written(bus_t *b, uint8_t octet) {
             return;
         case BUS_WRITE_SCRATCH: {
             for (int i = 0; i < b->count; i++) {
-                if (b->selected & (1u << i)) {
+                if (_listening(b, i)) {
                     part_t *p = b->dev[i];
                     if (b->out_at == 0) {
                         p->th = octet;
@@ -333,7 +333,7 @@ int onewire_virtual_read_bit(uint8_t pin) {
     if (b->state == BUS_SEARCH) {
         int all = 1, all_inverse = 1;
         for (int i = 0; i < b->count; i++) {
-            if (b->selected & (1u << i)) {
+            if (_listening(b, i)) {
                 int v = _bit(b->dev[i]->rom, b->search_bit);
                 all &= v;
                 all_inverse &= !v;
@@ -350,7 +350,12 @@ int onewire_virtual_read_bit(uint8_t pin) {
         return 1;
     }
     if (b->state == BUS_SEND) {
-        int v = _bit(b->out, b->out_at);
+        int v = 1;
+        for (int i = 0; i < b->count; i++) {
+            if (_listening(b, i)) {
+                v &= _bit(b->out[i], b->out_at);
+            }
+        }
         if (++b->out_at == b->out_len * 8) {
             // READ ROM is followed by a function command; a scratchpad by nothing
             b->state = b->out_len == 8 ? BUS_FUNCTION : BUS_DONE;

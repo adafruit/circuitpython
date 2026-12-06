@@ -15,6 +15,9 @@
 // The 1-Wire bus on a virtual pin: the DS18B20 parts attached there answer as real ones do, the
 // line a wired AND of them. Bits are whole slots: their timing is the program's business.
 
+// DS18B20s one pin's bus takes, as many as its selection mask has bits.
+#define ONEWIRE_VIRTUAL_DEVICES 32
+
 // 1 when nothing answered, as onewireio's reset() returns.
 int onewire_virtual_reset(uint8_t pin);
 int onewire_virtual_read_bit(uint8_t pin);
