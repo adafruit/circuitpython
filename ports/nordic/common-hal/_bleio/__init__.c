@@ -106,7 +106,7 @@ void bleio_user_reset(void) {
     if (common_hal_bleio_adapter_get_enabled(&common_hal_bleio_adapter_obj)) {
         // Stop any user scanning or advertising.
         common_hal_bleio_adapter_stop_scan(&common_hal_bleio_adapter_obj);
-        common_hal_bleio_adapter_stop_advertising(&common_hal_bleio_adapter_obj);
+        _common_hal_bleio_adapter_stop_advertising(&common_hal_bleio_adapter_obj);
 
         // Disconnect the connections that user code initiated or accepted with its
         // own advertising. The BLE workflow connection is not user-owned and stays up.

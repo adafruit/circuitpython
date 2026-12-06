@@ -52,3 +52,8 @@ typedef struct {
 
 void bleio_adapter_gc_collect(bleio_adapter_obj_t *adapter);
 void bleio_adapter_reset(bleio_adapter_obj_t *adapter);
+
+// Stop advertising without raising, for callers outside the VM or in a BLE event handler.
+// Returns false if the SoftDevice reported an error. Advertising that had already stopped
+// counts as success.
+bool _common_hal_bleio_adapter_stop_advertising(bleio_adapter_obj_t *self);
