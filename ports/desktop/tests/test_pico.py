@@ -310,6 +310,20 @@ def fake_stage2():
     f.pulses_stream = 0
     check("PulseIn: a pulse stream does not hang the program", "stream True" in text, text)
 
+    f.ow_present = True
+    f.ow_bits = [1, 0, 1]
+    ok, text = fake_run(
+        f,
+        "import board, onewireio\n"
+        "ow = onewireio.OneWire(board.GP4)\n"
+        "print('ow', ow.reset(), [ow.read_bit() for _ in range(4)])\n"
+        "ow.write_bit(True)\now.write_bit(False)\now.deinit()\n"
+        "ow = onewireio.OneWire(board.GP4)\nprint('owdone')\n",
+        "owdone",
+    )
+    check("OneWire: reset and bits are timed on the bridge", "ow False [True, False, True, True]" in text, text)
+    check("OneWire: written bits reach the bridge", f.ow_written == [(4, 1), (4, 0)], f.ow_written)
+
     # Contact bounce at a detent: one quarter step back must not move the position.
     # The program waits for GP10, reads, waits for GP11, reads; the test turns the knob in between.
     f.enc_steps[2] = 0

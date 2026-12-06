@@ -55,6 +55,9 @@ class FakeBridge:
         self.pulsein = None  # (pin, idle, trigger)
         self.pulses_in = []  # what PULSEIN_READ hands out
         self.pulses_stream = 0  # pulses that arrive between two reads, for ever
+        self.ow_present = False  # a 1-Wire device answers a reset
+        self.ow_bits = []  # what 1-Wire reads get, then 1s
+        self.ow_written = []  # (pin, bit) of 1-Wire writes
         self.i2c_pins = set()
         self.spi_pins = set()
         self.master, slave = os.openpty()
@@ -280,5 +283,14 @@ class FakeBridge:
             return OK + b"".join(d.to_bytes(2, "little") for d in out)
         if cmd == pb.PULSEIN_STOP:
             self.pulsein = None
+            return OK
+        if cmd in (pb.OW_RESET, pb.OW_READ_BIT, pb.OW_WRITE_BIT):
+            if p[0] > 29:
+                return bytes([pb.BAD_PIN])
+            if cmd == pb.OW_RESET:
+                return OK + bytes([0 if self.ow_present else 1])
+            if cmd == pb.OW_READ_BIT:
+                return OK + bytes([self.ow_bits.pop(0) if self.ow_bits else 1])
+            self.ow_written.append((p[0], p[1]))
             return OK
         return bytes([pb.BAD_COMMAND])

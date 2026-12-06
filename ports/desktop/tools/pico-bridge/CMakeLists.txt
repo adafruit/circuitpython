@@ -20,7 +20,7 @@ else()
 endif()
 
 add_executable(pico_bridge main.c usb_descriptors.c gpio.c i2c.c spi.c frame.c adc.c pwm.c neopixel.c
-    uart.c edges.c encoder.c pulse.c)
+    uart.c edges.c encoder.c pulse.c onewire.c)
 pico_generate_pio_header(pico_bridge ${CMAKE_CURRENT_LIST_DIR}/ws2812.pio)
 target_include_directories(pico_bridge PRIVATE ${CMAKE_CURRENT_LIST_DIR})
 target_compile_definitions(pico_bridge PRIVATE PB_BOARD=${PB_BOARD})

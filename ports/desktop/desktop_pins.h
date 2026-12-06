@@ -82,6 +82,13 @@ typedef struct {
     void (*stop)(void);
 } desktop_pulsein_ops_t;
 
+// onewireio, timed where the pin is. -1 = device lost.
+typedef struct {
+    int (*reset)(uint8_t pin);                                  // 1 = nothing answered, as reset() returns
+    int (*read_bit)(uint8_t pin);
+    int (*write_bit)(uint8_t pin, bool bit);                    // 0 = sent
+} desktop_onewire_ops_t;
+
 // What is behind the pins: the virtual pins the console's buttons drive, or a transport to real
 // GPIO. No entry raises: reset runs outside any exception handler.
 typedef struct {
@@ -111,6 +118,7 @@ typedef struct {
     const desktop_uart_ops_t *uart;
     const desktop_encoder_ops_t *encoder;
     const desktop_pulsein_ops_t *pulsein;
+    const desktop_onewire_ops_t *onewire;
 } desktop_pin_backend_t;
 
 extern const desktop_pin_backend_t *desktop_pin_backend;

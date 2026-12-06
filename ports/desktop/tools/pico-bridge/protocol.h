@@ -14,7 +14,7 @@
 #define PB_PID 0x4005
 #define PB_PRODUCT "CircuitPython desktop bridge"
 
-#define PB_VERSION 2
+#define PB_VERSION 3
 #define PB_PAYLOAD_MAX 4096
 #define PB_HEADER 4                     // length, sequence, command
 
@@ -50,6 +50,9 @@
 #define PB_PULSEIN_READ 0x91            // u16 most -> status, u16 durations in us
 #define PB_PULSEIN_STOP 0x92            // -> status
 #define PB_PULSEOUT 0x93                // pin (running PWM), u16 durations in us... -> status
+#define PB_OW_RESET 0xA0                // pin -> status, 1 when nothing answered
+#define PB_OW_READ_BIT 0xA1             // pin -> status, bit
+#define PB_OW_WRITE_BIT 0xA2            // pin, bit -> status
 
 // GPIO_CONFIG flags.
 #define PB_GPIO_OUTPUT 0x01
@@ -96,3 +99,4 @@
 #define PB_CAP_UART (1u << 7)
 #define PB_CAP_ENCODER (1u << 8)
 #define PB_CAP_PULSE (1u << 9)
+#define PB_CAP_ONEWIRE (1u << 10)

@@ -918,6 +918,39 @@ static const desktop_pulsein_ops_t _pulsein_ops = {
     .stop = _pulsein_stop,
 };
 
+// onewireio: the bridge times each reset and bit.
+static int _onewire(uint8_t cmd, uint8_t pin, int bit) {
+    uint8_t req[2] = { pin, (uint8_t)bit };
+    uint8_t reply[2];
+    size_t got;
+    if (!pico_bridge_request(cmd, req, bit < 0 ? 1 : 2, reply, sizeof(reply), &got)) {
+        return -1;
+    }
+    if (reply[0] != PB_OK || got != (bit < 0 ? 2u : 1u)) {
+        _set_lost("a 1-Wire pin it would not use");
+        return -1;
+    }
+    return bit < 0 ? reply[1] : 0;
+}
+
+static int _onewire_reset(uint8_t pin) {
+    return _onewire(PB_OW_RESET, pin, -1);
+}
+
+static int _onewire_read_bit(uint8_t pin) {
+    return _onewire(PB_OW_READ_BIT, pin, -1);
+}
+
+static int _onewire_write_bit(uint8_t pin, bool bit) {
+    return _onewire(PB_OW_WRITE_BIT, pin, bit);
+}
+
+static const desktop_onewire_ops_t _onewire_ops = {
+    .reset = _onewire_reset,
+    .read_bit = _onewire_read_bit,
+    .write_bit = _onewire_write_bit,
+};
+
 const desktop_pin_backend_t desktop_pico_backend = {
     .name = "Pico bridge",
     .present = _backend_present,
@@ -939,4 +972,5 @@ const desktop_pin_backend_t desktop_pico_backend = {
     .uart = &_uart_ops,
     .encoder = &_encoder_ops,
     .pulsein = &_pulsein_ops,
+    .onewire = &_onewire_ops,
 };

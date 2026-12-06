@@ -342,6 +342,12 @@ else
 LDFLAGS += -Wl,--gc-sections
 endif
 
+# onewireio: this port's OneWire.c leaves the timing to a backend that has it (the Pico bridge).
+ifeq ($(CIRCUITPY_ONEWIREIO),1)
+SRC_COMMON_HAL_SHARED_MODULE_EXPANDED := $(filter-out shared-module/onewireio/OneWire.c,$(SRC_COMMON_HAL_SHARED_MODULE_EXPANDED))
+SRC_C += common-hal/onewireio/OneWire.c
+endif
+
 OBJ += $(PY_O) $(SUPERVISOR_O) $(addprefix $(BUILD)/, $(SRC_C:.c=.o))
 OBJ += $(addprefix $(BUILD)/, $(SRC_COMMON_HAL_SHARED_MODULE_EXPANDED:.c=.o))
 OBJ += $(addprefix $(BUILD)/, $(SRC_CIRCUITPY_COMMON:.c=.o))

@@ -23,7 +23,7 @@ static bool _ble_up;
 
 static uint32_t _capabilities(void) {
     return PB_CAP_GPIO | PB_CAP_I2C | PB_CAP_SPI | PB_CAP_ADC | PB_CAP_PWM | PB_CAP_NEOPIXEL
-           | PB_CAP_UART | PB_CAP_ENCODER | PB_CAP_PULSE | (_ble_up ? PB_CAP_BLE : 0);
+           | PB_CAP_UART | PB_CAP_ENCODER | PB_CAP_PULSE | PB_CAP_ONEWIRE | (_ble_up ? PB_CAP_BLE : 0);
 }
 
 static size_t _handle_system(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) {
@@ -75,6 +75,8 @@ static pb_handler_t _handler(uint8_t cmd) {
         case 9:
             // PulseOut runs on a PWM pin.
             return cmd == PB_PULSEOUT ? pb_handle_pwm : pb_handle_pulse;
+        case 10:
+            return pb_handle_onewire;
         default:
             return NULL;
     }

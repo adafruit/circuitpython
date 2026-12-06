@@ -290,6 +290,8 @@ refused, `LED` with them. What works:
 - One `pulseio.PulseIn`, timed on the Pico, and `pulseio.PulseOut` with its carrier.
 - PulseIn and the encoders see edges up to about 200 kHz; a faster signal loses edges but the
   Pico keeps answering.
+- `onewireio.OneWire` on any free pin (with a pull-up, as on a board): resets and bits are timed
+  on the Pico, a bit takes about 0.3 ms.
 - On a W board, Bluetooth (`_bleio`) through the same cable, unless `--ble` names another
   controller.
 
