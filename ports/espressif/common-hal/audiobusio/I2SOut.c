@@ -29,10 +29,17 @@
 void common_hal_audiobusio_i2sout_construct(audiobusio_i2sout_obj_t *self,
     const mcu_pin_obj_t *bit_clock, const mcu_pin_obj_t *word_select,
     const mcu_pin_obj_t *data, const mcu_pin_obj_t *main_clock, bool left_justified,
-    bool external_clock) {
+    bool external_clock, mp_int_t slot_bits) {
     if (external_clock) {
         mp_raise_NotImplementedError_varg(MP_ERROR_TEXT("%q"), MP_QSTR_external_clock);
     }
+    #if defined(SOC_I2S_HW_VERSION_2)
+    if (slot_bits != 32) {
+        mp_arg_validate_int(slot_bits, 16, MP_QSTR_slot_bits);
+    }
+    #else
+    mp_arg_validate_int(slot_bits, 16, MP_QSTR_slot_bits);
+    #endif
     port_i2s_allocate_init(&self->i2s, left_justified);
 
     i2s_std_config_t i2s_config = {
@@ -46,10 +53,12 @@ void common_hal_audiobusio_i2sout_construct(audiobusio_i2sout_obj_t *self,
             .din = I2S_GPIO_UNUSED,
         }
     };
+    #if defined(SOC_I2S_HW_VERSION_2)
     // Pad each 16-bit sample to a 32-bit slot.
-    #if defined(CONFIG_IDF_TARGET_ESP32P4)
-    i2s_config.slot_cfg.slot_bit_width = I2S_SLOT_BIT_WIDTH_32BIT;
-    i2s_config.slot_cfg.ws_width = 32;
+    if (slot_bits == 32) {
+        i2s_config.slot_cfg.slot_bit_width = I2S_SLOT_BIT_WIDTH_32BIT;
+        i2s_config.slot_cfg.ws_width = 32;
+    }
     #endif
     esp_err_t err = i2s_channel_init_std_mode(self->i2s.handle, &i2s_config);
     if (err != ESP_OK) {
