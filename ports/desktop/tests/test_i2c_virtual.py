@@ -2,7 +2,7 @@
 
 A board file's [i2c] section puts device models on a virtual bus that busio.I2C reaches on any
 pins; their values are board panel sliders. The program reads the registers as each device's
-library does (the BME280's compensation is the library's); panel commands move the sliders.
+library does (the BME280's compensation is the library's); panel lines move the sliders.
 """
 
 from harness import check, launch, run, seen

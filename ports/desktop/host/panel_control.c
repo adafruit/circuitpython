@@ -4,8 +4,8 @@
 //
 // SPDX-License-Identifier: MIT
 
-// The panel's lines (set, press, turn, down, dump ...), one set for the control API and the key
-// script, applied on the VM thread.
+// The panel's lines (set, press, turn, down, dump ...), one set for the control API, lab.panel(),
+// the playbook and the test key script, applied on the VM thread.
 
 #include "panel.h"
 
@@ -83,7 +83,7 @@ static bool _apply(const char *line, bool inside, char *err, size_t errlen) {
     long value = 0;
     int n = sscanf(line, "%15s %31s %ld", verb, name, &value);
     if (!panel_accepts(line)) {
-        snprintf(err, errlen, "not a panel command: %s", line);
+        snprintf(err, errlen, "not a panel line: %s", line);
         return false;
     }
     if (strcmp(verb, "fault") == 0) {
@@ -179,9 +179,12 @@ static bool _apply(const char *line, bool inside, char *err, size_t errlen) {
     int button = n >= 2 && p == NULL && gamepad_used(gamepad_button(name)) ? gamepad_button(name) : -1;
     if (button >= 0 && (strcmp(verb, "press") == 0 || strcmp(verb, "release") == 0)) {
         gamepad_press(button, verb[0] == 'p');
+    } else if (n >= 2 && strcmp(verb, "tap") == 0) {
+        snprintf(err, errlen, "tap plays a MIDI keyboard's note (tap KEYS C4); %s takes press and release", name);
+        return false;
     } else if (n < 2 || (strcmp(verb, "set") != 0 && strcmp(verb, "turn") != 0 && strcmp(verb, "send") != 0
                          && strcmp(verb, "press") != 0 && strcmp(verb, "release") != 0)) {
-        snprintf(err, errlen, "not a panel command: %s", line);
+        snprintf(err, errlen, "not a panel line: %s", line);
         return false;
     } else if (p == NULL) {
         snprintf(err, errlen, "no part %s", name);

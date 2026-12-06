@@ -69,7 +69,7 @@ with Board.launch("ports/desktop/build-linux/circuitpython", "/tmp/repro/CIRCUIT
   `b.heap()`, `b.audio()` and `b.info()` give from outside.
 - Faults, for the bugs of what goes wrong: `lab.panel("fault sd.write error after=3 once")` in
   the program or `b.panel(...)` from outside; points `sd.read`, `sd.write` (`error`, `timeout`),
-  `i2c` (`nack`, `hold`, `addr=`), `wifi.connect`, `wifi.link drop`, `net.dns`, `net.socket
+  `i2c` (`nack`, `hold`, `address=`), `wifi.connect`, `wifi.link drop`, `net.dns`, `net.socket
   full`, `net.connect`, `net.send`/`net.recv` (`cut N`, `reset`, `stall`; `host=`, `port=`), on
   wifi's sockets and an AirLift's; `set SD present 0`, `set EPD busy stuck`. `lab.fired()`,
   `b.fired()`, `faults_fired` in `b.after_run()`, a row in `ab`. README.md, Faults.

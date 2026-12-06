@@ -2,7 +2,7 @@
 
 `harness.py` holds what the tests share: `check()` and its PASS/FAIL line, a fresh drive, the
 program started through the control API (`tools/cpapi.py`, found beside the tests or in
-`../tools`) and driven by panel commands that each wait for the program's answer, the display's
+`../tools`) and driven by panel lines that each wait for the program's answer, the display's
 picture, a start that should fail, `Run`, the program as a process of its own for what the
 API does not show (a drive's first start, a reload, a reset), and `Chip`, the runs of the two
 USB-adapter tests.

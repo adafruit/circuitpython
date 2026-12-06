@@ -540,15 +540,7 @@ MagTag's 296x128 (`CIRCUITPY_DISPLAY_WIDTH` and `_HEIGHT` in `settings.toml` sti
 Every change goes to `--trace-bus`, the user's and the program's: `NEOPIXEL GPIO14 3: ff0000
 00ff00 0000ff`, `BUTTON D9 pressed`, `GAMEPAD A pressed`, `PANEL A0 = 40000 (2.014 V)`, `PWM D5 duty 32768 (50.0%)
 1000 Hz 500 us`, `TOUCH T1 on`, `LED D13 on`, `I2S I2S_DATA play 22050 Hz 16-bit mono`, `PWMAUDIO SPEAKER play ...`, `ENCODER ENC 3`, `IR IR_RX 255,2,247,8`, `PULSES IR_RX 3`, `COUNT D5 +10`, `PULSEOUT GPIO6 38000 Hz 67: 9000 4500 ...` (a
-`pulseio.PulseOut`'s pulses in microseconds; `send()` takes as long as they last). Reads are not traced. The key script
-(`CIRCUITPY_SDL_KEYS`) takes `set NAME VALUE`, `press NAME` and `release NAME` (a part, or a
-gamepad button: `press START`) `turn NAME DETENTS` (an encoder, negative counter-clockwise), `send NAME [CODE]` (an IR receiver: its
-code, or `255,2,127,128`), `pulses PIN 9000,4500,560` (any durations in microseconds into the
-`PulseIn` on that pin, the first away from idle), `count PIN N` (N edges for the
-`countio.Counter` on that pin, which also counts the edges a button there makes), `tap KEYS C4` (a MIDI keyboard's note), `down KEY`/`up KEY` (a computer key, by its
-position on a US keyboard), `touch NAME X Y` and `untouch NAME` (a touchscreen, below), `dump NAME PATH` and `close` (the panel window, as its close button does), so a test moves
-the panel without a window. These panel lines are the same in `POST /api/panel` and the
-program's `lab.panel()`; faults are panel lines too (see [Faults](#faults)). `touchio` exists on the virtual board only, `pwmio`, `pulseio` and `countio` there and on a Pico, `audiobusio` on every board (a record of
+`pulseio.PulseOut`'s pulses in microseconds; `send()` takes as long as they last). Reads are not traced. [The panel's lines](#the-panels-lines) move it all without a window. `touchio` exists on the virtual board only, `pwmio`, `pulseio` and `countio` there and on a Pico, `audiobusio` on every board (a record of
 the generator takes as long as its samples last, as on a board); `analogio`
 uses the MCP2221's ADC and DAC on `--board mcp2221`.
 
@@ -556,6 +548,33 @@ uses the MCP2221's ADC and DAC on `--board mcp2221`.
 written for `adafruit_hid` and `adafruit_midi` runs; the port is no USB device, so what they send
 goes to the trace only, `HID KEYBOARD 02 00 04 00 00 00 00 00`, `MIDI OUT 90 3c 64`. What comes in
 on `usb_midi.ports[0]` is what the MIDI keyboard below plays.
+
+### The panel's lines
+
+What a person does on the panel, a program, a test or an agent does with panel lines, one
+language in `POST /api/panel`, `cpapi`'s `b.panel()`, MCP's `panel`, the program's `lab.panel()`
+and the playbook. Each line is a verb and its target:
+
+| line | does |
+|---|---|
+| `set NAME N` | a slider (an analog input, a mic's level, a CC) to N |
+| `set DEV.CHANNEL VALUE` | a sensor's channel (`set ENV.temperature 24.5`; a DS18B20 by its name) |
+| `set SD present 0\|1`, `set EPD busy stuck\|auto` | an SD card pulled out and back; an e-paper's busy line |
+| `press NAME`, `release NAME` | a button, switch or touch pad, or a gamepad button (`press START`) |
+| `press KEYS NOTE`, `release KEYS NOTE`, `tap KEYS NOTE` | a MIDI keyboard's note (`C4` or `60`); `tap` presses and lets it go |
+| `turn NAME DETENTS` | an encoder, negative counter-clockwise |
+| `send NAME [CODE]` | an IR receiver: its code, or another (`255,2,127,128`) |
+| `pulses PIN US,US,...` | durations in microseconds into the `PulseIn` on that pin, the first away from idle |
+| `count PIN N` | N edges for the `countio.Counter` on that pin |
+| `down KEY`, `up KEY` | a computer key, by its position on a US keyboard (`down Z`) |
+| `touch DISPLAY X Y`, `untouch DISPLAY` | a touchscreen (below): down or moved there, lifted |
+| `dump DISPLAY PATH` | what a display shows, as a PPM |
+| `close` | the panel window, as its close button does |
+| `fault ...` | a fault (see [Faults](#faults)) |
+
+A touch pad (`[touch]`, `lab.parts.Touch`) is a part like a button: `press T1` and `release T1`;
+`touch` and `untouch` are for touchscreens. A line that is not one is refused with "not a panel
+line". The playbook adds `sleep`, `wait`, `expect` and `expect-not` (see [The playbook](#the-playbook)).
 
 ### A MIDI keyboard and CC sliders
 
@@ -580,7 +599,7 @@ Each run starts with nothing queued. Everything that comes in is traced as `MIDI
 
 From Python, `lab.attach(lab.parts.Keyboard(low="C2"))` and
 `lab.attach(lab.parts.CC(74, name="CUTOFF", value=64))`; a CC slider's `value` moves it, a
-keyboard's `held` lists the notes held. The key script and the control API play them:
+keyboard's `held` lists the notes held. Panel lines play them:
 `tap KEYS C4`, `press KEYS C4`, `release KEYS 60`, `set CUTOFF 100`; `/api/state` has
 `"midi": {"keyboard": "KEYS", "low": "C3", "high": "C5", "channel": 1, "held": [...]}`.
 `examples/synth` is a synth with a filter and an echo on three sliders.
@@ -590,7 +609,7 @@ keyboard's `held` lists the notes held. The key script and the control API play 
 On the virtual board `busio.I2C` is a virtual bus on any two pins, and `board.SCL`, `board.SDA`,
 `board.I2C()` and `board.STEMMA_I2C()` reach it. A board file's `[i2c]` section puts device
 models on it, `NAME = "MODEL [ADDRESS]"`; their libraries read them as the real parts, and each
-value is a slider on the board panel (`ACCEL.x`, `ENV.temperature` ...), set from the key script too
+value is a slider on the board panel (`ACCEL.x`, `ENV.temperature` ...), set by a panel line too
 (`set ENV.temperature 24.5`) and traced (`PANEL ENV.temperature = 24.50 C`, beside the bus transfers):
 
 | model | default address | values |
@@ -642,7 +661,7 @@ A board file's `[ds18b20]` section puts DS18B20 thermometers on a pin's 1-Wire b
 bus. `onewireio`, `adafruit_onewire` and `adafruit_ds18x20` find and read them as real ones: a
 search finds each ROM (family 0x28, a serial number from the name, so the same in every run),
 the scratchpad holds 85 C until the first conversion, the resolution is 9 to 12 bits, and the ROM
-and scratchpad carry their CRCs. Each is a slider on the panel, set from the key script too
+and scratchpad carry their CRCs. Each is a slider on the panel, set by a panel line too
 (`set T1 24.5`) and traced (`PANEL T1 = 24.50 C`). A conversion is done at once.
 
 ```
@@ -1171,7 +1190,7 @@ fault clear [POINT]
 |---|---|---|---|
 | `sd.read` | `error`, `timeout` | `block=` | the card's error token, or no data token: sdcardio's `OSError` |
 | `sd.write` | `error`, `timeout` | `block=` | the write refused, or the card busy for good (until a new `SDCard` resets it) |
-| `i2c` | `nack`, `hold` | `addr=` | the address not acknowledged (`ENODEV`), or SDA held low (`ETIMEDOUT`) |
+| `i2c` | `nack`, `hold` | `address=` | the address not acknowledged (`ENODEV`), or SDA held low (`ETIMEDOUT`) |
 | `wifi.connect` | `fail`, `auth`, `noap` | `ssid=` | `ConnectionError`: `Unknown failure 205` (as a Pico W says it), `Authentication failure`, `No network with that ssid` |
 | `wifi.link` | `drop` | | the link gone at the next network call: `wifi.radio.connected` false, open connections reset, lookups fail, until `wifi.radio.connect()` |
 | `net.dns` | `fail` | `host=` | `gaierror`, `Name or service not known` |
@@ -1191,7 +1210,7 @@ computer's, and an AirLift's, where nina-fw's answers (a status, a failed start,
 reach the program as `adafruit_esp32spi` raises them. Only the program's TCP sockets meet
 `net.send` and `net.recv`; UDP and the web workflow's sockets do not. Rules from the program
 (`lab.panel`) end with its run and its `fault clear` clears only those; rules from the API or
-the key script stay, counting on across reloads, until a `fault clear` from outside. Each
+the test key script stay, counting on across reloads, until a `fault clear` from outside. Each
 firing is in the trace (`FAULT i2c 0x18: nack`), `lab.fired()` and `b.fired()` list this
 run's, the after-run report has the last run's (`faults_fired`), `cpapi.py run` prints them and
 `ab` adds a row.
@@ -1224,7 +1243,7 @@ expect-not "TEXT"   it did not
 
 ```
 wait "connected"
-fault i2c nack addr=0x44 once
+fault i2c nack address=0x44 once
 wait "Traceback" 5000
 expect "OSError"
 ```
@@ -1302,7 +1321,7 @@ What skips: `time.sleep`, `asyncio.sleep` and `select.poll` timeouts, every core
 `time.monotonic`, `supervisor.ticks_ms`, `time.time`, `rtc.RTC` and a board file's DS3231 all read
 the program's clock. Sound is silent but plays by that clock, so `while audio.playing:` ends when
 the sample would have; the virtual board's UART timeouts skip too. What does not skip: busy loops
-on `time.monotonic()`, socket timeouts, the autoreload delay and the API's own timeouts. Input from the panel, the key script
+on `time.monotonic()`, socket timeouts, the autoreload delay and the API's own timeouts. Input from the panel, the test key script
 (its `sleep MS` included) and the API arrives in the computer's time, so its moment in the game
 is not exact. The window shows at most 60 pictures a second of the computer's time; the API's
 display picture is always the latest. Output written faster than a test reads it can fall off the
@@ -1409,8 +1428,10 @@ stops feeding it gets `watchdog.WatchDogTimeout`, in `RESET` the board resets.
 ## Without a screen
 
 `SDL_VIDEODRIVER=dummy` runs without a display and `SDL_AUDIODRIVER=disk` writes the sound to a
-file. `CIRCUITPY_SDL_KEYS` names a file or FIFO of panel lines (above; `down Z`, `up Right`) and
-`sleep MS` between them, played from the program's start, so a test can drive a program headless.
+file. `--playbook FILE` drives a program headless with panel lines, waits and checks (see
+[The playbook](#the-playbook)). `CIRCUITPY_TEST_KEYS` (test-only, for the lab's own tests, not a
+stable interface) names a file or FIFO of panel lines and `sleep MS` (real time) played once a
+window opens.
 
 ## Not yet
 

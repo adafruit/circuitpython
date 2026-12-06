@@ -30,5 +30,6 @@ the same whether a person's tool, a test or an agent sends it.
 _Avoid_: panel command, key command
 
 **Key script**:
-A file of panel lines, with pauses between them, played into a running program from its start.
+A file of panel lines, with pauses between them in real time, played into a running program once
+a window opens (`CIRCUITPY_TEST_KEYS`). Test-only; a person or a tool uses a playbook.
 _Avoid_: keys file, macro

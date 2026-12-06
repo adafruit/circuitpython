@@ -52,7 +52,7 @@ def first_nack(out):
 
 
 # A sleep on the program's clock: the fault lands at the same write with and without fast time.
-TIMED = 'wait "ready"\nsleep 1000\nfault i2c nack addr=0x18 once\nwait "ENODEV"\nexpect-not "Traceback"\n'
+TIMED = 'wait "ready"\nsleep 1000\nfault i2c nack address=0x18 once\nwait "ENODEV"\nexpect-not "Traceback"\n'
 for fast in (False, True):
     outs, results, _ = play(TIMED, fast_time=fast)
     check(
@@ -103,7 +103,7 @@ outs, results, _ = play('wait "ready"\nfrobnicate\n')
 check(
     "a line that is not a panel line fails the playbook there",
     results[0]["status"] == "fail"
-    and results[0]["detail"].startswith("playbook line 2: not a panel command"),
+    and results[0]["detail"].startswith("playbook line 2: not a panel line"),
     results,
 )
 outs, results, _ = play('wait "ready"\nwait "after the end" 60000\n')
@@ -127,7 +127,7 @@ check(
 )
 
 # From the top at each run; its rules end with the run.
-outs, results, rules = play('fault i2c nack addr=0x18\nwait "done"\n', runs=2)
+outs, results, rules = play('fault i2c nack address=0x18\nwait "done"\n', runs=2)
 check(
     "a reload plays it again from the top",
     all(first_nack(o) == 0 for o in outs) and all(r["status"] == "pass" for r in results),
@@ -137,7 +137,7 @@ check("the playbook's rules end with the run", rules == [], rules)
 
 # ab with a playbook: the result in the table.
 open(PLAYBOOK, "w").write(
-    'wait "ready"\nfault i2c nack addr=0x18 once\nwait "done"\nexpect "1 ENODEV"\n'
+    'wait "ready"\nfault i2c nack address=0x18 once\nwait "done"\nexpect "1 ENODEV"\n'
 )
 path = os.path.join(T, "playbook_code.py")
 open(path, "w").write(PROGRAM)

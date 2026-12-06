@@ -1,9 +1,9 @@
 """The board panel: python3 test_panel.py /path/to/circuitpython
 
-Virtual parts from a board file, driven headless through the control API's panel commands
+Virtual parts from a board file, driven headless through the control API's panel lines
 ("set NAME VALUE", "press NAME", "release NAME"), each after the program has said it is ready,
 and checked in the program's output and the bus trace. One case plays the same commands from the
-key script (CIRCUITPY_SDL_KEYS).
+key script (CIRCUITPY_TEST_KEYS).
 """
 
 import os, re
@@ -104,7 +104,7 @@ check(
 KEYS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "panel_keys.txt")
 open(KEYS, "w").write("sleep 500\nset A0 40000\n")
 with launch(
-    ANALOG, BOARD_FILE + '[analog]\nA0 = ""\n', env=dict(HEADLESS, CIRCUITPY_SDL_KEYS=KEYS)
+    ANALOG, BOARD_FILE + '[analog]\nA0 = ""\n', env=dict(HEADLESS, CIRCUITPY_TEST_KEYS=KEYS)
 ) as b:
     check("the key script sets a slider", seen(b, "then 40000", timeout=10))
 
@@ -117,7 +117,9 @@ while len(got) < 6:
     time.sleep(0.01)
 print("midi", got.hex(" "))
 """
-with launch(MIDI, '[midi]\nKEYS = "keyboard"\n', env=dict(HEADLESS, CIRCUITPY_SDL_KEYS=KEYS)) as b:
+with launch(
+    MIDI, '[midi]\nKEYS = "keyboard"\n', env=dict(HEADLESS, CIRCUITPY_TEST_KEYS=KEYS)
+) as b:
     check(
         "the key script plays a key by its position", seen(b, "midi 90 30 64 80 30 00", timeout=10)
     )

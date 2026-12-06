@@ -57,3 +57,14 @@ trace. Nothing renamed below keeps its old name; a script that uses one needs th
   `[gamepad]` is keyboard keys). A word a shift register does not know now stops the start.
 - `[encoder]` `"b=PIN"` -> `"pin_b=PIN"`, as `lab.parts.Encoder(pin_a, pin_b)`.
 - The board files in `boards/files/` and `examples/` use the new names.
+
+### The panel's lines
+
+- The language is "panel lines" everywhere: the error says "not a panel line" (was "not a panel
+  command"), MCP's `panel` takes `lines` (see above), and README has one table of the verbs.
+- `tap NAME` on anything but a MIDI keyboard now says that `tap` plays a MIDI note and names
+  press and release; `cpapi`'s touchscreen tap is `touch_tap` (see above).
+- The fault filter `addr=` -> `address=` (`fault i2c nack address=0x18`), as `lab.parts` and the
+  board file spell it.
+- `CIRCUITPY_SDL_KEYS` -> `CIRCUITPY_TEST_KEYS`, and the key script is test-only: `--playbook` is
+  the way to drive a program from a file.

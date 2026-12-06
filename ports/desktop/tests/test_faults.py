@@ -124,16 +124,16 @@ def write(addr):
     except OSError as e:
         return {errno.ENODEV: "ENODEV", errno.ETIMEDOUT: "ETIMEDOUT"}.get(e.errno, e.errno)
 
-lab.panel("fault i2c nack addr=0x19")
+lab.panel("fault i2c nack address=0x19")
 print("other address", write(0x18))
-lab.panel("fault clear", "fault i2c nack addr=0x18 once")
+lab.panel("fault clear", "fault i2c nack address=0x18 once")
 print("nack", write(0x18), write(0x18))
 lab.panel("fault i2c hold")
 print("hold", write(0x18))
 """
 with launch(I2C, BOARD) as b:
     out = b.wait("Code done running.", timeout=30)
-    check("i2c nack addr=: other addresses answer", "other address ok" in out, out)
+    check("i2c nack address=: other addresses answer", "other address ok" in out, out)
     check("i2c nack once: ENODEV, then the device answers", "nack ENODEV ok" in out, out)
     check("i2c hold: the bus times out", "hold ETIMEDOUT" in out, out)
     trace = b.trace(since=0)["data"]
@@ -147,7 +147,7 @@ with launch(I2C, BOARD) as b:
 OUTSIDE = """import board, busio, lab
 i2c = busio.I2C(board.SCL, board.SDA)
 i2c.try_lock()
-lab.panel("fault i2c hold addr=0x40", "fault clear")
+lab.panel("fault i2c hold address=0x40", "fault clear")
 try:
     i2c.writeto(0x18, bytes([5]))
     print("answered")
@@ -156,7 +156,7 @@ except OSError:
 """
 with launch(OUTSIDE, BOARD) as b:
     b.wait("Code done running.", timeout=30)
-    b.panel("fault i2c nack addr=0x18 count=2")
+    b.panel("fault i2c nack address=0x18 count=2")
     runs = []
     for i in range(3):
         b.reload()
@@ -170,7 +170,7 @@ with launch(OUTSIDE, BOARD) as b:
     check(
         "the program's fault clear leaves the API's rule",
         len(rules) == 1
-        and rules[0]["rule"] == "fault i2c nack addr=0x18 count=2"
+        and rules[0]["rule"] == "fault i2c nack address=0x18 count=2"
         and rules[0]["fired"] == 2,
         rules,
     )

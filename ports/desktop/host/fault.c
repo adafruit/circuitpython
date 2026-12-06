@@ -23,7 +23,7 @@ static const struct {
 } _points[] = {
     { "sd.read", { "error", "timeout" }, NULL, "block" },
     { "sd.write", { "error", "timeout" }, NULL, "block" },
-    { "i2c", { "nack", "hold" }, NULL, "addr" },
+    { "i2c", { "nack", "hold" }, NULL, "address" },
     { "wifi.connect", { "fail", "auth", "noap" }, "ssid", NULL },
     { "wifi.link", { "drop" }, NULL, NULL },
     { "net.dns", { "fail" }, "host", NULL },
@@ -84,7 +84,7 @@ static void _where(char *out, size_t len, int p, const char *text, long number) 
         snprintf(out, len, " %s:%ld", text, number);
     } else if (text != NULL) {
         snprintf(out, len, " %s", text);
-    } else if (number >= 0 && name != NULL && strcmp(name, "addr") == 0) {
+    } else if (number >= 0 && name != NULL && strcmp(name, "address") == 0) {
         snprintf(out, len, " 0x%02lx", number);
     } else if (number >= 0 && name != NULL) {
         snprintf(out, len, " %s %ld", name, number);

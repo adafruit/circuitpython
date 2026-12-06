@@ -1,6 +1,6 @@
 """pulseio on the virtual board: python3 test_pulseio.py /path/to/circuitpython
 
-A PulseIn's pin has an IR receiver on the panel; the panel command "send NAME CODE" (or a click)
+A PulseIn's pin has an IR receiver on the panel; the panel line "send NAME CODE" (or a click)
 hands it a remote's NEC code. A PulseOut's pulses go to the bus trace. Checked in the program's
 output and the trace.
 """

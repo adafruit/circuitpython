@@ -217,7 +217,7 @@ TOOLS = [
         "'down Z', 'up Z', 'tap KEYS C4' (a MIDI note), 'touch DISPLAY 120 80' (a touchscreen: "
         "down, or moved there), 'untouch DISPLAY', 'dump OLED x.ppm' (a display saved as a PPM), 'close' (the "
         "panel window, as its close button); faults such as "
-        "'fault sd.write error after=3 once', 'fault i2c nack addr=0x44', 'fault net.recv cut 500 once', "
+        "'fault sd.write error after=3 once', 'fault i2c nack address=0x44', 'fault net.recv cut 500 once', "
         "'fault wifi.link drop once', 'fault clear'; "
         "'set SD present 0' (the card pulled out), 'set EPD busy stuck'. Applied in order before this returns.",
         _schema(

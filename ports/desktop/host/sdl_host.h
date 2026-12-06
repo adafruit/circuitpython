@@ -40,7 +40,7 @@ void desktop_sdl_request_screenshot(void);
 void desktop_sdl_screenshot_path(char *path, size_t size);
 // RGB565 pixels to a file: PNG when the path ends in .png, BMP otherwise. False if it cannot.
 bool desktop_sdl_save_picture(const uint16_t *pixels, int width, int height, const char *path);
-// CIRCUITPY_SDL_KEYS, once a window is open (the display or the board panel).
+// CIRCUITPY_TEST_KEYS, once a window is open (the display or the board panel).
 void desktop_sdl_start_script(void);
 // What board.DISPLAY shows, RGB565; false while nothing does. On the VM thread.
 bool desktop_sdl_frame(uint16_t *width, uint16_t *height, const uint16_t **pixels);

@@ -117,7 +117,7 @@ static void _save_screenshot(void) {
     }
 }
 
-// CIRCUITPY_SDL_KEYS names a file or FIFO of the panel's lines (panel.h: "down Z", "set A0 100"
+// CIRCUITPY_TEST_KEYS names a file or FIFO of the panel's lines (panel.h: "down Z", "set A0 100"
 // ...) and "sleep MS", so a test can play a program headless.
 static void *_key_script(void *arg) {
     FILE *f = fopen((const char *)arg, "r");
@@ -132,7 +132,7 @@ static void *_key_script(void *arg) {
             struct timespec t = { ms / 1000, (ms % 1000) * 1000000L };
             nanosleep(&t, NULL);
         } else if (line[strspn(line, " \t\r\n")] != '\0' && !panel_command(line)) {
-            fprintf(stderr, "circuitpython: key script: not a panel command: %s", line);
+            fprintf(stderr, "circuitpython: key script: not a panel line: %s", line);
         }
     }
     fclose(f);
@@ -141,7 +141,7 @@ static void *_key_script(void *arg) {
 
 void desktop_sdl_start_script(void) {
     static bool started;
-    const char *path = getenv("CIRCUITPY_SDL_KEYS");
+    const char *path = getenv("CIRCUITPY_TEST_KEYS");
     if (path == NULL || started) {
         return;
     }

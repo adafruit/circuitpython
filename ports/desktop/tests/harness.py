@@ -234,7 +234,7 @@ def seen(b, text, timeout=5):
 
 def run(code, steps="", expect=None, board=None, files=None, args=(), timeout=15):
     """code.py run until expect shows on the console (or timeout), after the steps: one per line,
-    "wait TEXT" for console text, "sleep MS", else a panel command (set, press, release, turn,
+    "wait TEXT" for console text, "sleep MS", else a panel line (set, press, release, turn,
     send, down, up). Returns the console and the bus trace, all of each."""
     import time
 

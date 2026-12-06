@@ -86,7 +86,16 @@ with launch('print("ready")\n') as b:
     )
     check(
         "lab.panel: ValueError naming the line",
-        "err not a panel command: frobnicate B5" in out,
+        "err not a panel line: frobnicate B5" in out,
+        out,
+    )
+    out = b.exec(
+        "for line in ('tap B5', 'fault i2c nack addr=0x18'):\n"
+        "    try:\n        lab.panel(line)\n    except ValueError as e:\n        print('err', e)"
+    )
+    check(
+        "lab.panel: tap on no MIDI keyboard says what tap is; a fault's address= is spelt out",
+        "err tap plays a MIDI keyboard's note" in out and "address=" in out and "not addr=" in out,
         out,
     )
     out = b.exec("try:\n    lab.result('maybe')\nexcept ValueError as e:\n    print('err', e)")
