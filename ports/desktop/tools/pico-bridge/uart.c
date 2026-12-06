@@ -86,9 +86,7 @@ size_t pb_handle_uart(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) 
             _tx = tx;
             _rx = rx;
             _head = _tail = 0;
-            uint32_t actual = uart_init(_uart, baud);
-            uart_parity_t p = parity == PB_PARITY_EVEN ? UART_PARITY_EVEN : parity == PB_PARITY_ODD ? UART_PARITY_ODD : UART_PARITY_NONE;
-            uart_set_format(_uart, bits, stop, p);
+            // Pins first: a UART enabled on a low RX line receives a 0x00.
             uint8_t pins[2] = { tx, rx };
             for (int i = 0; i < 2; i++) {
                 if (pins[i] != PB_NO_PIN) {
@@ -96,6 +94,9 @@ size_t pb_handle_uart(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) 
                     pb_bus_pins |= 1u << pins[i];
                 }
             }
+            uint32_t actual = uart_init(_uart, baud);
+            uart_parity_t p = parity == PB_PARITY_EVEN ? UART_PARITY_EVEN : parity == PB_PARITY_ODD ? UART_PARITY_ODD : UART_PARITY_NONE;
+            uart_set_format(_uart, bits, stop, p);
             if (rx != PB_NO_PIN) {
                 uint irq = _uart == uart0 ? UART0_IRQ : UART1_IRQ;
                 irq_set_exclusive_handler(irq, _rx_irq);
