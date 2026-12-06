@@ -1,0 +1,54 @@
+"""1-Wire on the virtual board: python3 test_onewire.py /path/to/circuitpython
+
+[ds18b20] puts DS18B20 thermometers on a pin's bus; adafruit_onewire finds them and
+adafruit_ds18x20 reads them, as on a board. The panel's "set NAME CELSIUS" changes one.
+"""
+
+import os
+from harness import T, check, fetch_libs, run
+
+LIB = os.path.join(T, "onewire_lib")
+fetch_libs(LIB, ["adafruit-circuitpython-onewire", "adafruit-circuitpython-ds18x20"])
+FILES = {}
+for root, _, names in os.walk(LIB):
+    for n in names:
+        p = os.path.join(root, n)
+        FILES["lib/" + os.path.relpath(p, LIB).replace(os.sep, "/")] = open(p, "rb").read()
+
+BOARD = '[pins]\nOW = "GPIO5"\nEMPTY = "GPIO6"\n[ds18b20]\nT1 = "OW 21.6"\nT2 = "OW -10.25"\n'
+
+CODE = """import board, time, onewireio
+from adafruit_onewire.bus import OneWireBus
+from adafruit_onewire.device import OneWireDevice
+from adafruit_ds18x20 import DS18X20
+bus = OneWireBus(board.OW)
+roms = bus.scan()
+print("found", len(roms), sorted(r.family_code for r in roms), all(bus.crc8(r.rom) == 0 for r in roms))
+d = OneWireDevice(bus, roms[0])
+with d:
+    d.write(bytes([0xBE]))
+    s = bytearray(9)
+    d.readinto(s)
+print("power on", (s[1] << 8 | s[0]) / 16, bus.crc8(s) == 0)
+sensors = [DS18X20(bus, r) for r in roms]
+print("temps", sorted(s.temperature for s in sensors))
+sensors[0].resolution = 9
+print("nine bits", sensors[0].resolution, sorted([sensors[0].temperature * 2 % 1 == 0]))
+for s in sensors:
+    s.resolution = 12
+print("first")
+time.sleep(1)
+print("then", sorted(s.temperature for s in sensors))
+e = onewireio.OneWire(board.EMPTY)
+print("empty bus", e.reset(), e.read_bit())
+print("done")
+"""
+
+out, trace = run(CODE, "wait first\nset T1 30.5\n", "done", BOARD, FILES)
+check("both thermometers found, family 0x28, ROM CRCs right", "found 2 [40, 40] True" in out, out)
+check("before a conversion the scratchpad holds 85 C, CRC right", "power on 85.0 True" in out, out)
+check("adafruit_ds18x20 reads both (12 bits)", "temps [-10.25, 21.625]" in out, out)
+check("9 bits: half degrees", "nine bits 9 [True]" in out, out)
+check("set NAME CELSIUS changes one", "then [-10.25, 30.5]" in out, out)
+check("set is traced", "PANEL T1 = 30.50 C" in trace, trace)
+check("a pin without thermometers: nothing answers", "empty bus True True" in out, out)

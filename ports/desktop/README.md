@@ -614,6 +614,22 @@ model above whose own address it is (0x6a an LSM6DS33, named LSM6DS33 on the pan
 breakout were plugged in, and a line on stderr says so: `virtual: MCP9808 attached at I2C 0x18
 (automatic, for adafruit_mcp9808; for another chip: [i2c] X = "lis3dh")`. A scan does not add any.
 
+### 1-Wire thermometers
+
+A board file's `[ds18b20]` section puts DS18B20 thermometers on a pin's 1-Wire bus,
+`NAME = "PIN"` or `NAME = "PIN CELSIUS"` (22 C unless given); several names on one pin share its
+bus. `onewireio`, `adafruit_onewire` and `adafruit_ds18x20` find and read them as real ones: a
+search finds each ROM (family 0x28, a serial number from the name, so the same in every run),
+the scratchpad holds 85 C until the first conversion, the resolution is 9 to 12 bits, and the ROM
+and scratchpad carry their CRCs. Each is a slider on the panel, set from the key script too
+(`set T1 24.5`) and traced (`PANEL T1 = 24.50 C`). A conversion is done at once.
+
+```
+[ds18b20]
+INSIDE = "D5 21.5"
+OUTSIDE = "D5 -3"
+```
+
 ### Displays on the buses
 
 `fourwire` and `i2cdisplaybus` drive displays as on a board, and on the virtual board they can be

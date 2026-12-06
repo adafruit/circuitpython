@@ -185,7 +185,7 @@ static bool _apply(const char *line, bool inside, char *err, size_t errlen) {
     } else if (p == NULL) {
         snprintf(err, errlen, "no part %s", name);
         return false;
-    } else if (strcmp(verb, "set") == 0 && p->kind == PART_SENSOR) {
+    } else if (strcmp(verb, "set") == 0 && (p->kind == PART_SENSOR || p->kind == PART_DS18B20)) {
         char number[32];
         if (sscanf(line, "%*s %*s %31s", number) != 1) {
             snprintf(err, errlen, "set %s needs a value", name);

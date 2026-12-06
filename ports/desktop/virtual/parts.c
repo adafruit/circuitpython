@@ -5,6 +5,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "parts.h"
+#include "onewire_virtual.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -296,7 +297,7 @@ static const char *_kind_name(part_kind_t kind) {
         [PART_BUTTON] = "Button", [PART_SWITCH] = "Switch", [PART_LED] = "LED", [PART_ANALOG] = "Potentiometer",
         [PART_PWM] = "Lamp", [PART_TOUCH] = "Touch", [PART_SPEAKER] = "Speaker", [PART_MIC] = "Mic",
         [PART_ENCODER] = "Encoder", [PART_SENSOR] = "sensor", [PART_SHIFTREG] = "shift register", [PART_IR] = "IR",
-        [PART_CC] = "CC",
+        [PART_CC] = "CC", [PART_DS18B20] = "DS18B20",
     };
     return names[kind];
 }
@@ -626,7 +627,52 @@ void parts_set_sensor(part_t *p, double value) {
     if (p->kind == PART_SENSOR) {
         i2c_virtual_set(p->device, p->channel, value);
         panel_changed();
+    } else if (p->kind == PART_DS18B20) {
+        p->celsius = value < PARTS_DS18B20_MIN ? PARTS_DS18B20_MIN : value > PARTS_DS18B20_MAX ? PARTS_DS18B20_MAX : value;
+        bus_trace_text("PANEL %s = %.2f C", p->name, p->celsius);
+        panel_changed();
     }
+}
+
+part_t *parts_add_ds18b20(uint8_t pin, const char *name, double celsius, const char **why) {
+    part_t *p = NULL;
+    for (int i = 0; i < _count; i++) {
+        if (_parts[i].kind == PART_DS18B20 && strcasecmp(_parts[i].name, name) == 0) {
+            p = &_parts[i];
+        }
+    }
+    if (p == NULL && _count == PARTS_MAX) {
+        *why = "too many parts";
+        return NULL;
+    }
+    // The last wins: a part of the name, or of another kind on the pin, is pulled out.
+    for (int i = 0; i < _count; i++) {
+        part_t *other = &_parts[i];
+        bool shares = other->pin == pin && other->kind != PART_DS18B20;
+        if (other != p && other->kind != PART_SENSOR && !other->detached
+            && (shares || strcasecmp(other->name, name) == 0)) {
+            fprintf(stderr, "virtual: %s %s detached: DS18B20 %s takes its %s\r\n", _kind_name(other->kind), other->name,
+                name, shares ? "pin" : "name");
+            parts_detach(other);
+        }
+    }
+    bool added = p == NULL || p->detached;
+    if (p == NULL) {
+        p = &_parts[_count++];
+        memset(p, 0, sizeof(*p));
+        p->kind = PART_DS18B20;
+        snprintf(p->name, sizeof(p->name), "%s", name);
+        onewire_virtual_init(p);
+    }
+    p->pin = pin;
+    p->detached = false;
+    p->automatic = false;
+    p->celsius = celsius < PARTS_DS18B20_MIN ? PARTS_DS18B20_MIN : celsius > PARTS_DS18B20_MAX ? PARTS_DS18B20_MAX : celsius;
+    if (added) {
+        panel_part_added();
+    }
+    panel_changed();
+    return p;
 }
 
 void parts_turn(part_t *p, int detents) {

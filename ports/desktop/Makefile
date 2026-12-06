@@ -99,6 +99,7 @@ SRC_C += \
 	virtual/i2c_virtual.c \
 	virtual/midi_in.c \
 	virtual/neopixel_emu.c \
+	virtual/onewire_virtual.c \
 	virtual/parts.c \
 	virtual/rgbmatrix_virtual.c \
 	virtual/sdcard_virtual.c \

@@ -175,8 +175,27 @@ static char *_unquote(char *s) {
 #define SHIFTREG 6
 #define MIDI 17
 #define TOUCHSCREEN 18
-static const char *const _sections[] = { "[pins]", "[neopixel]", "[gamepad]", "[i2c]", "[spi]", "[board]", "[shiftreg]", "[button]", "[switch]", "[led]", "[analog]", "[pwm]", "[touch]", "[i2s]", "[mic]", "[encoder]", "[ir]", "[midi]", "[touchscreen]" };
-static const part_kind_t _kinds[] = { 0, 0, 0, 0, 0, 0, 0, PART_BUTTON, PART_SWITCH, PART_LED, PART_ANALOG, PART_PWM, PART_TOUCH, PART_SPEAKER, PART_MIC, PART_ENCODER, PART_IR, 0, 0 };
+#define DS18B20 19
+static const char *const _sections[] = { "[pins]", "[neopixel]", "[gamepad]", "[i2c]", "[spi]", "[board]", "[shiftreg]", "[button]", "[switch]", "[led]", "[analog]", "[pwm]", "[touch]", "[i2s]", "[mic]", "[encoder]", "[ir]", "[midi]", "[touchscreen]", "[ds18b20]" };
+static const part_kind_t _kinds[] = { 0, 0, 0, 0, 0, 0, 0, PART_BUTTON, PART_SWITCH, PART_LED, PART_ANALOG, PART_PWM, PART_TOUCH, PART_SPEAKER, PART_MIC, PART_ENCODER, PART_IR, 0, 0, 0 };
+
+// [ds18b20] NAME = "PIN" or "PIN CELSIUS": a thermometer on the pin's 1-Wire bus, 22 C unless given.
+static bool _add_ds18b20(const char *where, const char *name, const char *value) {
+    char pin_name[24];
+    double celsius = 22;
+    int n = sscanf(value, "%23s %lf", pin_name, &celsius);
+    const mcu_pin_obj_t *pin = n >= 1 ? _pin(pin_name) : NULL;
+    if (pin == NULL || !desktop_pin_is_gpio(pin->number)) {
+        fprintf(stderr, "circuitpython: %s: %s: no pin %s\n", where, name, n >= 1 ? pin_name : "given");
+        return false;
+    }
+    const char *why = NULL;
+    if (parts_add_ds18b20(pin->number, name, celsius, &why) == NULL) {
+        fprintf(stderr, "circuitpython: %s: %s: %s\n", where, name, why);
+        return false;
+    }
+    return true;
+}
 
 static bool _add_part(const char *where, part_kind_t kind, const char *name, const char *options) {
     const mcu_pin_obj_t *pin = _pin(name);
@@ -399,7 +418,7 @@ static bool _load(const char *path) {
             }
             if (section == NONE) {
                 fprintf(stderr, "circuitpython: %s: unknown section %s ([pins], [neopixel], [gamepad], [i2c], [spi], [board], [shiftreg], [button], "
-                    "[switch], [led], [analog], [pwm], [touch], [i2s], [mic], [encoder], [ir], [midi] or [touchscreen])\n", where, s);
+                    "[switch], [led], [analog], [pwm], [touch], [i2s], [mic], [encoder], [ir], [midi], [touchscreen] or [ds18b20])\n", where, s);
                 ok = false;
             } else if (section == GAMEPAD) {
                 gamepad_show();
@@ -452,6 +471,8 @@ static bool _load(const char *path) {
             ok = _add_midi(where, key, value);
         } else if (section == TOUCHSCREEN) {
             ok = _add_touchscreen(where, key, value);
+        } else if (section == DS18B20) {
+            ok = _add_ds18b20(where, key, value);
         } else if (section == GAMEPAD) {
             ok = _add_gamepad(where, key, value);
         } else if (section == I2C) {

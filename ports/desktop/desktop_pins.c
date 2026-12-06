@@ -14,6 +14,7 @@
 #include "shared-bindings/microcontroller/Pin.h"
 #include "airlift.h"
 #include "i2c_virtual.h"
+#include "onewire_virtual.h"
 #include "spi_virtual.h"
 #include "desktop_port.h"
 #include "parts.h"
@@ -189,6 +190,7 @@ const desktop_pin_backend_t desktop_virtual_backend = {
     .i2c = &i2c_virtual_ops,
     .spi = &spi_virtual_ops,
     .accepts_drive = true,
+    .onewire = &onewire_virtual_ops,
 };
 
 const desktop_pin_backend_t *desktop_pin_backend = &desktop_virtual_backend;

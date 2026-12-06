@@ -27,6 +27,7 @@ typedef enum {
     PART_SHIFTREG,      // a shift register of buttons (keypad.ShiftRegisterKeys) on its data pin
     PART_IR,            // an IR receiver (pulseio.PulseIn): a remote's NEC code sent on a click
     PART_CC,            // a MIDI CC slider (midi_in.c), on no pin: value 0-127
+    PART_DS18B20,       // a 1-Wire thermometer (onewire_virtual.c); several may share a pin
 } part_kind_t;
 
 typedef enum {
@@ -94,6 +95,14 @@ typedef struct {
     mic_source_t source;
     uint32_t tone_hz;
     double phase;
+    // a DS18B20: the temperature the panel sets, its ROM (family 0x28, serial, CRC), the
+    // scratchpad's alarm bytes and configuration and their EEPROM copy, and the last conversion
+    // (85.0 C until the first, as on a real one)
+    double celsius;
+    uint8_t rom[8];
+    uint8_t th, tl, config;
+    uint8_t ee_th, ee_tl, ee_config;
+    int16_t raw;
 } part_t;
 
 #define PARTS_MAX 48
@@ -132,8 +141,13 @@ void parts_cc_send_all(void);
 part_t *parts_add_sensor(void *device, int channel);
 // A device pulled out: its channels' parts detached.
 void parts_detach_device(void *device);
-// A sensor's value in its unit, kept in its range.
+// A sensor's value in its unit, kept in its range; a DS18B20's temperature in C.
 void parts_set_sensor(part_t *part, double value);
+// A DS18B20 on a pin, at celsius; one of the same name is reused (several share a pin). NULL with
+// *why set when there is no slot.
+#define PARTS_DS18B20_MIN (-55)
+#define PARTS_DS18B20_MAX 125
+part_t *parts_add_ds18b20(uint8_t pin, const char *name, double celsius, const char **why);
 // An encoder turned by detents, negative counter-clockwise.
 void parts_turn(part_t *part, int detents);
 // The program's side: the part of a kind at a pin, attached or not. A pin nothing was ever at gets

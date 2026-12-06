@@ -150,12 +150,27 @@ static void _disc(int cx, int cy, int r, uint32_t rgb) {
 }
 
 // A virtual I2C device's channel behind a sensor part, and its value now.
+static const i2c_virtual_channel_t _ds18b20_channel;
+
 static const i2c_virtual_channel_t *_channel(const part_t *p) {
+    if (p->kind == PART_DS18B20) {
+        return &_ds18b20_channel;
+    }
     return &((const i2c_virtual_device_t *)p->device)->model->channels[p->channel];
 }
 
 static double _sensor_value(const part_t *p) {
+    if (p->kind == PART_DS18B20) {
+        return p->celsius;
+    }
     return ((const i2c_virtual_device_t *)p->device)->value[p->channel];
+}
+
+// A slider of a value in a unit: a sensor's channel, a DS18B20's temperature.
+static const i2c_virtual_channel_t _ds18b20_channel = { "temp", "C", PARTS_DS18B20_MIN, PARTS_DS18B20_MAX, 22, 2 };
+
+static bool _is_sensor(const part_t *p) {
+    return p->kind == PART_SENSOR || p->kind == PART_DS18B20;
 }
 
 // A LED's light looks to the eye much brighter than its value on a screen: 1/2.2 gamma.
@@ -428,7 +443,8 @@ static void _draw_part(const part_t *p, int y) {
             }
             break;
         }
-        case PART_SENSOR: {
+        case PART_SENSOR:
+        case PART_DS18B20: {
             const i2c_virtual_channel_t *ch = _channel(p);
             double v = _sensor_value(p);
             _fill(x, cy + 10, CTRL_W, 4, 0x606060);
@@ -722,7 +738,7 @@ static part_t *_part_at(int y) {
 static void _slide(part_t *p, int x) {
     int v = (x - CTRL_X - 5) * 65535 / (CTRL_W - 10);
     v = v < 0 ? 0 : v > 65535 ? 65535 : v;
-    if (p->kind == PART_SENSOR) {
+    if (_is_sensor(p)) {
         const i2c_virtual_channel_t *ch = _channel(p);
         parts_set_sensor(p, ch->min + (ch->max - ch->min) * v / 65535);
     } else if (p->kind == PART_CC) {
@@ -759,7 +775,7 @@ static const char *_kind_name(part_kind_t kind) {
         [PART_BUTTON] = "button", [PART_SWITCH] = "switch", [PART_LED] = "led", [PART_ANALOG] = "analog",
         [PART_PWM] = "pwm", [PART_TOUCH] = "touch", [PART_SPEAKER] = "speaker", [PART_MIC] = "mic",
         [PART_ENCODER] = "encoder", [PART_SENSOR] = "sensor", [PART_SHIFTREG] = "shiftreg", [PART_IR] = "ir",
-        [PART_CC] = "cc",
+        [PART_CC] = "cc", [PART_DS18B20] = "ds18b20",
     };
     return names[kind];
 }
@@ -813,11 +829,16 @@ static void _part_json(api_buf_t *b, const part_t *p) {
         case PART_ENCODER:
             api_buf_printf(b, ", \"position\": %ld", (long)(p->steps / 4));
             break;
-        case PART_SENSOR: {
+        case PART_SENSOR:
+        case PART_DS18B20: {
             const i2c_virtual_channel_t *ch = _channel(p);
             api_buf_printf(b, ", \"value\": %.*f", ch->decimals + 2, _sensor_value(p));
             _json_name(b, "unit", ch->unit);
             api_buf_printf(b, ", \"min\": %g, \"max\": %g", ch->min, ch->max);
+            if (p->kind == PART_DS18B20) {
+                api_buf_printf(b, ", \"rom\": \"%02x%02x%02x%02x%02x%02x%02x%02x\"", p->rom[0], p->rom[1], p->rom[2],
+                    p->rom[3], p->rom[4], p->rom[5], p->rom[6], p->rom[7]);
+            }
             break;
         }
         case PART_SHIFTREG:
@@ -982,7 +1003,7 @@ bool panel_event(const SDL_Event *e) {
                 // The - and + keys: a detent counter-clockwise or clockwise.
                 parts_turn(p, e->button.x < CTRL_X + 45 ? -1 : 1);
             } else if ((p->kind == PART_ANALOG && !p->output) || (p->kind == PART_MIC && p->source != MIC_HOST)
-                       || p->kind == PART_SENSOR || p->kind == PART_CC) {
+                       || _is_sensor(p) || p->kind == PART_CC) {
                 _drag = p;
                 _slide(p, e->button.x);
             }
@@ -1047,7 +1068,7 @@ bool panel_event(const SDL_Event *e) {
                 // 8 a notch, Shift 1.
                 int v = p->value + e->wheel.y * ((SDL_GetModState() & KMOD_SHIFT) ? 1 : 8);
                 parts_set(p, (uint32_t)(v < 0 ? 0 : v > 127 ? 127 : v));
-            } else if (p != NULL && p->kind == PART_SENSOR) {
+            } else if (p != NULL && _is_sensor(p)) {
                 // A hundredth of the range, Shift a thousandth.
                 const i2c_virtual_channel_t *ch = _channel(p);
                 double step = (ch->max - ch->min) / ((SDL_GetModState() & KMOD_SHIFT) ? 1000 : 100);

@@ -882,7 +882,7 @@ static mp_obj_t _getattr(mp_obj_t attr) {
         if (p->kind == PART_CC) {
             snprintf(options, sizeof(options), "%u %u channel=%u", (unsigned)p->cc, (unsigned)p->value, (unsigned)p->midi_channel);
             _add(dict, &_kind_CC, p->name, 0, 0, options);
-        } else if (p->kind != PART_SENSOR) {
+        } else if (p->kind != PART_SENSOR && p->kind != PART_DS18B20) {
             _options_of(p, options, sizeof(options));
             _add(dict, _kind_of(BOARD_PART_PIN, p, NULL), p->name, p->pin, 0, options);
         }
