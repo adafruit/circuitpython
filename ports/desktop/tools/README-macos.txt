@@ -39,9 +39,9 @@ Enter (START), Backspace (SELECT), Q W (L R), Esc (MENU); F12 saves a screenshot
 
 DEBUGGING IN VS CODE
 1. Install the extension: in VS Code, Extensions > "..." > Install from VSIX >
-   circuitpython-host-debug-*.vsix (from the release page).
+   cp-desktop-lab-*.vsix (from the release page).
 2. Open your project folder, the one with code.py (File > Open Folder), and add to
-   .vscode/launch.json a configuration of type "circuitpython" whose "program" is the path of
+   .vscode/launch.json a configuration of type "cpdesktoplab" whose "program" is the path of
    this folder's circuitpython.
 3. Set a breakpoint in code.py and press F5. debugadapter.py must stay beside circuitpython.
 

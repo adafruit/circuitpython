@@ -35,10 +35,10 @@ controllers work through XInput.
 
 DEBUGGING IN VS CODE
 1. Install the extension: in VS Code, Extensions > "..." > Install from VSIX >
-   circuitpython-host-debug-*.vsix.
+   cp-desktop-lab-*.vsix.
 2. Open your project folder, the one with code.py (File > Open Folder), and add to
-   .vscode\launch.json a configuration of type "circuitpython" whose "program" is the path of
-   circuitpython.exe (README of the extension: Extensions > CircuitPython host debugger).
+   .vscode\launch.json a configuration of type "cpdesktoplab" whose "program" is the path of
+   circuitpython.exe (README of the extension: Extensions > CP Desktop Lab).
 3. Set a breakpoint in code.py or lib\helper.py and press F5. The program starts in a terminal
    inside VS Code, waits for the editor, then runs code.py under the debugger: stepping, the
    call stack, Locals and Globals, and the Watch and Debug Console evaluate expressions.

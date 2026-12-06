@@ -23,7 +23,8 @@ test('configuredBoard: a name, or null for ask/auto/missing', () => {
     assert.strictEqual(b.configuredBoard({}), null);
     assert.strictEqual(b.configuredBoard({ board: 'ask' }), null);
     assert.strictEqual(b.configuredBoard({ board: 'auto' }), null);
-    assert.throws(() => b.configuredBoard({ board: 'pico' }), /unknown board "pico"/);
+    assert.throws(() => b.configuredBoard({ board: 'nope' }), /unknown board "nope"/);
+    assert.strictEqual(b.configuredBoard({ board: 'pico' }), 'pico');
 });
 
 test('buildArgs adds --board unless args has one', () => {

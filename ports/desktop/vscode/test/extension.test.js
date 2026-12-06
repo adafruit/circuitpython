@@ -89,7 +89,7 @@ function load(fake) {
 
 test('a board in launch.json is used as it is', async () => {
     const fake = fakeVscode(); load(fake);
-    const config = await resolve(fake, { type: 'circuitpython', request: 'launch', program: '/x/cp', board: 'mcp2221' });
+    const config = await resolve(fake, { type: 'cpdesktoplab', request: 'launch', program: '/x/cp', board: 'mcp2221' });
     assert.strictEqual(config.board, 'mcp2221');
     assert.strictEqual(fake.shownPicks.length, 0);
 });
@@ -98,21 +98,21 @@ test('ask: the first launch asks, the next ones reuse the choice, the status bar
     const fake = fakeVscode(); load(fake);
     assert.match(fake.status.text, /virtual/);
     fake.picks.push('ft232h');
-    const first = await resolve(fake, { type: 'circuitpython', request: 'launch', program: '/x/cp', board: 'ask' });
+    const first = await resolve(fake, { type: 'cpdesktoplab', request: 'launch', program: '/x/cp', board: 'ask' });
     assert.strictEqual(first.board, 'ft232h');
     assert.match(fake.status.text, /ft232h/);
-    const second = await resolve(fake, { type: 'circuitpython', request: 'launch', program: '/x/cp', board: 'ask' });
+    const second = await resolve(fake, { type: 'cpdesktoplab', request: 'launch', program: '/x/cp', board: 'ask' });
     assert.strictEqual(second.board, 'ft232h');
     assert.strictEqual(fake.shownPicks.length, 1);
 });
 
 test('a remembered board the program no longer has (desktop, linux) is asked again', async () => {
     const fake = fakeVscode();
-    await fake.context.workspaceState.update('circuitpython.board', 'desktop');
+    await fake.context.workspaceState.update('cpDesktopLab.board', 'desktop');
     load(fake);
     assert.match(fake.status.text, /virtual/);
     fake.picks.push('virtual');
-    const config = await resolve(fake, { type: 'circuitpython', request: 'launch', program: '/x/cp', board: 'ask' });
+    const config = await resolve(fake, { type: 'cpdesktoplab', request: 'launch', program: '/x/cp', board: 'ask' });
     assert.strictEqual(config.board, 'virtual');
     assert.strictEqual(fake.shownPicks.length, 1);
 });
@@ -120,19 +120,19 @@ test('a remembered board the program no longer has (desktop, linux) is asked aga
 test('the command changes the board; a dismissed pick cancels the launch', async () => {
     const fake = fakeVscode(); load(fake);
     fake.picks.push('mcp2221');
-    await fake.registered['circuitpython.selectBoard']();
+    await fake.registered['cpDesktopLab.selectBoard']();
     assert.match(fake.status.text, /mcp2221/);
     const fake2 = fakeVscode(); load(fake2);
     fake2.picks.push(undefined);
-    const config = await resolve(fake2, { type: 'circuitpython', request: 'launch', program: '/x/cp', board: 'ask' });
+    const config = await resolve(fake2, { type: 'cpdesktoplab', request: 'launch', program: '/x/cp', board: 'ask' });
     assert.strictEqual(config, undefined);
 });
 
 test('an unknown board is an error, no launch', async () => {
     const fake = fakeVscode(); load(fake);
-    const config = await resolve(fake, { type: 'circuitpython', request: 'launch', program: '/x/cp', board: 'pico' });
+    const config = await resolve(fake, { type: 'cpdesktoplab', request: 'launch', program: '/x/cp', board: 'nope' });
     assert.strictEqual(config, undefined);
-    assert.match(fake.errors[0], /unknown board "pico"/);
+    assert.match(fake.errors[0], /unknown board "nope"/);
 });
 
 test('the terminal gets --board and the board in its name', async () => {
@@ -154,17 +154,17 @@ test('reconnect: after the program ended yes, after Stop no', async () => {
     const server = net.createServer((s) => s.destroy()).listen(0, '127.0.0.1');
     await new Promise((r) => server.once('listening', r));
     const port = server.address().port;
-    const config = { type: 'circuitpython', request: 'launch', program: '/x/cp', board: 'virtual', port, drive: '/w' };
+    const config = { type: 'cpdesktoplab', request: 'launch', program: '/x/cp', board: 'virtual', port, drive: '/w' };
     await fake.registered.factory.createDebugAdapterDescriptor({ configuration: config });
 
-    const ended = { id: 'a', type: 'circuitpython', configuration: config };
+    const ended = { id: 'a', type: 'cpdesktoplab', configuration: config };
     const t1 = fake.registered.tracker.createDebugAdapterTracker(ended);
     t1.onDidSendMessage({ type: 'event', event: 'terminated' });
     t1.onWillReceiveMessage({ type: 'request', command: 'disconnect' });
     await fake.registered.terminate(ended);
     assert.strictEqual(fake.started.length, 1);
 
-    const stopped = { id: 'b', type: 'circuitpython', configuration: config };
+    const stopped = { id: 'b', type: 'cpdesktoplab', configuration: config };
     const t2 = fake.registered.tracker.createDebugAdapterTracker(stopped);
     t2.onWillReceiveMessage({ type: 'request', command: 'terminate' });
     await fake.registered.terminate(stopped);
@@ -182,15 +182,15 @@ async function resolve(fake, config) {
 test('ask: a board chosen in the status bar is used without asking', async () => {
     const fake = fakeVscode(); load(fake);
     fake.picks.push('mcp2221');
-    await fake.registered['circuitpython.selectBoard']();
-    const config = await resolve(fake, { type: 'circuitpython', request: 'launch', program: '/x/cp', board: 'ask' });
+    await fake.registered['cpDesktopLab.selectBoard']();
+    const config = await resolve(fake, { type: 'cpdesktoplab', request: 'launch', program: '/x/cp', board: 'ask' });
     assert.strictEqual(config.board, 'mcp2221');
     assert.strictEqual(fake.shownPicks.length, 1);
 });
 
 test('the board is chosen after variables are substituted, not before', async () => {
     const fake = fakeVscode(); load(fake);
-    const raw = { type: 'circuitpython', request: 'launch', program: '${workspaceFolder}/cp', board: 'ask' };
+    const raw = { type: 'cpdesktoplab', request: 'launch', program: '${workspaceFolder}/cp', board: 'ask' };
     const first = await fake.registered.provider.resolveDebugConfiguration(undefined, raw);
     assert.strictEqual(fake.shownPicks.length, 0);
     fake.picks.push('virtual');
@@ -205,9 +205,9 @@ test('reconnect: the ended session still being the active one does not cancel it
     const server = net.createServer((s) => s.destroy()).listen(0, '127.0.0.1');
     await new Promise((r) => server.once('listening', r));
     const port = server.address().port;
-    const config = { type: 'circuitpython', request: 'launch', program: '/x/cp', board: 'virtual', port, drive: '/w' };
+    const config = { type: 'cpdesktoplab', request: 'launch', program: '/x/cp', board: 'virtual', port, drive: '/w' };
     await fake.registered.factory.createDebugAdapterDescriptor({ configuration: config });
-    const ended = { id: 'a', type: 'circuitpython', configuration: config };
+    const ended = { id: 'a', type: 'cpdesktoplab', configuration: config };
     fake.debug.activeDebugSession = ended;
     const t = fake.registered.tracker.createDebugAdapterTracker(ended);
     t.onDidSendMessage({ type: 'event', event: 'terminated' });
@@ -218,7 +218,7 @@ test('reconnect: the ended session still being the active one does not cancel it
 
     // Another kind of session (Python) running alongside does not cancel it either.
     fake.debug.activeDebugSession = { id: 'p', type: 'python' };
-    const ended2 = { id: 'c', type: 'circuitpython', configuration: config };
+    const ended2 = { id: 'c', type: 'cpdesktoplab', configuration: config };
     fake.registered.tracker.createDebugAdapterTracker(ended2).onDidSendMessage({ type: 'event', event: 'exited' });
     await fake.registered.terminate(ended2);
     assert.strictEqual(fake.started.length, 2);
@@ -244,14 +244,14 @@ test('the bus trace: the program writes a file, the panel shows its lines', asyn
     await new Promise((r) => setTimeout(r, 500));
     assert.match(fake.channel.text, /I2C 0x68 W 00 \(no stop\)/);
     assert.strictEqual(fake.channel.shown, 1, 'shown once, when the first line came');
-    await fake.registered['circuitpython.showBusTrace']();
+    await fake.registered['cpDesktopLab.showBusTrace']();
     assert.strictEqual(fake.channel.shown, 2);
     fake.registered.closeTerminal(fake.terminal);
 });
 
 test('an uncaught exception goes to the Problems panel; the next session clears it', async () => {
     const fake = fakeVscode(); load(fake);
-    const session = { id: 'a', type: 'circuitpython', configuration: { request: 'launch' } };
+    const session = { id: 'a', type: 'cpdesktoplab', configuration: { request: 'launch' } };
     const t = fake.registered.tracker.createDebugAdapterTracker(session);
     t.onDidSendMessage({ type: 'event', event: 'circuitpython.uncaught', body: { path: '/w/lib/helper.py', line: 2, text: 'ZeroDivisionError: division by zero' } });
     const list = fake.problems.entries.get('/w/lib/helper.py');
@@ -259,7 +259,7 @@ test('an uncaught exception goes to the Problems panel; the next session clears 
     assert.strictEqual(list[0].message, 'ZeroDivisionError: division by zero');
     assert.strictEqual(list[0].range.start.line, 1);
     assert.strictEqual(list[0].severity, fake.DiagnosticSeverity.Error);
-    fake.registered.tracker.createDebugAdapterTracker({ id: 'b', type: 'circuitpython', configuration: { request: 'launch' } });
+    fake.registered.tracker.createDebugAdapterTracker({ id: 'b', type: 'cpdesktoplab', configuration: { request: 'launch' } });
     assert.strictEqual(fake.problems.entries.size, 0);
 });
 
@@ -302,7 +302,7 @@ test('the bus trace file is in a fresh private directory, not a name others can 
 
 test('a port that is not a number is refused', async () => {
     const fake = fakeVscode(); load(fake);
-    const config = await resolve(fake, { type: 'circuitpython', request: 'launch', program: '/x/cp', board: 'virtual', port: '../../x' });
+    const config = await resolve(fake, { type: 'cpdesktoplab', request: 'launch', program: '/x/cp', board: 'virtual', port: '../../x' });
     assert.strictEqual(config, undefined);
     assert.match(fake.errors[0], /port/);
 });
@@ -320,12 +320,12 @@ test('Install library: the name asked for goes into the drive of the workspace',
     fake.libinstall = fakeInstaller(calls, { installed: [{ name: 'adafruit-circuitpython-bme280', version: '2.6.4', files: [] }, { name: 'adafruit-circuitpython-busdevice', version: '5.2.6', files: [] }], missing: [] });
     load(fake);
     fake.input = 'bme280';
-    await fake.registered['circuitpython.installLibrary']();
+    await fake.registered['cpDesktopLab.installLibrary']();
     assert.deepStrictEqual(calls, [['install', '/w', ['bme280'], { trustNames: true }]]);
     assert.match(fake.infos[0], /adafruit-circuitpython-bme280 2\.6\.4/);
     assert.match(fake.infos[0], /busdevice/);
     fake.input = undefined;
-    await fake.registered['circuitpython.installLibrary']();
+    await fake.registered['cpDesktopLab.installLibrary']();
     assert.strictEqual(calls.length, 1, 'a dismissed box installs nothing');
 });
 
@@ -334,7 +334,7 @@ test('Install libraries used by code.py: its imports, and what PyPI does not hav
     const calls = [];
     fake.libinstall = fakeInstaller(calls, { installed: [{ name: 'adafruit-circuitpython-bme280', version: '2.6.4', files: [] }], missing: ['adafruit-circuitpython-no-such'], refused: ['adafruit-circuitpython-squat'] });
     load(fake);
-    await fake.registered['circuitpython.installFromCode']();
+    await fake.registered['cpDesktopLab.installFromCode']();
     assert.deepStrictEqual(calls, [['imports', '/w'], ['install', '/w', ['adafruit_bme280', 'adafruit_no_such'], { trustNames: false }]]);
     assert.match(fake.warnings[0], /adafruit-circuitpython-no-such/);
     assert.match(fake.warnings[1], /not published by Adafruit.*adafruit-circuitpython-squat/);
@@ -354,27 +354,27 @@ function withWorkspace(fake, launches) {
 test('Run this file: the file as --code on the workspace drive', async () => {
     const fake = fakeVscode(); load(fake);
     withWorkspace(fake, []);
-    await fake.registered['circuitpython.runFile']({ fsPath: '/w/games/snake.py' });
+    await fake.registered['cpDesktopLab.runFile']({ fsPath: '/w/games/snake.py' });
     assert.strictEqual(fake.started.length, 1);
     const config = fake.started[0];
     assert.strictEqual(config.code, 'games/snake.py');
     assert.strictEqual(config.drive, '/w');
-    assert.strictEqual(config.type, 'circuitpython');
+    assert.strictEqual(config.type, 'cpdesktoplab');
     assert.strictEqual(config.request, 'launch');
 });
 
 test('Run this file: the workspace launch configuration gives the program and the board', async () => {
     const fake = fakeVscode(); load(fake);
-    withWorkspace(fake, [{ type: 'circuitpython', request: 'launch', program: '/p/cp', drive: '${workspaceFolder}', board: 'virtual', port: 5800 }]);
-    await fake.registered['circuitpython.runFile']({ fsPath: '/w/code.py' });
+    withWorkspace(fake, [{ type: 'cpdesktoplab', request: 'launch', program: '/p/cp', drive: '${workspaceFolder}', board: 'virtual', port: 5800 }]);
+    await fake.registered['cpDesktopLab.runFile']({ fsPath: '/w/code.py' });
     const config = fake.started[0];
     assert.deepStrictEqual([config.program, config.board, config.port, config.code], ['/p/cp', 'virtual', 5800, 'code.py']);
 });
 
 test('Run this file: a file outside the drive is refused, nothing starts', async () => {
     const fake = fakeVscode(); load(fake);
-    withWorkspace(fake, [{ type: 'circuitpython', request: 'launch', program: '/p/cp', drive: '/w/CIRCUITPY' }]);
-    await fake.registered['circuitpython.runFile']({ fsPath: '/w/tools/x.py' });
+    withWorkspace(fake, [{ type: 'cpdesktoplab', request: 'launch', program: '/p/cp', drive: '/w/CIRCUITPY' }]);
+    await fake.registered['cpDesktopLab.runFile']({ fsPath: '/w/tools/x.py' });
     assert.strictEqual(fake.started.length, 0);
     assert.match(fake.errors[0], /not on the drive/);
 });
@@ -386,11 +386,11 @@ test('Run this file: a running program is stopped first', async () => {
     const server = require('net').createServer((c) => c.destroy()).listen(0, '127.0.0.1');
     await new Promise((r) => server.once('listening', r));
     const port = server.address().port;
-    await fake.registered.factory.createDebugAdapterDescriptor({ configuration: { type: 'circuitpython', request: 'launch', program: '/x/cp', board: 'virtual', port } });
+    await fake.registered.factory.createDebugAdapterDescriptor({ configuration: { type: 'cpdesktoplab', request: 'launch', program: '/x/cp', board: 'virtual', port } });
     server.close();
     const terminal = fake.terminal;
     terminal.dispose = () => { terminal.exitStatus = { code: 0 }; fake.registered.closeTerminal(terminal); };
-    await fake.registered['circuitpython.runFile']({ fsPath: '/w/code.py' });
+    await fake.registered['cpDesktopLab.runFile']({ fsPath: '/w/code.py' });
     assert.ok(fake.stopped, 'the session stopped');
     assert.ok(terminal.exitStatus, 'the old program ended');
     assert.strictEqual(fake.started[fake.started.length - 1].code, 'code.py');

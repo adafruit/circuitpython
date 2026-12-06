@@ -1,8 +1,12 @@
-# CircuitPython host debugger for VS Code
+# CP Desktop Lab for VS Code
 
-Debug `code.py` running in the Linux or Windows build of CircuitPython: breakpoints, stepping,
-the call stack, local and global variables, and expressions, with the display in its SDL window,
-on the virtual board or with real pins through an FT232H or an MCP2221A.
+Debug `code.py` running in CP Desktop Lab, CircuitPython as a program for Linux, Windows and
+macOS: breakpoints, stepping, the call stack, local and global variables, and expressions, with
+the display in its window, on the virtual board or with real pins through an FT232H, an MCP2221A
+or a Raspberry Pi Pico. Unofficial: CP Desktop Lab is not made by Adafruit.
+
+From 0.4.0 the extension is CP Desktop Lab: in `.vscode/launch.json` the type is `cpdesktoplab`
+(was `circuitpython`), and the settings and commands start with `cpDesktopLab.`.
 
 The debug adapter runs inside CircuitPython (`debugadapter.py` beside the program, started by
 `circuitpython --debug PORT`); this extension starts the program in a terminal and connects
@@ -12,7 +16,7 @@ VS Code to it.
 
 Install the `.vsix` from the Releases page of
 [cp-desktop-lab](https://github.com/MakerClassCZ/cp-desktop-lab/releases) (Extensions > `...` >
-Install from VSIX), or copy this folder to `~/.vscode/extensions/circuitpython-host-debug` (on
+Install from VSIX), or copy this folder to `~/.vscode/extensions/cp-desktop-lab` (on
 Windows `%USERPROFILE%\.vscode\extensions\`) and restart VS Code.
 
 ## Use
@@ -21,9 +25,9 @@ Open the CIRCUITPY folder in VS Code and add to `.vscode/launch.json`:
 
 ```json
 {
-  "type": "circuitpython",
+  "type": "cpdesktoplab",
   "request": "launch",
-  "name": "CircuitPython: run code.py",
+  "name": "CP Desktop Lab: run code.py",
   "program": "/path/to/circuitpython",
   "drive": "${workspaceFolder}",
   "board": "ask",
@@ -49,9 +53,9 @@ first. `"code": "games/snake.py"` in the configuration does the same for F5.
 | `auto` | the one adapter that is plugged in; asked when none or several are |
 | `virtual`, `ft232h`, `mcp2221`, `mcp2222`, `gpiochip` | that board, always |
 
-The status bar shows the chosen board; clicking it, or **CircuitPython: Select board** in the
+The status bar shows the chosen board; clicking it, or **CP Desktop Lab: Select board** in the
 command palette, opens the list with each adapter marked as connected or not (the program's
-`--list-boards`; set `circuitpython.program` to the program's path to see it before the first
+`--list-boards`; set `cpDesktopLab.program` to the program's path to see it before the first
 launch). The choice is kept per workspace. A `--board` in `args` wins over `board`. A program
 that is already running keeps its board until its terminal is closed.
 
@@ -111,7 +115,7 @@ the **Problems** panel, on the line where it was raised; the next run clears it.
 A saved file reloads the program, while `code.py` runs or after it ended, and the program waits
 for the editor again; the extension notices and starts the next session by itself, so saving a
 file and watching it stop at the breakpoint needs no F5. Stop in the editor never reconnects.
-`circuitpython.reconnectAfterReload` turns this off.
+`cpDesktopLab.reconnectAfterReload` turns this off.
 
 To attach to a program you started yourself with `circuitpython --debug 5678`, use a
 configuration with `"request": "attach"`.

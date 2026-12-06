@@ -1,4 +1,4 @@
-// The editor's side of the CircuitPython host debugger. The debug adapter itself runs inside
+// The editor's side of CP Desktop Lab. The debug adapter itself runs inside
 // CircuitPython (python/debugadapter.py); this starts the program in a terminal, points VS Code
 // at the adapter's port, lets the user pick the board, and reconnects after the program reloads.
 const vscode = require('vscode');
@@ -11,7 +11,7 @@ const boards = require('./boards');
 const { FileTail } = require('./tail');
 const libinstall = require('./libinstall');
 
-const BOARD_KEY = 'circuitpython.board';
+const BOARD_KEY = 'cpDesktopLab.board';
 
 // Connect and hang up until the adapter answers; it treats a silent client as a probe.
 function waitForPort(port, timeoutMs, cancelled) {
@@ -74,7 +74,7 @@ function isRunning() {
 }
 
 function settings() {
-    return vscode.workspace.getConfiguration('circuitpython');
+    return vscode.workspace.getConfiguration('cpDesktopLab');
 }
 
 function programPath() {
@@ -124,7 +124,7 @@ async function pickBoard() {
         return { label: name, description: name === current ? 'current' : '', detail };
     });
     const choice = await vscode.window.showQuickPick(items, {
-        placeHolder: list ? 'The board CircuitPython runs as' : 'The board CircuitPython runs as (set circuitpython.program to see which adapters are plugged in)',
+        placeHolder: list ? 'The board CircuitPython runs as' : 'The board CircuitPython runs as (set cpDesktopLab.program to see which adapters are plugged in)',
     });
     if (!choice) {
         return undefined;
@@ -315,9 +315,9 @@ function currentDrive() {
 // this file.
 function launchConfig(folder) {
     const configs = vscode.workspace.getConfiguration('launch', folder.uri).get('configurations') || [];
-    const own = configs.find((c) => c.type === 'circuitpython' && c.request === 'launch');
+    const own = configs.find((c) => c.type === 'cpdesktoplab' && c.request === 'launch');
     return Object.assign({ program: programPath() || 'circuitpython', drive: folder.uri.fsPath, board: 'ask', port: 5678 },
-        own, { type: 'circuitpython', request: 'launch' });
+        own, { type: 'cpdesktoplab', request: 'launch' });
 }
 
 // The running program stopped, as the Stop button does: no reconnect to it. A session that has
@@ -452,7 +452,7 @@ let reconnecting = false;
 // active for a moment.
 function anotherSession(ended) {
     const active = vscode.debug.activeDebugSession;
-    return active !== undefined && active.type === 'circuitpython' && active.id !== ended.id;
+    return active !== undefined && active.type === 'cpdesktoplab' && active.id !== ended.id;
 }
 
 async function reconnectLater(session) {
@@ -483,7 +483,7 @@ async function reconnectLater(session) {
 function activate(context) {
     state = context.workspaceState;
     statusItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
-    statusItem.command = 'circuitpython.selectBoard';
+    statusItem.command = 'cpDesktopLab.selectBoard';
     context.subscriptions.push(statusItem);
     busChannel = vscode.window.createOutputChannel('CircuitPython bus');
     problems = vscode.languages.createDiagnosticCollection('CircuitPython');
@@ -492,16 +492,16 @@ function activate(context) {
     updateStatus();
 
     context.subscriptions.push(
-        vscode.commands.registerCommand('circuitpython.selectBoard', pickBoard),
-        vscode.commands.registerCommand('circuitpython.showBusTrace', () => busChannel.show()),
-        vscode.commands.registerCommand('circuitpython.installLibrary', installLibrary),
-        vscode.commands.registerCommand('circuitpython.installFromCode', installFromCode),
-        vscode.commands.registerCommand('circuitpython.runFile', runFile),
-        vscode.debug.registerDebugConfigurationProvider('circuitpython', new Provider()),
-        vscode.debug.registerDebugAdapterDescriptorFactory('circuitpython', new Factory()),
-        vscode.debug.registerDebugAdapterTrackerFactory('circuitpython', new TrackerFactory()),
+        vscode.commands.registerCommand('cpDesktopLab.selectBoard', pickBoard),
+        vscode.commands.registerCommand('cpDesktopLab.showBusTrace', () => busChannel.show()),
+        vscode.commands.registerCommand('cpDesktopLab.installLibrary', installLibrary),
+        vscode.commands.registerCommand('cpDesktopLab.installFromCode', installFromCode),
+        vscode.commands.registerCommand('cpDesktopLab.runFile', runFile),
+        vscode.debug.registerDebugConfigurationProvider('cpdesktoplab', new Provider()),
+        vscode.debug.registerDebugAdapterDescriptorFactory('cpdesktoplab', new Factory()),
+        vscode.debug.registerDebugAdapterTrackerFactory('cpdesktoplab', new TrackerFactory()),
         vscode.debug.onDidTerminateDebugSession((session) => {
-            return session.type === 'circuitpython' ? reconnectLater(session) : undefined;
+            return session.type === 'cpdesktoplab' ? reconnectLater(session) : undefined;
         }),
         vscode.window.onDidCloseTerminal((terminal) => {
             if (terminal === running) {

@@ -10,7 +10,7 @@ const drive = process.env.CP_E2E_DRIVE;
 const port = 5799;
 
 const events = [];          // [sessionId, event name, body] from every circuitpython session
-vscode.debug.registerDebugAdapterTrackerFactory('circuitpython', {
+vscode.debug.registerDebugAdapterTrackerFactory('cpdesktoplab', {
     createDebugAdapterTracker: (session) => ({
         onDidSendMessage: (m) => {
             if (m.type === 'event') {
@@ -52,7 +52,7 @@ async function run() {
     const uri = vscode.Uri.file(path.join(drive, 'code.py'));
     vscode.debug.addBreakpoints([new vscode.SourceBreakpoint(new vscode.Location(uri, new vscode.Position(1, 0)))]);
     const config = {
-        type: 'circuitpython', request: 'launch', name: 'e2e',
+        type: 'cpdesktoplab', request: 'launch', name: 'e2e',
         program, drive, port, board: 'virtual',
     };
 
@@ -85,7 +85,7 @@ async function run() {
 
     // The board command is there.
     const commands = await vscode.commands.getCommands(true);
-    assert.ok(commands.includes('circuitpython.selectBoard'), 'circuitpython.selectBoard registered');
+    assert.ok(commands.includes('cpDesktopLab.selectBoard'), 'cpDesktopLab.selectBoard registered');
 
     // An exception that ends code.py: the Problems panel shows it on its line.
     vscode.debug.removeBreakpoints(vscode.debug.breakpoints);
@@ -109,7 +109,7 @@ async function run() {
     const snake = vscode.Uri.file(path.join(drive, 'games', 'snake.py'));
     fs.writeFileSync(snake.fsPath, 'print("e2e snake")\n');
     await vscode.window.showTextDocument(snake);
-    await vscode.commands.executeCommand('circuitpython.runFile');
+    await vscode.commands.executeCommand('cpDesktopLab.runFile');
     const running = await until('a session of the file', () => {
         const s = vscode.debug.activeDebugSession;
         return s && s.configuration.code === 'games/snake.py' ? s : undefined;
@@ -127,7 +127,7 @@ async function run() {
     // The libraries code.py imports, from PyPI into lib/ (skipped offline: CP_E2E_OFFLINE=1).
     if (process.env.CP_E2E_OFFLINE !== '1') {
         fs.writeFileSync(path.join(drive, 'code.py'), 'import board\nimport adafruit_pcf8523.pcf8523\n');
-        await vscode.commands.executeCommand('circuitpython.installFromCode');
+        await vscode.commands.executeCommand('cpDesktopLab.installFromCode');
         for (const name of ['adafruit_pcf8523', 'adafruit_register', 'adafruit_bus_device']) {
             assert.ok(fs.existsSync(path.join(drive, 'lib', name)), name + ' in lib/');
         }

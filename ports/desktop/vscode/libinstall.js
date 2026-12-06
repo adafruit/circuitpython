@@ -202,7 +202,7 @@ function get(url, redirects = 5) {
             reject(new Error('not an address of PyPI or of the bundle: ' + url));
             return;
         }
-        const headers = { 'User-Agent': 'circuitpython-host-debug', Accept: '*/*' };
+        const headers = { 'User-Agent': 'cp-desktop-lab', Accept: '*/*' };
         const req = https.get(url, { headers, timeout: 30000 }, (res) => {
             if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && redirects > 0) {
                 res.resume();

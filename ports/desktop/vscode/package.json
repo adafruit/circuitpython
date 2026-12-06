@@ -1,8 +1,8 @@
 {
-  "name": "circuitpython-host-debug",
-  "displayName": "CircuitPython host debugger",
-  "description": "Debug CircuitPython code running in the Linux and Windows build of CircuitPython: breakpoints, stepping, variables.",
-  "version": "0.3.1",
+  "name": "cp-desktop-lab",
+  "displayName": "CP Desktop Lab",
+  "description": "Run and debug CircuitPython-compatible code on your computer with CP Desktop Lab (Linux, Windows, macOS): breakpoints, stepping, variables, real pins through USB adapters or a Pico. Unofficial, not made by Adafruit.",
+  "version": "0.4.0",
   "publisher": "makerclass",
   "license": "MIT",
   "engines": {
@@ -12,13 +12,13 @@
     "Debuggers"
   ],
   "activationEvents": [
-    "onDebugResolve:circuitpython",
-    "onDebugDynamicConfigurations:circuitpython",
-    "onCommand:circuitpython.selectBoard",
-    "onCommand:circuitpython.showBusTrace",
-    "onCommand:circuitpython.installLibrary",
-    "onCommand:circuitpython.installFromCode",
-    "onCommand:circuitpython.runFile",
+    "onDebugResolve:cpdesktoplab",
+    "onDebugDynamicConfigurations:cpdesktoplab",
+    "onCommand:cpDesktopLab.selectBoard",
+    "onCommand:cpDesktopLab.showBusTrace",
+    "onCommand:cpDesktopLab.installLibrary",
+    "onCommand:cpDesktopLab.installFromCode",
+    "onCommand:cpDesktopLab.runFile",
     "workspaceContains:code.py"
   ],
   "main": "./extension.js",
@@ -30,8 +30,8 @@
     ],
     "debuggers": [
       {
-        "type": "circuitpython",
-        "label": "CircuitPython (host)",
+        "type": "cpdesktoplab",
+        "label": "CP Desktop Lab",
         "languages": [
           "python"
         ],
@@ -60,16 +60,18 @@
                   "ft232h",
                   "mcp2221",
                   "mcp2222",
-                  "gpiochip"
+                  "gpiochip",
+                  "pico"
                 ],
                 "enumDescriptions": [
-                  "The board chosen with CircuitPython: Select board (the status bar), asked the first time",
+                  "The board chosen with CP Desktop Lab: Select board (the status bar), asked the first time",
                   "The one adapter that is plugged in; asked when none or several are",
                   "The window, the keyboard and game controllers as buttons",
                   "Real pins through an FT232H: digitalio, busio.SPI, busio.I2C",
                   "Real pins through an MCP2221A: digitalio, busio.I2C, busio.UART, analogio",
                   "Real pins through an MCP2222: digitalio, busio.I2C, busio.SPI, busio.UART",
-                  "This computer's own GPIO, I2C, SPI and UART (a Raspberry Pi and the like)"
+                  "This computer's own GPIO, I2C, SPI and UART (a Raspberry Pi and the like)",
+                  "Real pins through a Raspberry Pi Pico running the bridge firmware: digitalio, busio, analogio, pwmio and more"
                 ],
                 "default": "ask",
                 "description": "The board CircuitPython runs as (--board)."
@@ -110,9 +112,9 @@
         },
         "initialConfigurations": [
           {
-            "type": "circuitpython",
+            "type": "cpdesktoplab",
             "request": "launch",
-            "name": "CircuitPython: run code.py",
+            "name": "CP Desktop Lab: run code.py",
             "program": "circuitpython",
             "drive": "${workspaceFolder}",
             "port": 5678,
@@ -121,12 +123,12 @@
         ],
         "configurationSnippets": [
           {
-            "label": "CircuitPython: run code.py",
+            "label": "CP Desktop Lab: run code.py",
             "description": "Run the CIRCUITPY folder in the host build of CircuitPython under the debugger",
             "body": {
-              "type": "circuitpython",
+              "type": "cpdesktoplab",
               "request": "launch",
-              "name": "CircuitPython: run code.py",
+              "name": "CP Desktop Lab: run code.py",
               "program": "^\"\\${workspaceFolder}/circuitpython\"",
               "drive": "^\"\\${workspaceFolder}\"",
               "board": "ask",
@@ -134,12 +136,12 @@
             }
           },
           {
-            "label": "CircuitPython: attach",
+            "label": "CP Desktop Lab: attach",
             "description": "Attach to a program started with circuitpython --debug",
             "body": {
-              "type": "circuitpython",
+              "type": "cpdesktoplab",
               "request": "attach",
-              "name": "CircuitPython: attach",
+              "name": "CP Desktop Lab: attach",
               "port": 5678
             }
           }
@@ -148,41 +150,41 @@
     ],
     "commands": [
       {
-        "command": "circuitpython.selectBoard",
+        "command": "cpDesktopLab.selectBoard",
         "title": "Select board",
-        "category": "CircuitPython"
+        "category": "CP Desktop Lab"
       },
       {
-        "command": "circuitpython.showBusTrace",
+        "command": "cpDesktopLab.showBusTrace",
         "title": "Show bus trace",
-        "category": "CircuitPython"
+        "category": "CP Desktop Lab"
       },
       {
-        "command": "circuitpython.installLibrary",
+        "command": "cpDesktopLab.installLibrary",
         "title": "Install library…",
-        "category": "CircuitPython"
+        "category": "CP Desktop Lab"
       },
       {
-        "command": "circuitpython.installFromCode",
+        "command": "cpDesktopLab.installFromCode",
         "title": "Install libraries used by code.py",
-        "category": "CircuitPython"
+        "category": "CP Desktop Lab"
       },
       {
-        "command": "circuitpython.runFile",
+        "command": "cpDesktopLab.runFile",
         "title": "Run this file",
-        "category": "CircuitPython",
+        "category": "CP Desktop Lab",
         "icon": "$(play)"
       }
     ],
     "configuration": {
-      "title": "CircuitPython host debugger",
+      "title": "CP Desktop Lab",
       "properties": {
-        "circuitpython.program": {
+        "cpDesktopLab.program": {
           "type": "string",
           "default": "",
           "description": "The circuitpython executable, used to list the boards and see which adapters are plugged in. Empty: the program of the last launch."
         },
-        "circuitpython.reconnectAfterReload": {
+        "cpDesktopLab.reconnectAfterReload": {
           "type": "boolean",
           "default": true,
           "description": "Reconnect the debugger when a saved file reloaded the program and it waits for the editor again. Stop in the editor never reconnects."
@@ -192,13 +194,13 @@
     "menus": {
       "editor/title/run": [
         {
-          "command": "circuitpython.runFile",
+          "command": "cpDesktopLab.runFile",
           "when": "resourceLangId == python"
         }
       ],
       "explorer/context": [
         {
-          "command": "circuitpython.runFile",
+          "command": "cpDesktopLab.runFile",
           "when": "resourceLangId == python",
           "group": "navigation"
         }
