@@ -118,7 +118,10 @@ bool connection_on_ble_evt(ble_evt_t *ble_evt, void *self_in) {
             //     "The value must be equal to Client RX MTU size given in
             //     sd_ble_gattc_exchange_mtu_request if an ATT_MTU exchange has
             //     already been performed in the other direction."
-            check_nrf_error(sd_ble_gatts_exchange_mtu_reply(self->conn_handle, BLE_GATTS_VAR_ATTR_LEN_MAX));
+            //
+            // BLE event handlers run in an interrupt, so don't raise here. The reply fails
+            // if the connection is already closing. Then no reply is needed.
+            sd_ble_gatts_exchange_mtu_reply(self->conn_handle, BLE_GATTS_VAR_ATTR_LEN_MAX);
             break;
         }
 

@@ -214,7 +214,11 @@ void bleio_adapter_reset_name(bleio_adapter_obj_t *self) {
 //|         connects to us.
 //|
 //|         .. warning:: If data is longer than 31 bytes, then this will automatically advertise as an
-//|            extended advertisement that older BLE 4.x clients won't be able to scan for.
+//|            extended advertisement. Clients without extended advertising support, such as BLE 4.x
+//|            ones, won't be able to scan for it.
+//|            An extended advertisement sends its data on the LE 2M PHY (the 2 Mbit/s radio mode).
+//|            iOS doesn't receive the data on the 1M PHY. A client that can scan for extended
+//|            advertisements but can't receive LE 2M won't see it.
 //|
 //|         .. note:: If you set ``anonymous=True``, then a timeout must be specified. If no timeout is
 //|            specified, then the maximum allowed timeout will be selected automatically.

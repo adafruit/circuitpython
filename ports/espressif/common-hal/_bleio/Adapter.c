@@ -290,7 +290,7 @@ static int _scan_event(struct ble_gap_event *event, void *scan_results_in) {
         shared_module_bleio_scanresults_append(scan_results,
             supervisor_ticks_ms64(),
             (disc->props & BLE_HCI_ADV_CONN_MASK) != 0,
-            (disc->props & BLE_HCI_ADV_SCAN_MASK) != 0,
+            (disc->props & BLE_HCI_ADV_SCAN_RSP_MASK) != 0,
             disc->rssi,
             disc->addr.val,
             disc->addr.type,
@@ -316,18 +316,21 @@ mp_obj_t common_hal_bleio_adapter_start_scan(bleio_adapter_obj_t *self, uint8_t 
     // size_t max_packet_size = extended ? BLE_HCI_MAX_EXT_ADV_DATA_LEN : BLE_HCI_MAX_ADV_DATA_LEN;
 
     uint8_t own_addr_type;
-    struct ble_gap_disc_params disc_params;
+    struct ble_gap_disc_params disc_params = {
+        .itvl = interval / 0.625,
+        .window = window / 0.625,
+        .filter_policy = 0,
+        .limited = 0,
+        .passive = !active,
+        .filter_duplicates = 0,
+        // Report all advertisements. When this is 1, NimBLE drops any advertisement
+        // whose Flags don't say it is discoverable.
+        .disable_observer_mode = 0,
+    };
 
     /* Figure out address to use while advertising (no privacy for now) */
     int privacy = 0;
     CHECK_NIMBLE_ERROR(ble_hs_id_infer_auto(privacy, &own_addr_type));
-
-    disc_params.filter_duplicates = 0;
-    disc_params.passive = !active;
-    disc_params.itvl = interval / 0.625;
-    disc_params.window = window / 0.625;
-    disc_params.filter_policy = 0;
-    disc_params.limited = 0;
 
     size_t duration_ms = timeout * 1000;
     if (duration_ms == 0) {
@@ -685,10 +688,21 @@ uint32_t _common_hal_bleio_adapter_start_advertising(bleio_adapter_obj_t *self,
         .peer = peer,
         .filter_policy = BLE_HCI_CONN_FILT_NO_WL,
         .primary_phy = BLE_HCI_LE_PHY_1M,
-        .secondary_phy = BLE_HCI_LE_PHY_1M,
+        // An extended advertisement sends its data in a second part, on the
+        // secondary PHY. Use 2M there, because iOS doesn't receive the data on 1M.
+        // Legacy advertisements have no second part.
+        .secondary_phy = extended ? BLE_HCI_LE_PHY_2M : BLE_HCI_LE_PHY_1M,
         .tx_power = tx_power,
         .sid = 0,
     };
+
+    // Remove advertising set 0 so that the next configuration starts with no
+    // data. The ESP32-C6 controller rejects legacy parameters while the set
+    // still holds more than 31 bytes of data from an earlier advertisement.
+    rc = ble_gap_ext_adv_remove(0);
+    if (rc != NIMBLE_OK && rc != BLE_HS_EALREADY) {
+        return rc;
+    }
 
     // Configure must come before setting payloads.
     rc = ble_gap_ext_adv_configure(0,
