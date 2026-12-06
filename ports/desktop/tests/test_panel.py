@@ -49,7 +49,7 @@ while True:
     first = seen(b, "now (True, False)")
     b.press("D9")
     pressed = seen(b, "now (False, False)")
-    lit = b.part("D13")["on"]
+    lit = b.part("D13")["value"]
     b.release("D9")
     released = seen(b, "now (True, False)")
     b.set("D10", 1)
@@ -59,7 +59,7 @@ while True:
         first and pressed and released and switched,
         (first, pressed, released, switched),
     )
-    check("the LED the program drove, read from the panel", lit and not b.part("D13")["on"])
+    check("the LED the program drove, read from the panel", lit and not b.part("D13")["value"])
     trace = b.trace(since=0)["data"]
     check(
         "trace: the button and the switch as the user moved them",

@@ -144,7 +144,7 @@ check("cpapi P-256: a point off the curve refused", off_curve == "refused", off_
 with launch('print("up")\n') as b:
     seen(b, "up")
     try:
-        host = b.request("GET", "/api/ble/crypto")
+        host = b.request("GET", "/api/ble/test-crypto")
     except cpapi.ApiError as e:
         host = e
 check(
@@ -181,7 +181,7 @@ def other_frames(b, since, timeout=2.0):
     up to timeout for the first: the frames ({"cid", "data"}) and the events' next number."""
     end, frames = time.time() + timeout, []
     while not frames and time.time() < end:
-        r = b.request("GET", "/api/ble/events?since=%d&wait=300" % since)
+        r = b.request("GET", "/api/ble/events?since=%d&timeout_ms=300" % since)
         since = r["next"]
         frames += [
             {"cid": e["cid"], "data": e["data"]}

@@ -73,7 +73,7 @@ while True:
 def att(b, pdu):
     """The phone sends pdu (hex); the program's first answer, hex, or None."""
     b.request("POST", "/api/ble/att", pdu)
-    pdus = b.request("GET", "/api/ble/att?wait=3000")["pdus"]
+    pdus = b.request("GET", "/api/ble/att?timeout_ms=3000")["pdus"]
     return pdus[0] if pdus else None
 
 
@@ -503,7 +503,7 @@ with launch(ATT) as b:
         "d2030041" + "00" * 12,  # a Signed Write Command: no answer, signed or not
     ):
         b.request("POST", "/api/ble/att", pdu)
-        quiet[pdu] = b.request("GET", "/api/ble/att?wait=300")["pdus"]
+        quiet[pdu] = b.request("GET", "/api/ble/att?timeout_ms=300")["pdus"]
     unsupported = att(b, "2003000500")  # a Read Multiple Variable Request
     by_type = att(b, "080100ffff3512")  # Read By Type of the 0x1235 value
 check("an MTU request under 23: the server's own, 247", mtu == "03f700", mtu)

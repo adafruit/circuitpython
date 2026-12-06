@@ -25,6 +25,10 @@ void control_api_linger(void);
 // The requests that need the VM (the panel, the state, the displays), run on the VM thread from
 // the background task; returns at once when there are none.
 void control_api_vm_task(void);
+// The control API's version, in /api/info and the MCP server's serverInfo: raised when an endpoint,
+// a parameter or a field changes or goes.
+#define CONTROL_API_VERSION 1
+
 // /api/info's answer, for lab.info too: the version, the board, its profile and limits, fast
 // time, the process.
 void control_api_info_json(api_buf_t *b);

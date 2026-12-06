@@ -791,17 +791,23 @@ static void _part_json(api_buf_t *b, const part_t *p) {
     api_buf_json_string(b, p->name, strlen(p->name));
     _json_name(b, "kind", _kind_name(p->kind));
     if (parts_on_pin(p)) {
+        char pin_name[24];
+        parts_pin_name(p->pin, pin_name, sizeof(pin_name));
         api_buf_printf(b, ", \"pin\": \"GPIO%u\"", (unsigned)p->pin);
+        _json_name(b, "pin_name", pin_name);
         desktop_virtual_pin(p->pin, &output, &level);
     }
     switch (p->kind) {
         case PART_BUTTON:
         case PART_SWITCH:
         case PART_TOUCH:
-            api_buf_printf(b, ", \"on\": %s, \"level\": %s", p->on ? "true" : "false", level ? "true" : "false");
+            // As lab names them: Button.pressed, Switch.on, Touch.touched.
+            api_buf_printf(b, ", \"%s\": %s, \"level\": %s",
+                p->kind == PART_BUTTON ? "pressed" : p->kind == PART_TOUCH ? "touched" : "on", p->on ? "true" : "false",
+                level ? "true" : "false");
             break;
         case PART_LED:
-            api_buf_printf(b, ", \"on\": %s, \"output\": %s, \"colour\": \"%06lx\"", output && p->on ? "true" : "false",
+            api_buf_printf(b, ", \"value\": %s, \"output\": %s, \"color\": \"%06lx\"", output && p->on ? "true" : "false",
                 output ? "true" : "false", (unsigned long)p->colour);
             break;
         case PART_ANALOG:
@@ -809,7 +815,7 @@ static void _part_json(api_buf_t *b, const part_t *p) {
             break;
         case PART_PWM: {
             uint32_t pulse_us = parts_pulse_us(p->duty, p->frequency);
-            api_buf_printf(b, ", \"active\": %s, \"duty\": %u, \"frequency\": %lu, \"pulse_us\": %lu, \"colour\": \"%06lx\"",
+            api_buf_printf(b, ", \"active\": %s, \"duty\": %u, \"frequency\": %lu, \"pulse_us\": %lu, \"color\": \"%06lx\"",
                 p->pwm_active ? "true" : "false", (unsigned)p->duty, (unsigned long)p->frequency,
                 (unsigned long)pulse_us, (unsigned long)p->colour);
             if (p->servo) {
@@ -818,13 +824,13 @@ static void _part_json(api_buf_t *b, const part_t *p) {
             break;
         }
         case PART_SPEAKER:
-            api_buf_printf(b, ", \"playing\": %s, \"sample_rate\": %lu, \"bits\": %u, \"channels\": %u, \"peak\": %u",
+            api_buf_printf(b, ", \"playing\": %s, \"rate\": %lu, \"bits\": %u, \"channels\": %u, \"peak\": %u",
                 p->on ? "true" : "false", (unsigned long)p->sample_rate, (unsigned)p->bits, (unsigned)p->channels,
                 (unsigned)p->peak);
             break;
         case PART_MIC:
-            _json_name(b, "source", p->source == MIC_HOST ? "host" : p->source == MIC_NOISE ? "noise" : "tone");
-            api_buf_printf(b, ", \"value\": %u, \"tone_hz\": %lu", (unsigned)p->value, (unsigned long)p->tone_hz);
+            _json_name(b, "source", p->source == MIC_HOST ? "mic" : p->source == MIC_NOISE ? "noise" : "tone");
+            api_buf_printf(b, ", \"level\": %u, \"tone_hz\": %lu", (unsigned)p->value, (unsigned long)p->tone_hz);
             break;
         case PART_ENCODER:
             api_buf_printf(b, ", \"position\": %ld", (long)(p->steps / 4));
@@ -849,7 +855,7 @@ static void _part_json(api_buf_t *b, const part_t *p) {
                 p->ir_code[3], p->ir_sent ? "true" : "false");
             break;
         case PART_CC:
-            api_buf_printf(b, ", \"cc\": %u, \"channel\": %u, \"value\": %u", (unsigned)p->cc, (unsigned)p->midi_channel,
+            api_buf_printf(b, ", \"number\": %u, \"channel\": %u, \"value\": %u", (unsigned)p->cc, (unsigned)p->midi_channel,
                 (unsigned)p->value);
             break;
     }

@@ -193,7 +193,7 @@ with launch('print("up")\n', board=first, args=("--board-file", second)) as b:
     leds = [p for p in b.state()["parts"] if p["name"] == "GPIO6"]
     check(
         "two board files: the later file's part wins",
-        [p["colour"] for p in leds] == ["20e020"],
+        [p["color"] for p in leds] == ["20e020"],
         leds,
     )
 

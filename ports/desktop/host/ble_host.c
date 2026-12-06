@@ -247,7 +247,7 @@ const char *ble_host_workflow_state(void) {
     }
     if (s.advertising && adapter->circuitpython_advertising) {
         // Discovery mode's advertisement has the name in a scan response; the private one has none.
-        return s.scan_response_len > 0 ? "discovery" : "reconnecting";
+        return s.scan_response_len > 0 ? "discover" : "reconnecting";
     }
     return "on";
 }

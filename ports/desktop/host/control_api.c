@@ -253,13 +253,19 @@ static const char *_u64(char out[24], uint64_t v) {
 }
 
 void control_api_info_json(api_buf_t *b) {
-    api_buf_add(b, "{\"version\": ", 12);
+    api_buf_printf(b, "{\"api_version\": %d, \"version\": ", CONTROL_API_VERSION);
     api_buf_json_string(b, MICROPY_GIT_TAG, strlen(MICROPY_GIT_TAG));
     api_buf_printf(b, ", \"machine\": \"%s\", \"board\": ", MICROPY_HW_MCU_NAME);
     api_buf_json_string(b, desktop_options.board_name, strlen(desktop_options.board_name));
-    api_buf_add(b, ", \"board_file\": ", 16);
-    const char *board_file = desktop_options.board_file_count > 0 ? desktop_options.board_files[0] : NULL;
-    api_buf_json_string(b, board_file, board_file ? strlen(board_file) : 0);
+    api_buf_add(b, ", \"board_files\": [", 18);
+    for (int i = 0; i < desktop_options.board_file_count; i++) {
+        const char *board_file = desktop_options.board_files[i];
+        if (i > 0) {
+            api_buf_add(b, ", ", 2);
+        }
+        api_buf_json_string(b, board_file, strlen(board_file));
+    }
+    api_buf_add(b, "]", 1);
     api_buf_add(b, ", \"profile\": ", 13);
     const char *profile = desktop_options.profile;
     api_buf_json_string(b, profile, profile ? strlen(profile) : 0);
@@ -316,7 +322,7 @@ static long long _param_int(const request_t *r, const char *name, long long fall
     return _param(r, name, v, sizeof(v)) && v[0] != '\0' ? strtoll(v, NULL, 10) : fallback;
 }
 
-// GET a stream from since: what came, and with wait= when the text came, as JSON. since is
+// GET a stream from since: what came, and with wait=TEXT (up to timeout_ms) when the text came, as JSON. since is
 // counted in the run boot= names; from another run (before a reset) it reads from the start.
 static void _stream(request_t *r, api_ring_t *ring) {
     char text[512];
@@ -326,7 +332,7 @@ static void _stream(request_t *r, api_ring_t *ring) {
     if (_param(r, "boot", boot, sizeof(boot)) && boot[0] != '\0' && strcmp(boot, _boot) != 0) {
         since = 0;
     }
-    long long timeout = _param_int(r, "timeout", 0);
+    long long timeout = _param_int(r, "timeout_ms", 0);
     long long max = _param_int(r, "max", RING_SIZE);
     timeout = timeout < 0 ? 0 : timeout > WAIT_MAX_MS ? WAIT_MAX_MS : timeout;
     char *data = NULL;
@@ -1083,10 +1089,10 @@ static void _ble_pdu_send(request_t *r, uint16_t cid) {
     }
 }
 
-// Every PDU the program has sent the phone on channel cid (ATT, SMP); with wait=MS, the first one
-// waited for.
+// Every PDU the program has sent the phone on channel cid (ATT, SMP); with timeout_ms, the first
+// one waited for.
 static void _ble_pdu_take(request_t *r, uint16_t cid) {
-    long long wait = _param_int(r, "wait", 0);
+    long long wait = _param_int(r, "timeout_ms", 0);
     wait = wait < 0 ? 0 : wait > WAIT_MAX_MS ? WAIT_MAX_MS : wait;
     api_buf_t b = {0};
     api_buf_add(&b, "{\"pdus\": [", 10);
@@ -1219,10 +1225,10 @@ static void _ble_l2cap(request_t *r) {
 
 static const char *const _event_kinds[] = { "adv", "scan", "connected", "disconnected", "l2cap" };
 
-// The air's events from since; with wait=MS, the first one waited for.
+// The air's events from since; with timeout_ms, the first one waited for.
 static void _ble_events(request_t *r) {
     long long since = _param_int(r, "since", 0);
-    long long wait = _param_int(r, "wait", 0);
+    long long wait = _param_int(r, "timeout_ms", 0);
     wait = wait < 0 ? 0 : wait > WAIT_MAX_MS ? WAIT_MAX_MS : wait;
     ble_event_t *events = malloc(64 * sizeof(ble_event_t));
     if (events == NULL) {
@@ -1439,7 +1445,7 @@ static bool _phone_address(request_t *r, uint8_t address[6], uint8_t *type) {
 static void _ble(request_t *r, bool get, bool post) {
     if (strcmp(r->path, "/api/ble") == 0 && get) {
         _ble_state(r);
-    } else if (strcmp(r->path, "/api/ble/crypto") == 0 && get) {
+    } else if (strcmp(r->path, "/api/ble/test-crypto") == 0 && get) {
         _ble_crypto(r);
     } else if (strcmp(r->path, "/api/ble/bonds") == 0 && get) {
         _vm_call(r, VM_BLE_BONDS, _param_int(r, "keys", 0) ? "1" : "0");

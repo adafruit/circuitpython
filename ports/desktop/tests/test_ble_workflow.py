@@ -94,7 +94,7 @@ def off_by_default():
 def discovery_advertising():
     with launch(READY, args=ON) as b:
         seen(b, "ready")
-        ok = workflow_is(b, "discovery")
+        ok = workflow_is(b, "discover")
         s = state(b)
         adv = b.ble.scan()
     check("on, not bonded: discovery", ok and s.get("bonded") is False, s)
@@ -426,7 +426,7 @@ def program_service():
         b.reload()
         seen(b, "ready", 8)
         dropped = until(lambda: not state(b)["connected"])
-        again = workflow_is(b, "discovery")  # nothing asked for encryption: no bond
+        again = workflow_is(b, "discover")  # nothing asked for encryption: no bond
         after = handles(b.ble.connect())
     check("a program's own service: disconnected at its reload", dropped)
     check(
@@ -456,7 +456,7 @@ def program_disables():
         toggled = seen(b, "toggled", 8)
         b.reload()
         again = seen(b, "again", 8)
-        back = workflow_is(b, "discovery")
+        back = workflow_is(b, "discover")
         names = {e.name for e in b.ble.connect().files.listdir("/")}
         out = b.console(since=0)["data"]
     check(
@@ -558,7 +558,7 @@ def bonded():
         p.disconnect()
         b.ble.discover()
         seen(b, "ready", 10)
-        disc = workflow_is(b, "discovery")
+        disc = workflow_is(b, "discover")
         s2 = state(b)
     check("bonded: private advertising, reconnecting", ok and s["bonded"], s)
     check(
@@ -659,14 +659,14 @@ def discover_option():
     pair_once()
     with launch(READY, args=["--ble-workflow", "discover"], keep_bonds=True) as b:
         seen(b, "ready")
-        disc = workflow_is(b, "discovery")
+        disc = workflow_is(b, "discover")
         s = state(b)
         b.write("\x03")
         b.write("\r")
         seen(b, ">>> ")
         b.write("import microcontroller; microcontroller.reset()\r")
         seen(b, "ready", 15)
-        erased = workflow_is(b, "discovery") and not state(b)["bonded"]
+        erased = workflow_is(b, "discover") and not state(b)["bonded"]
     check(
         "--ble-workflow discover erases the bond, advertises publicly", disc and not s["bonded"], s
     )

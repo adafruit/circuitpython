@@ -21,6 +21,8 @@ import zlib
 from collections import Counter
 from urllib.parse import urlencode
 
+# The control API version this module speaks: /api/info's api_version (CONTROL_API_VERSION).
+API_VERSION = 1
 ANNOUNCE = re.compile(rb"circuitpython: api (http://[^/\s]+/) token ([0-9a-fA-F]+)")
 
 
@@ -355,8 +357,14 @@ class Board:
         playbook=None,
         record=None,
         record_display=None,
+        profile=None,
+        heap_kb=None,
+        sockets=None,
     ):
         """Start program on drive with --api 0 and a token of its own; stderr is read for the port.
+        board_file: one board file or a list of them, read in order (--board-file each).
+        profile, heap_kb, sockets: a board's memory limits, the VM's heap in KB and the sockets
+        allowed (--profile, --heap, --sockets).
         fast_time: its sleeps return at once and move its clock on (--fast-time). code_file: a
         file on the drive run in place of code.py (--code). audio_capture: record what the audio
         outputs play from the start, for audio() (--audio-capture). playbook: a file of panel
@@ -374,8 +382,14 @@ class Board:
             program = os.path.abspath(program)
         drive = os.path.abspath(drive)
         command = [program, "--drive", drive, "--api", "0"]
-        if board_file:
-            command += ["--board-file", _board_file(board_file, program)]
+        for name in [board_file] if isinstance(board_file, str) else board_file or ():
+            command += ["--board-file", _board_file(name, program)]
+        if profile:
+            command += ["--profile", profile]
+        if heap_kb is not None:
+            command += ["--heap", str(int(heap_kb))]
+        if sockets is not None:
+            command += ["--sockets", str(sockets)]
         if board:
             command += ["--board", board]
         if fast_time:
@@ -492,7 +506,7 @@ class Board:
     def _stream(self, path, attr, since, wait, timeout):
         q = {
             "since": getattr(self, attr) if since is None else since,
-            "timeout": int(timeout * 1000),
+            "timeout_ms": int(timeout * 1000),
         }
         if wait is not None:
             q["wait"] = wait
@@ -581,7 +595,7 @@ class Board:
     # ---- the board panel ----
 
     def panel(self, *lines):
-        """Key script lines (set, press, release, turn, send, down, up, close), applied in order before
+        """Panel lines (README's "The panel's lines" lists every verb), applied in order before
         this returns. ApiError naming the first line that failed."""
         return self.request("POST", "/api/panel", body="\n".join(lines))["results"]
 
@@ -621,7 +635,7 @@ class Board:
     def untouch(self, display="DISPLAY"):
         self.panel("untouch " + display)
 
-    def tap(self, x, y, display="DISPLAY", hold=0.15):
+    def touch_tap(self, x, y, display="DISPLAY", hold=0.15):
         """Down at x, y, held for hold seconds (a program polls), then lifted."""
         import time
 
@@ -1057,7 +1071,9 @@ class Peer:
         Notifications are kept for notifications(); an indication is confirmed. A request of the
         program's own is answered as a phone with no services it asks for would: an MTU Exchange
         with 23, anything else with Attribute Not Found."""
-        pdus = self.board.request("GET", "/api/ble/att?wait=%d" % int(timeout * 1000))["pdus"]
+        pdus = self.board.request("GET", "/api/ble/att?timeout_ms=%d" % int(timeout * 1000))[
+            "pdus"
+        ]
         answers = []
         for hexed in pdus:
             pdu = bytes.fromhex(hexed)
@@ -1265,7 +1281,9 @@ class Peer:
     def _smp_take(self, timeout):
         """The SMP PDUs the program sent, waiting up to timeout for one; Security Requests are kept
         for security_requests()."""
-        pdus = self.board.request("GET", "/api/ble/smp?wait=%d" % int(timeout * 1000))["pdus"]
+        pdus = self.board.request("GET", "/api/ble/smp?timeout_ms=%d" % int(timeout * 1000))[
+            "pdus"
+        ]
         out = []
         for hexed in pdus:
             pdu = bytes.fromhex(hexed)
@@ -2359,7 +2377,7 @@ class Air:
         b, since = self.boards[i], 0
         while not self._stop.is_set():
             try:
-                r = b.request("GET", "/api/ble/events?since=%d&wait=300" % since, timeout=30)
+                r = b.request("GET", "/api/ble/events?since=%d&timeout_ms=300" % since, timeout=30)
             except (ApiError, OSError, http.client.HTTPException):
                 if b.process is not None and b.process.poll() is not None:
                     return

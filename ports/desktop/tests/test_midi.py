@@ -107,7 +107,7 @@ with launch(READER % 100, CCS) as b:
     cc = [p for p in b.state()["parts"] if p["name"] == "CUTOFF"][0]
     check(
         "state: a CC slider, kept in 0-127",
-        cc == {"name": "CUTOFF", "kind": "cc", "cc": 74, "channel": 1, "value": 127},
+        cc == {"name": "CUTOFF", "kind": "cc", "number": 74, "channel": 1, "value": 127},
         cc,
     )
 status, out = refused(board="[midi]\n" + "".join('C%d = "cc %d"\n' % (i, i) for i in range(9)))

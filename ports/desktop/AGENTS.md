@@ -104,7 +104,7 @@ with Board.launch("ports/desktop/build-linux/circuitpython", "/tmp/repro/CIRCUIT
 
 ## Driving it over MCP: tools/cp_mcp.py
 
-The same, as tools for an agent. In the project's `.mcp.json`: `{"mcpServers": {"circuitpython":
+The same, as tools for an agent. In the project's `.mcp.json`: `{"mcpServers": {"cp-desktop-lab":
 {"command": "python3", "args": ["ports/desktop/tools/cp_mcp.py", "--program",
 "ports/desktop/build-linux/circuitpython"]}}}` (README.md, For AI agents). One board at a time,
 headless.

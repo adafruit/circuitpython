@@ -85,6 +85,13 @@ check(
     and res.get("serverInfo", {}).get("name"),
     r,
 )
+from harness import cpapi
+
+check(
+    "serverInfo: the lab's name and the control API's version",
+    res.get("serverInfo") == {"name": "cp-desktop-lab", "version": str(cpapi.API_VERSION)},
+    res,
+)
 c.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
 r = c.request("ping")
 check(
@@ -187,7 +194,7 @@ check(
     r,
 )
 
-r = c.call("panel", commands="set TEMP.temp 29.5")
+r = c.call("panel", lines="set TEMP.temp 29.5")
 check("panel set", not r.get("isError"), r)
 r = c.call("state")
 try:
@@ -195,7 +202,7 @@ try:
 except (ValueError, KeyError, IndexError):
     temp = None
 check("state: the value set, as JSON", temp is not None and abs(temp - 29.5) < 0.01, r)
-r = c.call("panel", commands="press NOPE")
+r = c.call("panel", lines="press NOPE")
 check("a panel line that fails is an error naming it", r.get("isError") and "NOPE" in text(r), r)
 
 r = c.call("exec", code="6*7")
@@ -274,6 +281,12 @@ r = c.call("trace")
 check("trace answers", not r.get("isError"), r)
 r = c.call("info")
 check("info names the board", '"virtual"' in text(r), r)
+check(
+    "info: the board files as a list, the API version",
+    json.loads(text(r)).get("board_files") == [os.path.abspath(BOARD)]
+    and json.loads(text(r)).get("api_version") == cpapi.API_VERSION,
+    r,
+)
 
 r = c.call("stop")
 check("stop", not r.get("isError"), r)
@@ -406,7 +419,7 @@ check(
     result.get("status") == "fail" and result.get("detail") == "seen",
     r,
 )
-c.call("panel", commands="fault sd.write error after=3 once")
+c.call("panel", lines="fault sd.write error after=3 once")
 r = c.call("faults")
 try:
     rules = [x.get("rule", "") for x in json.loads(text(r)).get("rules", [])]
@@ -417,7 +430,7 @@ check(
     any("sd.write" in x for x in rules) and '"hits"' in text(r),
     r,
 )
-c.call("panel", commands="fault clear")
+c.call("panel", lines="fault clear")
 c.call("stop")
 r = c.call("launch", drive=drive('print("small")\n'), heap_kb=64)
 check(
@@ -557,7 +570,7 @@ shutil.rmtree(package, ignore_errors=True)
 
 # The output up to a match, cut by byte offsets when the ring held a byte that is not UTF-8:
 # the ring holds b"\xffab\nHello rest", "Hello" matched, its end at byte 9.
-import cpapi
+from harness import cpapi
 
 ring = {"end": 14, "next": 9, "matched": True, "data": "\ufffdab\nHello rest"}
 check(

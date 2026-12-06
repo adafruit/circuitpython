@@ -61,12 +61,17 @@ TOOLS = [
     (
         "launch",
         "Start the CircuitPython program on a CIRCUITPY drive (a directory; code.py runs at once). "
-        "board_file is a TOML file of parts (LEDs, buttons, sensors, displays) for the virtual board; board "
-        "is virtual (default), ft232h, mcp2221, mcp2222 or gpiochip. Headless unless window is true. One board at a time.",
+        "board_file is a TOML file of parts (LEDs, buttons, sensors, displays) for the virtual board, or a "
+        "list of them read in order; board is virtual (default), ft232h, mcp2221, mcp2222, pico (pico=SERIAL "
+        "for one of several) or gpiochip. Headless unless window is true. One board at a time.",
         _schema(
             {
                 "drive": dict(STRING, description="the drive's directory; default CIRCUITPY here"),
-                "board_file": STRING,
+                "board_file": {
+                    "type": ["string", "array"],
+                    "items": STRING,
+                    "description": "a board file, or a list of them",
+                },
                 "board": STRING,
                 "window": {"type": "boolean", "description": "show the board's window"},
                 "fast_time": {
@@ -108,7 +113,7 @@ TOOLS = [
                 },
                 "sockets": {
                     "type": "integer",
-                    "minimum": 0,
+                    "minimum": 1,
                     "description": "the program may open this many sockets at once (--sockets), "
                     "then RuntimeError: Out of sockets",
                 },
@@ -207,7 +212,7 @@ TOOLS = [
     ),
     (
         "panel",
-        "Move the virtual board's panel: lines such as 'set ENV.temp 24.5', 'press BUTTON_A', "
+        "Move the virtual board's panel: lines such as 'set ENV.temperature 24.5', 'press BUTTON_A', "
         "'release BUTTON_A', 'turn ENC 2', 'send IR_RX', 'pulses IR_RX 9000,4500,560', 'count D5 10', "
         "'down Z', 'up Z', 'tap KEYS C4' (a MIDI note), 'touch DISPLAY 120 80' (a touchscreen: "
         "down, or moved there), 'untouch DISPLAY', 'dump OLED x.ppm' (a display saved as a PPM), 'close' (the "
@@ -217,13 +222,13 @@ TOOLS = [
         "'set SD present 0' (the card pulled out), 'set EPD busy stuck'. Applied in order before this returns.",
         _schema(
             {
-                "commands": {
+                "lines": {
                     "type": ["string", "array"],
                     "items": STRING,
                     "description": "the lines, as one string or a list",
                 }
             },
-            ["commands"],
+            ["lines"],
         ),
     ),
     (
@@ -480,7 +485,10 @@ class Server:
             self.board = cpapi.Board.launch(
                 program or self.program,
                 drive,
-                board_file=os.path.abspath(board_file) if board_file else None,
+                board_file=[
+                    os.path.abspath(f)
+                    for f in ([board_file] if isinstance(board_file, str) else board_file or ())
+                ],
                 board=board,
                 headless=not window,
                 args=args,
@@ -620,11 +628,11 @@ class Server:
     def t_state(self):
         return json.dumps(self._api(self._need().state), indent=1)
 
-    def t_panel(self, commands):
-        lines = commands.splitlines() if isinstance(commands, str) else [str(x) for x in commands]
+    def t_panel(self, lines):
+        lines = lines.splitlines() if isinstance(lines, str) else [str(x) for x in lines]
         lines = [x for x in lines if x.strip()]
         if not lines:
-            raise ToolError("no commands")
+            raise ToolError("no lines")
         self._api(self._need().panel, *lines)
         return "applied: " + "; ".join(lines)
 
@@ -935,7 +943,7 @@ class Server:
                 {
                     "protocolVersion": asked if asked in VERSIONS else VERSIONS[-1],
                     "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "circuitpython", "version": "1.0"},
+                    "serverInfo": {"name": "cp-desktop-lab", "version": str(cpapi.API_VERSION)},
                 },
             )
         if method == "ping":

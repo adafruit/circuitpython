@@ -60,6 +60,13 @@ with launch('print("Hello")\n') as b:
         and "status" in info,
         info,
     )
+    check(
+        "info: the API version cpapi speaks, the board files as a list",
+        info.get("api_version") == cpapi.API_VERSION
+        and info.get("board_files") == []
+        and "board_file" not in info,
+        info,
+    )
     check("no token: 401", raw(b, "GET", "/api/info", {}) == 401)
     check(
         "a wrong token: 401", raw(b, "GET", "/api/info", {"Authorization": "Bearer nope"}) == 401
@@ -237,7 +244,7 @@ while True:
 """
 with launch(PARTS_CODE, PARTS_BOARD) as b:
     b.wait("ready")
-    check("the LED code.py lit reads on", b.part("LED")["on"] is True, b.part("LED"))
+    check("the LED code.py lit reads on", b.part("LED")["value"] is True, b.part("LED"))
     check(
         "board.DISPLAY in the displays",
         any(x["name"] == "DISPLAY" for x in b.state()["displays"]),
@@ -249,6 +256,19 @@ with launch(PARTS_CODE, PARTS_BOARD) as b:
         check("press reaches the program, no sleep", True)
     except TimeoutError as e:
         check("press reaches the program, no sleep", False, e)
+    button = b.part("BUTTON")
+    check(
+        "state names a button's fields as lab does: pressed, pin_name",
+        button.get("pressed") is True
+        and button.get("pin_name") == "BUTTON"
+        and "on" not in button,
+        button,
+    )
+    check(
+        "state: an LED's color",
+        "color" in b.part("LED") and "colour" not in b.part("LED"),
+        b.part("LED"),
+    )
     b.set("TEMP.temp", 29.5)
     check(
         "a sensor set reads back",
@@ -361,7 +381,9 @@ with launch(LOOP) as b:
 
     def read_long():
         try:
-            waited.append(b.request("GET", "/api/console?since=%d&timeout=8000" % end, timeout=30))
+            waited.append(
+                b.request("GET", "/api/console?since=%d&timeout_ms=8000" % end, timeout=30)
+            )
         except Exception as e:
             waited.append(e)
 

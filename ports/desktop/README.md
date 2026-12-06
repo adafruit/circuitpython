@@ -448,7 +448,7 @@ The workflow's files and serial service need an encrypted link: a new phone pair
 mode only; outside it only bonded phones come back (the program's own services pair any phone,
 as above). A board file says `[board] ble_workflow = "on"`; the option wins.
 `CIRCUITPY_BLE_WORKFLOW = false` in `settings.toml` turns it off as on a board. The panel's BLE row
-shows `workflow: discovery "CIRCUITPY3a7f"` and has a Discover button; `POST /api/ble/discover` (and
+shows `workflow: discover "CIRCUITPY3a7f"` and has a Discover button; `POST /api/ble/discover` (and
 `b.ble.discover()`) does the same: the lab resets into discovery mode. Saving a file from the phone
 reloads `code.py` and the phone stays connected, as on a CLUE; a program with services of its own
 restarts the stack at its reload, and the phone connects again. The host and the phone can both
@@ -730,7 +730,7 @@ turns the point as it would on the module. `swap`, `flip_x` and `flip_y` mount a
 way. `boards/files/pyportal.toml` has the PyPortal's panel.
 
 The panel lines `touch NAME X Y` (down there, or moved there) and `untouch NAME` touch a display
-without the mouse, in what it shows; `cpapi.Board.touch(x, y)`, `untouch()` and `tap(x, y)` send
+without the mouse, in what it shows; `cpapi.Board.touch(x, y)`, `untouch()` and `touch_tap(x, y)` send
 them. The bus trace has `TOUCHSCREEN DISPLAY 120,45` and `TOUCHSCREEN DISPLAY up`, and the
 panel's state each display's `touch`.
 
@@ -968,33 +968,38 @@ naming another `Host`, or a browser's preflight, is refused, so a web page canno
 
 | endpoint | does |
 |---|---|
-| `GET /api/info` | version, `machine`, board, board file, `profile`, `heap_limit`, `sockets`, drive, process id, `boot` (new after a reset), `status`: `code.py`, `REPL`, `Done` ...; `fast_time`, `skipped_ms` |
-| `GET /api/console?since=N&wait=TEXT&timeout=MS` | the console's output from offset N; with `wait`, when TEXT has come (`matched`); `next` is where to read on |
+| `GET /api/info` | `api_version` (this table's version, 1), `version` (CircuitPython's), `machine`, board, `board_files` (a list, in order), `profile`, `heap_limit`, `sockets`, drive, process id, `boot` (new after a reset), `status`: `code.py`, `REPL`, `Done` ...; `fast_time`, `skipped_ms` |
+| `GET /api/console?since=N&wait=TEXT&timeout_ms=MS&max=BYTES` | the console's output from offset N; with `wait`, when TEXT has come (`matched`), waiting up to `timeout_ms`; `next` is where to read on; `max` caps the bytes returned (default 64 KB) |
 | `POST /api/console` | the body, as typed (Ctrl-C included) |
 | `POST /api/interrupt`, `POST /api/reload`, `POST /api/quit` | Ctrl-C; Ctrl-D (stopping code.py first); end the program |
 | `POST /api/exec` | `{"code": ..., "timeout_ms": 10000, "interrupt": false}` → `{ok, output, value, error}`; `value` is the repr of an expression, or of the code's last line when that is one |
-| `GET /api/state` | the panel's parts, NeoPixels, displays and gamepad buttons, as JSON |
-| `POST /api/panel` | key script lines (`set ENV.temp 24.5`, `press A`, `turn ENC 2`, `send IR_RX`, `down Z`), applied before the answer |
+| `GET /api/state` | the panel's parts, NeoPixels, displays and gamepad buttons, as JSON; a part's fields have the names `lab.parts` gives them (`pressed`, `touched`, `on`, `value`, `color`, `level`, `rate`, `number`), and a part on a pin has `pin` (`GPIOn`) and `pin_name` (the board's name) |
+| `POST /api/panel` | panel lines, one a line (`set ENV.temperature 24.5`, `press A`, `turn ENC 2`, `send IR_RX`, `down Z`; [the verbs](#the-panels-lines)), applied before the answer |
 | `GET /api/display?name=NAME` | the window (`DISPLAY`), or a board file's display, as PNG |
-| `GET /api/trace?since=N&wait=TEXT&timeout=MS` | the bus trace, as the console; with or without `--trace-bus` |
+| `GET /api/trace?since=N&wait=TEXT&timeout_ms=MS&max=BYTES` | the trace, as the console; with or without `--trace-bus` |
 | `GET /api/faults` | the fault rules (`rule`, `inside`: set by the run, `hits`, `fired`) and the faults fired in this run |
 | `GET /api/claimed` | the pins claimed now, by the board's names |
 | `GET /api/heap` | the VM's heap by type: `total`, `used`, `free`, `largest_free`, `types` (`{name: [count, bytes]}`, the largest first; `bytes` for blocks that are no object); `{}` between runs |
 | `GET /api/after-run` | what the last run left behind once its VM ended: `result` (what it reported with `lab.result`, or null), `faults_fired`, `leaked_pins`, `outside_heap` and `outside_heap_change` (bytes), `runs` (VMs seen ending), `vm_running` |
 | `GET /api/audio`, `POST /api/audio/start`, `/stop` | the recordings of the audio outputs (`pin`, `rate`, `channels`, `frames`, `underruns`, `dropped`, and the first channel's `peak`, `rms`, `frequency`, `silences`); start clears them and records from then on |
 | `GET /api/audio/wav?index=N` | a recording as a WAV file |
-| `GET /api/ble` | the Bluetooth controller (`virtual`, `serial`, `off`), what is advertised (`data`, `scan_response` in hex, `name`, `connectable`), the address, the connection, whether it is `scanning`; `links`: each connection's `handle`, `peer`, the program's `role` and whether it is `encrypted`; `encrypted` and `key_size` of the first encrypted one; `bonds`, their number for this controller; the BLE workflow's state (`workflow`: `off`, `discovery`, `reconnecting`, `connected`, `on`) and `bonded` |
+| `GET /api/ble` | the Bluetooth controller (`virtual`, `serial`, `off`), what is advertised (`data`, `scan_response` in hex, `name`, `connectable`), the address, the connection, whether it is `scanning`; `links`: each connection's `handle`, `peer`, the program's `role` and whether it is `encrypted`; `encrypted` and `key_size` of the first encrypted one; `bonds`, their number for this controller; the BLE workflow's state (`workflow`: `off`, `discover`, `reconnecting`, `connected`, `on`) and `bonded` |
 | `POST /api/ble/discover` | the BLE workflow's discovery mode: the lab resets, bonds erased, advertised as `CIRCUITPYxxxx` (409 when the workflow is off) |
 | `POST /api/ble/connect`, `/disconnect` | the phone joins what the program advertises, or leaves (409 with a real controller); `{"address": "4a:...", "type": "random"}`: the phone connects from that address; with `{"address": ...}` alone (and `"random"`) a peer of that address does, as a central, or that peer's link ends |
 | `POST /api/ble/peer` | a peer in the air: `{"address", "random", "data", "scan_response", "connectable", "rssi"}` (hex data) advertises; `{"address", "advertising": false}` is silent, its link kept; `{"address", "gone": true}` leaves, its link ended |
 | `POST /api/ble/l2cap` | an L2CAP frame to the program on any channel: `{"address", "cid", "data"}` (hex) from that peer, from the phone without `"address"` |
-| `GET /api/ble/events?since=N&wait=MS` | what happens in the air, in one order (`next`, `lost`, `events`): `adv` (the program's advertising, on or off), `scan`, `connected` and `disconnected` (`peer`, the program's `role`, `handle`, `reason`), every `l2cap` frame the program sends on any link and channel, the phone's too (`peer`, `cid`, `data`) |
+| `GET /api/ble/events?since=N&timeout_ms=MS` | what happens in the air, in one order (`next`, `lost`, `events`): `adv` (the program's advertising, on or off), `scan`, `connected` and `disconnected` (`peer`, the program's `role`, `handle`, `reason`), every `l2cap` frame the program sends on any link and channel, the phone's too (`peer`, `cid`, `data`) |
 | `POST /api/ble/att` | an ATT PDU from the phone to the program, as hex |
-| `GET /api/ble/att?wait=MS` | the ATT PDUs the program sent the phone since the last call (`pdus`, hex), waiting for the first |
-| `POST /api/ble/smp`, `GET /api/ble/smp?wait=MS` | the same for SMP (pairing, channel 6) |
+| `GET /api/ble/att?timeout_ms=MS` | the ATT PDUs the program sent the phone since the last call (`pdus`, hex), waiting for the first |
+| `POST /api/ble/smp`, `GET /api/ble/smp?timeout_ms=MS` | the same for SMP (pairing, channel 6) |
 | `POST /api/ble/encrypt` | `{"ltk": hex, "ediv": N, "rand": hex}`: the phone encrypts its link (with `"address"`, that peer its own); `{"status": 0}`, or 6 (the program has no such key), or 0x3d (another key: the link ends) |
 | `GET /api/ble/bonds?keys=1`, `POST /api/ble/bonds/erase` | the bond store (`bonds`: our identity, `role`, the `peer`'s identity; the keys with `keys=1`), and `erase_bonding()`; with a real controller too |
-| `GET /api/ble/crypto` | the host's `c1`, `s1` and `ah` on the Bluetooth Core's sample data, a self-check |
+| `GET /api/ble/test-crypto` | test-only, not part of the stable API: the host's `c1`, `s1` and `ah` on the Bluetooth Core's sample data, a self-check for the lab's own tests |
+
+`wait` is always a text to wait for; a time to wait is always `timeout_ms`, in milliseconds, in the
+query and in `exec`'s body. The Python client (`cpapi`) and the MCP server take seconds
+(`timeout=`). `api_version` goes up when an endpoint, a parameter or a field changes or goes;
+`cpapi.API_VERSION` is the version a `cpapi` speaks and the MCP server's `serverInfo.version`.
 
 `exec` types the code into the REPL as one line, so it runs as a person typing would: after
 `code.py` has ended, in the REPL's variables, which last from one `exec` to the next. While
@@ -1013,8 +1018,8 @@ with Board.launch("./circuitpython", "CIRCUITPY", board_file="feather.toml") as 
     b.wait("ready")                     # the console, no sleeping
     b.press("BUTTON_A")
     b.wait("pressed")
-    assert b.part("LED")["on"]
-    b.set("ENV.temp", 29.5)
+    assert b.part("LED")["value"]
+    b.set("ENV.temperature", 29.5)
     print(b.eval("6 * 7", interrupt=True))   # '42'
     open("screen.png", "wb").write(b.display())
     p = b.pixels()                      # the same picture as pixels
@@ -1077,7 +1082,7 @@ program, the `ble_device_` tools the devices around a central. For Claude Code, 
 project's `.mcp.json`:
 
 ```json
-{"mcpServers": {"circuitpython": {"command": "python3",
+{"mcpServers": {"cp-desktop-lab": {"command": "python3",
   "args": ["ports/desktop/tools/cp_mcp.py", "--program", "ports/desktop/build-linux/circuitpython"]}}}
 ```
 
@@ -1086,7 +1091,24 @@ On Windows `python` and `build-windows/circuitpython.exe`. Without `--program` i
 a time; it runs headless unless `launch` asks for the window. `stop`, or the server's end, quits a
 board it launched; one it attached to keeps running. Console text comes without escape sequences,
 at most its last 20000 characters, and a call waits at most 60 s. `tests/test_mcp.py` drives it
-as a host would. `--code` is `code_file` in `cpapi`'s `Board.launch` and the MCP `launch`.
+as a host would.
+
+The three ways to start the program name its options as follows:
+
+| command line | `cpapi` `Board.launch` | MCP `launch` |
+|---|---|---|
+| `--drive DIR` | `drive` | `drive` |
+| `--board-file FILE` (several) | `board_file` (a name or a list) | `board_file` (a path or a list) |
+| `--board NAME` | `board` | `board` |
+| the window (shown by default) | `headless=True` (default) | `window=False` (default) |
+| `--code FILE` | `code_file` | `code_file` |
+| `--fast-time`, `--audio-capture` | `fast_time`, `audio_capture` | `fast_time`, `audio_capture` |
+| `--playbook`, `--record`, `--record-display` | `playbook`, `record`, `record_display` | the same |
+| `--profile`, `--heap KB`, `--sockets N` | `profile`, `heap_kb`, `sockets` | `profile`, `heap_kb`, `sockets` |
+| anything else | `args=[...]` | `args` |
+
+Ending it: `lab.exit()` from the program, `POST /api/quit`, `cpapi`'s `quit()` (or `close()`, which
+also waits for a video), MCP `stop`.
 
 ### The lab module
 
