@@ -46,6 +46,11 @@ void common_hal_audiobusio_i2sout_construct(audiobusio_i2sout_obj_t *self,
             .din = I2S_GPIO_UNUSED,
         }
     };
+    // Pad each 16-bit sample to a 32-bit slot.
+    #if defined(CONFIG_IDF_TARGET_ESP32P4)
+    i2s_config.slot_cfg.slot_bit_width = I2S_SLOT_BIT_WIDTH_32BIT;
+    i2s_config.slot_cfg.ws_width = 32;
+    #endif
     esp_err_t err = i2s_channel_init_std_mode(self->i2s.handle, &i2s_config);
     if (err != ESP_OK) {
         port_i2s_deinit(&self->i2s);
