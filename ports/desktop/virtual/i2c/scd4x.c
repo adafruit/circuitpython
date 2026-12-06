@@ -128,7 +128,7 @@ static void _scd4x_read(i2c_virtual_device_t *dev, uint8_t *data, size_t len) {
     }
 }
 
-#define SCD4X_CHANNELS { { "co2", "ppm", 400, 5000, 600, 0 }, { "temp", "C", -10, 60, 22, 2 }, { "hum", "%", 0, 100, 45, 1 } }
+#define SCD4X_CHANNELS { { "co2", "ppm", 400, 5000, 600, 0 }, { "temperature", "C", -10, 60, 22, 2 }, { "humidity", "%", 0, 100, 45, 1 } }
 
 const i2c_virtual_model_t i2c_model_scd41 = {
     "scd41", 0x62, 3, SCD4X_CHANNELS, _scd4x_write, _scd4x_read, .driver = "adafruit_scd4x"

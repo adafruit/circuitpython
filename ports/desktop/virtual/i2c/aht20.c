@@ -32,6 +32,6 @@ static void _aht20_read(i2c_virtual_device_t *dev, uint8_t *data, size_t len) {
 }
 
 const i2c_virtual_model_t i2c_model_aht20 = {
-    "aht20", 0x38, 2, { { "temp", "C", -40, 85, 22, 2 }, { "hum", "%", 0, 100, 45, 1 } },
+    "aht20", 0x38, 2, { { "temperature", "C", -40, 85, 22, 2 }, { "humidity", "%", 0, 100, 45, 1 } },
     _aht20_write, _aht20_read, .driver = "adafruit_ahtx0"
 };

@@ -100,7 +100,7 @@ print("then %.1f %.1f %.1f" % (t, h, p))
 # The temperature last: once the program sees it, the other two are there.
 out, trace = run(
     BME,
-    "wait first\nset ENV.press 990\nset ENV.hum 60\nset ENV.temp 30.5\n",
+    "wait first\nset ENV.pressure 990\nset ENV.humidity 60\nset ENV.temperature 30.5\n",
     "then ",
     '[i2c]\nENV = "bme280"\n',
 )

@@ -58,6 +58,6 @@ static void _max17048_read(i2c_virtual_device_t *dev, uint8_t *data, size_t len)
 }
 
 const i2c_virtual_model_t i2c_model_max17048 = {
-    "max17048", 0x36, 2, { { "percent", "%", 0, 100, 80, 1 }, { "volt", "V", 3, 4.2, 3.9, 2 } },
+    "max17048", 0x36, 2, { { "percent", "%", 0, 100, 80, 1 }, { "voltage", "V", 3, 4.2, 3.9, 2 } },
     _max17048_write, _max17048_read, .driver = "adafruit_max1704x"
 };

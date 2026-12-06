@@ -32,22 +32,24 @@ with launch('print("up")\n', board=PINS) as b:
     )
     check("an LED's value is what the program drives", out.strip() == "True", out)
     out = b.exec(
-        'env = lab.parts.BME280(address=0x76, name="ENV")\nlab.attach(env)\nenv.temp = 35\n'
-        "i2c = board.I2C()\nprint(i2c.try_lock() and i2c.scan())\ni2c.unlock()\nprint(env.temp)"
+        'env = lab.parts.BME280(address=0x76, name="ENV")\nlab.attach(env)\nenv.temperature = 35\n'
+        "i2c = board.I2C()\nprint(i2c.try_lock() and i2c.scan())\ni2c.unlock()\nprint(env.temperature)"
     )
     check("a BME280 at 0x76 answers and holds the value set", "118" in out and "35.0" in out, out)
     parts = b.state()["parts"]
     check(
         "the panel shows the set value",
-        any(p["name"] == "ENV.temp" and abs(p["value"] - 35) < 0.01 for p in parts),
+        any(p["name"] == "ENV.temperature" and abs(p["value"] - 35) < 0.01 for p in parts),
         parts,
     )
-    out = b.exec("e2 = lab.parts.BME280(address=0x76, name='ENV')\nlab.attach(e2)\nprint(e2.temp)")
+    out = b.exec(
+        "e2 = lab.parts.BME280(address=0x76, name='ENV')\nlab.attach(e2)\nprint(e2.temperature)"
+    )
     check("the same part attached again keeps its values", "35.0" in out, out)
     out = b.exec("print(repr(env))")
     check(
         "a sensor's repr shows its place and values",
-        out.startswith("<BME280 ENV on I2C at 0x76: temp=35.00 C"),
+        out.startswith("<BME280 ENV on I2C at 0x76: temperature=35.00 C"),
         out,
     )
     out = b.exec(
@@ -56,7 +58,7 @@ with launch('print("up")\n', board=PINS) as b:
     check(
         "a value of a part not attached raises", "err LED" in out and "is not attached" in out, out
     )
-    out = b.exec("env.temp = 1000\nprint(env.temp)")
+    out = b.exec("env.temperature = 1000\nprint(env.temperature)")
     check("an out-of-range value is clamped as the slider is", "1000" not in out, out)
     out = b.exec(
         "pot = lab.attach(lab.parts.Potentiometer(board.D6))\npot.value = 70000\nprint(pot.value)\n"
@@ -113,7 +115,7 @@ with launch('print("up")\n', board=PINS) as b:
     out = b.exec("print(repr(lab.parts.BME280))")
     check(
         "a kind's repr lists its keywords and channels",
-        "address=0x77" in out and "temp C" in out,
+        "address=0x77" in out and "temperature C" in out,
         out,
     )
     out = b.exec(
@@ -123,7 +125,7 @@ with launch('print("up")\n', board=PINS) as b:
         "a kind's repr gives its option's values",
         'LED(pin, *, color="red", name=None)  color: red, green, blue, yellow, orange, white, amber or #rrggbb'
         in out
-        and 'pressed: "low" or "high", then key=KEY' in out
+        and 'Button(pin, *, active="low", key=None, name=None)  active: "low" or "high"' in out
         and "Encoder(pin_a, pin_b, *, name=None)" in out,
         out,
     )
@@ -144,7 +146,7 @@ with launch('print("up")\n', board=PINS3) as b:
     b.wait("up")
     b.exec(
         'import board, lab, digitalio, analogio\nenv = lab.parts.BME280(address=0x76, name="ENV")\n'
-        "lab.attach(env)\nenv.temp = 30\ni2c = board.I2C()"
+        "lab.attach(env)\nenv.temperature = 30\ni2c = board.I2C()"
     )
     out = b.exec(
         'lab.detach("ENV")\ni2c.try_lock()\ntry:\n    i2c.writeto(0x76, bytes([0xd0]))\n'
@@ -157,7 +159,7 @@ with launch('print("up")\n', board=PINS3) as b:
         not any(p["name"].startswith("ENV.") for p in b.state()["parts"]),
         b.state()["parts"],
     )
-    out = b.exec("lab.attach(env)\nprint(env.temp)")
+    out = b.exec("lab.attach(env)\nprint(env.temperature)")
     check("attached again, a device keeps its values", out.strip() == "30.0", out)
     out = b.exec(
         "from adafruit_bus_device.i2c_device import I2CDevice\ntry:\n    I2CDevice(i2c, 0x77)\n"
@@ -186,6 +188,17 @@ with launch('print("up")\n', board=PINS3) as b:
     )
     check("a pulled button's pin reads its pull", out.split() == ["False", "True"], out)
     b.exec("d7.deinit()")
+
+    out = b.exec(
+        "hb = lab.attach(lab.parts.Button(board.GPIO20, active='high', key='Z', name='HB'))\n"
+        "d8 = digitalio.DigitalInOut(board.GPIO20)\nd8.pull = digitalio.Pull.DOWN\nprint(d8.value)\n"
+        "hb.pressed = True\nprint(d8.value)\nd8.deinit()\nlab.detach(hb)"
+    )
+    check(
+        "Button(active='high', key=...): reads high while pressed",
+        out.split() == ["False", "True"],
+        out,
+    )
 
     b.exec("lab.attach(lab.parts.LED(board.D5))\nlab.attach(lab.parts.Switch(board.D5))")
     kinds = [p["kind"] for p in b.state()["parts"] if p.get("pin") == "GPIO16"]
@@ -271,11 +284,12 @@ with launch('print("up")\n', board=PINS + 'D9 = "GPIO20"\n[led]\nD9 = "red"\n') 
         not any("D5" in l for l in b.stderr),
         b.stderr[-5:],
     )
-    b.exec("lab.attached['BME280'].temp = 30")
+    b.exec("lab.attached['BME280'].temperature = 30")
     check(
         "an attached part from the dict is a handle",
         any(
-            p["name"] == "BME280.temp" and abs(p["value"] - 30) < 0.01 for p in b.state()["parts"]
+            p["name"] == "BME280.temperature" and abs(p["value"] - 30) < 0.01
+            for p in b.state()["parts"]
         ),
         "",
     )

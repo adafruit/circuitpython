@@ -167,7 +167,7 @@ static double _sensor_value(const part_t *p) {
 }
 
 // A slider of a value in a unit: a sensor's channel, a DS18B20's temperature.
-static const i2c_virtual_channel_t _ds18b20_channel = { "temp", "C", PARTS_DS18B20_MIN, PARTS_DS18B20_MAX, 22, 2 };
+static const i2c_virtual_channel_t _ds18b20_channel = { "temperature", "C", PARTS_DS18B20_MIN, PARTS_DS18B20_MAX, 22, 2 };
 
 static bool _is_sensor(const part_t *p) {
     return p->kind == PART_SENSOR || p->kind == PART_DS18B20;

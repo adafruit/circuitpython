@@ -269,11 +269,11 @@ with launch(PARTS_CODE, PARTS_BOARD) as b:
         "color" in b.part("LED") and "colour" not in b.part("LED"),
         b.part("LED"),
     )
-    b.set("TEMP.temp", 29.5)
+    b.set("TEMP.temperature", 29.5)
     check(
         "a sensor set reads back",
-        abs(b.part("TEMP.temp")["value"] - 29.5) < 0.01,
-        b.part("TEMP.temp"),
+        abs(b.part("TEMP.temperature")["value"] - 29.5) < 0.01,
+        b.part("TEMP.temperature"),
     )
     try:
         b.panel("press NOPE")

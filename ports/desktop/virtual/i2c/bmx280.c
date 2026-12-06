@@ -114,12 +114,12 @@ static void _bmp280_read(i2c_virtual_device_t *dev, uint8_t *data, size_t len) {
 
 const i2c_virtual_model_t i2c_model_bme280 = {
     "bme280", 0x77, 3, {
-        { "temp", "C", -40, 85, 22, 2 }, { "hum", "%", 0, 100, 45, 1 }, { "press", "hPa", 300, 1100, 1013.25, 2 }
+        { "temperature", "C", -40, 85, 22, 2 }, { "humidity", "%", 0, 100, 45, 1 }, { "pressure", "hPa", 300, 1100, 1013.25, 2 }
     },
     i2c_model_plain_write, _bme280_read, .driver = "adafruit_bme280"
 };
 
 const i2c_virtual_model_t i2c_model_bmp280 = {
-    "bmp280", 0x77, 2, { { "temp", "C", -40, 85, 22, 2 }, { "press", "hPa", 300, 1100, 1013.25, 2 } },
+    "bmp280", 0x77, 2, { { "temperature", "C", -40, 85, 22, 2 }, { "pressure", "hPa", 300, 1100, 1013.25, 2 } },
     i2c_model_plain_write, _bmp280_read, .driver = "adafruit_bmp280"
 };

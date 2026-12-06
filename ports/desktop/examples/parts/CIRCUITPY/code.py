@@ -20,11 +20,11 @@ while not i2c.try_lock():
 print("on the I2C bus:", [hex(address) for address in i2c.scan()])
 i2c.unlock()
 
-print("Hold BUTTON on the panel, move ENV.temp's slider.")
+print("Hold BUTTON on the panel, move ENV.temperature's slider.")
 last = None
 while True:
     lamp.value = not key.value  # pressed reads low
-    if env.temp != last:
-        last = env.temp
+    if env.temperature != last:
+        last = env.temperature
         print("temperature", last, "C")
     time.sleep(0.05)

@@ -46,7 +46,7 @@ MP_DEFINE_CONST_OBJ_TYPE(
         .base = { &board_part_kind_type }, .name = MP_QSTR_##q, .category = BOARD_PART_I2C, .model = m, \
     }
 
-PIN_KIND(Button, PART_BUTTON, MP_QSTR_pressed, "low", NULL);
+PIN_KIND(Button, PART_BUTTON, MP_QSTR_active, "low", NULL);
 PIN_KIND(Switch, PART_SWITCH, MP_QSTRnull, NULL, NULL);
 PIN_KIND(LED, PART_LED, MP_QSTR_color, "red", NULL);
 PIN_KIND(Potentiometer, PART_ANALOG, MP_QSTRnull, NULL, NULL);
@@ -166,9 +166,12 @@ static void _kind_print(const mp_print_t *print, mp_obj_t self_in, mp_print_kind
     if (kind->keyword != MP_QSTRnull) {
         mp_printf(print, ", %q=\"%s\"", kind->keyword, kind->initial);
     }
+    if (kind->kind == PART_BUTTON) {
+        mp_print_str(print, ", key=None");
+    }
     mp_print_str(print, ", name=None)");
     const char *values = kind->keyword == MP_QSTR_color ? PARTS_COLOURS
-        : kind->keyword == MP_QSTR_pressed ? PARTS_BUTTON_LEVELS
+        : kind->keyword == MP_QSTR_active ? "\"low\" or \"high\""
         : kind->keyword == MP_QSTR_source ? PARTS_MIC_SOURCES
         : kind->keyword == MP_QSTR_code ? PARTS_IR_CODES
         : kind->keyword == MP_QSTR_layout ? PARTS_NEOPIXEL_LAYOUTS : NULL;
@@ -611,11 +614,13 @@ static mp_obj_t _kind_call(mp_obj_t self_in, size_t n_args, size_t n_kw, const m
     }
     const i2c_virtual_model_t *m = _model(kind);
     bool encoder = kind->kind == PART_ENCODER;
-    enum { ARG_place, ARG_name, ARG_option };
+    enum { ARG_place, ARG_name, ARG_option, ARG_key };
+    bool button = kind->kind == PART_BUTTON;
     mp_arg_t allowed[] = {
         { m != NULL ? MP_QSTR_address : encoder ? MP_QSTR_pin_a : MP_QSTR_pin, m != NULL ? MP_ARG_KW_ONLY | MP_ARG_OBJ : MP_ARG_REQUIRED | MP_ARG_OBJ, {.u_obj = mp_const_none} },
         { MP_QSTR_name, MP_ARG_KW_ONLY | MP_ARG_OBJ, {.u_obj = mp_const_none} },
         { encoder ? MP_QSTR_pin_b : kind->keyword, encoder ? MP_ARG_REQUIRED | MP_ARG_OBJ : MP_ARG_KW_ONLY | MP_ARG_OBJ, {.u_obj = mp_const_none} },
+        { button ? MP_QSTR_key : MP_QSTRnull, MP_ARG_KW_ONLY | MP_ARG_OBJ, {.u_obj = mp_const_none} },
     };
     mp_arg_val_t vals[MP_ARRAY_SIZE(allowed)];
     mp_map_t kw_args;
@@ -630,7 +635,7 @@ static mp_obj_t _kind_call(mp_obj_t self_in, size_t n_args, size_t n_kw, const m
         vals[ARG_option] = got[1];
         vals[ARG_name] = got[2];
     } else {
-        mp_arg_parse_all(n_args, args, &kw_args, kind->keyword != MP_QSTRnull ? 3 : 2, allowed, vals);
+        mp_arg_parse_all(n_args, args, &kw_args, button ? 4 : kind->keyword != MP_QSTRnull ? 3 : 2, allowed, vals);
     }
 
     board_part_obj_t *self = mp_obj_malloc(board_part_obj_t, &board_part_type);
@@ -686,6 +691,11 @@ static mp_obj_t _kind_call(mp_obj_t self_in, size_t n_args, size_t n_kw, const m
         snprintf(self->options, sizeof(self->options), "%d", (int)mp_obj_get_int(value));
     } else {
         snprintf(self->options, sizeof(self->options), "%s", value != mp_const_none ? mp_obj_str_get_str(value) : option);
+    }
+    if (button && vals[ARG_key].u_obj != mp_const_none) {
+        // The board file's "low key=Z".
+        size_t used = strlen(self->options);
+        snprintf(self->options + used, sizeof(self->options) - used, " key=%s", mp_obj_str_get_str(vals[ARG_key].u_obj));
     }
     return MP_OBJ_FROM_PTR(self);
 }

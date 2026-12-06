@@ -212,6 +212,6 @@ const i2c_virtual_model_t i2c_model_rotary = {
 };
 
 const i2c_virtual_model_t i2c_model_soil = {
-    "soil", 0x36, 2, { { "moisture", "", 200, 2000, 500, 0 }, { "temp", "C", -10, 50, 22, 1 } },
+    "soil", 0x36, 2, { { "moisture", "", 200, 2000, 500, 0 }, { "temperature", "C", -10, 50, 22, 1 } },
     _soil_write, _soil_read, .driver = "adafruit_seesaw"
 };

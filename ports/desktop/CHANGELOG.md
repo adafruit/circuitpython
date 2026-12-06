@@ -34,3 +34,16 @@ trace. Nothing renamed below keeps its old name; a script that uses one needs th
 - MCP: server name `circuitpython` -> `cp-desktop-lab`, `serverInfo.version` `"1.0"` -> the API
   version (`"1"`); `panel`'s argument `commands` -> `lines`; `launch`'s `board_file` takes a list;
   `launch`'s `sockets` minimum 0 -> 1 (the command line refuses 0).
+
+### The lab module and sensor channels
+
+- `lab.parts.Button(pin, pressed="low")` -> `Button(pin, active="low")`; the key that presses it
+  is its own keyword, `key="Z"` (it was smuggled in as `pressed="low key=Z"`). `.pressed` is
+  still the bool.
+- Sensor channels have the full names the Adafruit libraries use: `temp` -> `temperature`,
+  `hum` -> `humidity`, `press` -> `pressure`, `prox` -> `proximity`, `volt` -> `voltage`. They
+  are `lab.parts` attributes (`env.temperature`), panel targets (`set ENV.temperature 24.5`), part
+  names in `/api/state` (`ENV.temperature`) and trace lines (`PANEL ENV.temperature = ...`).
+  `percent`, `moisture`, `co2`, `x`/`y`/`z` and the rest are unchanged.
+- README lists the parts a board file has that `lab.parts` does not (DS18B20, gamepad, shift
+  register, touchscreens, displays, SD card, AirLift); `lab.attached` never had them.

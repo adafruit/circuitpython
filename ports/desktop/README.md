@@ -483,7 +483,7 @@ Python with `lab.attach` (see [Plugging parts in from Python](#plugging-parts-in
 | part | in the program | on the panel |
 |---|---|---|
 | NeoPixels | `neopixel_write` (the `neopixel` library) | a row or a matrix, as LEDs look |
-| `[button]` | `digitalio` input | pressed while the mouse or its key holds it (`"low"`, the default, or `"high"` when pressed; `key=Z` a key, by its SDL name) |
+| `[button]` | `digitalio` input | pressed while the mouse or its key holds it (`"low"`, the default, or `"high"`: the level it reads while pressed; `key=Z` a key, by its SDL name); `lab.parts.Button(pin, active=, key=)` |
 | `[switch]` | `digitalio` input | toggled by a click |
 | `[led]` | `digitalio` output | a lamp in a colour (`"red"`, `"#ffa000"` ...) |
 | `[analog]` | `analogio.AnalogIn` / `AnalogOut` | a slider (drag; the wheel moves 1/64, Shift+wheel 1 count) / a bar, raw and volts |
@@ -590,29 +590,29 @@ keyboard's `held` lists the notes held. The key script and the control API play 
 On the virtual board `busio.I2C` is a virtual bus on any two pins, and `board.SCL`, `board.SDA`,
 `board.I2C()` and `board.STEMMA_I2C()` reach it. A board file's `[i2c]` section puts device
 models on it, `NAME = "MODEL [ADDRESS]"`; their libraries read them as the real parts, and each
-value is a slider on the board panel (`ACCEL.x`, `ENV.temp` ...), set from the key script too
-(`set ENV.temp 24.5`) and traced (`PANEL ENV.temp = 24.50 C`, beside the bus transfers):
+value is a slider on the board panel (`ACCEL.x`, `ENV.temperature` ...), set from the key script too
+(`set ENV.temperature 24.5`) and traced (`PANEL ENV.temperature = 24.50 C`, beside the bus transfers):
 
 | model | default address | values |
 |---|---|---|
 | `lis3dh` | 0x18 | x, y, z in g (lying still: z = 1) |
-| `bme280` | 0x77 | temp (C), hum (%), press (hPa) |
-| `mcp9808` | 0x18 | temp (C) |
+| `bme280` | 0x77 | temperature (C), humidity (%), pressure (hPa) |
+| `mcp9808` | 0x18 | temperature (C) |
 | `ds3231` | 0x68 | the computer's local time; a time set moves it |
-| `lc709203f` | 0x0b | percent, volt |
-| `bmp280` | 0x77 | temp (C), press (hPa) |
+| `lc709203f` | 0x0b | percent, voltage |
+| `bmp280` | 0x77 | temperature (C), pressure (hPa) |
 | `lsm6ds33` | 0x6a | x, y, z in g (the gyro still) |
 | `lis3mdl` | 0x1c | x, y, z in microtesla |
-| `apds9960` | 0x39 | prox, red, green, blue (clear their sum; no gestures) |
-| `sht31d` | 0x44 | temp (C), hum (%) |
-| `sht4x` | 0x44 | temp (C), hum (%): SHT40, SHT41, SHT45 |
-| `scd41`, `scd40` | 0x62 | co2 (ppm), temp (C), hum (%); a measurement is ready while the periodic one runs and after a single shot (the SCD41's; the SCD40 refuses it); settings read back |
-| `aht20` | 0x38 | temp (C), hum (%): AHT10, AHT20 |
-| `max17048` | 0x36 | percent, volt |
+| `apds9960` | 0x39 | proximity, red, green, blue (clear their sum; no gestures) |
+| `sht31d` | 0x44 | temperature (C), humidity (%) |
+| `sht4x` | 0x44 | temperature (C), humidity (%): SHT40, SHT41, SHT45 |
+| `scd41`, `scd40` | 0x62 | co2 (ppm), temperature (C), humidity (%); a measurement is ready while the periodic one runs and after a single shot (the SCD41's; the SCD40 refuses it); settings read back |
+| `aht20` | 0x38 | temperature (C), humidity (%): AHT10, AHT20 |
+| `max17048` | 0x36 | percent, voltage |
 | `drv2605` | 0x5a | an effect played goes to the bus trace (`HAPTIC plays 47`) |
 | `pca9685` | 0x40 | its 16 outputs go to the bus trace as a servo sees them (`PWM 0 307/4096 at 50 Hz: 1.50 ms high`); ServoKit, MotorKit (0x60) |
 | `rotary` | 0x36 | position, button (1 pressed): the seesaw rotary encoder (4991), its NeoPixel to the bus trace; a seesaw library at an address no model has gets one too (the ANO and quad encoders) |
-| `soil` | 0x36 | moisture (about 200 dry to 2000 wet), temp (C): the seesaw soil sensor |
+| `soil` | 0x36 | moisture (about 200 dry to 2000 wet), temperature (C): the seesaw soil sensor |
 | `ht16k33` | 0x70 | none: the matrix and segment backpacks take what is written (the bus trace has it) |
 | `is31fl3741` | 0x30 | none: the LED Glasses and the 13x9 RGB matrix take what is written, page by page |
 | `tsc2007` | 0x48 | x, y (0-4095), pressure (0 untouched, over 100 touched); a touch on its display sets them (below) |
@@ -758,13 +758,19 @@ breadboard, with the `lab` module (see [The lab module](#the-lab-module)). `lab.
 `Potentiometer`, `Lamp`, `Servo`, `Touch`, `Speaker`, `Mic`, `Encoder`, `IR`, `NeoPixel` and a
 kind per I2C sensor model, in capitals (`BME280`, `LIS3DH` ...). Calling a kind describes a part;
 `lab.attach(part)` puts it on the board and returns it; `lab.detach(part)` or
-`lab.detach("NAME")` takes it off; `lab.attached` is a dict, name to part, of everything on
-the board, wherever it came from.
+`lab.detach("NAME")` takes it off; `lab.attached` is a dict, name to part, of the parts above on
+the board, wherever they came from.
+
+Some parts come only from a board file and have no kind in `lab.parts`: the DS18B20 (`[ds18b20]`),
+the gamepad and its shift register (`[gamepad]`, `[shiftreg]`), touchscreens (`[touchscreen]`,
+and the FT6206 and CST816 of `[i2c]`), displays (the SSD1306 of `[i2c]`, the `[spi]` displays and
+e-paper), the SD card and the AirLift. They are not in `lab.attached`; the panel's lines and
+`/api/state` reach them.
 
 ```python
 >>> import board, lab
 >>> env = lab.attach(lab.parts.BME280(address=0x76, name="ENV"))
->>> env.temp = 35            # the panel's slider moves; the library reads 35
+>>> env.temperature = 35            # the panel's slider moves; the library reads 35
 >>> led = lab.attach(lab.parts.LED(board.GPIO16, color="green"))
 >>> led
 <LED LED1 on GPIO16: off>
@@ -777,7 +783,8 @@ A kind takes its pin (an encoder its two, `Encoder(pin_a, pin_b)`; a sensor its 
 default the model's), `name=` (by default its kind numbered,
 `LED1`, `LED2` ..., the first free one when it is attached; a sensor the model in capitals, a
 NeoPixel strip its pin's name; up to 23 characters, 11 for a sensor) and at
-most one option, written as the board file writes it: `Button(pin, pressed="low")`,
+most one option, written as the board file writes it: `Button(pin, active="low")` (`"high"`
+for a button that reads high while pressed; `key="Z"` also presses it from that key),
 `LED(pin, color="red")`, `Lamp(pin, color="red")`, `Mic(pin, source="tone 440")`,
 `IR(pin, code="255,2,247,8")`, `NeoPixel(pin, layout="10")`. A kind's `repr` lists them with the values
 its option takes (`LED(pin, *, color="red", name=None)  color: red, green, ...`), and a sensor's
@@ -796,7 +803,7 @@ panel does:
 | `IR` | `send(code=None)` |
 | `Speaker` | `playing` (read only) |
 | `NeoPixel` | `colors`: `(r, g, b)` or `(r, g, b, w)` per pixel (read only) |
-| a sensor | each channel by its name (`env.temp`, `accel.z`), kept within its range as the slider is |
+| a sensor | each channel by its name (`env.temperature`, `accel.z`), kept within its range as the slider is |
 
 A value of a part that is not on the board raises `RuntimeError`. A part's place is its pin, its
 I2C address or its strip's data pin. A part attached where another is, or under another's name,
@@ -1119,7 +1126,7 @@ lab's own things are here:
 - `lab.parts`, `lab.attach`, `lab.detach`, `lab.attached`: parts on the virtual board (see
   [Plugging parts in from Python](#plugging-parts-in-from-python)).
 - `lab.panel(*lines)`: panel lines, as `POST /api/panel` and `b.panel()` take them
-  (`press A`, `set ENV.temp 30`, `fault sd.write error once`); a line that is not one raises
+  (`press A`, `set ENV.temperature 30`, `fault sd.write error once`); a line that is not one raises
   `ValueError`. `lab.fired()`: the faults fired in this run, `(point, action, times)`.
 - `lab.result(status, detail="")`: the run's result, `"pass"`, `"fail"` or `"skip"`; a
   later call replaces it. The after-run report has it (`b.result()` in `cpapi`), `cpapi.py run`

@@ -36,6 +36,6 @@ static void _sht31d_read(i2c_virtual_device_t *dev, uint8_t *data, size_t len) {
 }
 
 const i2c_virtual_model_t i2c_model_sht31d = {
-    "sht31d", 0x44, 2, { { "temp", "C", -40, 125, 22, 2 }, { "hum", "%", 0, 100, 45, 1 } },
+    "sht31d", 0x44, 2, { { "temperature", "C", -40, 125, 22, 2 }, { "humidity", "%", 0, 100, 45, 1 } },
     _sht31d_write, _sht31d_read, .driver = "adafruit_sht31d"
 };

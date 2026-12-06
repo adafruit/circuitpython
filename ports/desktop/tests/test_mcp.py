@@ -194,11 +194,11 @@ check(
     r,
 )
 
-r = c.call("panel", lines="set TEMP.temp 29.5")
+r = c.call("panel", lines="set TEMP.temperature 29.5")
 check("panel set", not r.get("isError"), r)
 r = c.call("state")
 try:
-    temp = [p for p in json.loads(text(r))["parts"] if p["name"] == "TEMP.temp"][0]["value"]
+    temp = [p for p in json.loads(text(r))["parts"] if p["name"] == "TEMP.temperature"][0]["value"]
 except (ValueError, KeyError, IndexError):
     temp = None
 check("state: the value set, as JSON", temp is not None and abs(temp - 29.5) < 0.01, r)

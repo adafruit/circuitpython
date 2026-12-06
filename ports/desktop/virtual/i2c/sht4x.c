@@ -34,6 +34,6 @@ static void _sht4x_read(i2c_virtual_device_t *dev, uint8_t *data, size_t len) {
 }
 
 const i2c_virtual_model_t i2c_model_sht4x = {
-    "sht4x", 0x44, 2, { { "temp", "C", -40, 125, 22, 2 }, { "hum", "%", 0, 100, 45, 1 } },
+    "sht4x", 0x44, 2, { { "temperature", "C", -40, 125, 22, 2 }, { "humidity", "%", 0, 100, 45, 1 } },
     _sht4x_write, _sht4x_read, .driver = "adafruit_sht4x"
 };
