@@ -702,11 +702,11 @@ static bool advertising_on_ble_evt(ble_evt_t *ble_evt, void *self_in) {
         case BLE_GAP_EVT_CONNECTED: // Connecting also stops an advertisement.
             // Set the tx_power for the connection higher than the advertisement.
             sd_ble_gap_tx_power_set(BLE_GAP_TX_POWER_ROLE_CONN, ble_evt->evt.gap_evt.conn_handle, 0);
-            common_hal_bleio_adapter_stop_advertising(self);
+            _common_hal_bleio_adapter_stop_advertising(self);
             return false;
             break;
         case BLE_GAP_EVT_ADV_SET_TERMINATED:
-            common_hal_bleio_adapter_stop_advertising(self);
+            _common_hal_bleio_adapter_stop_advertising(self);
             break;
 
         default:
@@ -733,7 +733,7 @@ uint32_t _common_hal_bleio_adapter_start_advertising(bleio_adapter_obj_t *self,
     // If the current advertising data isn't owned by the adapter then it must be an internal
     // advertisement that we should stop.
     if (self->current_advertising_data != NULL) {
-        common_hal_bleio_adapter_stop_advertising(self);
+        _common_hal_bleio_adapter_stop_advertising(self);
     }
 
     // A zero timeout means unlimited. Do the checking here
@@ -916,9 +916,11 @@ void common_hal_bleio_adapter_start_advertising(bleio_adapter_obj_t *self, bool 
     self->advertising_started_by_user = true;
 }
 
-void common_hal_bleio_adapter_stop_advertising(bleio_adapter_obj_t *self) {
+// Stop advertising, without raising. Returns NRF_SUCCESS if advertising stopped or had
+// already stopped. Otherwise returns the SoftDevice's error code.
+static uint32_t stop_advertising(bleio_adapter_obj_t *self) {
     if (adv_handle == BLE_GAP_ADV_SET_HANDLE_NOT_SET) {
-        return;
+        return NRF_SUCCESS;
     }
 
     const uint32_t err_code = sd_ble_gap_adv_stop(adv_handle);
@@ -926,9 +928,19 @@ void common_hal_bleio_adapter_stop_advertising(bleio_adapter_obj_t *self) {
     self->current_advertising_data = NULL;
     self->user_advertising = false;
 
-    if ((err_code != NRF_SUCCESS) && (err_code != NRF_ERROR_INVALID_STATE)) {
-        check_nrf_error(err_code);
+    // NRF_ERROR_INVALID_STATE means advertising had already stopped.
+    if (err_code == NRF_ERROR_INVALID_STATE) {
+        return NRF_SUCCESS;
     }
+    return err_code;
+}
+
+bool _common_hal_bleio_adapter_stop_advertising(bleio_adapter_obj_t *self) {
+    return stop_advertising(self) == NRF_SUCCESS;
+}
+
+void common_hal_bleio_adapter_stop_advertising(bleio_adapter_obj_t *self) {
+    check_nrf_error(stop_advertising(self));
 }
 
 bool common_hal_bleio_adapter_get_advertising(bleio_adapter_obj_t *self) {
@@ -984,7 +996,7 @@ void bleio_adapter_gc_collect(bleio_adapter_obj_t *adapter) {
 void bleio_adapter_reset(bleio_adapter_obj_t *adapter) {
     common_hal_bleio_adapter_stop_scan(adapter);
     if (adapter->current_advertising_data != NULL) {
-        common_hal_bleio_adapter_stop_advertising(adapter);
+        _common_hal_bleio_adapter_stop_advertising(adapter);
     }
 
     adapter->connection_objs = NULL;
