@@ -96,7 +96,7 @@ check(
 )
 check(
     "trace: the slider and the AnalogOut",
-    "PANEL A0 = 40000 " in trace and "ANALOG A1 = 12345 " in trace,
+    "ANALOG A0 = 40000 " in trace and "ANALOG A1 = 12345 " in trace and "PANEL A0" not in trace,
     trace,
 )
 

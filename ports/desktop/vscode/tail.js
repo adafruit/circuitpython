@@ -1,4 +1,4 @@
-// Following a file the program appends to (its --trace-bus file), as `tail -f` does: whole lines
+// Following a file the program appends to (its --trace file), as `tail -f` does: whole lines
 // as they arrive, from the size it had at start; a file emptied again is read from its start.
 const fs = require('fs');
 

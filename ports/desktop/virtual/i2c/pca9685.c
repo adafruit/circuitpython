@@ -25,7 +25,7 @@ static void _pca9685_write(i2c_virtual_device_t *dev, const uint8_t *data, size_
         }
         unsigned on = (r[0] | r[1] << 8) & 0x1fff, off = (r[2] | r[3] << 8) & 0x1fff;
         unsigned high = off & 0x1000 ? 0 : on & 0x1000 ? 4096 : (off - on) & 0xfff;
-        bus_trace_text("%s %d %u/4096 at %.0f Hz: %.2f ms high", dev->name, ch, high, hz, high / 4096.0 * 1000.0 / hz);
+        bus_trace_text("I2CDEV %s %d %u/4096 at %.0f Hz: %.2f ms high", dev->name, ch, high, hz, high / 4096.0 * 1000.0 / hz);
     }
 }
 

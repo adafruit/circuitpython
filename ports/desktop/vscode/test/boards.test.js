@@ -57,9 +57,9 @@ test('the bus trace: on for an adapter, off for the virtual board, as the config
     assert.strictEqual(b.traceWanted({ traceBus: true }, 'virtual'), true);
     assert.strictEqual(b.traceWanted({ traceBus: false }, 'mcp2221'), false);
     assert.deepStrictEqual(b.buildArgs({}, 'mcp2221', '/w', 5678, '/tmp/bus.txt'),
-        ['--drive', '/w', '--debug', '5678', '--board', 'mcp2221', '--trace-bus', '/tmp/bus.txt']);
-    assert.deepStrictEqual(b.buildArgs({ args: ['--trace-bus', '-'] }, 'mcp2221', '/w', 5678, '/tmp/bus.txt'),
-        ['--drive', '/w', '--debug', '5678', '--board', 'mcp2221', '--trace-bus', '-']);
+        ['--drive', '/w', '--debug', '5678', '--board', 'mcp2221', '--trace', '/tmp/bus.txt']);
+    assert.deepStrictEqual(b.buildArgs({ args: ['--trace', '-'] }, 'mcp2221', '/w', 5678, '/tmp/bus.txt'),
+        ['--drive', '/w', '--debug', '5678', '--board', 'mcp2221', '--trace', '-']);
 });
 
 test('the gpiochip board is one of the boards, listed like an adapter', () => {

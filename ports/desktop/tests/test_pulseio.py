@@ -101,7 +101,7 @@ print("done")
 )
 check(
     "PulseOut: the pulses in the trace",
-    "PULSEOUT GPIO21 38000 Hz 5: 9000 4500 560 560 560" in trace,
+    "PULSEOUT IR_TX 38000 Hz 5: 9000 4500 560 560 560" in trace,
     trace,
 )
 check("PulseOut: send() takes as long as the pulses", "took True" in out, out)

@@ -235,8 +235,8 @@ test('the bus trace: the program writes a file, the panel shows its lines', asyn
     await fake.registered.factory.createDebugAdapterDescriptor({ configuration: { request: 'launch', program: '/x/cp', board: 'mcp2221', port, drive: '/w' } });
     server.close();
     const args = fake.terminal.shellArgs;
-    const at = args.indexOf('--trace-bus');
-    assert.ok(at > 0, 'the program gets --trace-bus');
+    const at = args.indexOf('--trace');
+    assert.ok(at > 0, 'the program gets --trace');
     const file = args[at + 1];
     assert.strictEqual(fs.readFileSync(file, 'utf8'), '', 'an empty file to start');
     assert.strictEqual(fake.channel.name, 'CircuitPython bus');
@@ -291,7 +291,7 @@ test('the bus trace file is in a fresh private directory, not a name others can 
     for (let i = 0; i < 2; i++) {
         await fake.registered.factory.createDebugAdapterDescriptor({ configuration: { request: 'launch', program: '/x/cp', board: 'mcp2221', port, drive: '/w' } });
         const args = fake.terminal.shellArgs;
-        files.push(args[args.indexOf('--trace-bus') + 1]);
+        files.push(args[args.indexOf('--trace') + 1]);
         fake.registered.closeTerminal(fake.terminal);
     }
     server.close();

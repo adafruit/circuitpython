@@ -121,7 +121,7 @@ TOOLS = [
                     "type": "array",
                     "items": STRING,
                     "description": "more command line arguments: ['--mdns', 'off'], "
-                    "['--ble-workflow', 'on'], ['--trace-bus', 'bus.txt'] ...",
+                    "['--ble-workflow', 'on'], ['--trace', 'bus.txt'] ...",
                 },
                 "program": dict(
                     STRING, description="the circuitpython program, if not the server's"

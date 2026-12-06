@@ -17,7 +17,7 @@
 //| """USB HID on a host
 //|
 //| The port is no USB device: the API is a board's, so ``adafruit_hid`` code runs, and every
-//| report sent goes to ``--trace-bus`` as ``HID KEYBOARD 02 00 04 ...``. Nothing reaches the
+//| report sent goes to ``--trace`` as ``HID KEYBOARD 02 00 04 ...``. Nothing reaches the
 //| computer's keyboard or mouse; no report comes from it."""
 
 #define REPORT_IDS_MAX 4

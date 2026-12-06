@@ -91,7 +91,7 @@ class Chip:
             os.remove(self.trace)
         r = Run(
             ["--board", self.board, "--drive", self.D]
-            + (["--trace-bus", self.trace] if traced else [])
+            + (["--trace", self.trace] if traced else [])
         )
         ok = r.wait_for(expect, timeout)
         r.stop()

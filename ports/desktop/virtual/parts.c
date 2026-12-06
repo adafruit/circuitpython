@@ -488,7 +488,7 @@ void parts_set(part_t *p, uint32_t value) {
         case PART_ANALOG: {
             p->value = (uint16_t)(value > 65535 ? 65535 : value);
             unsigned mv = (unsigned)((uint32_t)p->value * 3300 / 65535);
-            bus_trace_text("PANEL %s = %u (%u.%03u V)", p->name, (unsigned)p->value, mv / 1000, mv % 1000);
+            bus_trace_text("ANALOG %s = %u (%u.%03u V)", p->name, (unsigned)p->value, mv / 1000, mv % 1000);
             break;
         }
         case PART_MIC:

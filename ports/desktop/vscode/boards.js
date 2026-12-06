@@ -47,15 +47,15 @@ function hasBoardArg(args) {
     return (args || []).some((a) => a === '--board');
 }
 
-// The program's command line. A --board, --trace-bus, --board-file or --code in args wins over the property.
+// The program's command line. A --board, --trace, --board-file or --code in args wins over the property.
 function buildArgs(config, board, drive, port, tracePath) {
     const args = ['--drive', drive, '--debug', String(port)];
     const extra = config.args || [];
     if (board && !hasBoardArg(extra)) {
         args.push('--board', board);
     }
-    if (tracePath && !extra.includes('--trace-bus')) {
-        args.push('--trace-bus', tracePath);
+    if (tracePath && !extra.includes('--trace')) {
+        args.push('--trace', tracePath);
     }
     if (config.boardFile && !extra.includes('--board-file')) {
         args.push('--board-file', config.boardFile);

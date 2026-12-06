@@ -90,7 +90,7 @@ HTTPS = serve(tls_server)
 CLOSED = free_port()
 SERVER = free_port()
 TRACE = os.path.join(T, "airlift_trace.txt")
-TRACED = ["--trace-bus", TRACE]
+TRACED = ["--trace", TRACE]
 
 
 def traced():

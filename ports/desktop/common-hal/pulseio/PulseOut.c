@@ -13,6 +13,7 @@
 
 #include "bus_trace.h"
 #include "desktop_pins.h"
+#include "parts.h"
 
 void common_hal_pulseio_pulseout_construct(pulseio_pulseout_obj_t *self,
     const mcu_pin_obj_t *pin, uint32_t frequency, uint16_t duty_cycle) {
@@ -63,10 +64,11 @@ void common_hal_pulseio_pulseout_send(pulseio_pulseout_obj_t *self, uint16_t *pu
         desktop_pin_backend_raise_if_lost();
         return;
     }
-    // "PULSEOUT GPIOn 38000 Hz 3: 9000 4500 560", the durations in microseconds.
+    // "PULSEOUT IR_TX 38000 Hz 3: 9000 4500 560", the durations in microseconds.
     uint32_t total = 0;
-    char line[560];
-    int n = snprintf(line, sizeof(line), "PULSEOUT GPIO%u %lu Hz %u:", (unsigned)self->pin->number,
+    char line[560], name[24];
+    parts_pin_name(self->pin->number, name, sizeof(name));
+    int n = snprintf(line, sizeof(line), "PULSEOUT %s %lu Hz %u:", name,
         (unsigned long)self->frequency, (unsigned)len);
     for (uint16_t i = 0; i < len; i++) {
         total += pulses[i];

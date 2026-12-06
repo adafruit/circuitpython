@@ -91,7 +91,7 @@
               },
               "traceBus": {
                 "type": "boolean",
-                "description": "Show every I2C, SPI and UART transfer in the CircuitPython bus panel (--trace-bus). Default: on for a board with real pins."
+                "description": "Show every I2C, SPI and UART transfer in the CircuitPython bus panel (--trace). Default: on for a board with real pins."
               },
               "args": {
                 "type": "array",

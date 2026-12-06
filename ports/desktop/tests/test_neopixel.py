@@ -57,13 +57,13 @@ print("written")
 )
 lines = [l for l in trace.splitlines() if " NEOPIXEL " in l]
 check(
-    "neopixel_write: GRB bytes become RGB colours in the trace",
-    len(lines) == 2 and lines[0].endswith("NEOPIXEL GPIO14 4: 00ff00 ff0000 0000ff 020103"),
+    "neopixel_write: GRB bytes become RGB colours in the trace, the pin by its board name",
+    len(lines) == 2 and lines[0].endswith("NEOPIXEL NEOPIXEL 4: 00ff00 ff0000 0000ff 020103"),
     trace,
 )
 check(
     "neopixel_write: an RGB strip as the board file says",
-    len(lines) == 2 and lines[1].endswith("NEOPIXEL GPIO16 3: ff0000 00ff00 0000ff"),
+    len(lines) == 2 and lines[1].endswith("NEOPIXEL D5 3: ff0000 00ff00 0000ff"),
     trace,
 )
 

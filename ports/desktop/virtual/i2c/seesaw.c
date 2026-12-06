@@ -31,7 +31,7 @@ static void _pwm_trace(i2c_virtual_device_t *dev, const seesaw_product_t *p, int
     } else {
         snprintf(name, sizeof(name), "PWM%d", i);
     }
-    bus_trace_text("%s %s %u/65535 at %u Hz: %.2f ms high", dev->name, name, (unsigned)dev->pwm[i], hz,
+    bus_trace_text("I2CDEV %s %s %u/65535 at %u Hz: %.2f ms high", dev->name, name, (unsigned)dev->pwm[i], hz,
         dev->pwm[i] / 65535.0 * 1000.0 / hz);
 }
 
@@ -96,7 +96,7 @@ void i2c_model_seesaw_write(i2c_virtual_device_t *dev, const uint8_t *data, size
     } else if (base == 0x0e && function == 0x05) {               // NEOPIXEL_SHOW
         char text[200];
         size_t count = dev->words[0] / 3, at = 0;
-        at += snprintf(text, sizeof(text), "%s NEOPIXEL %u:", dev->name, (unsigned)count);
+        at += snprintf(text, sizeof(text), "I2CDEV %s NEOPIXEL %u:", dev->name, (unsigned)count);
         for (size_t i = 0; i < count && 3 * i + 2 < sizeof(dev->regs) && at < sizeof(text) - 8; i++) {
             at += snprintf(text + at, sizeof(text) - at, " %02x%02x%02x", dev->regs[3 * i + 1], dev->regs[3 * i],
                 dev->regs[3 * i + 2]);

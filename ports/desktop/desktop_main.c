@@ -68,7 +68,8 @@ static void usage(const char *prog) {
         "  --board-file FILE more pin names ([pins]), NeoPixel layouts and parts, TOML; more than\n"
         "                    one are read in order, a later one's part replacing an earlier one's\n"
         "  --neopixel N=L    the NeoPixels on pin N laid out as L: 10, 8x8, \"16x16 serpentine GRBW\"\n"
-        "  --trace-bus PATH  write every I2C, SPI and UART transfer to PATH (- = stderr)\n"
+        "  --trace PATH      write the trace to PATH (- = stderr): bus transfers, the panel, pins,\n"
+        "                    Bluetooth, the network, faults\n"
         "  --uart PORT       busio.UART on board.TX/board.RX uses this serial port (COM5, /dev/ttyUSB0)\n"
         "  --ble PORT        _bleio's Bluetooth controller on this serial port (a Pico 2 W bridge,\n"
         "                    Zephyr's hci_uart); off for none; default the virtual one\n"
@@ -200,7 +201,7 @@ int main(int argc, char **argv) {
             return desktop_list_usb(i + 1 < argc ? argv[i + 1] : "");
         } else if (strcmp(argv[i], "--board") == 0 && i + 1 < argc) {
             desktop_options.board_name = argv[++i];
-        } else if (strcmp(argv[i], "--trace-bus") == 0 && i + 1 < argc) {
+        } else if (strcmp(argv[i], "--trace") == 0 && i + 1 < argc) {
             desktop_options.trace_bus = argv[++i];
         } else if (strcmp(argv[i], "--uart") == 0 && i + 1 < argc) {
             desktop_options.uart_path = argv[++i];

@@ -85,7 +85,7 @@ in the **CircuitPython bus** output panel, one line each:
 The panel opens by itself at the first line, without taking the focus; **CircuitPython: Show
 bus trace** brings it back, and the panel's filter box narrows it to an address or a bus.
 `"traceBus": false` in the launch configuration turns it off, `true` turns it on for the virtual
-board too. It is the program's `--trace-bus FILE`, which works without the editor as well.
+board too. It is the program's `--trace FILE`, which works without the editor as well.
 
 ## Libraries
 

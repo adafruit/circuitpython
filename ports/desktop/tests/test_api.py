@@ -338,7 +338,7 @@ with launch(RED, '[i2c]\nOLED = "ssd1306 128x64"\n') as b:
     except cpapi.ApiError as e:
         check("an unknown display: 404", e.status == 404, e)
 
-# The bus trace as a stream, with --trace-bus or without
+# The bus trace as a stream, with --trace or without
 TRACED = """import board, digitalio, time
 led = digitalio.DigitalInOut(board.LED); led.switch_to_output(False)
 i2c = board.I2C(); i2c.try_lock(); buf = bytearray(2)
@@ -351,10 +351,10 @@ while True:
 TRACE_FILE = os.path.join(T, "api_trace.txt")
 if os.path.exists(TRACE_FILE):
     os.remove(TRACE_FILE)
-for args in ((), ("--trace-bus", TRACE_FILE)):
+for args in ((), ("--trace", TRACE_FILE)):
     with launch(TRACED, PARTS_BOARD, args=args) as b:
         b.wait("traced")
-        how = " (and --trace-bus)" if args else ""
+        how = " (and --trace)" if args else ""
         try:
             b.trace_wait("I2C 0x18")
             check("the trace has the I2C read" + how, True)
@@ -367,7 +367,7 @@ for args in ((), ("--trace-bus", TRACE_FILE)):
         except TimeoutError as e:
             check("the trace follows the LED" + how, False, e)
 check(
-    "--trace-bus still gets the lines",
+    "--trace still gets the lines",
     os.path.exists(TRACE_FILE) and "I2C 0x18" in open(TRACE_FILE).read(),
 )
 

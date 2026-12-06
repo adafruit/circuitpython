@@ -14,6 +14,7 @@
 #include "py/mphal.h"
 
 #include "api_ring.h"
+#include "parts.h"
 
 #define SHOWN 64                // bytes of one transfer written out; the rest is counted
 
@@ -154,7 +155,9 @@ void bus_trace_neopixel(uint8_t pin, const uint8_t (*rgbw)[4], size_t count, boo
     if (count > SHOWN) {
         snprintf(colours + n, sizeof(colours) - n, " ... (+%u)", (unsigned)(count - SHOWN));
     }
-    _line("NEOPIXEL GPIO%u %u:%s", (unsigned)pin, (unsigned)count, colours);
+    char name[24];
+    parts_pin_name(pin, name, sizeof(name));
+    _line("NEOPIXEL %s %u:%s", name, (unsigned)count, colours);
 }
 
 void bus_trace_text(const char *fmt, ...) {

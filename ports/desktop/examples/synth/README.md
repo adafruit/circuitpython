@@ -19,4 +19,4 @@ From the port's directory after a build:
 - CUTOFF (CC 74) is the filter's corner frequency, 100 Hz to 8 kHz; RESO (CC 71) its resonance;
   ECHO (CC 91) how much echo is mixed in.
 
-`lib/` has `adafruit_midi` from the bundle. `--trace-bus -` prints each MIDI message as it comes in.
+`lib/` has `adafruit_midi` from the bundle. `--trace -` prints each MIDI message as it comes in.

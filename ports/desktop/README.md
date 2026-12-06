@@ -325,7 +325,7 @@ Opening its serial port at 1200 baud puts the Pico back in its bootloader.
 board's UART code real wires. Baud rate, 5-8 bits, parity, 1 or 2 stop bits, `timeout`,
 `in_waiting`, `reset_input_buffer()` and a changed `baudrate` work; flow control and RS485
 raise. On Linux only the standard baud rates. On the virtual board a UART takes any two free
-pins, and without `--uart` its port is virtual: what the program writes goes to the bus trace
+pins, and without `--uart` its port is virtual: what the program writes goes to the trace
 (`UART TX 4: 41 54 0d 0a  AT..`), a read waits its timeout and gets nothing. On other boards
 without `--uart`, and not on an MCP2221 or MCP2222, the class raises `RuntimeError`.
 
@@ -537,9 +537,9 @@ the MagTag and PyPortal libraries pick by it), and `display_size = "240x240"` is
 board's display, so `board.DISPLAY` has the CLUE's 240x240, the PyBadge's 160x128 or the
 MagTag's 296x128 (`CIRCUITPY_DISPLAY_WIDTH` and `_HEIGHT` in `settings.toml` still win).
 
-Every change goes to `--trace-bus`, the user's and the program's: `NEOPIXEL GPIO14 3: ff0000
-00ff00 0000ff`, `BUTTON D9 pressed`, `GAMEPAD A pressed`, `PANEL A0 = 40000 (2.014 V)`, `PWM D5 duty 32768 (50.0%)
-1000 Hz 500 us`, `TOUCH T1 on`, `LED D13 on`, `I2S I2S_DATA play 22050 Hz 16-bit mono`, `PWMAUDIO SPEAKER play ...`, `ENCODER ENC 3`, `IR IR_RX 255,2,247,8`, `PULSES IR_RX 3`, `COUNT D5 +10`, `PULSEOUT GPIO6 38000 Hz 67: 9000 4500 ...` (a
+Every change goes to the trace (`--trace`), the user's and the program's: `NEOPIXEL NEOPIXEL 3: ff0000
+00ff00 0000ff`, `BUTTON D9 pressed`, `GAMEPAD A pressed`, `ANALOG A0 = 40000 (2.014 V)`, `PWM D5 duty 32768 (50.0%)
+1000 Hz 500 us`, `TOUCH T1 on`, `LED D13 on`, `I2S I2S_DATA play 22050 Hz 16-bit mono`, `PWMAUDIO SPEAKER play ...`, `ENCODER ENC 3`, `IR IR_RX 255,2,247,8`, `PULSES IR_RX 3`, `COUNT D5 +10`, `PULSEOUT IR_TX 38000 Hz 67: 9000 4500 ...` (a
 `pulseio.PulseOut`'s pulses in microseconds; `send()` takes as long as they last). Reads are not traced. [The panel's lines](#the-panels-lines) move it all without a window. `touchio` exists on the virtual board only, `pwmio`, `pulseio` and `countio` there and on a Pico, `audiobusio` on every board (a record of
 the generator takes as long as its samples last, as on a board); `analogio`
 uses the MCP2221's ADC and DAC on `--board mcp2221`.
@@ -628,16 +628,16 @@ value is a slider on the board panel (`ACCEL.x`, `ENV.temperature` ...), set by 
 | `scd41`, `scd40` | 0x62 | co2 (ppm), temperature (C), humidity (%); a measurement is ready while the periodic one runs and after a single shot (the SCD41's; the SCD40 refuses it); settings read back |
 | `aht20` | 0x38 | temperature (C), humidity (%): AHT10, AHT20 |
 | `max17048` | 0x36 | percent, voltage |
-| `drv2605` | 0x5a | an effect played goes to the bus trace (`HAPTIC plays 47`) |
-| `pca9685` | 0x40 | its 16 outputs go to the bus trace as a servo sees them (`PWM 0 307/4096 at 50 Hz: 1.50 ms high`); ServoKit, MotorKit (0x60) |
-| `rotary` | 0x36 | position, button (1 pressed): the seesaw rotary encoder (4991), its NeoPixel to the bus trace; a seesaw library at an address no model has gets one too (the ANO and quad encoders) |
+| `drv2605` | 0x5a | an effect played goes to the trace (`I2CDEV HAPTIC plays 47`) |
+| `pca9685` | 0x40 | its 16 outputs go to the trace as a servo sees them (`I2CDEV PWM 0 307/4096 at 50 Hz: 1.50 ms high`); ServoKit, MotorKit (0x60) |
+| `rotary` | 0x36 | position, button (1 pressed): the seesaw rotary encoder (4991), its NeoPixel to the trace; a seesaw library at an address no model has gets one too (the ANO and quad encoders) |
 | `soil` | 0x36 | moisture (about 200 dry to 2000 wet), temperature (C): the seesaw soil sensor |
-| `ht16k33` | 0x70 | none: the matrix and segment backpacks take what is written (the bus trace has it) |
+| `ht16k33` | 0x70 | none: the matrix and segment backpacks take what is written (the trace has it) |
 | `is31fl3741` | 0x30 | none: the LED Glasses and the 13x9 RGB matrix take what is written, page by page |
 | `tsc2007` | 0x48 | x, y (0-4095), pressure (0 untouched, over 100 touched); a touch on its display sets them (below) |
 | `ft6206` | 0x38 | x, y (pixels), touched: a FocalTouch capacitive controller (`adafruit_focaltouch`), one point |
 | `cst816` | 0x15 | x, y (pixels), touched: a CST816T capacitive controller (`adafruit_cst8xx`), one point |
-| `crickit` | 0x49 | touch1-touch4 (raw, 300 untouched); a seesaw with the Crickit's pins: servos, motors and drives (PWM) and its NeoPixels go to the bus trace (`CRICKIT SERVO1 4915/65535 at 50 Hz: 1.50 ms high`), signals read their pull |
+| `crickit` | 0x49 | touch1-touch4 (raw, 300 untouched); a seesaw with the Crickit's pins: servos, motors and drives (PWM) and its NeoPixels go to the trace (`I2CDEV CRICKIT SERVO1 4915/65535 at 50 Hz: 1.50 ms high`), signals read their pull |
 
 ```
 [i2c]
@@ -750,7 +750,7 @@ way. `boards/files/pyportal.toml` has the PyPortal's panel.
 
 The panel lines `touch NAME X Y` (down there, or moved there) and `untouch NAME` touch a display
 without the mouse, in what it shows; `cpapi.Board.touch(x, y)`, `untouch()` and `touch_tap(x, y)` send
-them. The bus trace has `TOUCHSCREEN DISPLAY 120,45` and `TOUCHSCREEN DISPLAY up`, and the
+them. The trace has `TOUCHSCREEN DISPLAY 120,45` and `TOUCHSCREEN DISPLAY up`, and the
 panel's state each display's `touch`.
 
 `rgbmatrix.RGBMatrix` on any of the virtual board's pins shows on the panel as the display `MATRIX` (HUB75
@@ -902,10 +902,21 @@ AIRLIFT pin 25 pwm 127
 A reset of the ESP32 (RESET low, as `ESP_SPIcontrol()` does) or of the program closes its sockets.
 Bluetooth through the ESP32 and the ESP32 as an access point are not there.
 
-## Tracing the buses
+## The trace
 
-`--trace-bus PATH` writes every I2C, SPI and UART transfer to PATH (`-` for stderr), one line
-each, so `tail -f` shows what a library sends to a sensor:
+`--trace PATH` writes the trace to PATH (`-` for stderr), one line each, so `tail -f` shows what a
+library sends to a sensor and what the board does: every I2C, SPI and UART transfer, the panel's
+parts and pins, the gamepad, HID and MIDI, Bluetooth, the network, faults and the playbook.
+`GET /api/trace` and `lab.trace()` read the same lines, with or without `--trace`.
+
+Each line is the program's time in seconds, then the kind of thing as its first word, in
+capitals, so a filter can pick by it: `I2C`, `SPI`, `UART`, `NEOPIXEL`, `PULSEOUT`, `BUTTON`,
+`SWITCH`, `TOUCH`, `LED`, `ANALOG` (an analog input's slider and an `AnalogOut`), `PANEL` (a
+sensor's value, a mic's level, a DS18B20), `PWM`, `I2S`, `PWMAUDIO`, `ENCODER`, `IR`, `PULSES`,
+`COUNT`, `GAMEPAD`, `HID`, `MIDI`, `TOUCHSCREEN`, `EPD`, `SD`, `FAULT`, `PLAYBOOK`, `WIFI`, `NET`,
+`MDNS`, `AIRLIFT`, `BLE` and `I2CDEV` (what a virtual I2C device does, by its name:
+`I2CDEV PCA9685 3 307/4096 at 50 Hz`, `I2CDEV HAPTIC plays 47`). After it comes the part, pin or
+device by the board's name for it.
 
 ```
     1.753 I2C 0x68 W 00 (no stop)
@@ -979,7 +990,7 @@ in `circuitpython.dSYM` beside it.
 
 `--api [PORT]` opens a local HTTP interface for other programs (an editor, tests, an AI agent's
 tools): the console as a stream and as input, code run in the REPL, the board panel's parts, the
-displays as PNG and the bus trace. The default port is 8765; `--api 0` takes a free one. The
+displays as PNG and the trace. The default port is 8765; `--api 0` takes a free one. The
 program says where on stderr:
 
 ```
@@ -1002,7 +1013,7 @@ naming another `Host`, or a browser's preflight, is refused, so a web page canno
 | `GET /api/state` | the panel's parts, NeoPixels, displays and gamepad buttons, as JSON; a part's fields have the names `lab.parts` gives them (`pressed`, `touched`, `on`, `value`, `color`, `level`, `rate`, `number`), and a part on a pin has `pin` (`GPIOn`) and `pin_name` (the board's name) |
 | `POST /api/panel` | panel lines, one a line (`set ENV.temperature 24.5`, `press A`, `turn ENC 2`, `send IR_RX`, `down Z`; [the verbs](#the-panels-lines)), applied before the answer |
 | `GET /api/display?name=NAME` | the window (`DISPLAY`), or a board file's display, as PNG |
-| `GET /api/trace?since=N&wait=TEXT&timeout_ms=MS&max=BYTES` | the trace, as the console; with or without `--trace-bus` |
+| `GET /api/trace?since=N&wait=TEXT&timeout_ms=MS&max=BYTES` | the trace, as the console; with or without `--trace` |
 | `GET /api/faults` | the fault rules (`rule`, `inside`: set by the run, `hits`, `fired`) and the faults fired in this run |
 | `GET /api/claimed` | the pins claimed now, by the board's names |
 | `GET /api/heap` | the VM's heap by type: `total`, `used`, `free`, `largest_free`, `types` (`{name: [count, bytes]}`, the largest first; `bytes` for blocks that are no object); `{}` between runs |
@@ -1100,7 +1111,7 @@ the memory outside the heap (see "What a run leaves behind" below).
 Its tools launch the program on a drive (or attach to one already running), run code in the REPL,
 read and wait for the console, type into it, interrupt and reload, read the state, move the panel,
 return a display as an image and list, read and write the drive's files (a write reloads
-`code.py`, as on a board). `trace` reads the bus trace, `audio` what the audio outputs played,
+`code.py`, as on a board). `trace` reads the trace, `audio` what the audio outputs played,
 `heap` and `claimed` the heap by type and the pins in use, `after_run` the run's result, faults
 fired and leaked pins, `faults` the fault rules and their hits; `launch` takes a board's
 memory limits (`profile`, `heap_kb`, `sockets`). The `ble_` tools are the phone of a BLE
@@ -1151,7 +1162,7 @@ lab's own things are here:
   later call replaces it. The after-run report has it (`b.result()` in `cpapi`), `cpapi.py run`
   exits 4 on a fail and `ab` counts it. A run that ends in an exception has failed whatever it
   reported.
-- `lab.trace(since=0)`: the bus trace from an offset, and the offset to read on from:
+- `lab.trace(since=0)`: the trace from an offset, and the offset to read on from:
   `(text, next)`. The lines are kept from the first call (from the start with `--api`), so a
   program takes an offset first: `mark = lab.trace()[1]`, then `lab.trace(mark)`.
 - `lab.claimed()`, `lab.heap()`, `lab.audio()`, `lab.info()`: the pins claimed now, the heap by

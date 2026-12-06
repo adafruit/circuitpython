@@ -30,7 +30,7 @@ is a synthio synth with a filter and an echo on three sliders:
     ./circuitpython --drive examples/synth/CIRCUITPY --board-file examples/synth/board.toml
 
 README.md is the whole manual: the board panel, virtual sensors and displays, --fast-time,
---trace-bus, the web workflow, the network, the MCP server.
+--trace, the web workflow, the network, the MCP server.
 
 The terminal is the serial console: Ctrl-C interrupts, Ctrl-D reloads, any key opens the REPL,
 Ctrl-\ or closing the window quits. Edit the files in the folder with any editor; code.py runs

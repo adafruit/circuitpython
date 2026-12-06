@@ -65,7 +65,7 @@ let state = null;           // the workspace's memory: the chosen board
 let statusItem = null;
 let lastProgram = null;     // the program of the last launch, for --list-boards
 let busChannel = null;      // the "CircuitPython bus" panel
-let busTail = null;         // following the running program's --trace-bus file
+let busTail = null;         // following the running program's --trace file
 let busDir = null;          // the directory that file is in
 let problems = null;        // the Problems panel's entries: an exception that ended code.py
 

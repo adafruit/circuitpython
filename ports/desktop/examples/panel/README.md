@@ -16,4 +16,4 @@ From the port's directory after a build:
 - BUTTON (or the Z key) beeps through the speakers and lights the LED while held.
 - PAD flashes the strip white while touched.
 
-`--trace-bus -` prints every change of every part to the terminal as it happens.
+`--trace -` prints every change of every part to the terminal as it happens.

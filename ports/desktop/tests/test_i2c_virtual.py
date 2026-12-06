@@ -229,7 +229,9 @@ check("Crickit: a SAMD09 seesaw, product 9999", "seesaw 0x55 9999" in out, out)
 check("Crickit: a pulled-up input reads high, a low output low", "gpio 0x4" in out, out)
 check("Crickit: an untouched pad reads 300", "touch 300" in out, out)
 check(
-    "Crickit: a servo's pulse in the trace", "CRICKIT SERVO1 4915/65535 at 50 Hz" in trace, trace
+    "Crickit: a servo's pulse in the trace",
+    "I2CDEV CRICKIT SERVO1 4915/65535 at 50 Hz" in trace,
+    trace,
 )
 
 # A driver's I2CDevice finds the modelled sensor at its address with no board file; a scan adds nothing
@@ -366,7 +368,7 @@ check(
     "drv2605 0xe0" in out and "go after 0" in out,
     out,
 )
-check("trace: the effect played", "HAPTIC plays 47" in trace, trace[-600:])
+check("trace: the effect played", "I2CDEV HAPTIC plays 47" in trace, trace[-600:])
 check(
     "trace: a PCA9685 output as a servo sees it",
     "PWM 0 307/4096 at 50 Hz: 1.50 ms high" in trace,

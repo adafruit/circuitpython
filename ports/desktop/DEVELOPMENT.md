@@ -27,7 +27,7 @@ functions of `platform/platform.h` are each system's own.
 | `host/mdns_host.c`, `common-hal/mdns` | `mdns`: a responder thread on UDP 5353 beside the computer's mDNS service, answering only for the program's names and services; `find()` asks from a port of its own |
 | `host/sdl_host.c`, `bindings/sdl`, `common-hal/sdl`, `common-hal/audioio` | display, buttons and sound through SDL2 |
 | `desktop_pins.c/.h`, `desktop_board.c`, `boards/desktop/*pins.c` | the pin backend struct (virtual pins behind it), `--board` picking a board table and a backend at start-up |
-| `common-hal/busio`, `host/bus_trace.c` | `busio` dispatching to the backend's I2C and SPI ops (board.I2C()/SPI() pass placeholder pins it turns into the board's), `--trace-bus` |
+| `common-hal/busio`, `host/bus_trace.c` | `busio` dispatching to the backend's I2C and SPI ops (board.I2C()/SPI() pass placeholder pins it turns into the board's), `--trace` |
 | `hardware/usb_host.c`, `hardware/mpsse*.c` | the FT232H: libusb-1.0 loaded at run time, the MPSSE engine and the GPIO shadow, SPI and the bit-banged I2C behind the backend's ops |
 | `platform/*/hid_host.c`, `hardware/mcp2221.c`, `common-hal/analogio` | the MCP2221A: the system's HID (hid.dll, hidraw), GPIO, the chip's I2C engine behind the same ops, ADC and DAC |
 | `hardware/mcp2222.c` | the MCP2222: its vendor interface through `usb_host`, GPIO, the chip's I2C and SPI engines behind the same ops |

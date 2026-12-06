@@ -59,7 +59,7 @@ Each script takes the program and works in its own directory, so run them from a
   `MCP2221_LOOP=G2,G3` (digital loopback, `AnalogIn` following the driven pin, `AnalogOut` read
   back); `MCP2221_UART_LOOP=1` (TX wired to RX: `busio.UART` and `board.UART()` on the chip's own
   serial port); `MCP2221_PCF8523=0x68` (a PCF8523 clock on the chip's bus, e.g. on STEMMA QT:
-  registers, long reads and writes, `adafruit_pcf8523`). Both chip tests check `--trace-bus` too.
+  registers, long reads and writes, `adafruit_pcf8523`). Both chip tests check `--trace` too.
 - `test_mcp2222.py`: real pins through an MCP2222; skips without one. Always: the board's names,
   `digitalio` (refusals, pull-up, read back, IO3 and IO5), a reload and a reset, SPI with `G4` as
   the chip select, I2C to an absent address and its trace. With wires: two GPIO and open drain,

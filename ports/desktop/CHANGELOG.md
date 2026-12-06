@@ -68,3 +68,17 @@ trace. Nothing renamed below keeps its old name; a script that uses one needs th
   board file spell it.
 - `CIRCUITPY_SDL_KEYS` -> `CIRCUITPY_TEST_KEYS`, and the key script is test-only: `--playbook` is
   the way to drive a program from a file.
+
+### The trace
+
+- `--trace-bus PATH` -> `--trace PATH`: it traces much more than buses. README's "Tracing the
+  buses" is now "The trace" and lists the first words.
+- A line's first word is always its kind. What a virtual I2C device does starts with `I2CDEV`:
+  `PCA9685 3 ...` -> `I2CDEV PCA9685 3 ...`, `CRICKIT SERVO1 ...` -> `I2CDEV CRICKIT SERVO1 ...`,
+  `HAPTIC plays 47` -> `I2CDEV HAPTIC plays 47`.
+- `NEOPIXEL` and `PULSEOUT` name the pin by the board's name, as every other line does:
+  `NEOPIXEL GPIO14 ...` -> `NEOPIXEL NEOPIXEL ...`, `PULSEOUT GPIO21 ...` -> `PULSEOUT IR_TX ...`
+  (`GPIOn` only for a pin with no other name).
+- An analog input's slider is `ANALOG`, as an `AnalogOut` is: `PANEL A0 = 40000 (2.014 V)` ->
+  `ANALOG A0 = 40000 (2.014 V)`. `PANEL` is left to sensors, the mic and the DS18B20.
+- The VS Code extension passes `--trace`.

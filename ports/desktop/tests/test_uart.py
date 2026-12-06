@@ -59,7 +59,7 @@ print("sent")
 data = uart.read(5)
 print("got", data)
 """,
-        args=("--uart", A, "--trace-bus", TRACE),
+        args=("--uart", A, "--trace", TRACE),
     )
     check("the program writes to the port", peer_read(6) == b"hello\n")
     r.wait_for("sent")

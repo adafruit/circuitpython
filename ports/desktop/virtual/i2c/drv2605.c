@@ -16,7 +16,7 @@ static void _drv2605_write(i2c_virtual_device_t *dev, const uint8_t *data, size_
     i2c_model_plain_write(dev, data, len);
     if (dev->regs[0x0c] & 1) {
         char text[80];
-        int at = snprintf(text, sizeof(text), "%s plays", dev->name);
+        int at = snprintf(text, sizeof(text), "I2CDEV %s plays", dev->name);
         for (int i = 0x04; i <= 0x0b && dev->regs[i] != 0 && at < (int)sizeof(text) - 8; i++) {
             at += snprintf(text + at, sizeof(text) - at, " %u", dev->regs[i] & 0x7f);
         }
