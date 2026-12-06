@@ -53,6 +53,7 @@ FROZEN_MPY_DIRS += $(TOP)/frozen/circuitpython-stage/elecfreaks_retro_arcade
 
 # Native picogame renderer alongside Stage; use the generic parallel-display path.
 CIRCUITPY_PICOGAME = 1
+CIRCUITPY_PICOGAME3D = 1
 
 # picogame's core Python helpers, frozen because CIRCUITPY (32 KiB) can't hold them;
 # see frozen/picogame-libs/frozen/core/README.md.
