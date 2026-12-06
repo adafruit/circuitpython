@@ -45,12 +45,18 @@ uint8_t display_init_sequence[] = {
     0x29, DELAY, 120,          // Display on
 };
 
+static paralleldisplaybus_parallelbus_obj_t board_display_bus;
+busdisplay_busdisplay_obj_t board_display;
+
 void board_init(void) {
     // FSMC data lines D0-D7.
     const mcu_pin_obj_t *data_pins[] = {
         &pin_PB14, &pin_PC06, &pin_PC11, &pin_PC12, &pin_PA02, &pin_PA03, &pin_PA04, &pin_PA05,
     };
-    paralleldisplaybus_parallelbus_obj_t *bus = &allocate_display_bus()->parallel_bus;
+    paralleldisplaybus_parallelbus_obj_t *bus = displayio_native_init(&board_display_bus, &paralleldisplaybus_parallelbus_type, 0, MP_OBJ_NULL, true);
+    if (bus == NULL) {
+        return;
+    }
     bus->base.type = &paralleldisplaybus_parallelbus_type;
     common_hal_paralleldisplaybus_parallelbus_construct_nonsequential(bus,
         MP_ARRAY_SIZE(data_pins),
@@ -62,7 +68,10 @@ void board_init(void) {
         &pin_PB07, // Reset
         15000000); // Frequency, within the ILI9341's 66 ns write cycle
 
-    busdisplay_busdisplay_obj_t *display = &allocate_display()->display;
+    busdisplay_busdisplay_obj_t *display = displayio_native_init(&board_display, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+    if (display == NULL) {
+        return;
+    }
     display->base.type = &busdisplay_busdisplay_type;
     common_hal_busdisplay_busdisplay_construct(display,
         bus,
@@ -92,6 +101,7 @@ void board_init(void) {
         true, // backlight_on_high
         false, // SH1107_addressing
         50000); // backlight pwm frequency
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 }
 
 // Use the MP_WEAK supervisor/shared/board.c versions of routines not defined here.
