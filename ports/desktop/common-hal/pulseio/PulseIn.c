@@ -14,6 +14,21 @@
 
 void common_hal_pulseio_pulsein_construct(pulseio_pulsein_obj_t *self,
     const mcu_pin_obj_t *pin, uint16_t maxlen, bool idle_state) {
+    const desktop_pulsein_ops_t *ops = desktop_pin_backend->pulsein;
+    if (ops != NULL) {
+        // Timed on the device; what it has measured is fetched when the program looks.
+        desktop_hw_raise(ops->start(pin->number, idle_state, 0));
+        self->buffer = m_malloc(maxlen * sizeof(uint16_t));
+        common_hal_mcu_pin_claim(pin);
+        self->pin = pin;
+        self->part = NULL;
+        self->maxlen = maxlen;
+        self->start = 0;
+        self->len = 0;
+        self->idle_state = idle_state;
+        self->paused = false;
+        return;
+    }
     bool output, level;
     if (!desktop_pin_is_gpio(pin->number) || !desktop_virtual_pin(pin->number, &output, &level)) {
         mp_raise_ValueError(MP_ERROR_TEXT("pulseio needs the virtual board's pins"));
@@ -43,7 +58,12 @@ void common_hal_pulseio_pulsein_deinit(pulseio_pulsein_obj_t *self) {
         return;
     }
     part_t *part = self->part;
-    if (part->pulsein == self) {
+    if (part == NULL) {
+        // Off on the device first: until then the pin is not its GPIO's.
+        if (!self->paused) {
+            desktop_pin_backend->pulsein->stop();
+        }
+    } else if (part->pulsein == self) {
         part->pulsein = NULL;
     }
     common_hal_reset_pin(self->pin);
@@ -66,22 +86,43 @@ void desktop_pulsein_push(pulseio_pulsein_obj_t *self, const uint16_t *pulses, s
     }
 }
 
+// The pulses the device has measured since the last look, into the buffer.
+static void _fetch(pulseio_pulsein_obj_t *self) {
+    if (self->part != NULL || self->paused) {
+        return;
+    }
+    uint16_t got[256];
+    int n;
+    while ((n = desktop_pin_backend->pulsein->read(got, MP_ARRAY_SIZE(got))) > 0) {
+        desktop_pulsein_push(self, got, (size_t)n);
+    }
+    desktop_pin_backend_raise_if_lost();
+}
+
 void common_hal_pulseio_pulsein_pause(pulseio_pulsein_obj_t *self) {
+    if (self->part == NULL && !self->paused) {
+        _fetch(self);
+        desktop_pin_backend->pulsein->stop();
+    }
     self->paused = true;
 }
 
 void common_hal_pulseio_pulsein_resume(pulseio_pulsein_obj_t *self, uint16_t trigger_duration) {
-    // A trigger pulse is the program's own output: nobody is there to answer it.
-    (void)trigger_duration;
+    if (self->part == NULL && self->paused) {
+        desktop_hw_raise(desktop_pin_backend->pulsein->start(self->pin->number, self->idle_state, trigger_duration));
+    }
+    // On the virtual board a trigger pulse is the program's own output: nobody is there to answer it.
     self->paused = false;
 }
 
 void common_hal_pulseio_pulsein_clear(pulseio_pulsein_obj_t *self) {
+    _fetch(self);
     self->start = 0;
     self->len = 0;
 }
 
 uint16_t common_hal_pulseio_pulsein_popleft(pulseio_pulsein_obj_t *self) {
+    _fetch(self);
     if (self->len == 0) {
         mp_raise_IndexError_varg(MP_ERROR_TEXT("pop from empty %q"), MP_QSTR_PulseIn);
     }
@@ -100,10 +141,12 @@ bool common_hal_pulseio_pulsein_get_paused(pulseio_pulsein_obj_t *self) {
 }
 
 uint16_t common_hal_pulseio_pulsein_get_len(pulseio_pulsein_obj_t *self) {
+    _fetch(self);
     return self->len;
 }
 
 uint16_t common_hal_pulseio_pulsein_get_item(pulseio_pulsein_obj_t *self, int16_t index) {
+    _fetch(self);
     if (index < 0) {
         index += self->len;
     }

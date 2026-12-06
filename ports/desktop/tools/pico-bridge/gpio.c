@@ -29,6 +29,10 @@ bool pb_pin_ok(uint8_t pin) {
     return true;
 }
 
+bool pb_pin_free(uint8_t pin) {
+    return pb_pin_ok(pin) && !(pb_bus_pins & (1u << pin));
+}
+
 void pb_gpio_reset(uint32_t keep_mask) {
     for (uint8_t pin = 0; pin < PB_PIN_COUNT; pin++) {
         if (pb_pin_ok(pin) && !(keep_mask & (1u << pin))) {

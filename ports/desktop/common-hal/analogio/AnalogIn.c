@@ -15,7 +15,7 @@
 
 static void _need_mcp2221(void) {
     if (desktop_pin_backend != &desktop_mcp2221_backend) {
-        mp_raise_RuntimeError(MP_ERROR_TEXT("analogio needs --board mcp2221 or virtual"));
+        mp_raise_RuntimeError(MP_ERROR_TEXT("analogio needs --board mcp2221, pico or virtual"));
     }
 }
 
@@ -42,6 +42,15 @@ void common_hal_analogio_analogin_construct(analogio_analogin_obj_t *self, const
         common_hal_mcu_pin_claim(pin);
         self->pin = pin;
         self->part = part;
+        return;
+    }
+    if (desktop_pin_backend->analog_read != NULL) {
+        if (!desktop_pin_backend->analog_pin(pin->number)) {
+            raise_ValueError_invalid_pin();
+        }
+        desktop_pin_backend_raise_if_lost();
+        common_hal_mcu_pin_claim(pin);
+        self->pin = pin;
         return;
     }
     _need_mcp2221();
@@ -80,6 +89,11 @@ uint16_t common_hal_analogio_analogin_get_value(analogio_analogin_obj_t *self) {
         return part->detached ? 0 : part->value;
     }
     uint16_t value = 0;
+    if (desktop_pin_backend->analog_read != NULL) {
+        desktop_pin_backend->analog_read(self->pin->number, &value);
+        desktop_pin_backend_raise_if_lost();
+        return value;
+    }
     mcp2221_adc_read(self->channel, &value);
     desktop_pin_backend_raise_if_lost();
     // 10 bits to 16: 1023 reads as 65535.

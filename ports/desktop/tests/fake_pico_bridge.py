@@ -41,6 +41,18 @@ class FakeBridge:
         self.spi_writes = 0
         self.requests = []
         self.bus_pins = set()
+        self.adc = {26: 1000, 27: 2048, 28: 4095}  # 12-bit readings
+        self.pwm = {}  # pin -> [hz, duty]
+        self.pulses_out = []  # (pin, duty, durations)
+        self.neopixels = []  # (pin, bytes)
+        self.uart = None  # (tx, rx, baud, bits, parity, stop)
+        self.uart_out = bytearray()
+        self.uart_in = bytearray()
+        self.uart_echo = False  # what is written comes back, as a wire from TX to RX would
+        self.encoders = set()  # pin a of each running encoder
+        self.enc_steps = {}  # pin a -> the quarter steps ENC_READ answers
+        self.pulsein = None  # (pin, idle, trigger)
+        self.pulses_in = []  # what PULSEIN_READ hands out
         self.i2c_pins = set()
         self.spi_pins = set()
         self.master, slave = os.openpty()
@@ -97,6 +109,10 @@ class FakeBridge:
             )
             return bytes([pb.OK, pb.VERSION, self.board]) + caps.to_bytes(4, "little")
         if cmd == pb.RESET:
+            self.pwm.clear()
+            self.uart = None
+            self.encoders.clear()
+            self.pulsein = None
             keep = int.from_bytes(p[:4], "little")
             for pin in range(30):
                 if not keep & (1 << pin):
@@ -164,5 +180,94 @@ class FakeBridge:
             return OK
         if cmd == pb.SPI_DEINIT:
             self.bus_pins -= self.spi_pins
+            return OK
+        return self._answer2(cmd, p)
+
+    def _answer2(self, cmd, p):
+        OK = bytes([pb.OK])
+        if cmd == pb.ADC_READ:
+            if p[0] not in self.adc or not self._pin_ok(p[0]):
+                return bytes([pb.BAD_PIN])
+            return OK + self.adc[p[0]].to_bytes(2, "little")
+        if cmd == pb.PWM_START:
+            pin, hz = p[0], int.from_bytes(p[1:5], "little")
+            if not self._pin_ok(pin):
+                return bytes([pb.BAD_PIN])
+            if hz == 0 or hz > 62_500_000:
+                return bytes([pb.BAD_ARG])
+            if pin in self.bus_pins:
+                return bytes([pb.PIN_IN_USE])
+            self.pwm[pin] = [hz, int.from_bytes(p[5:7], "little")]
+            self.bus_pins.add(pin)
+            return OK + hz.to_bytes(4, "little")
+        if cmd in (pb.PWM_DUTY, pb.PWM_FREQ, pb.PWM_STOP, pb.PULSEOUT) and p[0] not in self.pwm:
+            return bytes([pb.BAD_ARG])
+        if cmd == pb.PWM_DUTY:
+            self.pwm[p[0]][1] = int.from_bytes(p[1:3], "little")
+            return OK
+        if cmd == pb.PWM_FREQ:
+            self.pwm[p[0]] = [int.from_bytes(p[1:5], "little"), int.from_bytes(p[5:7], "little")]
+            return OK + p[1:5]
+        if cmd == pb.PWM_STOP:
+            del self.pwm[p[0]]
+            self.bus_pins.discard(p[0])
+            return OK
+        if cmd == pb.PULSEOUT:
+            durations = [int.from_bytes(p[i : i + 2], "little") for i in range(3, len(p), 2)]
+            self.pulses_out.append((p[0], int.from_bytes(p[1:3], "little"), durations))
+            return OK
+        if cmd == pb.NEOPIXEL:
+            if p[0] in self.bus_pins:
+                return bytes([pb.PIN_IN_USE])
+            self.neopixels.append((p[0], bytes(p[1:])))
+            return OK
+        if cmd == pb.UART_START:
+            tx, rx = p[0], p[1]
+            if (tx != pb.NO_PIN and tx % 4 != 0) or (rx != pb.NO_PIN and rx % 4 != 1):
+                return bytes([pb.BAD_PIN])
+            if self.uart is not None:
+                return bytes([pb.PIN_IN_USE])
+            self.uart = (tx, rx, int.from_bytes(p[2:6], "little"), p[6], p[7], p[8])
+            self.bus_pins |= {x for x in (tx, rx) if x != pb.NO_PIN}
+            return OK + p[2:6]
+        if cmd in (pb.UART_WRITE, pb.UART_READ, pb.UART_STOP) and self.uart is None:
+            return bytes([pb.BAD_ARG])
+        if cmd == pb.UART_WRITE:
+            self.uart_out += p
+            if self.uart_echo:
+                self.uart_in += p
+            return OK
+        if cmd == pb.UART_READ:
+            n = min(int.from_bytes(p[:2], "little"), len(self.uart_in), pb.PAYLOAD_MAX - 1)
+            got = bytes(self.uart_in[:n])
+            del self.uart_in[:n]
+            return OK + got
+        if cmd == pb.UART_STOP:
+            self.bus_pins -= {x for x in self.uart[:2] if x != pb.NO_PIN}
+            self.uart = None
+            return OK
+        if cmd == pb.ENC_START:
+            if len(self.encoders) >= 4:
+                return bytes([pb.PIN_IN_USE])
+            self.encoders.add(p[0])
+            self.bus_pins |= {p[0], p[1]}
+            return OK
+        if cmd in (pb.ENC_READ, pb.ENC_STOP) and p[0] not in self.encoders:
+            return bytes([pb.BAD_ARG])
+        if cmd == pb.ENC_READ:
+            return OK + (self.enc_steps.get(p[0], 0) & 0xFFFFFFFF).to_bytes(4, "little")
+        if cmd == pb.ENC_STOP:
+            self.encoders.discard(p[0])
+            return OK
+        if cmd == pb.PULSEIN_START:
+            if self.pulsein is not None and self.pulsein[0] != p[0]:
+                return bytes([pb.PIN_IN_USE])
+            self.pulsein = (p[0], p[1], int.from_bytes(p[2:4], "little"))
+            return OK
+        if cmd == pb.PULSEIN_READ:
+            out, self.pulses_in = self.pulses_in[:2047], self.pulses_in[2047:]
+            return OK + b"".join(d.to_bytes(2, "little") for d in out)
+        if cmd == pb.PULSEIN_STOP:
+            self.pulsein = None
             return OK
         return bytes([pb.BAD_COMMAND])

@@ -38,6 +38,7 @@ static bool _i2c_open, _spi_open;
 static uint32_t _i2c_hz;
 static uint8_t _spi_sent[6];            // sck, mosi, miso, mode, bits, valid
 static uint32_t _spi_sent_hz, _spi_actual_hz;
+static uint32_t _uart_baud;             // 0: no UART
 
 void pico_bridge_choose(const char *serial) {
     _chosen = serial;
@@ -135,6 +136,10 @@ static int _reply_ms(void) {
     }
     if (_i2c_open && _i2c_hz > 0) {
         ms += (uint32_t)(2ull * PB_PAYLOAD_MAX * 9 * 1000 / _i2c_hz);
+    }
+    if (_uart_baud > 0) {
+        // Up to 12 bits a byte: 8 data, parity, start and two stop bits.
+        ms += (uint32_t)(2ull * PB_PAYLOAD_MAX * 12 * 1000 / _uart_baud);
     }
     return (int)ms;
 }
@@ -338,9 +343,10 @@ static void _backend_reset(uint32_t keep_mask) {
     uint8_t keep[4] = { keep_mask, keep_mask >> 8, keep_mask >> 16, keep_mask >> 24 };
     uint8_t status;
     pico_bridge_request(PB_RESET, keep, sizeof(keep), &status, 1, NULL);
-    // RESET turns the bridge's buses off.
+    // RESET turns everything the bridge runs off.
     _i2c_open = _spi_open = false;
     _spi_sent[5] = 0;
+    _uart_baud = 0;
 }
 
 static digitalinout_result_t _backend_configure(uint8_t pin, bool output, bool open_drain, digitalio_pull_t pull) {
@@ -596,6 +602,317 @@ static const desktop_spi_ops_t _spi_ops = {
     .use_pins = _spi_use_pins,
 };
 
+static desktop_hw_result_t _hw_result(uint8_t status) {
+    switch (status) {
+        case PB_OK:
+            return DESKTOP_HW_OK;
+        case PB_BAD_PIN:
+            return DESKTOP_HW_BAD_PIN;
+        case PB_PIN_IN_USE:
+            return DESKTOP_HW_IN_USE;
+        default:
+            return DESKTOP_HW_BAD_ARG;
+    }
+}
+
+// A request whose reply is a status alone.
+static desktop_hw_result_t _simple(uint8_t cmd, const uint8_t *req, size_t len) {
+    uint8_t status;
+    if (!pico_bridge_request(cmd, req, len, &status, 1, NULL)) {
+        return DESKTOP_HW_LOST;
+    }
+    return _hw_result(status);
+}
+
+// A stop: the pins go back to the bridge's GPIO. A refusal means the two sides disagree.
+static void _stop(uint8_t cmd, const uint8_t *req, size_t len) {
+    desktop_hw_result_t r = _simple(cmd, req, len);
+    if (r != DESKTOP_HW_OK && r != DESKTOP_HW_LOST) {
+        _set_lost("a stop it would not do");
+    }
+}
+
+// analogio: GP26-GP28, 12 bits.
+static bool _analog_pin(uint8_t pin) {
+    return pin >= 26 && pin <= 28;
+}
+
+static bool _analog_read(uint8_t pin, uint16_t *value) {
+    uint8_t reply[3];
+    size_t got;
+    if (!pico_bridge_request(PB_ADC_READ, &pin, 1, reply, sizeof(reply), &got)) {
+        return false;
+    }
+    if (reply[0] != PB_OK || got != 3) {
+        _set_lost("an analog pin it would not read");
+        return false;
+    }
+    uint16_t raw = reply[1] | reply[2] << 8;
+    *value = (uint16_t)(raw << 4 | raw >> 8);
+    return true;
+}
+
+// pwmio, and PulseOut's carrier.
+static desktop_hw_result_t _pwm_start(uint8_t pin, uint32_t hz, uint16_t duty, bool variable, uint32_t *actual_hz) {
+    uint8_t req[8] = { pin };
+    _put32(req + 1, hz);
+    req[5] = duty & 0xff;
+    req[6] = duty >> 8;
+    req[7] = variable;
+    uint8_t reply[5];
+    size_t got;
+    if (!pico_bridge_request(PB_PWM_START, req, sizeof(req), reply, sizeof(reply), &got)) {
+        return DESKTOP_HW_LOST;
+    }
+    if (reply[0] == PB_OK && got == 5) {
+        *actual_hz = _get32(reply + 1);
+    }
+    return _hw_result(reply[0]);
+}
+
+static bool _pwm_duty(uint8_t pin, uint16_t duty) {
+    uint8_t req[3] = { pin, duty & 0xff, duty >> 8 };
+    return pico_bridge_send(PB_PWM_DUTY, req, sizeof(req));
+}
+
+static desktop_hw_result_t _pwm_frequency(uint8_t pin, uint32_t hz, uint16_t duty, uint32_t *actual_hz) {
+    uint8_t req[7] = { pin };
+    _put32(req + 1, hz);
+    req[5] = duty & 0xff;
+    req[6] = duty >> 8;
+    uint8_t reply[5];
+    size_t got;
+    if (!pico_bridge_request(PB_PWM_FREQ, req, sizeof(req), reply, sizeof(reply), &got)) {
+        return DESKTOP_HW_LOST;
+    }
+    if (reply[0] == PB_OK && got == 5) {
+        *actual_hz = _get32(reply + 1);
+    }
+    return _hw_result(reply[0]);
+}
+
+static void _pwm_stop(uint8_t pin) {
+    _stop(PB_PWM_STOP, &pin, 1);
+}
+
+// A train of pulses blocks the bridge while it goes out: each frame waits as long as its own.
+static bool _pwm_pulses(uint8_t pin, uint16_t duty, const uint16_t *durations, size_t count) {
+    static uint8_t req[PB_PAYLOAD_MAX];
+    // An even number a frame, so every frame starts with an "on".
+    const size_t most = (PB_PAYLOAD_MAX - 3) / 2 / 2 * 2;
+    while (count > 0) {
+        size_t n = count < most ? count : most;
+        req[0] = pin;
+        req[1] = duty & 0xff;
+        req[2] = duty >> 8;
+        uint64_t total_us = 0;
+        for (size_t i = 0; i < n; i++) {
+            req[3 + 2 * i] = durations[i] & 0xff;
+            req[4 + 2 * i] = durations[i] >> 8;
+            total_us += durations[i];
+        }
+        uint8_t status;
+        if (!_request(PB_PULSEOUT, req, 3 + 2 * n, &status, 1, NULL, _reply_ms() + (int)(total_us / 1000))) {
+            return false;
+        }
+        if (status != PB_OK) {
+            _set_lost("pulses it would not send");
+            return false;
+        }
+        durations += n;
+        count -= n;
+    }
+    return true;
+}
+
+static const desktop_pwm_ops_t _pwm_ops = {
+    .start = _pwm_start,
+    .duty = _pwm_duty,
+    .frequency = _pwm_frequency,
+    .stop = _pwm_stop,
+    .pulses = _pwm_pulses,
+};
+
+// neopixel_write: one frame, as a strip latches at a pause between two.
+static bool _neopixel(uint8_t pin, const uint8_t *pixels, size_t len, const char **why) {
+    static uint8_t req[PB_PAYLOAD_MAX];
+    if (len > PB_PAYLOAD_MAX - 1) {
+        *why = "the Pico bridge sends at most 4095 bytes of pixels at once";
+        return false;
+    }
+    req[0] = pin;
+    memcpy(req + 1, pixels, len);
+    if (!pico_bridge_send(PB_NEOPIXEL, req, 1 + len)) {
+        *why = "Pico bridge lost; restart the program";
+        return false;
+    }
+    return true;
+}
+
+// busio.UART: one UART on the pins the program picks; what arrives waits in _rx.
+static uint8_t _uart_pins[2];
+static uint8_t _rx[PB_PAYLOAD_MAX];
+static size_t _rx_len;
+
+static bool _uart_use_pins(uint8_t tx, uint8_t rx) {
+    if (_uart_baud > 0 || (tx == PB_NO_PIN && rx == PB_NO_PIN)) {
+        return false;
+    }
+    _uart_pins[0] = tx;
+    _uart_pins[1] = rx;
+    bool tx_ok = tx == PB_NO_PIN || (_pin_ok(tx) && tx % 4 == 0);
+    bool rx_ok = rx == PB_NO_PIN || (_pin_ok(rx) && rx % 4 == 1);
+    bool same = tx == PB_NO_PIN || rx == PB_NO_PIN || (tx + 4) / 8 % 2 == (rx + 4) / 8 % 2;
+    return tx_ok && rx_ok && same;
+}
+
+static desktop_hw_result_t _uart_start(uint32_t baud, uint8_t bits, char parity, uint8_t stop, uint32_t *actual) {
+    uint8_t req[9] = { _uart_pins[0], _uart_pins[1] };
+    _put32(req + 2, baud);
+    req[6] = bits;
+    req[7] = parity == 'E' ? PB_PARITY_EVEN : parity == 'O' ? PB_PARITY_ODD : PB_PARITY_NONE;
+    req[8] = stop;
+    uint8_t reply[5];
+    size_t got;
+    if (!pico_bridge_request(PB_UART_START, req, sizeof(req), reply, sizeof(reply), &got)) {
+        return DESKTOP_HW_LOST;
+    }
+    if (reply[0] == PB_OK && got == 5) {
+        *actual = _get32(reply + 1);
+        _uart_baud = *actual > 0 ? *actual : baud;
+        _rx_len = 0;
+    }
+    return _hw_result(reply[0]);
+}
+
+static void _uart_stop(void) {
+    _stop(PB_UART_STOP, NULL, 0);
+    _uart_baud = 0;
+    _rx_len = 0;
+}
+
+static bool _uart_write(const uint8_t *data, size_t len) {
+    while (len > 0) {
+        size_t n = len < PB_PAYLOAD_MAX ? len : PB_PAYLOAD_MAX;
+        if (!pico_bridge_send(PB_UART_WRITE, data, n)) {
+            return false;
+        }
+        data += n;
+        len -= n;
+    }
+    return true;
+}
+
+static int _uart_available(void) {
+    static uint8_t reply[PB_PAYLOAD_MAX];
+    if (_rx_len < sizeof(_rx)) {
+        size_t room = sizeof(_rx) - _rx_len;
+        uint8_t req[2] = { room & 0xff, room >> 8 };
+        size_t got;
+        if (!pico_bridge_request(PB_UART_READ, req, sizeof(req), reply, sizeof(reply), &got)) {
+            return -1;
+        }
+        if (reply[0] != PB_OK || got < 1 || got - 1 > room) {
+            _set_lost("a UART read it could not do");
+            return -1;
+        }
+        memcpy(_rx + _rx_len, reply + 1, got - 1);
+        _rx_len += got - 1;
+    }
+    return (int)_rx_len;
+}
+
+static size_t _uart_read(uint8_t *data, size_t len) {
+    size_t n = len < _rx_len ? len : _rx_len;
+    memcpy(data, _rx, n);
+    memmove(_rx, _rx + n, _rx_len - n);
+    _rx_len -= n;
+    return n;
+}
+
+static void _uart_clear(void) {
+    // What has arrived so far; a few rounds, as more may keep coming.
+    for (int i = 0; i < 8 && _uart_available() > 0; i++) {
+        _rx_len = 0;
+    }
+}
+
+static const desktop_uart_ops_t _uart_ops = {
+    .use_pins = _uart_use_pins,
+    .start = _uart_start,
+    .stop = _uart_stop,
+    .write = _uart_write,
+    .available = _uart_available,
+    .read = _uart_read,
+    .clear = _uart_clear,
+};
+
+// rotaryio: up to four encoders, counted on the Pico.
+static desktop_hw_result_t _encoder_start(uint8_t pin_a, uint8_t pin_b) {
+    uint8_t req[2] = { pin_a, pin_b };
+    return _simple(PB_ENC_START, req, sizeof(req));
+}
+
+static bool _encoder_read(uint8_t pin_a, int32_t *quarter_steps) {
+    uint8_t reply[5];
+    size_t got;
+    if (!pico_bridge_request(PB_ENC_READ, &pin_a, 1, reply, sizeof(reply), &got)) {
+        return false;
+    }
+    if (reply[0] != PB_OK || got != 5) {
+        _set_lost("an encoder it would not read");
+        return false;
+    }
+    *quarter_steps = (int32_t)_get32(reply + 1);
+    return true;
+}
+
+static void _encoder_stop(uint8_t pin_a) {
+    _stop(PB_ENC_STOP, &pin_a, 1);
+}
+
+static const desktop_encoder_ops_t _encoder_ops = {
+    .start = _encoder_start,
+    .read = _encoder_read,
+    .stop = _encoder_stop,
+};
+
+// pulseio.PulseIn: one pin, timed on the Pico.
+static desktop_hw_result_t _pulsein_start(uint8_t pin, bool idle_state, uint16_t trigger_us) {
+    uint8_t req[4] = { pin, idle_state, trigger_us & 0xff, trigger_us >> 8 };
+    return _simple(PB_PULSEIN_START, req, sizeof(req));
+}
+
+static int _pulsein_read(uint16_t *durations, size_t cap) {
+    static uint8_t reply[PB_PAYLOAD_MAX];
+    size_t got;
+    if (!pico_bridge_request(PB_PULSEIN_READ, NULL, 0, reply, sizeof(reply), &got)) {
+        return -1;
+    }
+    if (reply[0] != PB_OK || got % 2 != 1) {
+        _set_lost("pulses it could not read");
+        return -1;
+    }
+    size_t n = (got - 1) / 2;
+    if (n > cap) {
+        n = cap;
+    }
+    for (size_t i = 0; i < n; i++) {
+        durations[i] = reply[1 + 2 * i] | reply[2 + 2 * i] << 8;
+    }
+    return (int)n;
+}
+
+static void _pulsein_stop(void) {
+    _stop(PB_PULSEIN_STOP, NULL, 0);
+}
+
+static const desktop_pulsein_ops_t _pulsein_ops = {
+    .start = _pulsein_start,
+    .read = _pulsein_read,
+    .stop = _pulsein_stop,
+};
+
 const desktop_pin_backend_t desktop_pico_backend = {
     .name = "Pico bridge",
     .present = _backend_present,
@@ -610,4 +927,11 @@ const desktop_pin_backend_t desktop_pico_backend = {
     .release = _backend_release,
     .i2c = &_i2c_ops,
     .spi = &_spi_ops,
+    .neopixel = _neopixel,
+    .analog_pin = _analog_pin,
+    .analog_read = _analog_read,
+    .pwm = &_pwm_ops,
+    .uart = &_uart_ops,
+    .encoder = &_encoder_ops,
+    .pulsein = &_pulsein_ops,
 };

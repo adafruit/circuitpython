@@ -14,7 +14,7 @@
 #define PB_PID 0x4005
 #define PB_PRODUCT "CircuitPython desktop bridge"
 
-#define PB_VERSION 1
+#define PB_VERSION 2
 #define PB_PAYLOAD_MAX 4096
 #define PB_HEADER 4                     // length, sequence, command
 
@@ -33,6 +33,23 @@
 #define PB_SPI_WRITE 0x31               // data... -> status
 #define PB_SPI_TRANSFER 0x32            // fill, u16 len, out... (empty: fill goes out) -> status, data in
 #define PB_SPI_DEINIT 0x33              // -> status
+#define PB_ADC_READ 0x40                // pin (GP26-28) -> status, u16 (12 bits)
+#define PB_PWM_START 0x50               // pin, u32 hz, u16 duty, variable -> status, u32 actual hz
+#define PB_PWM_DUTY 0x51                // pin, u16 duty -> status
+#define PB_PWM_FREQ 0x52                // pin, u32 hz -> status, u32 actual hz
+#define PB_PWM_STOP 0x53                // pin -> status
+#define PB_NEOPIXEL 0x60                // pin, bytes... -> status
+#define PB_UART_START 0x70              // tx, rx (0xff none), u32 baud, bits, parity, stop -> status, u32 actual baud
+#define PB_UART_WRITE 0x71              // bytes... -> status
+#define PB_UART_READ 0x72               // u16 most -> status, the bytes that have arrived
+#define PB_UART_STOP 0x73               // -> status
+#define PB_ENC_START 0x80               // pin a, pin b -> status
+#define PB_ENC_READ 0x81                // pin a -> status, i32 quarter steps
+#define PB_ENC_STOP 0x82                // pin a -> status
+#define PB_PULSEIN_START 0x90           // pin, idle level, u16 trigger us -> status
+#define PB_PULSEIN_READ 0x91            // -> status, u16 durations in us
+#define PB_PULSEIN_STOP 0x92            // -> status
+#define PB_PULSEOUT 0x93                // pin (running PWM), u16 durations in us... -> status
 
 // GPIO_CONFIG flags.
 #define PB_GPIO_OUTPUT 0x01
@@ -43,6 +60,11 @@
 #define PB_PULL_DOWN 2
 
 #define PB_NO_PIN 0xff
+
+// UART_START parity.
+#define PB_PARITY_NONE 0
+#define PB_PARITY_EVEN 1
+#define PB_PARITY_ODD 2
 
 // CDC 1's interface number (Bluetooth H4, W boards only), as usb_descriptors.c lays it out.
 #define PB_BLE_INTERFACE 2
@@ -68,3 +90,9 @@
 #define PB_CAP_I2C (1u << 1)
 #define PB_CAP_SPI (1u << 2)
 #define PB_CAP_BLE (1u << 3)
+#define PB_CAP_ADC (1u << 4)
+#define PB_CAP_PWM (1u << 5)
+#define PB_CAP_NEOPIXEL (1u << 6)
+#define PB_CAP_UART (1u << 7)
+#define PB_CAP_ENCODER (1u << 8)
+#define PB_CAP_PULSE (1u << 9)

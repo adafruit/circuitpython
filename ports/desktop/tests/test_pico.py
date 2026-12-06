@@ -191,6 +191,121 @@ def fake_buses():
     f.close()
 
 
+def fake_stage2():
+    from fake_pico_bridge import FakeBridge
+
+    def fake_run(fake, src, expect, timeout=10):
+        return run_with({"CIRCUITPY_PICO_BRIDGE": fake.path}, src, expect, timeout)
+
+    pb = bridge_pb()
+    f = FakeBridge("pico")
+    ok, text = fake_run(
+        f,
+        "import analogio, board\n"
+        "print('adc', analogio.AnalogIn(board.GP26).value)\n"
+        "try:\n    analogio.AnalogIn(board.GP2)\nexcept ValueError as e:\n    print('VE', e)\n",
+        "VE",
+    )
+    check("AnalogIn on GP26: 12 bits as 16", "adc 16003" in text, text)
+    check("AnalogIn on GP2: Invalid pin", "VE Invalid pin" in text, text)
+
+    ok, text = fake_run(
+        f,
+        "import board, digitalio, pwmio\n"
+        "p = pwmio.PWMOut(board.GP15, frequency=1000, duty_cycle=0x8000, variable_frequency=True)\n"
+        "p.duty_cycle = 0x4000\np.frequency = 2000\nprint('pwm', p.frequency, p.duty_cycle)\n"
+        "p.deinit()\nd = digitalio.DigitalInOut(board.GP15)\nd.switch_to_output(True)\nprint('gpio', d.value)\n",
+        "gpio",
+    )
+    check("PWMOut: frequency and duty_cycle change", "pwm 2000 16384" in text, text)
+    stops = [i for i, (c, p) in enumerate(f.requests) if c == pb.PWM_STOP]
+    configs = [i for i, (c, p) in enumerate(f.requests) if c == pb.GPIO_CONFIG and p[0] == 15]
+    check(
+        "PWMOut.deinit(): off on the bridge before the pin is GPIO again",
+        "gpio True" in text and stops and configs and stops[-1] < configs[-1],
+        text,
+    )
+
+    ok, text = fake_run(
+        f,
+        "import board, digitalio, neopixel_write\n"
+        "d = digitalio.DigitalInOut(board.GP16)\nd.switch_to_output()\n"
+        "neopixel_write.neopixel_write(d, bytes([1, 2, 3]))\n"
+        "try:\n    neopixel_write.neopixel_write(d, bytes(5000))\nexcept ValueError as e:\n    print('VE', e)\n",
+        "VE",
+    )
+    check(
+        "neopixel_write: the bytes reach the bridge",
+        (16, b"\x01\x02\x03") in f.neopixels,
+        f.neopixels,
+    )
+    check("neopixel_write over 4095 bytes: ValueError", "4095" in text, text)
+
+    f.uart_echo = True
+    ok, text = fake_run(
+        f,
+        "import board, busio, digitalio\n"
+        "u = busio.UART(board.GP0, board.GP1, baudrate=115200, timeout=0.5)\n"
+        "u.write(b'hello')\nprint('waiting', u.in_waiting)\nprint('read', u.read(5))\n"
+        "try:\n    busio.UART(board.GP2, board.GP3)\nexcept ValueError as e:\n    print('VE', e)\n"
+        "u.deinit()\nd = digitalio.DigitalInOut(board.GP0)\nprint('freed')\n",
+        "freed",
+    )
+    check(
+        "UART on GP0/GP1: written bytes come back",
+        "read b'hello'" in text and "waiting 5" in text,
+        text,
+    )
+    check("UART on GP2/GP3: Invalid pins", "VE Invalid pins" in text, text)
+    f.uart_echo = False
+
+    f.enc_steps[2] = 8
+    ok, text = fake_run(
+        f,
+        "import board, rotaryio\n"
+        "e = rotaryio.IncrementalEncoder(board.GP2, board.GP3)\nprint('pos', e.position)\n"
+        "e.position = 10\nprint('pos', e.position)\n",
+        "pos 1",
+    )
+    check(
+        "IncrementalEncoder: the bridge's quarter steps / 4",
+        "pos 2" in text and "pos 10" in text,
+        text,
+    )
+
+    f.pulses_in = [100, 200, 300]
+    ok, text = fake_run(
+        f,
+        "import array, board, pulseio\n"
+        "p = pulseio.PulseIn(board.GP5, maxlen=10)\nprint('in', len(p), p[1], p.popleft())\n"
+        "o = pulseio.PulseOut(board.GP6, frequency=38000, duty_cycle=0x8000)\n"
+        "o.send(array.array('H', [9000, 4500, 560]))\nprint('sent')\n",
+        "sent",
+    )
+    check("PulseIn: what the bridge timed", "in 3 200 100" in text, text)
+    check(
+        "PulseOut: the durations and duty reach the bridge",
+        (6, 0x8000, [9000, 4500, 560]) in f.pulses_out,
+        f.pulses_out,
+    )
+
+    # A program that ends with everything still on: the next one gets the pins back.
+    ok, text = fake_run(
+        f,
+        "import board, busio, pwmio\n"
+        "u = busio.UART(board.GP0, board.GP1)\np = pwmio.PWMOut(board.GP15)\nprint('left on')\n",
+        "left on",
+    )
+    ok, text = fake_run(
+        f,
+        "import board, busio, pwmio\n"
+        "u = busio.UART(board.GP0, board.GP1)\np = pwmio.PWMOut(board.GP15)\nprint('again')\n",
+        "again",
+    )
+    check("a new program gets the UART and PWM pins again", ok and "Error" not in text, text)
+    f.close()
+
+
 def bridge_pb():
     import fake_pico_bridge
 
@@ -262,4 +377,5 @@ def hardware_tier():
 if ON_PTY and "--hardware-only" not in sys.argv:
     fake_tier()
     fake_buses()
+    fake_stage2()
 hardware_tier()

@@ -15,4 +15,6 @@ typedef struct {
     mp_obj_base_t base;
     const mcu_pin_obj_t *pin;
     uint32_t frequency;
+    uint16_t duty_cycle;
+    bool bridge;                // the carrier is the pin backend's PWM (a Pico's)
 } pulseio_pulseout_obj_t;

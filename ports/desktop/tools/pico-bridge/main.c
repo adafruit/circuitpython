@@ -22,7 +22,8 @@ static uint8_t _reply[PB_HEADER + PB_PAYLOAD_MAX];
 static bool _ble_up;
 
 static uint32_t _capabilities(void) {
-    return PB_CAP_GPIO | PB_CAP_I2C | PB_CAP_SPI | (_ble_up ? PB_CAP_BLE : 0);
+    return PB_CAP_GPIO | PB_CAP_I2C | PB_CAP_SPI | PB_CAP_ADC | PB_CAP_PWM | PB_CAP_NEOPIXEL
+           | PB_CAP_UART | PB_CAP_ENCODER | PB_CAP_PULSE | (_ble_up ? PB_CAP_BLE : 0);
 }
 
 static size_t _handle_system(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) {
@@ -39,6 +40,10 @@ static size_t _handle_system(uint8_t cmd, const uint8_t *in, size_t len, uint8_t
     if (cmd == PB_RESET && len == 4) {
         pb_i2c_off();
         pb_spi_off();
+        pb_pwm_off();
+        pb_uart_off();
+        pb_encoder_off();
+        pb_pulse_off();
         pb_gpio_reset(in[0] | in[1] << 8 | in[2] << 16 | (uint32_t)in[3] << 24);
         out[0] = PB_OK;
         return 1;
@@ -57,6 +62,19 @@ static pb_handler_t _handler(uint8_t cmd) {
             return pb_handle_i2c;
         case 3:
             return pb_handle_spi;
+        case 4:
+            return pb_handle_adc;
+        case 5:
+            return pb_handle_pwm;
+        case 6:
+            return pb_handle_neopixel;
+        case 7:
+            return pb_handle_uart;
+        case 8:
+            return pb_handle_encoder;
+        case 9:
+            // PulseOut runs on a PWM pin.
+            return cmd == PB_PULSEOUT ? pb_handle_pwm : pb_handle_pulse;
         default:
             return NULL;
     }
@@ -118,6 +136,9 @@ void tud_cdc_line_state_cb(uint8_t itf, bool dtr, bool rts) {
 
 int main(void) {
     pb_gpio_reset(0);
+    pb_adc_init();
+    pb_neopixel_init();
+    pb_edges_init();
     #if PB_HAS_BLE
     _ble_up = pb_ble_init();
     #endif

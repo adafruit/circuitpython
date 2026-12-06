@@ -281,11 +281,17 @@ refused, `LED` with them. What works:
 - One `busio.I2C` on any SDA/SCL pair the chip allows, as `busio.I2C(board.GP5, board.GP4)`.
   An address that does not answer raises `OSError` 19, as on a board.
 - One `busio.SPI` on any pins the chip allows for SPI, 8-bit words, modes 0-3.
+- One `busio.UART` on a TX/RX pair the chip allows, as `busio.UART(board.GP0, board.GP1)`.
+  What arrives is kept on the Pico (4 KB) until the program reads it.
+- `analogio.AnalogIn` on `GP26`-`GP28` (12 bits, shown as 16).
+- `pwmio.PWMOut` on any pin; two pins of one PWM slice share a frequency, as on a Pico.
+- `neopixel_write`, up to 4095 bytes (1365 RGB pixels) at once.
+- `rotaryio.IncrementalEncoder`, up to four, counted on the Pico.
+- One `pulseio.PulseIn`, timed on the Pico, and `pulseio.PulseOut` with its carrier.
 - On a W board, Bluetooth (`_bleio`) through the same cable, unless `--ble` names another
   controller.
 
-There is no `board.I2C()` or `board.SPI()`, as on CircuitPython's Pico boards. Analog, PWM,
-UART, NeoPixels, pulses and encoders are not there yet.
+There is no `board.I2C()`, `board.SPI()` or `board.UART()`, as on CircuitPython's Pico boards.
 
 Speed, measured on Windows with an RP2040: a pin write and read take 0.33 ms; a 240x240 RGB565
 frame over SPI takes about 270 ms (3.7 frames a second). USB carries about 500 KB/s here, which

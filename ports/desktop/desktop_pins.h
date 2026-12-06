@@ -42,6 +42,46 @@ typedef struct {
     bool (*use_pins)(uint8_t sck, uint8_t mosi, uint8_t miso);
 } desktop_spi_ops_t;
 
+// What a backend's peripheral answered: the exception common-hal raises follows from it.
+typedef enum {
+    DESKTOP_HW_OK,
+    DESKTOP_HW_BAD_PIN,                 // not a pin this can use: ValueError
+    DESKTOP_HW_BAD_ARG,                 // a setting it cannot have (a frequency): ValueError
+    DESKTOP_HW_IN_USE,                  // its hardware is taken: RuntimeError or ValueError
+    DESKTOP_HW_LOST,                    // the device is gone: OSError
+} desktop_hw_result_t;
+
+typedef struct {
+    desktop_hw_result_t (*start)(uint8_t pin, uint32_t hz, uint16_t duty, bool variable, uint32_t *actual_hz);
+    bool (*duty)(uint8_t pin, uint16_t duty);                   // false = device lost
+    desktop_hw_result_t (*frequency)(uint8_t pin, uint32_t hz, uint16_t duty, uint32_t *actual_hz);
+    void (*stop)(uint8_t pin);
+    // PulseOut on a started pin: durations in us, on (at duty) and off in turn.
+    bool (*pulses)(uint8_t pin, uint16_t duty, const uint16_t *durations, size_t count);
+} desktop_pwm_ops_t;
+
+typedef struct {
+    bool (*use_pins)(uint8_t tx, uint8_t rx);  // 0xff for none; false = not a pair it can use
+    desktop_hw_result_t (*start)(uint32_t baud, uint8_t bits, char parity, uint8_t stop, uint32_t *actual);
+    void (*stop)(void);
+    bool (*write)(const uint8_t *data, size_t len);             // false = device lost
+    int (*available)(void);                                     // bytes arrived; -1 = device lost
+    size_t (*read)(uint8_t *data, size_t len);                  // of those, up to len
+    void (*clear)(void);
+} desktop_uart_ops_t;
+
+typedef struct {
+    desktop_hw_result_t (*start)(uint8_t pin_a, uint8_t pin_b);
+    bool (*read)(uint8_t pin_a, int32_t *quarter_steps);       // false = device lost
+    void (*stop)(uint8_t pin_a);
+} desktop_encoder_ops_t;
+
+typedef struct {
+    desktop_hw_result_t (*start)(uint8_t pin, bool idle_state, uint16_t trigger_us);
+    int (*read)(uint16_t *durations, size_t cap);               // what has arrived; -1 = device lost
+    void (*stop)(void);
+} desktop_pulsein_ops_t;
+
 // What is behind the pins: the virtual pins the console's buttons drive, or a transport to real
 // GPIO. No entry raises: reset runs outside any exception handler.
 typedef struct {
@@ -64,6 +104,13 @@ typedef struct {
     // NeoPixel (WS2812) data on a pin, as neopixel_write gives it: NULL where none goes out
     // (the panel shows them); false with *why set when this pin cannot carry it.
     bool (*neopixel)(uint8_t pin, const uint8_t *pixels, size_t len, const char **why);
+    // Optional peripherals on real pins (NULL = none here; the virtual board has its parts).
+    bool (*analog_pin)(uint8_t pin);                            // analogio may use this pin
+    bool (*analog_read)(uint8_t pin, uint16_t *value);          // 16 bits; false = device lost
+    const desktop_pwm_ops_t *pwm;
+    const desktop_uart_ops_t *uart;
+    const desktop_encoder_ops_t *encoder;
+    const desktop_pulsein_ops_t *pulsein;
 } desktop_pin_backend_t;
 
 extern const desktop_pin_backend_t *desktop_pin_backend;
@@ -76,6 +123,8 @@ extern const desktop_pin_backend_t desktop_virtual_backend;
 bool desktop_pin_backend_lost(void);
 // OSError("FT232H lost; restart the program") when it is.
 void desktop_pin_backend_raise_if_lost(void);
+// Raises what a peripheral's result means on a board (nothing for DESKTOP_HW_OK).
+void desktop_hw_raise(desktop_hw_result_t result);
 
 // The pin object of a GPIO number, and a bus pin the way busio takes it: board.I2C() and
 // board.SPI() pass placeholders (pin_BUS_SCL ...) that stand for the chosen board's bus pins.

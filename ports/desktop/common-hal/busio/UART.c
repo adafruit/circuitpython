@@ -29,6 +29,7 @@
 #include "serial_host.h"
 
 #define SLICE_MS 20             // a long read waits in slices, so Ctrl-C and background tasks run
+#define BRIDGE_POLL_MS 2        // between two asks of the backend's UART what has arrived
 
 void common_hal_busio_uart_construct(busio_uart_obj_t *self,
     const mcu_pin_obj_t *tx, const mcu_pin_obj_t *rx,
@@ -45,6 +46,43 @@ void common_hal_busio_uart_construct(busio_uart_obj_t *self,
         mp_raise_ValueError(MP_ERROR_TEXT("no flow control or RS485 on a host serial port"));
     }
     bool virtual_board = desktop_pin_backend == &desktop_virtual_backend;
+    const desktop_uart_ops_t *ops = desktop_pin_backend->uart;
+    if (ops != NULL && tx != &pin_UART_TX && rx != &pin_UART_RX) {
+        // The backend's own UART on real pins.
+        if (bits > 8 || bits < 5) {
+            mp_raise_ValueError(MP_ERROR_TEXT("bits must be 5 to 8"));
+        }
+        if (tx != NULL) {
+            assert_pin_free(tx);
+        }
+        if (rx != NULL) {
+            assert_pin_free(rx);
+        }
+        if (!ops->use_pins(tx != NULL ? tx->number : 0xff, rx != NULL ? rx->number : 0xff)) {
+            raise_ValueError_invalid_pins();
+        }
+        char p = parity == BUSIO_UART_PARITY_EVEN ? 'E' : parity == BUSIO_UART_PARITY_ODD ? 'O' : 'N';
+        uint32_t actual = baudrate;
+        desktop_hw_raise(ops->start(baudrate, bits, p, stop, &actual));
+        self->bridge = true;
+        self->virtual_port = false;
+        self->tx = tx;
+        self->rx = rx;
+        self->baudrate = baudrate;
+        self->bits = bits;
+        self->parity = p;
+        self->stop = stop;
+        self->timeout_ms = (uint32_t)(timeout * 1000);
+        self->open = true;
+        if (tx != NULL) {
+            common_hal_mcu_pin_claim(tx);
+        }
+        if (rx != NULL) {
+            common_hal_mcu_pin_claim(rx);
+        }
+        return;
+    }
+    self->bridge = false;
     if (tx == &pin_UART_RX || rx == &pin_UART_TX
         || (!virtual_board && ((tx != NULL && tx != &pin_UART_TX) || (rx != NULL && rx != &pin_UART_RX)))) {
         raise_ValueError_invalid_pins();
@@ -96,7 +134,10 @@ void common_hal_busio_uart_deinit(busio_uart_obj_t *self) {
     if (!self->open) {
         return;
     }
-    if (!self->virtual_port) {
+    if (self->bridge) {
+        // Off on the bridge first: until then the pins are not its GPIO's.
+        desktop_pin_backend->uart->stop();
+    } else if (!self->virtual_port) {
         serial_host_close(&self->port);
     }
     common_hal_reset_pin(self->tx);
@@ -123,12 +164,22 @@ size_t common_hal_busio_uart_read(busio_uart_obj_t *self, uint8_t *data, size_t 
             slice = SLICE_MS;
         }
         int n = 0;
-        if (self->virtual_port) {
+        if (self->bridge) {
+            const desktop_uart_ops_t *ops = desktop_pin_backend->uart;
+            n = ops->available();
+            if (n > 0) {
+                n = (int)ops->read(data + got, len - got);
+            } else if (n == 0) {
+                // Polled: a little while between asks.
+                mp_hal_delay_ms(slice < BRIDGE_POLL_MS ? slice : BRIDGE_POLL_MS);
+            }
+        } else if (self->virtual_port) {
             mp_hal_delay_ms(slice);
         } else {
             n = serial_host_read(&self->port, data + got, len - got, slice);
         }
         if (n < 0) {
+            desktop_pin_backend_raise_if_lost();
             *errcode = MP_EIO;
             return MP_STREAM_ERROR;
         }
@@ -159,13 +210,18 @@ size_t common_hal_busio_uart_write(busio_uart_obj_t *self, const uint8_t *data, 
     // Long enough for the bytes at the baud rate, and a second more.
     int timeout = 1000 + (int)((uint64_t)len * 10 * 1000 / (self->baudrate != 0 ? self->baudrate : 9600));
     int n = (int)len;
-    if (self->virtual_port) {
+    if (self->bridge) {
+        if (!desktop_pin_backend->uart->write(data, len)) {
+            n = -1;
+        }
+    } else if (self->virtual_port) {
         // As long as the bytes take at the baud rate.
         mp_hal_delay_ms((uint32_t)((uint64_t)len * 10 * 1000 / (self->baudrate != 0 ? self->baudrate : 9600)));
     } else {
         n = serial_host_write(&self->port, data, len, timeout);
     }
     if (n < 0) {
+        desktop_pin_backend_raise_if_lost();
         *errcode = MP_EIO;
         return MP_STREAM_ERROR;
     }
@@ -178,6 +234,16 @@ uint32_t common_hal_busio_uart_get_baudrate(busio_uart_obj_t *self) {
 }
 
 void common_hal_busio_uart_set_baudrate(busio_uart_obj_t *self, uint32_t baudrate) {
+    if (self->bridge) {
+        // Started again at the new rate, on the same pins.
+        const desktop_uart_ops_t *ops = desktop_pin_backend->uart;
+        ops->stop();
+        uint32_t actual = baudrate;
+        ops->use_pins(self->tx != NULL ? self->tx->number : 0xff, self->rx != NULL ? self->rx->number : 0xff);
+        desktop_hw_raise(ops->start(baudrate, self->bits, self->parity, self->stop, &actual));
+        self->baudrate = baudrate;
+        return;
+    }
     if (!self->virtual_port && !serial_host_configure(&self->port, baudrate, self->bits, self->parity, self->stop)) {
         mp_raise_ValueError_varg(MP_ERROR_TEXT("cannot run at %d baud"), (int)baudrate);
     }
@@ -193,12 +259,19 @@ void common_hal_busio_uart_set_timeout(busio_uart_obj_t *self, mp_float_t timeou
 }
 
 uint32_t common_hal_busio_uart_rx_characters_available(busio_uart_obj_t *self) {
+    if (self->bridge) {
+        int n = desktop_pin_backend->uart->available();
+        desktop_pin_backend_raise_if_lost();
+        return n > 0 ? (uint32_t)n : 0;
+    }
     int n = self->virtual_port ? 0 : serial_host_available(&self->port);
     return n > 0 ? (uint32_t)n : 0;
 }
 
 void common_hal_busio_uart_clear_rx_buffer(busio_uart_obj_t *self) {
-    if (!self->virtual_port) {
+    if (self->bridge) {
+        desktop_pin_backend->uart->clear();
+    } else if (!self->virtual_port) {
         serial_host_flush_input(&self->port);
     }
 }

@@ -214,6 +214,25 @@ void desktop_pin_backend_raise_if_lost(void) {
     }
 }
 
+void desktop_hw_raise(desktop_hw_result_t result) {
+    switch (result) {
+        case DESKTOP_HW_OK:
+            return;
+        case DESKTOP_HW_BAD_PIN:
+            raise_ValueError_invalid_pins();
+            break;
+        case DESKTOP_HW_BAD_ARG:
+            mp_raise_ValueError(MP_ERROR_TEXT("Invalid argument"));
+            break;
+        case DESKTOP_HW_IN_USE:
+            mp_raise_RuntimeError(MP_ERROR_TEXT("All channels in use"));
+            break;
+        default:
+            desktop_pin_backend_raise_if_lost();
+            mp_raise_OSError(MP_EIO);
+    }
+}
+
 // A level the panel put on a virtual pin changed: a counter there sees the edge.
 static void _level_changed(uint8_t number, bool before) {
     #if CIRCUITPY_COUNTIO
