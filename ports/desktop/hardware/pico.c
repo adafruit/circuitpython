@@ -56,7 +56,7 @@ const char *pico_bridge_ble_path(void) {
     _ble_path[0] = '\0';
     for (int i = 0; i < n; i++) {
         if (_chosen != NULL ? strcmp(found[i].serial, _chosen) == 0 : n == 1) {
-            snprintf(_ble_path, sizeof(_ble_path), "%s", found[i].path);
+            snprintf(_ble_path, sizeof(_ble_path), "%.63s", found[i].path);
         }
     }
     return _ble_path[0] != '\0' ? _ble_path : NULL;

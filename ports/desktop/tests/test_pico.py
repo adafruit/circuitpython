@@ -384,7 +384,7 @@ def hardware_tier():
     except ImportError:
         serial = None
     found = subprocess.run(
-        [BIN, "--list-usb", "CAFE:4005:0"], capture_output=True, text=True
+        [BIN, "--list-usb", "CAFE:4005:0"], capture_output=True, text=True, timeout=20
     ).stdout.split()
     if serial is not None and found:
         with serial.Serial(found[0]) as s:

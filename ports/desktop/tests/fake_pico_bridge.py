@@ -5,7 +5,7 @@ it keeps, an I2C bus with devices at `present` addresses, an SPI bus that record
 The program opens .path (CIRCUITPY_PICO_BRIDGE=path) as it would the real CDC 0.
 """
 
-import os, sys, threading, tty
+import os, select, sys, threading, tty
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 # Beside the tests when ci-test.sh copied them, else in the port's tools.
@@ -65,7 +65,10 @@ class FakeBridge:
         self.thread.start()
 
     def close(self):
+        # The reader stops first: on macOS closing a pty that a thread is reading blocks forever.
         self._stop = True
+        if threading.current_thread() is not self.thread:
+            self.thread.join()
         for fd in (self.master, self._slave):
             try:
                 os.close(fd)
@@ -79,6 +82,8 @@ class FakeBridge:
         r = pb.Reader()
         while not self._stop:
             try:
+                if not select.select([self.master], [], [], 0.1)[0]:
+                    continue
                 data = os.read(self.master, 8192)
             except OSError:
                 return

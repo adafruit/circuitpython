@@ -15,7 +15,10 @@ _files = tempfile.mkdtemp()  # board files and key scripts, outside any drive
 
 
 def check(name, ok, detail=""):
-    print(("PASS " if ok else "FAIL ") + name + ("" if ok else "  " + str(detail)[-500:]))
+    # Flushed: a test killed by a timeout still shows how far it got.
+    print(
+        ("PASS " if ok else "FAIL ") + name + ("" if ok else "  " + str(detail)[-500:]), flush=True
+    )
 
 
 class Run:
