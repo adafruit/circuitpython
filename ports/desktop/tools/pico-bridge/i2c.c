@@ -6,6 +6,7 @@
 
 #include "hardware/gpio.h"
 #include "hardware/i2c.h"
+#include "hardware/timer.h"
 
 #include "bridge_fw.h"
 
@@ -33,6 +34,59 @@ void pb_i2c_off(void) {
 static bool _pins_ok(uint8_t scl, uint8_t sda) {
     return pb_pin_ok(scl) && pb_pin_ok(sda) && (sda % 2) == 0 && (scl % 2) == 1
            && (sda / 2 % 2) == (scl / 2 % 2);
+}
+
+// The block cannot send a write of no bytes, a scan's probe: as ports/raspberrypi does, the pins
+// are bit-banged for it (open drain, the pull-ups high), then given back to the block, SCL first.
+static void _line(uint8_t pin, bool high) {
+    gpio_set_dir(pin, high ? GPIO_IN : GPIO_OUT);
+}
+
+static bool _scl_high(uint32_t half_us) {
+    _line(_scl, true);
+    // A device may hold SCL low (clock stretching), up to a millisecond here.
+    for (int i = 0; i < 1000 && !gpio_get(_scl); i++) {
+        busy_wait_us(1);
+    }
+    busy_wait_us(half_us);
+    return gpio_get(_scl);
+}
+
+static int _probe(uint8_t addr) {
+    uint32_t half_us = 500000 / _hz + 1;
+    gpio_put(_scl, 0);
+    gpio_put(_sda, 0);
+    _line(_scl, true);
+    _line(_sda, true);
+    gpio_set_function(_scl, GPIO_FUNC_SIO);
+    gpio_set_function(_sda, GPIO_FUNC_SIO);
+    int r = PICO_ERROR_GENERIC;
+    if (_scl_high(half_us) && gpio_get(_sda)) {
+        _line(_sda, false);                     // start
+        busy_wait_us(half_us);
+        _line(_scl, false);
+        uint8_t byte = (uint8_t)(addr << 1);    // write
+        bool ok = true;
+        for (int i = 7; i >= 0 && ok; i--) {
+            _line(_sda, (byte >> i) & 1);
+            busy_wait_us(half_us);
+            ok = _scl_high(half_us);
+            _line(_scl, false);
+        }
+        _line(_sda, true);                      // the device's ACK
+        busy_wait_us(half_us);
+        bool ack = ok && _scl_high(half_us) && !gpio_get(_sda);
+        _line(_scl, false);
+        _line(_sda, false);                     // stop
+        busy_wait_us(half_us);
+        _scl_high(half_us);
+        _line(_sda, true);
+        busy_wait_us(half_us);
+        r = ack ? 0 : PICO_ERROR_GENERIC;
+    }
+    gpio_set_function(_scl, GPIO_FUNC_I2C);
+    gpio_set_function(_sda, GPIO_FUNC_I2C);
+    return r;
 }
 
 static uint8_t _status(int r) {
@@ -83,9 +137,8 @@ size_t pb_handle_i2c(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) {
             }
             int r;
             if (len == 2) {
-                // The block cannot send a write of no bytes: a one-byte read addresses the device instead.
-                uint8_t ignored;
-                r = i2c_read_timeout_us(_bus, in[0], &ignored, 1, false, _timeout_us(1));
+                // A read instead would miss a device that NACKs reads without a command (an SHT40).
+                r = _probe(in[0]);
             } else {
                 r = i2c_write_timeout_us(_bus, in[0], in + 2, len - 2, in[1] == 0, _timeout_us(len - 2));
             }
