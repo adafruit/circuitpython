@@ -138,6 +138,12 @@ const char *wifi_get_hostname_raw(void) {
     return net_hostname_get();
 }
 
+// The MAC address can't be changed through Zephyr's Wi-Fi management API, so refuse instead of
+// validating the address and then ignoring it.
+MP_NORETURN static void ro_attribute(qstr attr) {
+    mp_raise_NotImplementedError_varg(MP_ERROR_TEXT("%q is read-only for this board"), attr);
+}
+
 mp_obj_t common_hal_wifi_radio_get_mac_address(wifi_radio_obj_t *self) {
     uint8_t mac[MAC_ADDRESS_LENGTH] = { 0 };
     if (self->sta_netif != NULL) {
@@ -150,13 +156,7 @@ mp_obj_t common_hal_wifi_radio_get_mac_address(wifi_radio_obj_t *self) {
 }
 
 void common_hal_wifi_radio_set_mac_address(wifi_radio_obj_t *self, const uint8_t *mac) {
-    if (!self->sta_mode) {
-        mp_raise_RuntimeError(MP_ERROR_TEXT("Interface must be started"));
-    }
-    if ((mac[0] & 0b1) == 0b1) {
-        mp_raise_RuntimeError(MP_ERROR_TEXT("Invalid multicast MAC address"));
-    }
-    // esp_wifi_set_mac(ESP_IF_WIFI_STA, mac);
+    ro_attribute(MP_QSTR_mac_address);
 }
 
 mp_float_t common_hal_wifi_radio_get_tx_power(wifi_radio_obj_t *self) {
@@ -224,19 +224,18 @@ void common_hal_wifi_radio_set_listen_interval(wifi_radio_obj_t *self, const mp_
 }
 
 mp_obj_t common_hal_wifi_radio_get_mac_address_ap(wifi_radio_obj_t *self) {
-    uint8_t mac[MAC_ADDRESS_LENGTH];
-    // esp_wifi_get_mac(ESP_IF_WIFI_AP, mac);
+    uint8_t mac[MAC_ADDRESS_LENGTH] = { 0 };
+    if (self->ap_netif != NULL) {
+        struct net_linkaddr *addr = net_if_get_link_addr(self->ap_netif);
+        if (addr != NULL && addr->len >= MAC_ADDRESS_LENGTH) {
+            memcpy(mac, addr->addr, MAC_ADDRESS_LENGTH);
+        }
+    }
     return mp_obj_new_bytes(mac, MAC_ADDRESS_LENGTH);
 }
 
 void common_hal_wifi_radio_set_mac_address_ap(wifi_radio_obj_t *self, const uint8_t *mac) {
-    if (!self->ap_mode) {
-        mp_raise_RuntimeError(MP_ERROR_TEXT("Interface must be started"));
-    }
-    if ((mac[0] & 0b1) == 0b1) {
-        mp_raise_RuntimeError(MP_ERROR_TEXT("Invalid multicast MAC address"));
-    }
-    // esp_wifi_set_mac(ESP_IF_WIFI_AP, mac);
+    ro_attribute(MP_QSTR_mac_address_ap);
 }
 
 mp_obj_t common_hal_wifi_radio_start_scanning_networks(wifi_radio_obj_t *self, uint8_t start_channel, uint8_t stop_channel) {
