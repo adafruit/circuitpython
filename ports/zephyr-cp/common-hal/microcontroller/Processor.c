@@ -4,6 +4,8 @@
 //
 // SPDX-License-Identifier: MIT
 
+#include <math.h>
+
 #include "py/runtime.h"
 
 #include "common-hal/microcontroller/Processor.h"
@@ -44,8 +46,10 @@ static ssize_t uid_from_wifi_mac(uint8_t raw_id[]) {
 #endif
 
 
+// No die temperature or supply voltage is read yet. NAN makes the property None, as on other ports,
+// instead of a fixed value that looks like a reading.
 float common_hal_mcu_processor_get_temperature(void) {
-    return 0.0;
+    return NAN;
 }
 
 #define CPU_NODE DT_PATH(cpus, cpu_0)
@@ -62,7 +66,7 @@ uint32_t common_hal_mcu_processor_get_frequency(void) {
 }
 
 float common_hal_mcu_processor_get_voltage(void) {
-    return 3.3f;
+    return NAN;
 }
 
 void common_hal_mcu_processor_get_uid(uint8_t raw_id[]) {
