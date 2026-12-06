@@ -92,9 +92,15 @@ static void _fetch(pulseio_pulsein_obj_t *self) {
         return;
     }
     uint16_t got[256];
-    int n;
-    while ((n = desktop_pin_backend->pulsein->read(got, MP_ARRAY_SIZE(got))) > 0) {
-        desktop_pulsein_push(self, got, (size_t)n);
+    // A short read means the bridge is empty; a fast signal never empties it, so the rounds are limited.
+    for (int round = 0; round < 8; round++) {
+        int n = desktop_pin_backend->pulsein->read(got, MP_ARRAY_SIZE(got));
+        if (n > 0) {
+            desktop_pulsein_push(self, got, (size_t)n);
+        }
+        if (n < (int)MP_ARRAY_SIZE(got)) {
+            break;
+        }
     }
     desktop_pin_backend_raise_if_lost();
 }

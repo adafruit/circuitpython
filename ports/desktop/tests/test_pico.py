@@ -298,6 +298,18 @@ def fake_stage2():
     )
     check("PulseIn: 300 waiting pulses all arrive", "many 300 300" in text, text)
 
+    # A fast signal: new pulses come in before every read, the program must still go on.
+    f.pulses_in = []
+    f.pulses_stream = 20
+    ok, text = fake_run(
+        f,
+        "import board, pulseio\n"
+        "p = pulseio.PulseIn(board.GP5, maxlen=100)\nprint('stream', len(p) > 0)\n",
+        "stream",
+    )
+    f.pulses_stream = 0
+    check("PulseIn: a pulse stream does not hang the program", "stream True" in text, text)
+
     # Contact bounce at a detent: one quarter step back must not move the position.
     # The program waits for GP10, reads, waits for GP11, reads; the test turns the knob in between.
     f.enc_steps[2] = 0

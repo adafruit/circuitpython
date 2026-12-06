@@ -54,6 +54,7 @@ class FakeBridge:
         self.enc_pins = {}  # pin a -> (a, b)
         self.pulsein = None  # (pin, idle, trigger)
         self.pulses_in = []  # what PULSEIN_READ hands out
+        self.pulses_stream = 0  # pulses that arrive between two reads, for ever
         self.i2c_pins = set()
         self.spi_pins = set()
         self.master, slave = os.openpty()
@@ -274,6 +275,7 @@ class FakeBridge:
             return OK
         if cmd == pb.PULSEIN_READ:
             most = min(int.from_bytes(p[:2], "little"), 2047)
+            self.pulses_in += [50] * self.pulses_stream
             out, self.pulses_in = self.pulses_in[:most], self.pulses_in[most:]
             return OK + b"".join(d.to_bytes(2, "little") for d in out)
         if cmd == pb.PULSEIN_STOP:
