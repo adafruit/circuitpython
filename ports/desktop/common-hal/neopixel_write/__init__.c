@@ -15,6 +15,7 @@
 
 void common_hal_neopixel_write(const digitalio_digitalinout_obj_t *gpio, uint8_t *pixels, uint32_t numBytes) {
     if (desktop_pin_backend->neopixel != NULL) {
+        desktop_pin_backend_need(DESKTOP_FEATURE_NEOPIXEL);
         const char *why = NULL;
         if (!desktop_pin_backend->neopixel(gpio->pin->number, pixels, numBytes, &why)) {
             mp_raise_ValueError_varg(MP_ERROR_TEXT("%s"), why != NULL ? why : "NeoPixel write failed");

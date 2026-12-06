@@ -1,7 +1,8 @@
 """The Pico bridge's protocol in Python (protocol.h, frame.c): for the tests and check_device.py."""
 
 VID, PID = 0xCAFE, 0x4005
-VERSION = 3
+VERSION = 3  # what this firmware speaks
+VERSION_OLDEST = 3  # the oldest the host talks to; newer ones too, by their capabilities
 PAYLOAD_MAX = 4096
 
 HELLO, RESET = 0x00, 0x01
@@ -28,6 +29,22 @@ BOARDS = ("pico", "pico_w", "pico2", "pico2_w")
 CAP_GPIO, CAP_I2C, CAP_SPI, CAP_BLE = 1, 2, 4, 8
 CAP_ADC, CAP_PWM, CAP_NEOPIXEL, CAP_UART, CAP_ENCODER, CAP_PULSE = 16, 32, 64, 128, 256, 512
 CAP_ONEWIRE, CAP_COUNT = 1024, 2048
+CAP_ALL = 0xFFF & ~CAP_BLE  # what the firmware has, Bluetooth aside (W boards only)
+# The capability a command needs, by its group (cmd & 0xF0).
+CAP_OF = {
+    0x00: CAP_GPIO,
+    0x10: CAP_GPIO,
+    0x20: CAP_I2C,
+    0x30: CAP_SPI,
+    0x40: CAP_ADC,
+    0x50: CAP_PWM,
+    0x60: CAP_NEOPIXEL,
+    0x70: CAP_UART,
+    0x80: CAP_ENCODER,
+    0x90: CAP_PULSE,
+    0xA0: CAP_ONEWIRE,
+    0xB0: CAP_COUNT,
+}
 
 
 def encode(seq, cmd, payload=b""):

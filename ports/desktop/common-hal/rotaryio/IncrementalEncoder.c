@@ -15,6 +15,7 @@ void common_hal_rotaryio_incrementalencoder_construct(rotaryio_incrementalencode
     const mcu_pin_obj_t *pin_a, const mcu_pin_obj_t *pin_b) {
     const desktop_encoder_ops_t *ops = desktop_pin_backend->encoder;
     if (ops != NULL) {
+        desktop_pin_backend_need(DESKTOP_FEATURE_ENCODER);
         // Counted on the device; the pins' rules and limits are its own.
         desktop_hw_raise(ops->start(pin_a->number, pin_b->number));
         common_hal_mcu_pin_claim(pin_a);

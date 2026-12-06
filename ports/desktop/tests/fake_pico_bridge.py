@@ -27,7 +27,12 @@ class FakeBridge:
         silent=False,
         fail_spi_write=None,
         stale=False,
+        version=pb.VERSION,
+        caps=None,
     ):
+        self.version = version  # HELLO's version
+        # HELLO's capabilities (None: all the firmware has); a command outside them is BAD_COMMAND
+        self.caps = pb.CAP_ALL if caps is None else caps
         self.stale = stale  # a reply left from an earlier session comes before HELLO's
         self.board = pb.BOARDS.index(board)
         self.present = set(present)
@@ -121,10 +126,10 @@ class FakeBridge:
     def _answer(self, cmd, p):
         OK = bytes([pb.OK])
         if cmd == pb.HELLO:
-            caps = (
-                pb.CAP_GPIO | pb.CAP_I2C | pb.CAP_SPI | (pb.CAP_BLE if self.board in (1, 3) else 0)
-            )
-            return bytes([pb.OK, pb.VERSION, self.board]) + caps.to_bytes(4, "little")
+            caps = self.caps | (pb.CAP_BLE if self.board in (1, 3) else 0)
+            return bytes([pb.OK, self.version, self.board]) + caps.to_bytes(4, "little")
+        if not self.caps & pb.CAP_OF.get(cmd & 0xF0, pb.CAP_GPIO):
+            return bytes([pb.BAD_COMMAND])
         if cmd == pb.RESET:
             self.pwm.clear()
             self.uarts.clear()

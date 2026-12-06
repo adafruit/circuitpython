@@ -48,6 +48,7 @@ void common_hal_busio_uart_construct(busio_uart_obj_t *self,
     bool virtual_board = desktop_pin_backend == &desktop_virtual_backend;
     const desktop_uart_ops_t *ops = desktop_pin_backend->uart;
     if (ops != NULL && tx != &pin_UART_TX && rx != &pin_UART_RX) {
+        desktop_pin_backend_need(DESKTOP_FEATURE_UART);
         // The backend's own UART on real pins.
         if (bits > 8 || bits < 5) {
             mp_raise_ValueError(MP_ERROR_TEXT("bits must be 5 to 8"));

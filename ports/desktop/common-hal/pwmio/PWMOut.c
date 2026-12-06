@@ -15,6 +15,7 @@ pwmout_result_t common_hal_pwmio_pwmout_construct(pwmio_pwmout_obj_t *self, cons
     uint16_t duty, uint32_t frequency, bool variable_frequency) {
     const desktop_pwm_ops_t *pwm = desktop_pin_backend->pwm;
     if (pwm != NULL) {
+        desktop_pin_backend_need(DESKTOP_FEATURE_PWM);
         uint32_t actual = frequency;
         desktop_hw_result_t r = pwm->start(pin->number, frequency, duty, variable_frequency, &actual);
         if (r == DESKTOP_HW_LOST) {

@@ -227,6 +227,13 @@ void desktop_pin_backend_raise_if_lost(void) {
     }
 }
 
+void desktop_pin_backend_need(desktop_feature_t feature) {
+    const char *why = desktop_pin_backend->lacks != NULL ? desktop_pin_backend->lacks(feature) : NULL;
+    if (why != NULL) {
+        mp_raise_NotImplementedError_varg(MP_ERROR_TEXT("%s"), why);
+    }
+}
+
 void desktop_hw_raise(desktop_hw_result_t result) {
     switch (result) {
         case DESKTOP_HW_OK:

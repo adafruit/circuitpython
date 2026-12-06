@@ -27,6 +27,7 @@ static bool _open;
 static bool _lost;
 static const char *_chosen;             // --board pico=SERIAL
 static uint8_t _board;
+static uint32_t _caps;                  // HELLO's capabilities
 static uint8_t _seq;
 static unsigned _unanswered;            // requests sent whose replies are not read yet
 static pb_reader_t _reader;
@@ -78,6 +79,7 @@ static bool _lost_now(void) {
 }
 
 static int _reply_ms(void);
+static uint32_t _get32(const uint8_t *in);
 
 static bool _write_all(const uint8_t *data, size_t len) {
     while (len > 0) {
@@ -318,13 +320,15 @@ static bool _backend_open(void) {
         _open = false;
         return false;
     }
-    if (hello[1] != PB_VERSION) {
-        fprintf(stderr, "circuitpython: --board pico: the bridge speaks version %d, this program %d; %s\n", hello[1], PB_VERSION, _uf2_hint());
+    if (hello[1] < PB_VERSION_OLDEST) {
+        fprintf(stderr, "circuitpython: --board pico: the bridge speaks version %d, this program %d or newer; %s\n", hello[1],
+            PB_VERSION_OLDEST, _uf2_hint());
         serial_host_close(&_port);
         _open = false;
         return false;
     }
     _board = hello[2];
+    _caps = _get32(hello + 3);
     uint8_t keep[4] = { 0 };
     uint8_t status;
     if (!pico_bridge_request(PB_RESET, keep, sizeof(keep), &status, 1, NULL)) {
@@ -1022,6 +1026,30 @@ static const desktop_counter_ops_t _counter_ops = {
     .stop = _counter_stop,
 };
 
+static const char *_lacks(desktop_feature_t feature) {
+    static const struct {
+        uint32_t cap;
+        const char *name;
+    } need[] = {
+        [DESKTOP_FEATURE_I2C] = { PB_CAP_I2C, "I2C" },
+        [DESKTOP_FEATURE_SPI] = { PB_CAP_SPI, "SPI" },
+        [DESKTOP_FEATURE_ADC] = { PB_CAP_ADC, "analogio" },
+        [DESKTOP_FEATURE_PWM] = { PB_CAP_PWM, "pwmio" },
+        [DESKTOP_FEATURE_NEOPIXEL] = { PB_CAP_NEOPIXEL, "neopixel_write" },
+        [DESKTOP_FEATURE_UART] = { PB_CAP_UART, "busio.UART" },
+        [DESKTOP_FEATURE_ENCODER] = { PB_CAP_ENCODER, "rotaryio" },
+        [DESKTOP_FEATURE_PULSE] = { PB_CAP_PULSE, "pulseio" },
+        [DESKTOP_FEATURE_ONEWIRE] = { PB_CAP_ONEWIRE, "onewireio" },
+        [DESKTOP_FEATURE_COUNT] = { PB_CAP_COUNT, "countio" },
+    };
+    static char why[192];
+    if (!_open || _caps & need[feature].cap) {
+        return NULL;
+    }
+    snprintf(why, sizeof(why), "the Pico bridge's firmware has no %s: update it (%s)", need[feature].name, _uf2_hint());
+    return why;
+}
+
 const desktop_pin_backend_t desktop_pico_backend = {
     .name = "Pico bridge",
     .present = _backend_present,
@@ -1045,4 +1073,5 @@ const desktop_pin_backend_t desktop_pico_backend = {
     .pulsein = &_pulsein_ops,
     .onewire = &_onewire_ops,
     .counter = &_counter_ops,
+    .lacks = _lacks,
 };

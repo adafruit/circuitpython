@@ -91,6 +91,44 @@ def fake_tier():
     )
     f.close()
 
+    import bridge as pb
+
+    f = FakeBridge("pico", version=pb.VERSION + 1)
+    ok, text = fake_run(f, 'print("started")\n', "started")
+    check("a newer bridge version is accepted", ok, text)
+    f.close()
+
+    f = FakeBridge("pico", version=pb.VERSION_OLDEST - 1)
+    ok, text = fake_run(f, 'print("started")\n', "speaks version", timeout=10)
+    check(
+        "a bridge older than the oldest version is refused",
+        ok and "started" not in text and "pico-bridge-" in text,
+        text,
+    )
+    f.close()
+
+    f = FakeBridge("pico", caps=pb.CAP_ALL & ~pb.CAP_ONEWIRE)
+    ok, text = fake_run(
+        f,
+        "import board, digitalio, onewireio\n"
+        "try:\n    onewireio.OneWire(board.GP2)\n    print('made')\n"
+        "except NotImplementedError as e:\n    print('refused', 'pico-bridge-' in str(e))\n"
+        "d = digitalio.DigitalInOut(board.GP3)\nd.switch_to_output(True)\nprint('after', d.value)\n",
+        "after ",
+    )
+    check(
+        "a bridge without 1-Wire: an error naming the firmware update",
+        "refused True" in text,
+        text,
+    )
+    check("and the bridge is not lost", "after True" in text and "lost" not in text, text)
+    check(
+        "no 1-Wire command went to it",
+        not any(c in (pb.OW_RESET, pb.OW_READ_BIT, pb.OW_WRITE_BIT) for c, _ in f.requests),
+        f.requests,
+    )
+    f.close()
+
 
 def fake_buses():
     from fake_pico_bridge import FakeBridge

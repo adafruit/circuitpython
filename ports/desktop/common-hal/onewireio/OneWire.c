@@ -21,6 +21,7 @@
 
 void common_hal_onewireio_onewire_construct(onewireio_onewire_obj_t *self,
     const mcu_pin_obj_t *pin) {
+    desktop_pin_backend_need(DESKTOP_FEATURE_ONEWIRE);
     self->pin.base.type = &digitalio_digitalinout_type;
     common_hal_digitalio_digitalinout_construct(&self->pin, pin);
 }

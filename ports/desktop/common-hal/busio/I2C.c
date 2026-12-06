@@ -36,6 +36,7 @@ static bool _with_d2(void) {
 void common_hal_busio_i2c_construct(busio_i2c_obj_t *self,
     const mcu_pin_obj_t *scl, const mcu_pin_obj_t *sda, uint32_t frequency, uint32_t timeout_ms) {
     (void)timeout_ms;
+    desktop_pin_backend_need(DESKTOP_FEATURE_I2C);
     const desktop_i2c_ops_t *ops = _ops();
     if (ops->scl == DESKTOP_BUS_ANY_PIN) {
         // The virtual board's virtual bus: any two free pins, the placeholders too.

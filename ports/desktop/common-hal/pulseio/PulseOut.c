@@ -18,6 +18,8 @@ void common_hal_pulseio_pulseout_construct(pulseio_pulseout_obj_t *self,
     const mcu_pin_obj_t *pin, uint32_t frequency, uint16_t duty_cycle) {
     const desktop_pwm_ops_t *pwm = desktop_pin_backend->pwm;
     if (pwm != NULL) {
+        desktop_pin_backend_need(DESKTOP_FEATURE_PWM);
+        desktop_pin_backend_need(DESKTOP_FEATURE_PULSE);
         // The carrier is a PWM output, off between the pulses.
         uint32_t actual = frequency;
         desktop_hw_raise(pwm->start(pin->number, frequency, 0, false, &actual));

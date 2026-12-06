@@ -107,6 +107,20 @@ typedef struct {
     void (*stop)(uint8_t pin);
 } desktop_counter_ops_t;
 
+// What a backend may lack (a Pico bridge with older firmware).
+typedef enum {
+    DESKTOP_FEATURE_I2C,
+    DESKTOP_FEATURE_SPI,
+    DESKTOP_FEATURE_ADC,
+    DESKTOP_FEATURE_PWM,
+    DESKTOP_FEATURE_NEOPIXEL,
+    DESKTOP_FEATURE_UART,
+    DESKTOP_FEATURE_ENCODER,
+    DESKTOP_FEATURE_PULSE,
+    DESKTOP_FEATURE_ONEWIRE,
+    DESKTOP_FEATURE_COUNT,
+} desktop_feature_t;
+
 // What is behind the pins: the virtual pins the console's buttons drive, or a transport to real
 // GPIO. No entry raises: reset runs outside any exception handler.
 typedef struct {
@@ -138,6 +152,8 @@ typedef struct {
     const desktop_pulsein_ops_t *pulsein;
     const desktop_onewire_ops_t *onewire;
     const desktop_counter_ops_t *counter;
+    // Why the device cannot do this feature, NULL when it can; NULL = it has every one it has ops for.
+    const char *(*lacks)(desktop_feature_t feature);
 } desktop_pin_backend_t;
 
 extern const desktop_pin_backend_t *desktop_pin_backend;
@@ -150,6 +166,8 @@ extern const desktop_pin_backend_t desktop_virtual_backend;
 bool desktop_pin_backend_lost(void);
 // OSError("FT232H lost; restart the program") when it is.
 void desktop_pin_backend_raise_if_lost(void);
+// NotImplementedError with the backend's reason when it lacks the feature.
+void desktop_pin_backend_need(desktop_feature_t feature);
 // Raises what a peripheral's result means on a board (nothing for DESKTOP_HW_OK).
 void desktop_hw_raise(desktop_hw_result_t result);
 

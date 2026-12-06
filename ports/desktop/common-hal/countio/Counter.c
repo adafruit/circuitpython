@@ -20,6 +20,7 @@ void common_hal_countio_counter_construct(countio_counter_obj_t *self,
     const mcu_pin_obj_t *pin, countio_edge_t edge, digitalio_pull_t pull) {
     const desktop_counter_ops_t *ops = desktop_pin_backend->counter;
     if (ops != NULL) {
+        desktop_pin_backend_need(DESKTOP_FEATURE_COUNT);
         // The bridge's refusals, as ports/raspberrypi words them.
         switch (ops->start(pin->number, (uint8_t)edge, (uint8_t)pull)) {
             case DESKTOP_HW_OK:

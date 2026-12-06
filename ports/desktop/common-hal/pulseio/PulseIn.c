@@ -16,6 +16,7 @@ void common_hal_pulseio_pulsein_construct(pulseio_pulsein_obj_t *self,
     const mcu_pin_obj_t *pin, uint16_t maxlen, bool idle_state) {
     const desktop_pulsein_ops_t *ops = desktop_pin_backend->pulsein;
     if (ops != NULL) {
+        desktop_pin_backend_need(DESKTOP_FEATURE_PULSE);
         // Timed on the device; what it has measured is fetched when the program looks.
         desktop_hw_raise(ops->start(pin->number, idle_state, 0));
         self->buffer = m_malloc(maxlen * sizeof(uint16_t));

@@ -311,7 +311,10 @@ sets the frame rate more than the SPI clock does.
 
 With several bridges plugged in the program does not start but lists them;
 `--board pico=SERIAL` picks one, and `--list-boards` shows each one's serial number. A Pico with
-other firmware (u2if, CircuitPython) is reported as such. If the bridge is unplugged while a
+other firmware (u2if, CircuitPython) is reported as such. The program takes a bridge of protocol
+version 3 or newer and uses what the bridge says it has: on older bridge firmware a module the
+firmware lacks (say `onewireio`) raises `NotImplementedError` asking for the new `.uf2`, and the
+rest keeps working; a bridge older than version 3 is refused. If the bridge is unplugged while a
 program runs, the next pin or bus call raises `OSError: Pico bridge lost; restart the program`.
 Opening its serial port at 1200 baud puts the Pico back in its bootloader.
 

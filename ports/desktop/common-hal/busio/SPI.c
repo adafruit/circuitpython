@@ -41,6 +41,7 @@ static const mcu_pin_obj_t *_bus_pin(const mcu_pin_obj_t *pin) {
 void common_hal_busio_spi_construct(busio_spi_obj_t *self,
     const mcu_pin_obj_t *clock, const mcu_pin_obj_t *mosi,
     const mcu_pin_obj_t *miso, bool half_duplex) {
+    desktop_pin_backend_need(DESKTOP_FEATURE_SPI);
     const desktop_spi_ops_t *ops = _ops();
     if (half_duplex) {
         mp_raise_NotImplementedError(MP_ERROR_TEXT("half duplex SPI"));

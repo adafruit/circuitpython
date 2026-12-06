@@ -14,7 +14,11 @@
 #define PB_PID 0x4005
 #define PB_PRODUCT "CircuitPython desktop bridge"
 
-#define PB_VERSION 3
+// Versions: the host takes a bridge of PB_VERSION_OLDEST or newer and uses what HELLO's
+// capabilities say it has; a feature the bridge lacks raises an error asking for newer firmware.
+// A newer bridge only adds commands and capability bits, and never changes an existing one.
+#define PB_VERSION 3                    // what this firmware speaks
+#define PB_VERSION_OLDEST 3             // the oldest the host talks to
 #define PB_PAYLOAD_MAX 4096
 #define PB_HEADER 4                     // length, sequence, command
 

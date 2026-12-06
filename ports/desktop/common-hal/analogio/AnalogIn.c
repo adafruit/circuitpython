@@ -45,6 +45,7 @@ void common_hal_analogio_analogin_construct(analogio_analogin_obj_t *self, const
         return;
     }
     if (desktop_pin_backend->analog_read != NULL) {
+        desktop_pin_backend_need(DESKTOP_FEATURE_ADC);
         if (!desktop_pin_backend->analog_pin(pin->number)) {
             raise_ValueError_invalid_pin();
         }
