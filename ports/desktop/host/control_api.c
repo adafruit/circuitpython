@@ -1287,14 +1287,30 @@ static void _le_from(uint8_t *out, const char *hex, size_t n) {
     }
 }
 
+static void _msb_from(uint8_t *out, const char *hex, size_t n) {
+    for (size_t i = 0; i < n; i++) {
+        unsigned v;
+        sscanf(hex + 2 * i, "%2x", &v);
+        out[i] = (uint8_t)v;
+    }
+}
+
 static void _buf_hex_msb(api_buf_t *b, const uint8_t *le, size_t n) {
     for (size_t i = n; i > 0; i--) {
         api_buf_printf(b, "%02x", le[i - 1]);
     }
 }
 
+static void _json_msb(api_buf_t *b, const char *name, const uint8_t *le, size_t n) {
+    api_buf_printf(b, ", \"%s\": \"", name);
+    _buf_hex_msb(b, le, n);
+    api_buf_add(b, "\"", 1);
+}
+
 // The host's c1, s1 and ah (devices/ble_hci smp_crypto.c) on the sample data of the Bluetooth
-// Core (Vol 3 Part H 2.2.3, 2.2.4 and Appendix D.7): a check of the crypto the pairing uses.
+// Core (Vol 3 Part H 2.2.3, 2.2.4 and Appendix D.7): a check of the crypto the pairing uses. Then
+// LE Secure Connections': AES-CMAC on RFC 4493's 40-byte example, f4, f5 and f6 on Appendix D's
+// data, and the lab's P-256 on the debug key with ECDH data set 1's peer.
 static void _ble_crypto(request_t *r) {
     uint8_t k[16] = { 0 }, rnd[16], preq[7], prsp[7], ia[6], ra[6], r1[16], r2[16], irk[16], prand[3];
     uint8_t c1[16], s1[16], ah[3];
@@ -1317,7 +1333,50 @@ static void _ble_crypto(request_t *r) {
     _buf_hex_msb(&b, s1, sizeof(s1));
     api_buf_add(&b, "\", \"ah\": \"", 10);
     _buf_hex_msb(&b, ah, sizeof(ah));
-    api_buf_add(&b, "\"}", 2);
+    api_buf_add(&b, "\"", 1);
+
+    uint8_t cmac_key[16], msg[40], cmac[16];
+    // CMAC's values most significant first, as RFC 4493 prints them.
+    _msb_from(cmac_key, "2b7e151628aed2a6abf7158809cf4f3c", 16);
+    _msb_from(msg, "6bc1bee22e409f96e93d7e117393172aae2d8a571e03ac9c9eb76fac45af8e5130c81c46a35ce411", 40);
+    smp_aes_cmac(cmac_key, msg, sizeof(msg), cmac);
+    api_buf_printf(&b, ", \"cmac\": \"");
+    for (size_t i = 0; i < sizeof(cmac); i++) {
+        api_buf_printf(&b, "%02x", cmac[i]);
+    }
+    api_buf_add(&b, "\"", 1);
+    uint8_t u[32], v[32], n1[16], n2[16], w[32], a1[7], a2[7], sc_r[16], iocap[3];
+    uint8_t f4[16], mackey[16], ltk[16], f6[16];
+    _le_from(u, "20B003D2F297BE2C5E2C83A7E9F9A5B9EFF49111ACF4FDDBCC0301480E359DE6", 32);
+    _le_from(v, "55188B3D32F6BB9A900AFCFBEED4E72A59CB9AC2F19D7CFB6B4FDD49F47FC5FD", 32);
+    _le_from(n1, "D5CB8454D177733EFFFFB2EC712BAEAB", 16);
+    _le_from(n2, "A6E8E7CC25A75F6E216583F7FF3DC4CF", 16);
+    _le_from(w, "EC0234A357C8AD05341010A60A397D9B99796B13B4F866F1868D34F373BFA698", 32);
+    _le_from(a1, "0056123737BFCE", 7);
+    _le_from(a2, "00A713702DCFC1", 7);
+    _le_from(sc_r, "12A3343BB453BB5408DA42D20C2D0FC8", 16);
+    _le_from(iocap, "010102", 3);
+    smp_f4(u, v, n1, 0, f4);
+    smp_f5(w, n1, n2, a1, a2, mackey, ltk);
+    smp_f6(mackey, n1, n2, sc_r, iocap, a1, a2, f6);
+    _json_msb(&b, "f4", f4, sizeof(f4));
+    _json_msb(&b, "mackey", mackey, sizeof(mackey));
+    _json_msb(&b, "ltk", ltk, sizeof(ltk));
+    _json_msb(&b, "f6", f6, sizeof(f6));
+    uint8_t priv[32], peer[64], own[64], dhkey[32];
+    _le_from(priv, "3F49F6D4A3C55F3874C9B3E3D2103F504AFF607BEB40B7995899B8A6CD3C1ABD", 32);
+    _le_from(peer, "1EA1F0F01FAF1D9609592284F19E4C0047B58AFD8615A69F559077B22FAAA190", 32);
+    _le_from(peer + 32, "4C55F33E429DAD377356703A9AB85160472D1130E28E36765F89AFF915B1214A", 32);
+    if (ble_host_sc_dhkey(priv, peer, own, dhkey)) {
+        _json_msb(&b, "dhkey", dhkey, sizeof(dhkey));
+        // As SMP sends it.
+        api_buf_printf(&b, ", \"public\": \"");
+        for (size_t i = 0; i < sizeof(own); i++) {
+            api_buf_printf(&b, "%02x", own[i]);
+        }
+        api_buf_add(&b, "\"", 1);
+    }
+    api_buf_add(&b, "}", 1);
     _answer_json(r, 200, &b);
     api_buf_free(&b);
 }

@@ -82,3 +82,7 @@ bool ble_host_open_log(const char *path);
 // The bond store's blob as it was read or written (VM thread): its bonds of the controller's
 // identity counted for the state, and in the trace what changed since the last one.
 void ble_host_bonds_stored(const uint8_t *blob, size_t len, bool written);
+// The public key of private_key and its DHKey with peer_key (the SC hook's P-256, values as SMP
+// sends them); false for a key off the curve.
+bool ble_host_sc_dhkey(const uint8_t private_key[32], const uint8_t peer_key[64], uint8_t own_key[64],
+    uint8_t dhkey[32]);

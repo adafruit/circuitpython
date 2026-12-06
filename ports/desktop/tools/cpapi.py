@@ -1026,12 +1026,15 @@ class Peer:
     MTU = 247  # asked for; the program's stack answers what it takes
     ADDRESS = "7c:10:c9:1c:37:89"  # the virtual controller's phone, with no identity behind it
 
-    def __init__(self, board, address=None, identity=None, bond=None, auto_pair=True):
+    def __init__(self, board, address=None, identity=None, bond=None, auto_pair=True, sc=False):
         """address: the one connected from (6 bytes, least significant first), random. identity:
         the phone's Identity, given away when it pairs. bond: a Bond it encrypts with at once, as
         a phone does with a board it knows. auto_pair: answer 0x05 Insufficient Authentication by
-        pairing and 0x0F Insufficient Encryption by encrypting with the bond, then ask again."""
+        pairing and 0x0F Insufficient Encryption by encrypting with the bond, then ask again.
+        sc: pair with LE Secure Connections (pair()'s default)."""
         self.board = board
+        self.sc = sc
+        self.last_response = None  # the program's last Pairing Response
         self.address = bytes(address) if address else address_bytes(self.ADDRESS)
         self.identity, self.bond, self.auto_pair = identity, bond, auto_pair
         self.mtu = 23
@@ -1253,7 +1256,8 @@ class Peer:
     def disconnect(self):
         self.board.request("POST", "/api/ble/disconnect")
 
-    # SMP, channel 6: the phone pairs as the initiator (LE Legacy, Just Works), as a phone does.
+    # SMP, channel 6: the phone pairs as the initiator (Just Works, LE Legacy or LE Secure
+    # Connections), as a phone does.
 
     def _smp_send(self, pdu):
         self.board.request("POST", "/api/ble/smp", bytes(pdu).hex())
@@ -1303,33 +1307,38 @@ class Peer:
         s = self.board.request("GET", "/api/ble")
         return (0 if s["public"] else 1), address_bytes(s["address"])
 
-    def pair(self, bond=True, max_key_size=16, tamper=None):
+    def pair(self, bond=True, max_key_size=16, tamper=None, sc=None):
         """Pairing as the phone: a Bond (the keys and identities given) when the program bonded,
         else one with no keys. max_key_size below 7 is refused by the program (PairingFailed
-        0x06); tamper="confirm" sends a wrong confirm value (0x04)."""
+        0x06); tamper="confirm" sends a wrong confirm value (0x04). sc (default: the Peer's):
+        LE Secure Connections asked for, as Windows asks (KeyboardDisplay, bond, MITM, SC, CT2);
+        a program that answers without SC pairs LE Legacy. With SC, tamper="dhkey" sends a wrong
+        DHKey check, tamper="key" a public key off the curve (0x0B both)."""
+        sc = self.sc if sc is None else sc
         rat, ra = self._program_address()
         give = 0x02 if (bond and self.identity is not None) else 0x00
-        preq = bytes(
-            [0x01, 0x03, 0x00, 0x01 if bond else 0x00, max_key_size, give, 0x03 if bond else 0x00]
-        )
+        if sc:
+            auth = 0x2D if bond else 0x2C
+            preq = bytes([0x01, 0x04, 0x00, auth, max_key_size, give | 0x0C, 0x0F if bond else 0])
+        else:
+            preq = bytes(
+                [0x01, 0x03, 0x00, 0x01 if bond else 0x00, max_key_size, give, 0x03 if bond else 0]
+            )
         self._smp_send(preq)
         prsp = self._smp_expect(0x02)
+        self.last_response = prsp
         key_size = min(max_key_size, prsp[4])
-        mrand = os.urandom(16)
-        confirm = smp_c1(bytes(16), mrand, preq, prsp, 1, self.address, rat, ra)
-        if tamper == "confirm":
-            confirm = bytes([confirm[0] ^ 0xFF]) + confirm[1:]
-        self._smp_send(b"\x03" + confirm)
-        sconfirm = self._smp_expect(0x03)[1:]
-        self._smp_send(b"\x04" + mrand)
-        srand = self._smp_expect(0x04)[1:]
-        if smp_c1(bytes(16), srand, preq, prsp, 1, self.address, rat, ra) != sconfirm:
-            self._smp_send(b"\x05\x04")
-            raise PairingFailed(0x04, sent=True)
-        stk = smp_s1(bytes(16), srand, mrand)[:key_size] + bytes(16 - key_size)
-        self._encrypt(stk, 0, bytes(8))
         b = Bond(key_size)
-        if prsp[6] & 0x01:
+        if sc and prsp[3] & 0x08:
+            b.sc = True
+            ltk = self._pair_sc(preq, prsp, (rat, ra), tamper)
+        else:
+            ltk = self._pair_legacy(preq, prsp, (rat, ra), tamper)
+        ltk = ltk[:key_size] + bytes(16 - key_size)
+        self._encrypt(ltk, 0, bytes(8))
+        if b.sc and bond and prsp[3] & 0x01:
+            b.ltk = ltk
+        if prsp[6] & 0x01 and not b.sc:
             b.ltk = self._smp_expect(0x06)[1:17]
             central_id = self._smp_expect(0x07)
             b.ediv, b.rand = struct.unpack("<H", central_id[1:3])[0], central_id[3:11]
@@ -1346,6 +1355,51 @@ class Peer:
         if b.ltk is not None:
             self.bond = b
         return b
+
+    def _pair_legacy(self, preq, prsp, responder, tamper):
+        """LE Legacy, Just Works: the STK."""
+        rat, ra = responder
+        mrand = os.urandom(16)
+        confirm = smp_c1(bytes(16), mrand, preq, prsp, 1, self.address, rat, ra)
+        if tamper == "confirm":
+            confirm = bytes([confirm[0] ^ 0xFF]) + confirm[1:]
+        self._smp_send(b"\x03" + confirm)
+        sconfirm = self._smp_expect(0x03)[1:]
+        self._smp_send(b"\x04" + mrand)
+        srand = self._smp_expect(0x04)[1:]
+        if smp_c1(bytes(16), srand, preq, prsp, 1, self.address, rat, ra) != sconfirm:
+            self._smp_send(b"\x05\x04")
+            raise PairingFailed(0x04, sent=True)
+        return smp_s1(bytes(16), srand, mrand)
+
+    def _pair_sc(self, preq, prsp, responder, tamper):
+        """LE Secure Connections, Just Works (Vol 3 Part H 2.3.5.6.2): the LTK."""
+        rat, ra = responder
+        private = p256_private()
+        public = p256_public(private)
+        if tamper == "key":
+            public = public[:32] + bytes(32)
+        self._smp_send(b"\x0c" + public)
+        peer = self._smp_expect(0x0C)[1:65]
+        cb = self._smp_expect(0x03)[1:17]
+        na = os.urandom(16)
+        self._smp_send(b"\x04" + na)
+        nb = self._smp_expect(0x04)[1:17]
+        if smp_f4(peer[:32], public[:32], nb, 0) != cb:
+            self._smp_send(b"\x05\x04")
+            raise PairingFailed(0x04, sent=True)
+        dhkey = p256_dhkey(private, peer)
+        a1, a2 = bytes(self.address) + b"\x01", bytes(ra) + bytes([rat])
+        mackey, ltk = smp_f5(dhkey, na, nb, a1, a2)
+        ea = smp_f6(mackey, na, nb, bytes(16), preq[1:4], a1, a2)
+        if tamper == "dhkey":
+            ea = bytes([ea[0] ^ 0xFF]) + ea[1:]
+        self._smp_send(b"\x0d" + ea)
+        eb = self._smp_expect(0x0D)[1:17]
+        if smp_f6(mackey, nb, na, bytes(16), prsp[1:4], a2, a1) != eb:
+            self._smp_send(b"\x05\x0b")
+            raise PairingFailed(0x0B, sent=True)
+        return ltk
 
     def _encrypt(self, ltk, ediv, rand):
         body = {"ltk": bytes(ltk).hex(), "ediv": ediv, "rand": bytes(rand).hex()}
@@ -1396,12 +1450,12 @@ class Ble:
             time.sleep(0.05)
         raise TimeoutError("no new boot after discover")
 
-    def connect(self, timeout=5, identity=None, bond=None, auto_pair=True, pair=False):
+    def connect(self, timeout=5, identity=None, bond=None, auto_pair=True, pair=False, sc=False):
         """The phone joins the program's advertisement: a Peer, its MTU exchanged. Waits up to
         timeout for the program to advertise; any other refusal is raised at once. identity: the
         phone's (an Identity): it connects from a new resolvable private address of it. bond: it
         comes back as the phone of that Bond, from a new address, and encrypts at once. pair: it
-        pairs (bonding) right after connecting."""
+        pairs (bonding) right after connecting. sc: it pairs with LE Secure Connections."""
         if bond is not None and bond.phone is not None:
             identity = bond.phone
         address = identity.rpa() if identity is not None else None
@@ -1415,7 +1469,7 @@ class Ble:
                 if "advertises nothing" not in e.message or time.time() > end:
                     raise
                 time.sleep(0.05)
-        p = Peer(self.board, address=address, identity=identity, bond=bond, auto_pair=auto_pair)
+        p = Peer(self.board, address=address, identity=identity, bond=bond, auto_pair=auto_pair, sc=sc)
         if pair and bond is None:
             p.pair()
         return p
@@ -1514,6 +1568,115 @@ def smp_ah(k, r):
     return smp_e(k, bytes(r[:3]) + bytes(13))[:3]
 
 
+# ---- LE Secure Connections: AES-CMAC (RFC 4493), f4, f5, f6, g2 (Vol 3 Part H 2.2.5-2.2.9), P-256 ----
+
+
+def aes_cmac(key, msg):
+    """AES-CMAC (RFC 4493) of msg under key, most significant byte first."""
+
+    def double(b):
+        n = int.from_bytes(b, "big") << 1
+        return ((n & (1 << 128) - 1) ^ (0x87 if n >> 128 else 0)).to_bytes(16, "big")
+
+    k1 = double(aes128(key, bytes(16)))
+    k2 = double(k1)
+    msg = bytes(msg)
+    n = max(1, (len(msg) + 15) // 16)
+    last = msg[16 * (n - 1) :]
+    if len(last) == 16:
+        last = _xor(last, k1)
+    else:
+        last = _xor(last + b"\x80" + bytes(15 - len(last)), k2)
+    x = bytes(16)
+    for i in range(n - 1):
+        x = aes128(key, _xor(x, msg[16 * i : 16 * i + 16]))
+    return aes128(key, _xor(x, last))
+
+
+def _cmac_le(key, msg):
+    """AES-CMAC of values given and returned least significant byte first, as SMP's."""
+    return aes_cmac(bytes(key)[::-1], bytes(msg)[::-1])[::-1]
+
+
+def smp_f4(u, v, x, z):
+    """The SC confirm value: u, v 32-byte X coordinates, x a 16-byte nonce, z a byte."""
+    return _cmac_le(x, bytes([z]) + bytes(v) + bytes(u))
+
+
+def smp_f5(w, n1, n2, a1, a2):
+    """(MacKey, LTK) of the DHKey w, the nonces and the 7-byte addresses (address, then type)."""
+    salt = bytes.fromhex("6C888391AAF5A53860370BDB5A6083BE")[::-1]
+    t = _cmac_le(salt, w)
+    m = b"\x00\x01" + bytes(a2) + bytes(a1) + bytes(n2) + bytes(n1) + b"btle"[::-1]
+    return _cmac_le(t, m + b"\x00"), _cmac_le(t, m + b"\x01")
+
+
+def smp_f6(w, n1, n2, r, iocap, a1, a2):
+    """The DHKey check value; iocap 3 bytes: IO capability, OOB flag, AuthReq."""
+    return _cmac_le(w, bytes(a2) + bytes(a1) + bytes(iocap) + bytes(r) + bytes(n2) + bytes(n1))
+
+
+def smp_g2(u, v, x, y):
+    """The numeric comparison's six digits."""
+    return int.from_bytes(_cmac_le(x, bytes(y) + bytes(v) + bytes(u))[:4], "little") % 1000000
+
+
+P256_P = 2**256 - 2**224 + 2**192 + 2**96 - 1
+P256_B = 0x5AC635D8AA3A93E7B3EBBD55769886BC651D06B0CC53B0F63BCE3C3E27D2604B
+P256_N = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
+P256_G = (
+    0x6B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C296,
+    0x4FE342E2FE1A7F9B8EE7EB4A7C0F9E162BCE33576B315ECECBB6406837BF51F5,
+)
+
+
+def _p256_add(a, b):
+    if a is None or b is None:
+        return a or b
+    p = P256_P
+    if a[0] == b[0]:
+        if (a[1] + b[1]) % p == 0:
+            return None
+        slope = (3 * a[0] * a[0] - 3) * pow(2 * a[1], -1, p) % p
+    else:
+        slope = (b[1] - a[1]) * pow(b[0] - a[0], -1, p) % p
+    x = (slope * slope - a[0] - b[0]) % p
+    return x, (slope * (a[0] - x) - a[1]) % p
+
+
+def _p256_mul(k, point):
+    result = None
+    while k:
+        if k & 1:
+            result = _p256_add(result, point)
+        point = _p256_add(point, point)
+        k >>= 1
+    return result
+
+
+def _p256_key(point):
+    return point[0].to_bytes(32, "little") + point[1].to_bytes(32, "little")
+
+
+def p256_public(private):
+    """The public key of a private key (an int), as SMP sends it: X then Y, least significant first."""
+    return _p256_key(_p256_mul(private, P256_G))
+
+
+def p256_dhkey(private, public):
+    """The DHKey (32 bytes, least significant first) of a private key and a peer's public key;
+    ValueError for a point not on the curve."""
+    x, y = int.from_bytes(public[:32], "little"), int.from_bytes(public[32:64], "little")
+    if x >= P256_P or y >= P256_P or (y * y - x**3 + 3 * x - P256_B) % P256_P:
+        raise ValueError("not a point of P-256")
+    return _p256_mul(private, (x, y))[0].to_bytes(32, "little")
+
+
+def p256_private():
+    """A new private key."""
+    return int.from_bytes(os.urandom(32), "big") % (P256_N - 1) + 1
+
+
 def _le(text):
     """A value written most significant first ("5783 d521...") as its bytes least significant first."""
     return bytes.fromhex(text.replace(" ", ""))[::-1]
@@ -1585,16 +1748,23 @@ class Identity:
 
 class Bond:
     """What a pairing left the phone: the program's LTK, EDIV, Rand and key size, its IRK and
-    identity address (type and text); the phone's Identity, if it gave one."""
+    identity address (type and text); the phone's Identity, if it gave one. sc: LE Secure
+    Connections made it (the LTK both computed, EDIV and Rand 0)."""
 
     def __init__(self, key_size):
         self.key_size = key_size
+        self.sc = False
         self.ltk, self.ediv, self.rand = None, 0, bytes(8)
         self.irk, self.identity, self.identity_type = None, None, None
         self.phone = None
 
     def __repr__(self):
-        return "Bond(%s, ediv=0x%04x, key=%d)" % (self.identity, self.ediv, self.key_size)
+        return "Bond(%s, ediv=0x%04x, key=%d%s)" % (
+            self.identity,
+            self.ediv,
+            self.key_size,
+            ", sc" if self.sc else "",
+        )
 
 
 # ---- Bluetooth LE: the air around the program, the devices it scans for and connects to ----

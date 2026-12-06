@@ -394,6 +394,29 @@ def between_vms():
     check("between VMs: listdir and a write complete", "code.py" in names and second, names)
 
 
+def sc_between_vms():
+    # Chrome on Windows pairs with LE Secure Connections, here while no VM runs: the lab's P-256
+    # needs no heap. The SC bond then brings the phone back on the next boot.
+    with launch('print("done")\n', args=ON) as b:
+        seen(b, "done")
+        time.sleep(0.5)
+        p = b.ble.connect(identity=cpapi.Identity(), sc=True)
+        names = {e.name for e in p.files.listdir("/")}
+        bond = p.bond
+        bonds = b.ble.bonds()
+    with launch(READY, args=ON, keep_bonds=True) as b:
+        seen(b, "ready")
+        p = b.ble.connect(bond=bond)
+        again = {e.name for e in p.files.listdir("/")}
+        encrypted = state(b)["encrypted"]
+    check(
+        "between VMs: an SC pairing, then listdir",
+        bond is not None and bond.sc and "code.py" in names and bonds[0]["secure_connections"],
+        (bond, names, bonds),
+    )
+    check("... the SC bond on the next boot: encrypted, listdir", encrypted and "code.py" in again)
+
+
 def program_service():
     # A program with its own service: its reload restarts the stack, as on a CLUE.
     with launch(SERVICE, args=ON) as b:
@@ -741,6 +764,7 @@ for scenario in (
     lambda: mtu(SMALL_BUFFERS, ", in 27-byte ACL packets", 212),
     reloads,
     between_vms,
+    sc_between_vms,
     program_service,
     program_disables,
     disconnect_mid_write,

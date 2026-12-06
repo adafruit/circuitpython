@@ -379,8 +379,15 @@ static void _trace_smp(bool to_phone, const uint8_t *pdu, size_t len) {
             break;
         case 0x0b:
             if (len >= 2) {
-                bus_trace_text("BLE PAIR %s SECURITY_REQUEST%s", dir, (pdu[1] & 0x03) == 0x01 ? " bond" : "");
+                bus_trace_text("BLE PAIR %s SECURITY_REQUEST%s%s", dir, (pdu[1] & 0x03) == 0x01 ? " bond" : "",
+                    pdu[1] & 0x08 ? " sc" : "");
             }
+            break;
+        case 0x0c:
+            bus_trace_text("BLE PAIR %s PUBLIC_KEY", dir);
+            break;
+        case 0x0d:
+            bus_trace_text("BLE PAIR %s DHKEY_CHECK", dir);
             break;
         default:
             bus_trace_text("BLE PAIR %s 0x%02x", dir, pdu[0]);
@@ -693,11 +700,15 @@ static void _command(const uint8_t *h4, size_t len) {
             }
             break;
         }
-        case 0x201a:            // LE Long Term Key Request Reply
-            if (!_ltk_stk) {
+        case 0x201a: {          // LE Long Term Key Request Reply
+            // EDIV and Rand 0 outside a pairing (SMP_IDLE): an LE Secure Connections bond's key.
+            bleio_connection_internal_t *c = n >= 2
+                ? bleio_conn_handle_to_connection((uint16_t)(p[0] | p[1] << 8) & 0x0fff) : NULL;
+            if (!_ltk_stk || (c != NULL && c->smp.state == 0)) {
                 bus_trace_text("BLE LTK ediv=0x%04x found", _ltk_ediv);
             }
             break;
+        }
         case 0x201b:            // LE Long Term Key Request Negative Reply: the peer hears 0x06
             bus_trace_text("BLE LTK ediv=0x%04x not found", _ltk_ediv);
             bus_trace_text("BLE ENCRYPT FAILED 0x06 key missing");

@@ -393,12 +393,14 @@ The MCP server has `ble_scan`, `ble_connect`, `ble_services`, `ble_read`, `ble_w
 `ble_device_add`, `ble_device_notify`, `ble_device_written`, `ble_device_remove` for the devices.
 `CIRCUITPY_BLE_VIRTUAL_FAULT` makes the virtual controller a different one: `no-public-address`
 (as Zephyr's on an nRF), `no-static-address`, `extended` (extended advertising only, as an
-nRF52840's) or `small-buffers` (27-byte ACL packets).
+nRF52840's) or `small-buffers` (27-byte ACL packets); `no-sc` takes P-256 from the host, which
+then pairs as a port without it does: LE Legacy only.
 
 ### Pairing and bonds
 
-The program pairs as a CLUE does: LE Legacy pairing, "Just Works" (no code to compare or type). A
-characteristic with `Attribute.ENCRYPT_NO_MITM` needs an encrypted link: a phone is refused (ATT
+The program pairs as a CLUE does, "Just Works" (no code to compare or type): with LE Secure
+Connections when the phone asks for them (Windows does, and pairs with nothing less), else with
+LE Legacy pairing (an iPhone takes either). A characteristic with `Attribute.ENCRYPT_NO_MITM` needs an encrypted link: a phone is refused (ATT
 error 0x05) and pairs by itself, so a BLE keyboard (`adafruit_ble`'s `HIDService`) works. The
 program can ask: `connection.pair()` waits until the link is encrypted or raises
 `SecurityError`; `pair(bond=False)` keeps nothing; `connection.paired` says whether the link is
@@ -409,9 +411,10 @@ does not pair yet: `connection.pair()` raises `NotImplementedError`.
 Bonds are kept in `CIRCUITPY.bonds` beside the drive (or `--ble-bonds PATH`), the bytes a board
 keeps in flash, for each controller apart; they survive a restart. `_bleio.adapter.erase_bonding()`
 forgets them; remove the board on the phone too ("Forget this device"), or its next connection
-fails. Not there: LE Secure Connections, numeric comparison and passkeys, so `*_WITH_MITM`
-attributes stay refused and `connection.authenticated` is `False`. Legacy pairing protects a link
-from a later listener, not from one that heard the pairing (as on the nRF boards).
+fails. Not there: numeric comparison and passkeys, so `*_WITH_MITM` attributes stay refused and
+`connection.authenticated` is `False`. Secure Connections protect a link from a listener, even
+one that heard the pairing; legacy pairing only from a later one. Neither, being Just Works,
+protects from a man in the middle.
 
 `cpapi`'s phone pairs as a phone does (`auto_pair=False` shows the bare refusals):
 
@@ -419,6 +422,7 @@ from a later listener, not from one that heard the pairing (as on the nRF boards
 p = b.ble.connect(identity=cpapi.Identity())  # from a resolvable private address of its own
 print(p.read(0x2A4B))                         # refused, so it pairs, then reads; or p.pair()
 bond = p.bond                                 # the keys and identities exchanged
+p.pair(sc=True)                               # or LE Secure Connections, as Windows asks
 p.disconnect()
 p = b.ble.connect(bond=bond)                  # back from a new address, encrypted at once
 print(b.ble.bonds())                          # the program's bond store
@@ -1375,8 +1379,7 @@ file. `CIRCUITPY_SDL_KEYS` names a file or FIFO of panel lines (above; `down Z`,
 - Native `.mpy` files (turbo): loading them needs executable memory.
 - On Windows: `audiomp3` (its decoder's inline assembly is for MSVC).
 - mDNS over IPv6; CircuitPython's own use of an AirLift (`_airlift`, the web workflow over it).
-- Bluetooth LE: pairing as a central, LE Secure Connections (numeric comparison, passkeys), long
-  writes.
+- Bluetooth LE: pairing as a central, numeric comparison and passkeys, long writes.
 - `touchio`, `rgbmatrix`, `picodvi` and the SD card on the virtual board only (`pwmio`, `pulseio`
   and `countio` on it and a Pico); `usb` (USB host) and `espcamera` not at all; `alarm` without touch alarms.
 - Builds and packages for handhelds: the port needs a cross compiler with the device's SDL2

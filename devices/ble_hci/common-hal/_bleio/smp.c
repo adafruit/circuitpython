@@ -4,13 +4,12 @@
 //
 // SPDX-License-Identifier: MIT
 
-// The Security Manager as the responder of LE Legacy pairing, "Just Works" (Core Vol 3 Part H 2.3
-// and 3): no MITM protection, no LE Secure Connections. The peer (a phone) pairs; we answer, give
-// it our LTK with its EDIV and Rand and our identity, take its identity, and keep the bond. On a
-// later connection the peer encrypts with that LTK, found by its EDIV and Rand.
-//
-// The states are laid out so that Secure Connections can come in between: its Pairing Public Key
-// and DHKey Check would be states of their own after the Pairing Response.
+// The Security Manager as the responder of "Just Works" pairing (Core Vol 3 Part H 2.3 and 3): no
+// MITM protection. The peer (a phone) pairs; we answer, and keep the bond. With LE Secure
+// Connections (when the peer asks and the port has P-256) both sides compute the LTK, and the
+// peer later encrypts with it by EDIV and Rand 0: its bond is found by its address. With LE
+// Legacy we give it our LTK with its EDIV and Rand, by which it is found later. Either way we
+// give our identity and take the peer's.
 
 #include "smp.h"
 #include "supervisor/shared/bluetooth/bluetooth.h"
@@ -47,6 +46,8 @@
 #define SMP_IDENTITY_ADDRESS_INFORMATION 0x09
 #define SMP_SIGNING_INFORMATION 0x0a
 #define SMP_SECURITY_REQUEST 0x0b
+#define SMP_PAIRING_PUBLIC_KEY 0x0c
+#define SMP_PAIRING_DHKEY_CHECK 0x0d
 
 // Pairing Failed's reasons.
 #define SMP_ERR_CONFIRM_VALUE 0x04
@@ -55,9 +56,11 @@
 #define SMP_ERR_CMD_NOT_SUPPORTED 0x07
 #define SMP_ERR_UNSPECIFIED 0x08
 #define SMP_ERR_INVALID_PARAMS 0x0a
+#define SMP_ERR_DHKEY_CHECK 0x0b
 
 #define SMP_IO_NO_INPUT_NO_OUTPUT 0x03
 #define SMP_AUTH_BONDING 0x01
+#define SMP_AUTH_SC 0x08
 #define SMP_DIST_ENC_KEY 0x01
 #define SMP_DIST_ID_KEY 0x02
 
@@ -71,8 +74,11 @@ enum {
     SMP_IDLE,
     SMP_WAIT_CONFIRM,       // our Pairing Response sent: the peer's confirm value next
     SMP_WAIT_RANDOM,        // our confirm value sent: the peer's random value next
-    SMP_WAIT_ENCRYPT,       // our random value sent: the peer encrypts with the STK
+    SMP_WAIT_ENCRYPT,       // our random value (or DHKey check) sent: the peer encrypts
     SMP_WAIT_KEYS,          // encrypted, our keys sent: the peer's next
+    SMP_WAIT_PUBLIC_KEY,    // SC: our Pairing Response sent: the peer's public key next
+    SMP_WAIT_NONCE,         // SC: our public key and confirm value sent: the peer's Na next
+    SMP_WAIT_DHKEY_CHECK,   // SC: our Nb sent: the peer's DHKey check next
 };
 
 // What a handler leaves for smp_background().
@@ -119,6 +125,22 @@ static void _fail(bleio_connection_internal_t *c, uint8_t reason) {
     c->smp.state = SMP_IDLE;
     c->smp.result = reason;
     c->smp.security_requested = false;
+}
+
+MP_WEAK bool bleio_hci_sc_available(void) {
+    return false;
+}
+
+MP_WEAK bool bleio_hci_sc_dhkey(const uint8_t peer_key[64], uint8_t own_key[64], uint8_t dhkey[32]) {
+    (void)peer_key;
+    (void)own_key;
+    (void)dhkey;
+    return false;
+}
+
+// AuthReq of our Security Requests: SC asked for when we can do it.
+static uint8_t _auth_req(bool bond) {
+    return (bond ? SMP_AUTH_BONDING : 0) | (bleio_hci_sc_available() ? SMP_AUTH_SC : 0);
 }
 
 // ---- Bonds and the GATT table ----
@@ -311,7 +333,9 @@ static void _pairing_request(bleio_connection_internal_t *c, const uint8_t *pdu,
     // A bond needs both sides' Bonding flag: the peer's, and no pair(bond=False) of ours. Keys are
     // distributed for a bond only: ours as far as the peer asks, its identity as far as it offers.
     s->bonding = (auth & 0x03) == SMP_AUTH_BONDING && !s->no_bond;
-    s->send_keys = s->bonding ? pdu[6] & (SMP_DIST_ENC_KEY | SMP_DIST_ID_KEY) : 0;
+    s->sc = (auth & SMP_AUTH_SC) && bleio_hci_sc_available();
+    // With SC the LTK is not distributed: EncKey is ignored.
+    s->send_keys = s->bonding ? pdu[6] & ((s->sc ? 0 : SMP_DIST_ENC_KEY) | SMP_DIST_ID_KEY) : 0;
     if (_own_identity() == NULL) {
         s->send_keys &= ~SMP_DIST_ID_KEY;
     }
@@ -324,12 +348,12 @@ static void _pairing_request(bleio_connection_internal_t *c, const uint8_t *pdu,
     s->prsp[0] = SMP_PAIRING_RESPONSE;
     s->prsp[1] = SMP_IO_NO_INPUT_NO_OUTPUT;
     s->prsp[2] = 0;                 // no OOB data
-    s->prsp[3] = s->bonding ? SMP_AUTH_BONDING : 0;     // no MITM, no Secure Connections
+    s->prsp[3] = (s->bonding ? SMP_AUTH_BONDING : 0) | (s->sc ? SMP_AUTH_SC : 0);   // no MITM
     s->prsp[4] = SMP_MAX_KEY_SIZE;
     s->prsp[5] = s->take_keys;
     s->prsp[6] = s->send_keys;
     _send(c, s->prsp, sizeof(s->prsp));
-    s->state = SMP_WAIT_CONFIRM;
+    s->state = s->sc ? SMP_WAIT_PUBLIC_KEY : SMP_WAIT_CONFIRM;
 }
 
 // Our confirm value of r, or the one we expect of the peer's: c1 with a TK of 0 (Just Works), the
@@ -357,8 +381,85 @@ static void _pairing_confirm(bleio_connection_internal_t *c, const uint8_t *pdu,
     s->state = SMP_WAIT_RANDOM;
 }
 
+// ---- LE Secure Connections, Just Works (Core Vol 3 Part H 2.3.5.6.2) ----
+
+// An address as f5 and f6 take it: 6 bytes, then the type.
+static void _sc_address(const bt_addr_le_t *address, uint8_t out[7]) {
+    memcpy(out, address->a.val, 6);
+    out[6] = address->type;
+}
+
+// The peer's public key (in sc_key): ours back, the DHKey, then our confirm value of Nb.
+static void _sc_public_key(bleio_connection_internal_t *c, size_t len) {
+    smp_conn_t *s = &c->smp;
+    if (s->state != SMP_WAIT_PUBLIC_KEY || len != SMP_PUBLIC_KEY_LEN) {
+        _fail(c, SMP_ERR_UNSPECIFIED);
+        return;
+    }
+    uint8_t peer[64], pdu[SMP_PUBLIC_KEY_LEN] = { SMP_PAIRING_PUBLIC_KEY };
+    memcpy(peer, s->sc_key.peer_key, sizeof(peer));
+    // A key off the curve could never pass the DHKey check; our own X back is a reflection.
+    if (!bleio_hci_sc_dhkey(peer, pdu + 1, s->sc_key.dhkey) || memcmp(peer, pdu + 1, 32) == 0) {
+        _fail(c, SMP_ERR_DHKEY_CHECK);
+        return;
+    }
+    if (!_random(s->random, sizeof(s->random))) {
+        _fail(c, SMP_ERR_UNSPECIFIED);
+        return;
+    }
+    _send(c, pdu, sizeof(pdu));
+    uint8_t confirm[17] = { SMP_PAIRING_CONFIRM };
+    smp_f4(pdu + 1, peer, s->random, 0, confirm + 1);
+    _send(c, confirm, sizeof(confirm));
+    s->state = SMP_WAIT_NONCE;
+}
+
+// The peer's Na: our Nb back, then MacKey and the LTK.
+static void _sc_nonce(bleio_connection_internal_t *c, const uint8_t *pdu) {
+    smp_conn_t *s = &c->smp;
+    memcpy(s->confirm, pdu + 1, 16);
+    uint8_t answer[17] = { SMP_PAIRING_RANDOM };
+    memcpy(answer + 1, s->random, 16);
+    _send(c, answer, sizeof(answer));
+    uint8_t a1[7], a2[7], dhkey[32];
+    _sc_address(&c->addr, a1);
+    _sc_address(&s->own, a2);
+    memcpy(dhkey, s->sc_key.dhkey, sizeof(dhkey));
+    smp_f5(dhkey, s->confirm, s->random, a1, a2, s->sc_key.mackey, s->stk);
+    memset(s->sc_key.dhkey, 0, sizeof(s->sc_key.dhkey));
+    memset(s->stk + s->key_size, 0, 16 - s->key_size);
+    s->state = SMP_WAIT_DHKEY_CHECK;
+}
+
+// The peer's DHKey check Ea checked, ours (Eb) sent: the peer encrypts with the LTK next.
+static void _sc_dhkey_check(bleio_connection_internal_t *c, const uint8_t *pdu, size_t len) {
+    smp_conn_t *s = &c->smp;
+    if (s->state != SMP_WAIT_DHKEY_CHECK || len != 17) {
+        _fail(c, SMP_ERR_UNSPECIFIED);
+        return;
+    }
+    static const uint8_t r[16] = { 0 };
+    uint8_t a1[7], a2[7], expected[16], answer[17] = { SMP_PAIRING_DHKEY_CHECK };
+    _sc_address(&c->addr, a1);
+    _sc_address(&s->own, a2);
+    smp_f6(s->sc_key.mackey, s->confirm, s->random, r, s->preq + 1, a1, a2, expected);
+    if (memcmp(expected, pdu + 1, sizeof(expected)) != 0) {
+        _fail(c, SMP_ERR_DHKEY_CHECK);
+        return;
+    }
+    smp_f6(s->sc_key.mackey, s->random, s->confirm, r, s->prsp + 1, a2, a1, answer + 1);
+    _send(c, answer, sizeof(answer));
+    s->state = SMP_WAIT_ENCRYPT;
+}
+
+// ---- The random values, and the end of a pairing ----
+
 static void _pairing_random(bleio_connection_internal_t *c, const uint8_t *pdu, size_t len) {
     smp_conn_t *s = &c->smp;
+    if (s->state == SMP_WAIT_NONCE && len == 17) {
+        _sc_nonce(c, pdu);
+        return;
+    }
     if (s->state != SMP_WAIT_RANDOM || len != 17) {
         _fail(c, SMP_ERR_UNSPECIFIED);
         return;
@@ -386,12 +487,13 @@ static void _complete(bleio_connection_internal_t *c) {
     if (s->bonding && own != NULL) {
         bonding_record_t record;
         memset(&record, 0, sizeof(record));
-        record.flags = BONDING_IN_USE | (s->have_peer_irk ? BONDING_PEER_IRK : 0);
+        record.flags = BONDING_IN_USE | (s->have_peer_irk ? BONDING_PEER_IRK : 0) |
+            (s->sc ? BONDING_SC : 0);
         record.role = c->is_central ? BONDING_ROLE_CENTRAL : BONDING_ROLE_PERIPHERAL;
         record.own = *own;
         record.peer = s->have_peer_identity ? s->peer_identity : c->addr;
         memcpy(record.peer_irk, s->peer_irk, sizeof(record.peer_irk));
-        memcpy(record.ltk, s->stk, sizeof(record.ltk));     // our LTK by now (_send_keys)
+        memcpy(record.ltk, s->stk, sizeof(record.ltk));     // f5's, or ours by now (_send_keys)
         record.ediv = s->ediv;
         memcpy(record.rand, s->rand, sizeof(record.rand));
         record.key_size = s->key_size;
@@ -501,8 +603,13 @@ static void _pdu(bleio_connection_internal_t *c, const uint8_t *pdu, size_t len)
         case SMP_SECURITY_REQUEST:
             // Only a peripheral sends it, to its central: not to us.
             break;
+        case SMP_PAIRING_PUBLIC_KEY:
+            _sc_public_key(c, len);
+            break;
+        case SMP_PAIRING_DHKEY_CHECK:
+            _sc_dhkey_check(c, pdu, len);
+            break;
         default:
-            // Secure Connections' PDUs among them: the Pairing Response said SC 0.
             _fail(c, SMP_ERR_CMD_NOT_SUPPORTED);
             break;
     }
@@ -525,9 +632,17 @@ static void _ltk_request(bleio_connection_internal_t *c) {
         return;
     }
     const bt_addr_le_t *own = _own_identity();
-    bonding_record_t *record = zero_ediv_rand || own == NULL ? NULL
-        : bonding_find_ediv(own, c->is_central ? BONDING_ROLE_CENTRAL : BONDING_ROLE_PERIPHERAL,
-        s->ltk_ediv, s->ltk_rand);
+    const uint8_t role = c->is_central ? BONDING_ROLE_CENTRAL : BONDING_ROLE_PERIPHERAL;
+    bonding_record_t *record = NULL;
+    if (own != NULL && !zero_ediv_rand) {
+        record = bonding_find_ediv(own, role, s->ltk_ediv, s->ltk_rand);
+    } else if (own != NULL) {
+        // EDIV and Rand 0: an SC bond, found by the peer's address; never a legacy one.
+        record = bonding_find_peer(own, &c->addr);
+        if (record != NULL && (!(record->flags & BONDING_SC) || record->role != role)) {
+            record = NULL;
+        }
+    }
     if (record == NULL) {
         // The peer has a key we do not (we erased the bond, or it is another board's): it hears
         // 0x06 PIN or Key Missing.
@@ -590,7 +705,15 @@ void smp_on_pdu(uint16_t conn_handle, const uint8_t *pdu, uint16_t len) {
         return;     // a peer that does not wait for answers: dropped, and the pairing times out
     }
     uint8_t slot = (s->queue_head + s->queue_count) % SMP_QUEUE;
-    // A PDU longer than any of legacy pairing is kept as far as it fits: it is refused anyway.
+    if (pdu[0] == SMP_PAIRING_PUBLIC_KEY && len == SMP_PUBLIC_KEY_LEN) {
+        // The key itself apart; its queue entry keeps the length.
+        memcpy(s->sc_key.peer_key, pdu + 1, sizeof(s->sc_key.peer_key));
+        s->queue_len[slot] = SMP_PUBLIC_KEY_LEN;
+        s->queue[slot][0] = pdu[0];
+        s->queue_count++;
+        return;
+    }
+    // A longer PDU is kept as far as it fits: it is refused anyway.
     s->queue_len[slot] = len < SMP_PDU_MAX ? len : SMP_PDU_MAX;
     memcpy(s->queue[slot], pdu, s->queue_len[slot]);
     s->queue_count++;
@@ -663,7 +786,7 @@ static void _connection_background(bleio_connection_internal_t *c) {
         // itself still gets its CCCDs back; an unknown one is never pushed to pair.
         const bt_addr_le_t *own = _own_identity();
         if (!c->is_central && own != NULL && bonding_find_peer(own, &c->addr) != NULL) {
-            const uint8_t pdu[2] = { SMP_SECURITY_REQUEST, SMP_AUTH_BONDING };
+            const uint8_t pdu[2] = { SMP_SECURITY_REQUEST, _auth_req(true) };
             _send(c, pdu, sizeof(pdu));
         }
     }
@@ -674,7 +797,7 @@ static void _connection_background(bleio_connection_internal_t *c) {
     while (s->queue_count > 0 && c->conn_handle == handle) {
         uint8_t pdu[SMP_PDU_MAX];
         const uint8_t len = s->queue_len[s->queue_head];
-        memcpy(pdu, s->queue[s->queue_head], len);
+        memcpy(pdu, s->queue[s->queue_head], len < SMP_PDU_MAX ? len : SMP_PDU_MAX);
         s->queue_head = (s->queue_head + 1) % SMP_QUEUE;
         s->queue_count--;
         s->last_pdu_ms = supervisor_ticks_ms64();
@@ -745,6 +868,8 @@ static const char *_reason(uint8_t result) {
             return "repeated attempts";
         case SMP_ERR_INVALID_PARAMS:
             return "invalid parameters";
+        case SMP_ERR_DHKEY_CHECK:
+            return "DHKey check failed";
         case SMP_RESULT_KEY_MISSING:
             return "the peer's key is not in the bond store";
         case SMP_RESULT_ENCRYPTION:
@@ -768,7 +893,7 @@ void smp_pair(bleio_connection_internal_t *c, bool bond) {
     s->no_bond = !bond;
     if (s->state == SMP_IDLE) {
         // A Security Request: the central pairs, or encrypts with a bond it has.
-        const uint8_t pdu[2] = { SMP_SECURITY_REQUEST, bond ? SMP_AUTH_BONDING : 0 };
+        const uint8_t pdu[2] = { SMP_SECURITY_REQUEST, _auth_req(bond) };
         _send(c, pdu, sizeof(pdu));
         s->security_requested = true;
     }

@@ -6,8 +6,9 @@
 
 #pragma once
 
-// The Security Manager (Core Vol 3 Part H): LE Legacy pairing, "Just Works", as the responder (we
-// are the peripheral, the peer pairs), bonds kept in the bond store, and encryption with them.
+// The Security Manager (Core Vol 3 Part H): "Just Works" pairing as the responder (we are the
+// peripheral, the peer pairs), LE Secure Connections when the port has P-256 (the hooks below),
+// else LE Legacy; bonds kept in the bond store, and encryption with them.
 //
 // The HCI handlers only record what came (smp_on_*): a handler cannot send a command and wait for
 // its answer, since the answer is read by the same poll. smp_background(), after the poll, does
@@ -18,9 +19,10 @@
 
 #include "hci_include/addr.h"
 
-// SMP's PDUs of LE Legacy pairing are at most 17 bytes; room for more is kept for a peer that
-// sends longer ones, which are refused.
+// SMP's PDUs are at most 17 bytes but for the Pairing Public Key, kept apart (sc_key); room for
+// more is kept for a peer that sends longer ones, which are refused.
 #define SMP_PDU_MAX 24
+#define SMP_PUBLIC_KEY_LEN 65
 #define SMP_QUEUE 4
 
 // What a pairing ended with, besides a Pairing Failed reason (0x01-0x0e).
@@ -35,6 +37,7 @@ typedef struct {
     uint8_t pending;                // what the handlers recorded for smp_background()
     uint8_t result;                 // SMP_RESULT_*, or the reason a pairing failed
     bool bonding;                   // this pairing makes a bond
+    bool sc;                        // ... with LE Secure Connections
     bool no_bond;                   // pair(bond=False) is waiting: make none
     bool security_requested;        // we sent a Security Request and wait for the peer
     int8_t bond;                    // the link's bond in the store, -1 for none
@@ -44,9 +47,16 @@ typedef struct {
     bt_addr_le_t own;               // our address on the link, as c1 takes it
     uint8_t preq[7];
     uint8_t prsp[7];
-    uint8_t confirm[16];            // the peer's
-    uint8_t random[16];             // ours (Srand), then the peer's
-    uint8_t stk[16];                // the STK, then the LTK we give
+    uint8_t confirm[16];            // the peer's; with SC its nonce Na
+    uint8_t random[16];             // ours (Srand, or Nb with SC)
+    uint8_t stk[16];                // the STK, then the LTK we give; with SC the LTK of f5
+    union {
+        uint8_t peer_key[64];       // the peer's Pairing Public Key, as it came
+        struct {
+            uint8_t dhkey[32];
+            uint8_t mackey[16];
+        };
+    } sc_key;
     uint16_t ediv;                  // and the EDIV and Rand it is asked for with
     uint8_t rand[8];
     uint8_t peer_irk[16];
@@ -86,6 +96,14 @@ void smp_reset(void);
 // Connection.pair() as the peripheral: a Security Request, then the wait for the peer's pairing
 // or encryption. Raises SecurityError or ConnectionError.
 void smp_pair(struct _bleio_connection_internal *connection, bool bond);
+
+// The port's P-256 for LE Secure Connections. The defaults (weak) have none: pairing is then LE
+// Legacy only. Keys are X then Y, each least significant byte first, as SMP sends them.
+// Whether the port has it.
+bool bleio_hci_sc_available(void);
+// A new key pair of ours: its public key, and the DHKey of it with the peer's public key; false
+// when the peer's key is not a point of the curve (or the port has no P-256).
+bool bleio_hci_sc_dhkey(const uint8_t peer_key[64], uint8_t own_key[64], uint8_t dhkey[32]);
 
 // Our identity resolving key, made once (LE Rand) and kept in the bond store; false when the
 // controller gave no random bytes.

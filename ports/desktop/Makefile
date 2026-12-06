@@ -261,6 +261,11 @@ SRC_MBEDTLS := \
 	$(call mbedtls_sources,lib/mbedtls/tf-psa-crypto/extras) \
 	$(call mbedtls_sources,lib/mbedtls/tf-psa-crypto/platform) \
 	$(call mbedtls_sources,lib/mbedtls/tf-psa-crypto/utilities)
+# p256-m alone, not as a PSA driver: P-256 without the heap for BLE's LE Secure Connections
+# (host/ble_host.c). Its guard is the driver's.
+P256M := lib/mbedtls/tf-psa-crypto/drivers/p256-m/p256-m/p256-m.c
+SRC_MBEDTLS += $(P256M)
+$(BUILD)/$(P256M:.c=.o): CFLAGS += -DMBEDTLS_PSA_P256M_DRIVER_ENABLED
 SRC_C += $(SRC_MBEDTLS) lib/mbedtls_config/mbedtls_port.c lib/mbedtls_config/crt_bundle.c
 CFLAGS += \
 	-isystem $(TOP)/lib/mbedtls/include \

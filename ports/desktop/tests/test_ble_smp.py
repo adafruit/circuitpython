@@ -1,6 +1,7 @@
 """Bluetooth LE pairing, bonds and encryption: python3 test_ble_smp.py /path/to/circuitpython
 
-_bleio's SMP over the HCI host stack (LE Legacy "Just Works"), the bond store and its file, and
+_bleio's SMP over the HCI host stack ("Just Works", LE Legacy and LE Secure Connections), the
+bond store and its file, and
 the virtual controller's encryption, with the phone of tools/cpapi.py pairing as a phone does.
 """
 
@@ -51,6 +52,95 @@ s1 = cpapi.smp_s1(
 )[::-1].hex()
 ah = cpapi.smp_ah(le("EC0234A357C8AD05341010A60A397D9B"), le("708194"))[::-1].hex()
 check("cpapi c1, s1, ah: Core's sample data", (c1, s1, ah) == (C1, S1, AH), (c1, s1, ah))
+
+# LE Secure Connections: AES-CMAC on RFC 4493's examples; f4, f5, f6 and g2 on the Core's (Vol 3
+# Part H Appendix D.2-D.5); P-256 on the Core's debug key and ECDH data sets 1 and 2 (Vol 2 Part G
+# 7.1.2).
+RFC_KEY = bytes.fromhex("2b7e151628aed2a6abf7158809cf4f3c")
+RFC_MSG = bytes.fromhex(
+    "6bc1bee22e409f96e93d7e117393172aae2d8a571e03ac9c9eb76fac45af8e51"
+    "30c81c46a35ce411e5fbc1191a0a52eff69f2445df4f9b17ad2b417be66c3710"
+)
+RFC_MACS = {
+    0: "bb1d6929e95937287fa37d129b756746",
+    16: "070a16b46b4d4144f79bdd9dd04a287c",
+    40: "dfa66747de9ae63030ca32611497c827",
+    64: "51f0bebf7e3b9d92fc49741779363cfe",
+}
+cmacs = {n: cpapi.aes_cmac(RFC_KEY, RFC_MSG[:n]).hex() for n in RFC_MACS}
+check("cpapi AES-CMAC: RFC 4493's examples", cmacs == RFC_MACS, cmacs)
+U = le("20B003D2F297BE2C5E2C83A7E9F9A5B9EFF49111ACF4FDDBCC0301480E359DE6")
+V = le("55188B3D32F6BB9A900AFCFBEED4E72A59CB9AC2F19D7CFB6B4FDD49F47FC5FD")
+N1 = le("D5CB8454D177733EFFFFB2EC712BAEAB")
+N2 = le("A6E8E7CC25A75F6E216583F7FF3DC4CF")
+W = le("EC0234A357C8AD05341010A60A397D9B99796B13B4F866F1868D34F373BFA698")
+A1, A2 = le("0056123737BFCE"), le("00A713702DCFC1")
+MACKEY = "2965F176A1084A02FD3F6A20CE636E20"
+F4 = "F2C916F107A9BD1CF1EDA1BEA974872D"
+F5 = (MACKEY, "6986791169D7CD23980522B594750A38")
+F6 = "E3C473989CD0E8C5D26C0B09DA958F61"
+F6_R, F6_IOCAP = le("12A3343BB453BB5408DA42D20C2D0FC8"), le("010102")
+f4 = cpapi.smp_f4(U, V, N1, 0)[::-1].hex().upper()
+f5 = tuple(k[::-1].hex().upper() for k in cpapi.smp_f5(W, N1, N2, A1, A2))
+f6 = cpapi.smp_f6(le(MACKEY), N1, N2, F6_R, F6_IOCAP, A1, A2)[::-1].hex().upper()
+g2 = cpapi.smp_g2(U, V, N1, N2)
+check(
+    "cpapi f4, f5, f6, g2: Core's sample data",
+    (f4, f5, f6, g2) == (F4, F5, F6, 0x2F9ED5BA % 1000000),
+    (f4, f5, f6, g2),
+)
+
+
+def p256_key(x, y):
+    """A public key as SMP sends it: X then Y, each least significant byte first."""
+    return le(x) + le(y)
+
+
+DEBUG_PRIVATE = 0x3F49F6D4A3C55F3874C9B3E3D2103F504AFF607BEB40B7995899B8A6CD3C1ABD
+DEBUG_PUBLIC = p256_key(
+    "20B003D2F297BE2C5E2C83A7E9F9A5B9EFF49111ACF4FDDBCC0301480E359DE6",
+    "DC809C49652AEB6D63329ABF5A52155C766345C28FED3024741C8ED01589D28B",
+)
+ECDH_SETS = [
+    (
+        0x55188B3D32F6BB9A900AFCFBEED4E72A59CB9AC2F19D7CFB6B4FDD49F47FC5FD,
+        p256_key(
+            "1EA1F0F01FAF1D9609592284F19E4C0047B58AFD8615A69F559077B22FAAA190",
+            "4C55F33E429DAD377356703A9AB85160472D1130E28E36765F89AFF915B1214A",
+        ),
+        DEBUG_PRIVATE,
+        DEBUG_PUBLIC,
+        "EC0234A357C8AD05341010A60A397D9B99796B13B4F866F1868D34F373BFA698",
+    ),
+    (
+        0x529AA0670D72CD6497502ED473502B037E8803B5C60829A5A3CAA219505530BA,
+        p256_key(
+            "F465E43FF23D3F1B9DC7DFC04DA8758184DBC966204796ECCF0D6CF5E16500CC",
+            "0201D048BCBBD899EEEFC424164E33C201C2B010CA6B4D43A8A155CAD8ECB279",
+        ),
+        0x06A516693C9AA31A6084545D0C5DB641B48572B97203DDFFB7AC73F7D0457663,
+        p256_key(
+            "2C31A47B5779809EF44CB5EAAF5C3E43D5F8FAAD4A8794CB987E9B03745C78DD",
+            "919512183898DFBECD52E2408E43871FD021109117BD3ED4EAF8437743715D4F",
+        ),
+        "AB85843A2F6D883F62E5684B38E307335FE6E1945ECD19604105C6F23221EB69",
+    ),
+]
+p256 = [cpapi.p256_public(DEBUG_PRIVATE) == DEBUG_PUBLIC]
+for priv_b, pub_b, priv_a, pub_a, dhkey in ECDH_SETS:
+    p256 += [
+        cpapi.p256_public(priv_a) == pub_a,
+        cpapi.p256_public(priv_b) == pub_b,
+        cpapi.p256_dhkey(priv_a, pub_b)[::-1].hex().upper() == dhkey,
+        cpapi.p256_dhkey(priv_b, pub_a)[::-1].hex().upper() == dhkey,
+    ]
+try:
+    cpapi.p256_dhkey(DEBUG_PRIVATE, DEBUG_PUBLIC[:32] + bytes(32))
+    off_curve = "accepted"
+except ValueError:
+    off_curve = "refused"
+check("cpapi P-256: the debug key, ECDH data sets 1 and 2", all(p256), p256)
+check("cpapi P-256: a point off the curve refused", off_curve == "refused", off_curve)
 with launch('print("up")\n') as b:
     seen(b, "up")
     try:
@@ -60,6 +150,17 @@ with launch('print("up")\n') as b:
 check(
     "ble_hci's c1, s1, ah through the lab: Core's sample data",
     isinstance(host, dict) and (host["c1"], host["s1"], host["ah"]) == (C1, S1, AH),
+    host,
+)
+check(
+    "ble_hci's AES-CMAC, f4, f5, f6 and the lab's P-256 ECDH: the same sample data",
+    isinstance(host, dict)
+    and host.get("cmac") == RFC_MACS[40]
+    and host.get("f4", "").upper() == F4
+    and (host.get("mackey", "").upper(), host.get("ltk", "").upper()) == F5
+    and host.get("f6", "").upper() == F6
+    and host.get("dhkey", "").upper() == ECDH_SETS[0][4]
+    and host.get("public", "") == ECDH_SETS[0][3].hex(),
     host,
 )
 
@@ -371,7 +472,8 @@ with relaunch() as b:
     unknown_requests = unknown.security_requests(timeout=1)
     unknown_read = att_error(lambda: unknown.read(0x1241))
     trace = b.trace(since=0)["data"]
-check("a known peer gets a Security Request on connecting", requests == [1], requests)
+# AuthReq 0x09: bonding, and LE Secure Connections, which the lab can do.
+check("a known peer gets a Security Request on connecting", requests == [9], requests)
 check("a known peer that has not encrypted: 0x0F", known == 0x0F, known)
 check(
     "the bond survived the restart: encrypted with it",
@@ -605,16 +707,16 @@ with launch(SECURE) as b:
     nb_done = seen(b, "done pairnb True")
     bonds = b.ble.bonds()
     out = b.console(since=0)["data"]
-check("pair(): a Security Request asking for a bond", requests == [1], requests)
+check("pair(): a Security Request asking for a bond, with SC", requests == [9], requests)
 check("pair(): the phone pairs, pair() returns paired, not authenticated", done, out[-400:])
 check(
-    "pair() on a bonded phone: it only encrypts", again == [1] and reencrypted, (again, out[-300:])
+    "pair() on a bonded phone: it only encrypts", again == [9] and reencrypted, (again, out[-300:])
 )
 check("confirm_pairing(): BluetoothError, nothing pending", confirm, out[-300:])
 check("pair() and a wrong confirm value: SecurityError", tampered, out[-300:])
 check(
     "pair(bond=False): a request with no bond, encrypted, nothing stored",
-    nb_requests == [0] and nb_done and nb.ltk is None and len(bonds) == 1,
+    nb_requests == [8] and nb_done and nb.ltk is None and len(bonds) == 1,
     (nb_requests, vars(nb), bonds),
 )
 
@@ -629,6 +731,167 @@ check(
     timed_out,
     out[-300:],
 )
+
+# LE Secure Connections, Just Works (Vol 3 Part H 2.3.5.6.2): Windows' Pairing Request (04 00 2d
+# 10 0e 0f) is answered with SC and no EncKey; the LTK, which both sides compute, is never sent.
+# The bond is found again by the peer's address (EDIV and Rand 0) after a restart, from a new
+# resolvable private address.
+SC_TRACE = [
+    "BLE PAIR <- REQUEST io=keyboard-display bond mitm sc key=16",
+    "BLE PAIR -> RESPONSE io=none bond sc key=16",
+    "BLE PAIR <- PUBLIC_KEY",
+    "BLE PAIR -> PUBLIC_KEY",
+    "BLE PAIR -> CONFIRM",
+    "BLE PAIR <- RANDOM",
+    "BLE PAIR -> RANDOM",
+    "BLE PAIR <- DHKEY_CHECK",
+    "BLE PAIR -> DHKEY_CHECK",
+    "BLE ENCRYPTED key=16",
+    "BLE PAIR -> IDENTITY_INFORMATION",
+    "BLE PAIR <- IDENTITY_INFORMATION",
+    "BLE BOND saved identity",
+]
+with launch(SECURE) as b:
+    seen(b, "ready")
+    phone = cpapi.Identity()
+    p = b.ble.connect(identity=phone, auto_pair=False, sc=True)
+    sc_bond = p.pair()
+    prsp = p.last_response.hex()
+    paired = seen(b, "paired True")
+    state = b.ble.state()
+    bonds = b.ble.bonds(keys=True)
+    trace = b.trace(since=0)["data"]
+    read = p.read(0x1241)
+    p.subscribe(0x1241)
+    time.sleep(1)
+    p.disconnect()
+    seen(b, "paired False")
+    # A phone with a legacy bond, in the same store.
+    old_phone = cpapi.Identity()
+    p = b.ble.connect(identity=old_phone, auto_pair=False)
+    legacy_bond = p.pair()
+    p.disconnect()
+    seen(b, "paired False")
+check(
+    "SC: Windows' Pairing Request answered with SC, Just Works, no EncKey",
+    prsp == "02030009100202",
+    prsp,
+)
+check(
+    "SC: the phone's bond: the LTK, EDIV and Rand 0, the program's IRK and identity",
+    paired
+    and sc_bond.sc
+    and sc_bond.ltk is not None
+    and sc_bond.ltk != bytes(16)
+    and (sc_bond.ediv, sc_bond.rand) == (0, bytes(8))
+    and sc_bond.irk is not None
+    and sc_bond.identity == state["address"]
+    and sc_bond.phone is phone,
+    vars(sc_bond),
+)
+check(
+    "SC: the program's bond: secure_connections, the same LTK",
+    len(bonds) == 1
+    and bonds[0]["secure_connections"]
+    and bonds[0]["ltk"] == sc_bond.ltk.hex()
+    and bonds[0]["ediv"] == 0
+    and bonds[0]["peer"] == cpapi.address_text(phone.address),
+    bonds,
+)
+check(
+    "SC: the trace, in order, no Encryption Information",
+    in_order(trace, SC_TRACE) is True and "ENCRYPTION_INFORMATION" not in trace,
+    (in_order(trace, SC_TRACE), trace[-1500:]),
+)
+check("SC: the trace shows no key", sc_bond.ltk.hex() not in trace.replace(" ", ""), trace[-800:])
+check("SC: an ENCRYPT_NO_MITM read", read == b"secret", read)
+
+with relaunch() as b:
+    seen(b, "ready")
+    p = b.ble.connect(identity=phone, auto_pair=False)
+    requests = p.security_requests(timeout=2)
+    p.encrypt(sc_bond)
+    paired = seen(b, "paired True")
+    read = p.read(0x1241)
+    enc = p.characteristic(0x1241)
+    p.write(0x1246, b"notify")
+    seen(b, "done notify")
+    p._take(1)
+    notified = p._notified.get(enc.handle)
+    p.disconnect()
+    seen(b, "paired False")
+    # EDIV and Rand 0 find SC bonds only: a legacy bond's key so is missing, as a stranger's.
+    p = b.ble.connect(identity=old_phone, auto_pair=False)
+    legacy_zero = pair_error(lambda: p._encrypt(legacy_bond.ltk, 0, bytes(8)))
+    p.disconnect()
+    seen(b, "paired False")
+    p = b.ble.connect(identity=cpapi.Identity(), auto_pair=False)
+    stranger = pair_error(lambda: p._encrypt(os.urandom(16), 0, bytes(8)))
+    trace = b.trace(since=0)["data"]
+check("SC bond after a restart: a Security Request", requests == [9], requests)
+check(
+    "... encrypted with it from a new address, found by the peer's identity",
+    paired and read == b"secret" and "BLE LTK ediv=0x0000 found" in trace,
+    (paired, read, trace[-800:]),
+)
+check("... its CCCD back: notified without subscribing", notified == [b"enc"], notified)
+check("a legacy bond's LTK with EDIV 0: Key Missing", legacy_zero == ("encrypt", 6), legacy_zero)
+check("a stranger's key with EDIV 0: Key Missing", stranger == ("encrypt", 6), stranger)
+
+# SC that fails: a wrong DHKey check, a public key off the curve (0x0B DHKey Check Failed both);
+# SC without a bond: encrypted, nothing kept.
+with launch(SECURE) as b:
+    seen(b, "ready")
+    p = b.ble.connect(auto_pair=False, sc=True)
+    bad_check = pair_error(lambda: p.pair(tamper="dhkey"))
+    after_check = b.ble.bonds()
+    bad_key = pair_error(lambda: p.pair(tamper="key"))
+    nb = p.pair(bond=False)
+    encrypted = p.encrypted
+    bonds = b.ble.bonds()
+    trace = b.trace(since=0)["data"]
+check(
+    "SC: a wrong DHKey check: Pairing Failed 0x0B, no bond",
+    bad_check == ("failed", 0x0B) and after_check == [],
+    (bad_check, after_check),
+)
+check("... the trace says why", "BLE PAIR FAILED 0x0b DHKey check failed" in trace, trace[-600:])
+check("SC: a public key off the curve: 0x0B", bad_key == ("failed", 0x0B), bad_key)
+check(
+    "SC without a bond: encrypted, no keys, nothing stored",
+    nb.sc and encrypted and nb.ltk is None and bonds == [],
+    (vars(nb), encrypted, bonds),
+)
+
+# The 65-byte public keys in 27-byte ACL packets.
+with launch(SECURE, env=dict(HEADLESS, CIRCUITPY_BLE_VIRTUAL_FAULT="small-buffers")) as b:
+    seen(b, "ready")
+    p = b.ble.connect(identity=cpapi.Identity(), auto_pair=False, sc=True)
+    small = pair_error(p.pair)
+    read = att_error(lambda: p.read(0x1241))
+check(
+    "SC in 27-byte ACL packets",
+    small[0] == "returned" and small[1].sc and read == ("returned", b"secret"),
+    (small, read),
+)
+
+# A port without P-256 (the lab's no-sc fault): Windows' request answered LE Legacy, which pairs;
+# pair()'s Security Request asks for no SC.
+with launch(SECURE, env=dict(HEADLESS, CIRCUITPY_BLE_VIRTUAL_FAULT="no-sc")) as b:
+    seen(b, "ready")
+    p = b.ble.connect(identity=cpapi.Identity(), auto_pair=False, sc=True)
+    p.write(0x1246, b"pair")
+    requests = p.security_requests(timeout=2)
+    legacy = p.pair()
+    prsp = p.last_response.hex()
+    done = seen(b, "done pair True")
+    read = p.read(0x1241)
+check(
+    "no P-256: Windows' request answered LE Legacy, and pairs",
+    prsp == "02030001100203" and not legacy.sc and legacy.ediv != 0 and done and read == b"secret",
+    (prsp, vars(legacy), done, read),
+)
+check("no P-256: pair()'s Security Request without SC", requests == [1], requests)
 
 # --ble off: the phone's endpoints answer 409, the bond store is there.
 with launch('print("up")\n', args=["--ble", "off"]) as b:

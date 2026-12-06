@@ -19,6 +19,9 @@
 #include "common-hal/_bleio/bonding.h"
 #include "common-hal/_bleio/hci.h"
 #include "common-hal/_bleio/hci_transport.h"
+#include "common-hal/_bleio/smp.h"
+#include "lib/mbedtls/tf-psa-crypto/drivers/p256-m/p256-m/p256-m.h"
+#include "shared-bindings/os/__init__.h"
 #include "shared-bindings/_bleio/__init__.h"
 #include "shared-bindings/_bleio/Characteristic.h"
 #include "shared-bindings/_bleio/Descriptor.h"
@@ -277,5 +280,59 @@ bool bleio_hci_bonding_storage_write(const uint8_t *buf, size_t len) {
         fprintf(stderr, "circuitpython: the bonds were not saved in %s\n", desktop_options.ble_bonds_path);
     }
     ble_host_bonds_stored(buf, len, true);
+    return ok;
+}
+
+// LE Secure Connections' P-256 (devices/ble_hci smp.h) with p256-m: no heap, so it works between
+// VMs too, where the BLE workflow pairs. CIRCUITPY_BLE_VIRTUAL_FAULT=no-sc: a port without it.
+bool bleio_hci_sc_available(void) {
+    const char *fault = getenv("CIRCUITPY_BLE_VIRTUAL_FAULT");
+    return fault == NULL || strcmp(fault, "no-sc") != 0;
+}
+
+// SMP's 32-byte values least significant byte first, p256-m's most.
+static void _reverse32(uint8_t *out, const uint8_t *in) {
+    for (size_t i = 0; i < 32; i++) {
+        out[i] = in[31 - i];
+    }
+}
+
+bool ble_host_sc_dhkey(const uint8_t private_key[32], const uint8_t peer_key[64], uint8_t own_key[64],
+    uint8_t dhkey[32]) {
+    uint8_t priv[32], peer[64], own[64], secret[32];
+    _reverse32(priv, private_key);
+    _reverse32(peer, peer_key);
+    _reverse32(peer + 32, peer_key + 32);
+    bool ok = p256_public_from_private(own, priv) == P256_SUCCESS &&
+        p256_ecdh_shared_secret(secret, priv, peer) == P256_SUCCESS;
+    if (ok) {
+        _reverse32(own_key, own);
+        _reverse32(own_key + 32, own + 32);
+        _reverse32(dhkey, secret);
+    }
+    memset(priv, 0, sizeof(priv));
+    memset(secret, 0, sizeof(secret));
+    return ok;
+}
+
+bool bleio_hci_sc_dhkey(const uint8_t peer_key[64], uint8_t own_key[64], uint8_t dhkey[32]) {
+    if (!bleio_hci_sc_available()) {
+        return false;
+    }
+    // A new private key each pairing; a value of 0 or not below the order is drawn again.
+    uint8_t priv[32];
+    bool ok = false;
+    for (int tries = 0; tries < 8 && !ok; tries++) {
+        if (!common_hal_os_urandom(priv, sizeof(priv))) {
+            break;
+        }
+        uint8_t msb[32];
+        _reverse32(msb, priv);
+        if (p256_validate_privkey(msb) == P256_SUCCESS) {
+            ok = ble_host_sc_dhkey(priv, peer_key, own_key, dhkey);
+            break;
+        }
+    }
+    memset(priv, 0, sizeof(priv));
     return ok;
 }
