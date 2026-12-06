@@ -20,7 +20,7 @@
 
 void common_hal_audiofilters_distortion_construct(audiofilters_distortion_obj_t *self,
     mp_obj_t drive, mp_obj_t pre_gain, mp_obj_t post_gain,
-    audiofilters_distortion_mode mode, bool soft_clip, mp_obj_t mix,
+    audiofilters_distortion_mode mode, bool soft_clip, bool antialias, mp_obj_t mix,
     uint32_t buffer_size, uint8_t bits_per_sample, bool samples_signed,
     uint8_t channel_count, uint32_t sample_rate) {
 
@@ -72,6 +72,8 @@ void common_hal_audiofilters_distortion_construct(audiofilters_distortion_obj_t 
 
     self->mode = mode;
     self->soft_clip = soft_clip;
+    self->antialias = antialias;
+    memset(self->antialias_state, 0, sizeof(self->antialias_state));
 }
 
 void common_hal_audiofilters_distortion_deinit(audiofilters_distortion_obj_t *self) {
@@ -120,6 +122,17 @@ void common_hal_audiofilters_distortion_set_soft_clip(audiofilters_distortion_ob
     self->soft_clip = soft_clip;
 }
 
+bool common_hal_audiofilters_distortion_get_antialias(audiofilters_distortion_obj_t *self) {
+    return self->antialias;
+}
+
+void common_hal_audiofilters_distortion_set_antialias(audiofilters_distortion_obj_t *self, bool antialias) {
+    if (antialias && !self->antialias) {
+        memset(self->antialias_state, 0, sizeof(self->antialias_state));
+    }
+    self->antialias = antialias;
+}
+
 mp_obj_t common_hal_audiofilters_distortion_get_mix(audiofilters_distortion_obj_t *self) {
     return self->mix.obj;
 }
@@ -134,6 +147,7 @@ void audiofilters_distortion_reset_buffer(audiofilters_distortion_obj_t *self,
 
     memset(self->buffer[0], 0, self->buffer_len);
     memset(self->buffer[1], 0, self->buffer_len);
+    memset(self->antialias_state, 0, sizeof(self->antialias_state));
 }
 
 bool common_hal_audiofilters_distortion_get_playing(audiofilters_distortion_obj_t *self) {
@@ -145,6 +159,7 @@ void common_hal_audiofilters_distortion_play(audiofilters_distortion_obj_t *self
 
     self->sample = sample;
     self->loop = loop;
+    memset(self->antialias_state, 0, sizeof(self->antialias_state));
 
     audiosample_reset_buffer(self->sample, false, 0);
     audioio_get_buffer_result_t result = audiosample_get_buffer(self->sample, false, 0, (uint8_t **)&self->sample_remaining_buffer, &self->sample_buffer_length);
@@ -165,6 +180,22 @@ void common_hal_audiofilters_distortion_stop(audiofilters_distortion_obj_t *self
 
 static mp_float_t db_to_linear(mp_float_t value) {
     return MICROPY_FLOAT_C_FUN(exp)(value * MICROPY_FLOAT_CONST(0.11512925464970228420089957273422));
+}
+
+// Anti-aliasing: a sample of the distorted signal is its value at one moment, so the harmonics
+// above half of the sample rate fold back into lower frequencies. Instead, each sample can be the
+// average of the curve from the previous input to the current one, which is the difference of the
+// integral of the curve at the two inputs divided by the difference of the inputs. When the inputs
+// are too close for that, the value of the curve at the current input is used.
+static mp_float_t antialias_average(mp_float_t input, mp_float_t integral, mp_float_t value,
+    mp_float_t *previous_input, mp_float_t *previous_integral) {
+    mp_float_t difference = input - *previous_input;
+    if (MICROPY_FLOAT_C_FUN(fabs)(difference) > MICROPY_FLOAT_CONST(0.001) * (MICROPY_FLOAT_C_FUN(fabs)(input) + MICROPY_FLOAT_C_FUN(fabs)(*previous_input))) {
+        value = (integral - *previous_integral) / difference;
+    }
+    *previous_input = input;
+    *previous_integral = integral;
+    return value;
 }
 
 audioio_get_buffer_result_t audiofilters_distortion_get_buffer(audiofilters_distortion_obj_t *self, bool single_channel_output, uint8_t channel,
@@ -259,6 +290,8 @@ audioio_get_buffer_result_t audiofilters_distortion_get_buffer(audiofilters_dist
                 word_mask = 0xFFFFFFFF ^ ((1 << (uint32_t)MICROPY_FLOAT_C_FUN(round)(drive * MICROPY_FLOAT_CONST(14.0))) - 1);
             }
 
+            bool antialias = self->antialias && self->mode != DISTORTION_MODE_LOFI;
+
             if (mix <= MICROPY_FLOAT_CONST(0.01)) { // if mix is zero pure sample only
                 for (uint32_t i = 0; i < n; i++) {
                     if (MP_LIKELY(self->base.bits_per_sample == 16)) {
@@ -281,6 +314,8 @@ audioio_get_buffer_result_t audiofilters_distortion_get_buffer(audiofilters_dist
                         }
                     }
 
+                    audiofilters_distortion_antialias_t *state = &self->antialias_state[i % self->base.channel_count];
+
                     // Apply pre-gain
                     int32_t word = (int32_t)(sample_word * pre_gain);
 
@@ -295,9 +330,15 @@ audioio_get_buffer_result_t audiofilters_distortion_get_buffer(audiofilters_dist
 
                         switch (self->mode) {
                             case DISTORTION_MODE_CLIP: {
+                                mp_float_t input = wordf;
                                 wordf = MICROPY_FLOAT_C_FUN(pow)(MICROPY_FLOAT_C_FUN(fabs)(wordf), drive);
                                 if (word < 0) {
                                     wordf *= MICROPY_FLOAT_CONST(-1.0);
+                                }
+                                if (antialias) {
+                                    // The integral of sign(x) * |x| ^ drive is |x| ^ (drive + 1) / (drive + 1)
+                                    mp_float_t integral = wordf * input / (drive + MICROPY_FLOAT_CONST(1.0));
+                                    wordf = antialias_average(input, integral, wordf, &state->distortion_input, &state->distortion_previous);
                                 }
                             } break;
                             case DISTORTION_MODE_LOFI:
@@ -314,16 +355,38 @@ audioio_get_buffer_result_t audiofilters_distortion_get_buffer(audiofilters_dist
                             } break;
                         }
 
+                        if (antialias && self->mode != DISTORTION_MODE_CLIP) {
+                            // These curves have no simple integral, average the values at both ends
+                            mp_float_t value = wordf;
+                            wordf = MICROPY_FLOAT_CONST(0.5) * (wordf + state->distortion_previous);
+                            state->distortion_previous = value;
+                        }
+
                         // Apply post-gain
                         wordf = wordf * post_gain;
 
                         // Soft clip
                         if (self->soft_clip) {
+                            mp_float_t input = wordf;
+                            mp_float_t falloff = MICROPY_FLOAT_C_FUN(exp)(-MICROPY_FLOAT_C_FUN(fabs)(wordf));
                             if (wordf > 0) {
-                                wordf = MICROPY_FLOAT_CONST(1.0) - MICROPY_FLOAT_C_FUN(exp)(-wordf);
+                                wordf = MICROPY_FLOAT_CONST(1.0) - falloff;
                             } else {
-                                wordf = MICROPY_FLOAT_CONST(-1.0) + MICROPY_FLOAT_C_FUN(exp)(wordf);
+                                wordf = MICROPY_FLOAT_CONST(-1.0) + falloff;
                             }
+                            if (antialias) {
+                                // The integral of the soft clip is |x| + exp(-|x|)
+                                mp_float_t integral = MICROPY_FLOAT_C_FUN(fabs)(input) + falloff;
+                                wordf = antialias_average(input, integral, wordf, &state->clip_input, &state->clip_integral);
+                            }
+                        } else if (antialias) {
+                            // Hard clip here, so that it is averaged as well. Its integral is x * x / 2
+                            // up to 1 and |x| - 1 / 2 above.
+                            mp_float_t input = wordf;
+                            mp_float_t magnitude = MICROPY_FLOAT_C_FUN(fabs)(wordf);
+                            mp_float_t integral = magnitude <= MICROPY_FLOAT_CONST(1.0) ? MICROPY_FLOAT_CONST(0.5) * magnitude * magnitude : magnitude - MICROPY_FLOAT_CONST(0.5);
+                            wordf = MIN(MAX(wordf, MICROPY_FLOAT_CONST(-1.0)), MICROPY_FLOAT_CONST(1.0));
+                            wordf = antialias_average(input, integral, wordf, &state->clip_input, &state->clip_integral);
                         }
 
                         // Convert sample back to signed integer
@@ -336,6 +399,13 @@ audioio_get_buffer_result_t audiofilters_distortion_get_buffer(audiofilters_dist
                     // Hard clip
                     if (!self->soft_clip) {
                         word = MIN(MAX(word, -32767), 32767);
+                    }
+
+                    if (antialias) {
+                        // The averaging delays the effect by one sample, mix with the same delay
+                        int32_t dry = state->dry;
+                        state->dry = sample_word;
+                        sample_word = dry;
                     }
 
                     if (MP_LIKELY(self->base.bits_per_sample == 16)) {
