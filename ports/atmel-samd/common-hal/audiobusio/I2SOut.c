@@ -97,10 +97,11 @@ void i2s_release(void) {
 void common_hal_audiobusio_i2sout_construct(audiobusio_i2sout_obj_t *self,
     const mcu_pin_obj_t *bit_clock, const mcu_pin_obj_t *word_select,
     const mcu_pin_obj_t *data, const mcu_pin_obj_t *main_clock, bool left_justified,
-    bool external_clock) {
+    bool external_clock, mp_int_t slot_bits) {
     if (external_clock) {
         mp_raise_NotImplementedError_varg(MP_ERROR_TEXT("%q"), MP_QSTR_external_clock);
     }
+    mp_arg_validate_int(slot_bits, 16, MP_QSTR_slot_bits);
     if (main_clock != NULL) {
         mp_raise_NotImplementedError_varg(MP_ERROR_TEXT("%q"), MP_QSTR_main_clock);
     }

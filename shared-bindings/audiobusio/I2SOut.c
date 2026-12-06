@@ -26,6 +26,7 @@
 //|         main_clock: Optional[microcontroller.Pin] = None,
 //|         left_justified: bool = False,
 //|         external_clock: bool = False,
+//|         slot_bits: int = 16,
 //|     ) -> None:
 //|         """Create an I2SOut object associated with the given pins.
 //|
@@ -44,6 +45,9 @@
 //|           GPIOs, and they may be shared with another I2S object. `play` cannot retime the bus, so
 //|           the sample's ``sample_rate`` must equal the external frame rate or the pitch will be
 //|           wrong. If the incoming clock stops, output stalls with its last sample held.
+//|         :param int slot_bits: Bits per channel slot on the bus, 16 or 32. Samples are still sent
+//|           as 16 bits; 32 pads each one with zeros, which some receivers such as HDMI bridges
+//|           need. Not all ports support 32.
 //|
 //|         Simple 8ksps 440 Hz sine wave on `Metro M0 Express <https://www.adafruit.com/product/3505>`_
 //|         using `UDA1334 Breakout <https://www.adafruit.com/product/3678>`_::
@@ -92,7 +96,7 @@ static mp_obj_t audiobusio_i2sout_make_new(const mp_obj_type_t *type, size_t n_a
     mp_raise_NotImplementedError_varg(MP_ERROR_TEXT("%q"), MP_QSTR_I2SOut);
     return NULL;                // Not reachable.
     #else
-    enum { ARG_bit_clock, ARG_word_select, ARG_data, ARG_main_clock, ARG_left_justified, ARG_external_clock };
+    enum { ARG_bit_clock, ARG_word_select, ARG_data, ARG_main_clock, ARG_left_justified, ARG_external_clock, ARG_slot_bits };
     static const mp_arg_t allowed_args[] = {
         { MP_QSTR_bit_clock, MP_ARG_OBJ | MP_ARG_REQUIRED },
         { MP_QSTR_word_select, MP_ARG_OBJ | MP_ARG_REQUIRED },
@@ -100,6 +104,7 @@ static mp_obj_t audiobusio_i2sout_make_new(const mp_obj_type_t *type, size_t n_a
         { MP_QSTR_main_clock, MP_ARG_OBJ | MP_ARG_KW_ONLY, {.u_obj = mp_const_none} },
         { MP_QSTR_left_justified, MP_ARG_BOOL | MP_ARG_KW_ONLY, {.u_bool = false} },
         { MP_QSTR_external_clock, MP_ARG_BOOL | MP_ARG_KW_ONLY, {.u_bool = false} },
+        { MP_QSTR_slot_bits, MP_ARG_INT | MP_ARG_KW_ONLY, {.u_int = 16} },
     };
     mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
     mp_arg_parse_all_kw_array(n_args, n_kw, all_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
@@ -120,7 +125,7 @@ static mp_obj_t audiobusio_i2sout_make_new(const mp_obj_type_t *type, size_t n_a
 
     audiobusio_i2sout_obj_t *self = mp_obj_malloc_with_finaliser(audiobusio_i2sout_obj_t, &audiobusio_i2sout_type);
     common_hal_audiobusio_i2sout_construct(self, bit_clock, word_select, data, main_clock,
-        args[ARG_left_justified].u_bool, external_clock);
+        args[ARG_left_justified].u_bool, external_clock, args[ARG_slot_bits].u_int);
 
     return MP_OBJ_FROM_PTR(self);
     #endif
