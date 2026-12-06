@@ -46,6 +46,15 @@ void pb_encoder_edge(unsigned pin) {
     }
 }
 
+void pb_encoder_resync(unsigned pin) {
+    for (int i = 0; i < ENCODERS; i++) {
+        encoder_t *e = &_enc[i];
+        if (e->a == pin || e->b == pin) {
+            e->state = _read(e);
+        }
+    }
+}
+
 static void _stop(encoder_t *e) {
     uint8_t pins[2] = { e->a, e->b };
     for (int i = 0; i < 2; i++) {

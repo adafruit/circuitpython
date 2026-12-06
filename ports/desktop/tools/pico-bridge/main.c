@@ -147,6 +147,7 @@ int main(void) {
     uint64_t last_byte = 0;
     for (;;) {
         tud_task();
+        pb_edges_poll();
         if (_reader.have > 0 && time_us_64() - last_byte > PARTIAL_FRAME_US) {
             pb_reader_next(&_reader);
         }

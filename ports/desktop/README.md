@@ -288,6 +288,8 @@ refused, `LED` with them. What works:
 - `neopixel_write`, up to 4095 bytes (1365 RGB pixels) at once.
 - `rotaryio.IncrementalEncoder`, up to four, counted on the Pico.
 - One `pulseio.PulseIn`, timed on the Pico, and `pulseio.PulseOut` with its carrier.
+- PulseIn and the encoders see edges up to about 200 kHz; a faster signal loses edges but the
+  Pico keeps answering.
 - On a W board, Bluetooth (`_bleio`) through the same cable, unless `--ble` names another
   controller.
 

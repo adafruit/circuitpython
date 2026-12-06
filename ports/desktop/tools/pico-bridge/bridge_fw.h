@@ -44,6 +44,10 @@ void pb_encoder_edge(unsigned pin);
 void pb_pulse_edge(unsigned pin);
 bool pb_pulse_owns(unsigned pin);
 bool pb_encoder_owns(unsigned pin);
+// After a too fast signal: the interrupt is back, the next edge starts afresh.
+void pb_edges_poll(void);
+void pb_pulse_resync(unsigned pin);
+void pb_encoder_resync(unsigned pin);
 
 // Bluetooth on CDC 1 (W boards): start the CYW43 (false = it did not), then serve it in the loop.
 bool pb_ble_init(void);

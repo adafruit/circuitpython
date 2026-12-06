@@ -41,6 +41,11 @@ void pb_pulse_edge(unsigned pin) {
     _last_us = now;
 }
 
+void pb_pulse_resync(unsigned pin) {
+    (void)pin;
+    _started = false;
+}
+
 void pb_pulse_off(void) {
     if (_pin == PB_NO_PIN) {
         return;
