@@ -57,5 +57,5 @@ LED = "red"
 
 [board]
 ble = "off"  # no Bluetooth on this board
-display = "240x240"
+display_size = "240x240"
 machine = "Adafruit FunHouse with ESP32S2"

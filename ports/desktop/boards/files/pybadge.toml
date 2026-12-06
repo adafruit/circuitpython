@@ -31,12 +31,12 @@ LED = "red"
 LIGHT = ""
 
 [shiftreg]
-BUTTON_OUT = "clock=BUTTON_CLOCK latch=BUTTON_LATCH keys=B,A,START,SELECT,RIGHT,DOWN,UP,LEFT"
+BUTTON_OUT = "clock=BUTTON_CLOCK latch=BUTTON_LATCH buttons=B,A,START,SELECT,RIGHT,DOWN,UP,LEFT"
 
 [i2c]
 ACCEL = "lis3dh 0x19"
 
 [board]
 ble = "off"  # no Bluetooth on this board
-display = "160x128"
+display_size = "160x128"
 machine = "Adafruit Pybadge with samd51j19"   # adafruit_pybadger picks the PyBadge by it

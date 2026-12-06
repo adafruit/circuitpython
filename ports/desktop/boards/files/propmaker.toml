@@ -45,7 +45,7 @@ EXTERNAL_BUTTON = "key=X"
 [pwm]
 EXTERNAL_SERVO = "servo"
 
-[i2s]
+[speaker]
 I2S_DATA = ""
 
 [led]

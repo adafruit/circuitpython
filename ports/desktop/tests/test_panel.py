@@ -248,7 +248,7 @@ check(
 )
 
 # rotaryio: an encoder turned through the API, a detent at a time; divisor and position as on a board
-ENCODER = '[pins]\nENC_A = "GPIO20"\nENC_B = "GPIO21"\n[encoder]\nENC_A = "b=ENC_B"\n'
+ENCODER = '[pins]\nENC_A = "GPIO20"\nENC_B = "GPIO21"\n[encoder]\nENC_A = "pin_b=ENC_B"\n'
 with api(
     """import board, rotaryio, time
 e = rotaryio.IncrementalEncoder(board.ENC_A, board.ENC_B)
@@ -309,10 +309,13 @@ except ValueError as err:
 for text, why in (
     (
         '[pins]\nENC_A = "GPIO20"\n[encoder]\nENC_A = ""\n',
-        "an encoder needs its second pin: b=PIN",
+        "an encoder needs its second pin: pin_b=PIN",
     ),
-    ('[pins]\nENC_A = "GPIO20"\n[encoder]\nENC_A = "b=NOWHERE"\n', "no pin NOWHERE"),
-    ('[pins]\nENC_A = "GPIO20"\n[encoder]\nENC_A = "b=ENC_A"\n', "an encoder's two pins are one"),
+    ('[pins]\nENC_A = "GPIO20"\n[encoder]\nENC_A = "pin_b=NOWHERE"\n', "no pin NOWHERE"),
+    (
+        '[pins]\nENC_A = "GPIO20"\n[encoder]\nENC_A = "pin_b=ENC_A"\n',
+        "an encoder's two pins are one",
+    ),
 ):
     status, said = refused(board=text)
     check("refused: " + why, status not in (None, 0) and why in said, said)

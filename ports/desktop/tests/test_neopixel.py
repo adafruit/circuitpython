@@ -118,7 +118,7 @@ for bad, why in (
     ("[colors]\n", "unknown section"),
     ('[neopixel]\nGPIO4 = "0x3"\n', "bad NeoPixel layout"),
     ('[board]\ncolour = "red"\n', "unknown [board] setting colour"),
-    ('[board]\ndisplay = "240"\n', "[board] display 240: expected WIDTHxHEIGHT"),
+    ('[board]\ndisplay_size = "240"\n', "[board] display_size 240: expected WIDTHxHEIGHT"),
     ('[button]\nD99 = ""\n', "no pin D99"),
     ('[led]\nGPIO4 = "plaid"\n', "bad colour"),
     ('[ir]\nGPIO4 = "1,2,3"\n', "bad IR code"),
@@ -129,6 +129,13 @@ for bad, why in (
     ('[spi]\nX = "st7789 240x240"\n', "needs cs= and dc="),
     ('[gamepad]\nA = "keys=nokey"\n', "unknown key nokey"),
     ('[gamepad]\nZ = "z"\n', "no gamepad button Z"),
+    ('[board]\ndisplay = "240x240"\n', "unknown [board] setting display "),
+    ('[i2s]\nGPIO4 = ""\n', "unknown section [i2s]"),
+    (
+        '[shiftreg]\nGPIO4 = "clock=GPIO5 latch=GPIO6 keys=A,B"\n',
+        "a shift register is",
+    ),
+    ('[encoder]\nGPIO4 = "b=GPIO5"\n', "an encoder needs its second pin: pin_b=PIN"),
     (
         '[i2c]\nX = "bmp999"\n',
         "unknown I2C device bmp999 (lis3dh, bme280, bmp280, mcp9808",  # and the other models
@@ -161,7 +168,9 @@ else:
             "board.LED is not None" if "\nLED =" in text else "True",
         )
         # A file with a display size has the display that size.
-        size = re.search(r'^display = "(\d+)x(\d+)"', open(os.path.join(files, name)).read(), re.M)
+        size = re.search(
+            r'^display_size = "(\d+)x(\d+)"', open(os.path.join(files, name)).read(), re.M
+        )
         if size:
             src = 'import board\nprint("size", board.DISPLAY.width, board.DISPLAY.height)\n' + src
         # A FeatherWing's file adds to a Feather's.

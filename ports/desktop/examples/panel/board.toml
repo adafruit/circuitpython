@@ -45,5 +45,5 @@ PAD = ""
 [mic]
 MIC_DATA = "tone 440"    # "noise", or "mic" for the computer's microphone
 
-[i2s]
+[speaker]
 I2S_DATA = ""

@@ -138,7 +138,7 @@ check(
 )
 with launch(
     'print("up")\n',
-    '[board]\ndisplay = "240x240"\n',
+    '[board]\ndisplay_size = "240x240"\n',
     files={"settings.toml": "CIRCUITPY_DISPLAY_ROTATION = 45\nCIRCUITPY_DISPLAY_WIDTH = 200\n"},
 ) as b:
     b.wait("up")

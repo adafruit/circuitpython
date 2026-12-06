@@ -489,11 +489,11 @@ Python with `lab.attach` (see [Plugging parts in from Python](#plugging-parts-in
 | `[analog]` | `analogio.AnalogIn` / `AnalogOut` | a slider (drag; the wheel moves 1/64, Shift+wheel 1 count) / a bar, raw and volts |
 | `[pwm]` | `pwmio.PWMOut` | a lamp at the duty cycle, or with `"servo"` the arm's angle (750-2250 us for 0-180 degrees, as `adafruit_motor.servo` drives one); duty, frequency, pulse width |
 | `[touch]` | `touchio.TouchIn` | a pad, touched while held |
-| `[i2s]` | `audiobusio.I2SOut` | plays through the computer's sound output; a level meter, rate, bits and channels |
+| `[speaker]` | `audiobusio.I2SOut` | plays through the computer's sound output; a level meter, rate, bits and channels |
 | `[mic]` | `audiobusio.PDMIn` | `"tone 440"` (the default) or `"noise"` as loud as a slider, or `"mic"`: the computer's microphone |
-| `[encoder]` | `rotaryio.IncrementalEncoder` on its two pins: `ENC_A = "b=ENC_B"` | `-` and `+` turn it a detent, as does the wheel; the detents turned. `rotaryio` with the pins swapped counts the other way, as on a real encoder |
+| `[encoder]` | `rotaryio.IncrementalEncoder` on its two pins: `ENC_A = "pin_b=ENC_B"` | `-` and `+` turn it a detent, as does the wheel; the detents turned. `rotaryio` with the pins swapped counts the other way, as on a real encoder |
 | `[ir]` | `pulseio.PulseIn` | a receiver: `send` hands it a remote's NEC code, the value (four bytes, `"255,2,247,8"` the Adafruit mini remote's 1, which an empty value means); a PulseIn on any virtual pin gets one |
-| `[shiftreg]` | `keypad.ShiftRegisterKeys` (on its data pin) | the gamepad's buttons, shifted out in the order `keys=` gives: `"clock=PIN latch=PIN keys=B,A,START,SELECT"` |
+| `[shiftreg]` | `keypad.ShiftRegisterKeys` (on its data pin) | the gamepad's buttons, shifted out in the order `buttons=` gives: `"clock=PIN latch=PIN buttons=B,A,START,SELECT"` |
 
 `audiopwmio.PWMAudioOut` plays through the computer as `I2SOut` does, on the same speaker row.
 
@@ -533,7 +533,7 @@ from the real boards' `pins.c`; where a board has more pins than the virtual boa
 says which names it leaves out. A board file's `[board]` section names the real board where libraries
 ask: `platform = "Atmel SAMD21"` is `sys.platform` (adafruit_circuitplayground picks by it),
 `machine = "Adafruit Pybadge with samd51j19"` is `os.uname().machine` (adafruit_pybadger,
-the MagTag and PyPortal libraries pick by it), and `display = "240x240"` is the size of the
+the MagTag and PyPortal libraries pick by it), and `display_size = "240x240"` is the size of the
 board's display, so `board.DISPLAY` has the CLUE's 240x240, the PyBadge's 160x128 or the
 MagTag's 296x128 (`CIRCUITPY_DISPLAY_WIDTH` and `_HEIGHT` in `settings.toml` still win).
 

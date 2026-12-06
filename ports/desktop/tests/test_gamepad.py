@@ -163,7 +163,7 @@ print("events", seen)
     "wait ready\ndown z\nwait event 1 True\nup z\nwait event 1 False\ndown right\nwait event 4 True\nup right\n",
     "events",
     '[pins]\nBUTTON_OUT = "GPIO20"\nBUTTON_CLOCK = "GPIO21"\nBUTTON_LATCH = "GPIO22"\n'
-    '[shiftreg]\nBUTTON_OUT = "clock=BUTTON_CLOCK latch=BUTTON_LATCH keys=B,A,START,SELECT,RIGHT,DOWN,UP,LEFT"\n',
+    '[shiftreg]\nBUTTON_OUT = "clock=BUTTON_CLOCK latch=BUTTON_LATCH buttons=B,A,START,SELECT,RIGHT,DOWN,UP,LEFT"\n',
 )
 check(
     "a shift register shifts out the gamepad's buttons in its order",

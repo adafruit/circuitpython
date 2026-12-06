@@ -69,7 +69,7 @@ void sdl_framebuffer_autoconstruct(int width, int height, int scale, bool fullsc
     width = setting;
     setting = height;
     sized |= settings_get_int("CIRCUITPY_DISPLAY_HEIGHT", &setting) == SETTINGS_OK;
-    // settings.toml's size wins over a board file's [board] display: said, as it is easy to miss.
+    // settings.toml's size wins over a board file's [board] display_size: said, as it is easy to miss.
     if (sized && desktop_display_sized && (width != desktop_display_width || setting != desktop_display_height)) {
         fprintf(stderr, "circuitpython: settings.toml's display %dx%d over the board file's %dx%d\r\n", width, (int)setting,
             desktop_display_width, desktop_display_height);

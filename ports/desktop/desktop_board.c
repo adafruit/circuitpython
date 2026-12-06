@@ -94,7 +94,7 @@ bool desktop_set_display(const char *size) {
     char end;
     if (sscanf(size, "%dx%d%c", &width, &height, &end) != 2
         || width < 16 || height < 16 || width > 4096 || height > 4096) {
-        fprintf(stderr, "circuitpython: [board] display %s: expected WIDTHxHEIGHT, 16 to 4096 each\n", size);
+        fprintf(stderr, "circuitpython: [board] display_size %s: expected WIDTHxHEIGHT, 16 to 4096 each\n", size);
         return false;
     }
     desktop_display_width = width;

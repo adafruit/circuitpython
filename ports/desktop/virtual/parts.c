@@ -149,13 +149,13 @@ static bool _options(part_t *p, const char *options, const char **why) {
             return true;
         case PART_ENCODER: {
             static char message[48];
-            if (strncmp(options, "b=", 2) != 0) {
-                *why = "an encoder needs its second pin: b=PIN";
+            if (strncmp(options, "pin_b=", 6) != 0) {
+                *why = "an encoder needs its second pin: pin_b=PIN";
                 return false;
             }
-            int b = _board_gpio(options + 2);
+            int b = _board_gpio(options + 6);
             if (b < 0) {
-                snprintf(message, sizeof(message), "no pin %.30s", options + 2);
+                snprintf(message, sizeof(message), "no pin %.30s", options + 6);
                 *why = message;
                 return false;
             }

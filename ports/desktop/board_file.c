@@ -176,7 +176,7 @@ static char *_unquote(char *s) {
 #define MIDI 17
 #define TOUCHSCREEN 18
 #define DS18B20 19
-static const char *const _sections[] = { "[pins]", "[neopixel]", "[gamepad]", "[i2c]", "[spi]", "[board]", "[shiftreg]", "[button]", "[switch]", "[led]", "[analog]", "[pwm]", "[touch]", "[i2s]", "[mic]", "[encoder]", "[ir]", "[midi]", "[touchscreen]", "[ds18b20]" };
+static const char *const _sections[] = { "[pins]", "[neopixel]", "[gamepad]", "[i2c]", "[spi]", "[board]", "[shiftreg]", "[button]", "[switch]", "[led]", "[analog]", "[pwm]", "[touch]", "[speaker]", "[mic]", "[encoder]", "[ir]", "[midi]", "[touchscreen]", "[ds18b20]" };
 static const part_kind_t _kinds[] = { 0, 0, 0, 0, 0, 0, 0, PART_BUTTON, PART_SWITCH, PART_LED, PART_ANALOG, PART_PWM, PART_TOUCH, PART_SPEAKER, PART_MIC, PART_ENCODER, PART_IR, 0, 0, 0 };
 
 // [ds18b20] NAME = "PIN" or "PIN CELSIUS": a thermometer on the pin's 1-Wire bus, 22 C unless given.
@@ -204,15 +204,15 @@ static bool _add_part(const char *where, part_kind_t kind, const char *name, con
         fprintf(stderr, "circuitpython: %s: no pin %s\n", where, name);
         return false;
     }
-    // An encoder's b=NAME as its GPIO number: the file's names reach the board only after it is read.
+    // An encoder's pin_b=NAME as its GPIO number: the file's names reach the board only after it is read.
     char resolved[16];
-    if (kind == PART_ENCODER && strncmp(options, "b=", 2) == 0) {
-        const mcu_pin_obj_t *b = _pin(options + 2);
+    if (kind == PART_ENCODER && strncmp(options, "pin_b=", 6) == 0) {
+        const mcu_pin_obj_t *b = _pin(options + 6);
         if (b == NULL) {
-            fprintf(stderr, "circuitpython: %s: %s: no pin %s\n", where, name, options + 2);
+            fprintf(stderr, "circuitpython: %s: %s: no pin %s\n", where, name, options + 6);
             return false;
         }
-        snprintf(resolved, sizeof(resolved), "b=GPIO%u", (unsigned)b->number);
+        snprintf(resolved, sizeof(resolved), "pin_b=GPIO%u", (unsigned)b->number);
         options = resolved;
     }
     if (parts_add(kind, pin->number, name, options, &why) == NULL) {
@@ -347,7 +347,7 @@ static bool _add_gamepad(const char *where, const char *name, const char *spec) 
     return true;
 }
 
-// DATA = "clock=PIN latch=PIN keys=B,A,START,...": the gamepad's buttons behind a shift register.
+// DATA = "clock=PIN latch=PIN buttons=B,A,START,...": the gamepad's buttons behind a shift register.
 static bool _add_shiftreg(const char *where, const char *name, const char *spec) {
     const mcu_pin_obj_t *data = _pin(name);
     const mcu_pin_obj_t *clock = NULL, *latch = NULL;
@@ -359,8 +359,11 @@ static bool _add_shiftreg(const char *where, const char *name, const char *spec)
             clock = _pin(word + 6);
         } else if (strncmp(word, "latch=", 6) == 0) {
             latch = _pin(word + 6);
-        } else if (strncmp(word, "keys=", 5) == 0) {
-            keys = word + 5;
+        } else if (strncmp(word, "buttons=", 8) == 0) {
+            keys = word + 8;
+        } else {
+            fprintf(stderr, "circuitpython: %s: a shift register is \"clock=PIN latch=PIN buttons=B,A,...\", not %s\n", where, word);
+            return false;
         }
     }
     if (data == NULL || clock == NULL || latch == NULL || !desktop_pin_is_gpio(data->number)
@@ -418,7 +421,7 @@ static bool _load(const char *path) {
             }
             if (section == NONE) {
                 fprintf(stderr, "circuitpython: %s: unknown section %s ([pins], [neopixel], [gamepad], [i2c], [spi], [board], [shiftreg], [button], "
-                    "[switch], [led], [analog], [pwm], [touch], [i2s], [mic], [encoder], [ir], [midi], [touchscreen] or [ds18b20])\n", where, s);
+                    "[switch], [led], [analog], [pwm], [touch], [speaker], [mic], [encoder], [ir], [midi], [touchscreen] or [ds18b20])\n", where, s);
                 ok = false;
             } else if (section == GAMEPAD) {
                 gamepad_show();
@@ -445,7 +448,7 @@ static bool _load(const char *path) {
         } else if (section == BOARD) {
             // platform: sys.platform as the real board names it.
             // machine: os.uname().machine as the real board names it.
-            // display: the size of the real board's display.
+            // display_size: the size of the real board's display.
             // ble: off for a board without Bluetooth.
             // ble_workflow: on, discover or off, as --ble-workflow (which wins).
             // mdns: on or off, as --mdns (which wins).
@@ -454,7 +457,7 @@ static bool _load(const char *path) {
                 ok = desktop_set_platform(value);
             } else if (strcmp(key, "machine") == 0) {
                 ok = desktop_set_machine(value);
-            } else if (strcmp(key, "display") == 0) {
+            } else if (strcmp(key, "display_size") == 0) {
                 ok = desktop_set_display(value);
             } else if (strcmp(key, "ble") == 0) {
                 ok = ble_host_board_setting(value);
@@ -465,7 +468,7 @@ static bool _load(const char *path) {
             } else if (strcmp(key, "onewire") == 0) {
                 ok = desktop_set_onewire(value);
             } else {
-                fprintf(stderr, "circuitpython: %s: unknown [board] setting %s (platform, machine, display, ble, ble_workflow, mdns or onewire)\n", where, key);
+                fprintf(stderr, "circuitpython: %s: unknown [board] setting %s (platform, machine, display_size, ble, ble_workflow, mdns or onewire)\n", where, key);
                 ok = false;
             }
         } else if (section == SPI) {

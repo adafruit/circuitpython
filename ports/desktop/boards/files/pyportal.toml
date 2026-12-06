@@ -54,5 +54,5 @@ ESP = "airlift cs=ESP_CS busy=ESP_BUSY reset=ESP_RESET gpio0=ESP_GPIO0"
 
 [board]
 ble = "off"  # no Bluetooth on this board
-display = "320x240"
+display_size = "320x240"
 machine = "Adafruit PyPortal with samd51j20"   # adafruit_pyportal picks by it

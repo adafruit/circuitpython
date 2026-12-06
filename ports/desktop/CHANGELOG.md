@@ -47,3 +47,13 @@ trace. Nothing renamed below keeps its old name; a script that uses one needs th
   `percent`, `moisture`, `co2`, `x`/`y`/`z` and the rest are unchanged.
 - README lists the parts a board file has that `lab.parts` does not (DS18B20, gamepad, shift
   register, touchscreens, displays, SD card, AirLift); `lab.attached` never had them.
+
+### Board files
+
+- Section `[i2s]` -> `[speaker]`, after the part, as the other sections are (`audiobusio` and
+  `audiopwmio` both play through it).
+- `[board] display = "WxH"` -> `display_size = "WxH"` (`display=` elsewhere names a display).
+- `[shiftreg]` `keys=B,A,...` -> `buttons=B,A,...` (they are gamepad buttons; `keys=` in
+  `[gamepad]` is keyboard keys). A word a shift register does not know now stops the start.
+- `[encoder]` `"b=PIN"` -> `"pin_b=PIN"`, as `lab.parts.Encoder(pin_a, pin_b)`.
+- The board files in `boards/files/` and `examples/` use the new names.

@@ -49,12 +49,12 @@ KEY12 = "key=C"
 BUTTON = "key=Space"
 
 [encoder]
-ROTA = "b=ROTB"
+ROTA = "pin_b=ROTB"
 
 [led]
 LED = "red"
 
 [board]
 ble = "off"  # no Bluetooth on this board
-display = "128x64"
+display_size = "128x64"
 machine = "Adafruit Macropad RP2040 with rp2040"

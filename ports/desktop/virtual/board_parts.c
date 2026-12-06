@@ -686,7 +686,7 @@ static mp_obj_t _kind_call(mp_obj_t self_in, size_t n_args, size_t n_kw, const m
             mp_raise_ValueError(MP_ERROR_TEXT("pin_b is a bus's pin, not a GPIO"));
         }
         self->pin_b = b->number;
-        snprintf(self->options, sizeof(self->options), "b=GPIO%u", (unsigned)b->number);
+        snprintf(self->options, sizeof(self->options), "pin_b=GPIO%u", (unsigned)b->number);
     } else if (mp_obj_is_int(value)) {
         snprintf(self->options, sizeof(self->options), "%d", (int)mp_obj_get_int(value));
     } else {
@@ -839,8 +839,8 @@ static void _add(mp_obj_t dict, const board_part_kind_t *kind, const char *name,
     part->pin = pin;
     part->address = address;
     part->attached = true;
-    if (kind->kind == PART_ENCODER && strncmp(options, "b=GPIO", 6) == 0) {
-        part->pin_b = (uint8_t)atoi(options + 6);
+    if (kind->kind == PART_ENCODER && strncmp(options, "pin_b=GPIO", 10) == 0) {
+        part->pin_b = (uint8_t)atoi(options + 10);
     }
     snprintf(part->options, sizeof(part->options), "%s", options);
     snprintf(part->name, sizeof(part->name), "%s", name);
@@ -855,7 +855,7 @@ static void _options_of(const part_t *p, char *buf, size_t len) {
                 p->key != 0 ? SDL_GetKeyName(p->key) : "");
             break;
         case PART_ENCODER:
-            snprintf(buf, len, "b=GPIO%u", (unsigned)p->pin_b);
+            snprintf(buf, len, "pin_b=GPIO%u", (unsigned)p->pin_b);
             break;
         case PART_LED:
             snprintf(buf, len, "#%06lx", (unsigned long)p->colour);
