@@ -40,10 +40,9 @@ static const desktop_onewire_ops_t *_ops(void) {
     return desktop_pin_backend->onewire;
 }
 
-// 64 bits in a row read 0: no ROM or scratchpad looks like that, a line without its pull-up does
-// (a device may or may not have seemed to answer the reset). Said once.
+// A line low after a reset has no pull-up (zeros alone say nothing: a DS18B20 converting reads 0).
+// Said once.
 static bool _hinted;
-static int _zeros;
 
 static void _hint(onewireio_onewire_obj_t *self, const char *what) {
     if (_hinted || desktop_pin_backend == &desktop_virtual_backend) {
@@ -54,13 +53,6 @@ static void _hint(onewireio_onewire_obj_t *self, const char *what) {
     parts_pin_name(self->pin.pin->number, name, sizeof(name));
     fprintf(stderr, "circuitpython: 1-Wire on %s: %s, as when the line has no pull-up: add 4.7 kOhm from the pin "
         "to 3.3 V (or, out of spec, [board] onewire = \"internal-pullup\")\n", name, what);
-}
-
-static void _watch_bit(onewireio_onewire_obj_t *self, bool bit) {
-    _zeros = bit ? 0 : _zeros + 1;
-    if (_zeros == 64) {
-        _hint(self, "every bit reads 0");
-    }
 }
 
 static bool _checked(int r) {
@@ -79,7 +71,6 @@ bool common_hal_onewireio_onewire_reset(onewireio_onewire_obj_t *self) {
         if (r >= 0 && (r & DESKTOP_ONEWIRE_LINE_LOW)) {
             _hint(self, "the line stays low after a reset");
         }
-        _zeros = 0;
         return _checked(r < 0 ? r : (r & 1));
     }
     common_hal_mcu_disable_interrupts();
@@ -96,9 +87,7 @@ bool common_hal_onewireio_onewire_reset(onewireio_onewire_obj_t *self) {
 
 bool common_hal_onewireio_onewire_read_bit(onewireio_onewire_obj_t *self) {
     if (_ops() != NULL) {
-        bool bit = _checked(_ops()->read_bit(self->pin.pin->number));
-        _watch_bit(self, bit);
-        return bit;
+        return _checked(_ops()->read_bit(self->pin.pin->number));
     }
     common_hal_mcu_disable_interrupts();
     common_hal_digitalio_digitalinout_switch_to_output(&self->pin, false, DRIVE_MODE_OPEN_DRAIN);

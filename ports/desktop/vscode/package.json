@@ -69,7 +69,7 @@
                   "The window, the keyboard and game controllers as buttons",
                   "Real pins through an FT232H: digitalio, busio.SPI, busio.I2C",
                   "Real pins through an MCP2221A: digitalio, busio.I2C, busio.UART, analogio",
-                  "Real pins through an MCP2222: digitalio, busio.I2C, busio.SPI, busio.UART",
+                  "Real pins through an MCP2222 (experimental): digitalio, busio.I2C, busio.SPI, busio.UART",
                   "This computer's own GPIO, I2C, SPI and UART (a Raspberry Pi and the like)",
                   "Real pins through a Raspberry Pi Pico running the bridge firmware: digitalio, busio, analogio, pwmio and more"
                 ],

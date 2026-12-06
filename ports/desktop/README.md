@@ -222,6 +222,8 @@ macOS need nothing. The chip's UART is a serial port of its own (a COM port, `/d
 
 ## Real pins with an MCP2222
 
+Experimental: written from the datasheet and never run on a chip yet.
+
 `--board mcp2222` takes an MCP2222 breakout (Adafruit 6559), the MCP2221A's successor, through
 its vendor interface with libusb-1.0. Six pins `G0`-`G5` (IO0-IO5) for `digitalio`, with an input
 pull-up (`Pull.UP`) and open drain; `SCL`/`SDA` on the chip's I2C engine (`busio.I2C`,
@@ -294,7 +296,7 @@ refused, `LED` with them. What works:
 - `countio.Counter` on an odd pin (a PWM slice's channel B), RISE or FALL, counted by the Pico's
   PWM as on a board.
 - `onewireio.OneWire` on any free pin (with a pull-up, as on a board): resets and bits are timed
-  on the Pico, a bit takes about 0.3 ms. Without the pull-up every bit reads 0, and the program says
+  on the Pico, a bit takes about 0.3 ms. Without the pull-up the line stays low, and the program says
   so. `[board] onewire = "internal-pullup"` in a board file uses
   the Pico's own pull-up and samples a bit late: out of spec and not what a board does, but a
   DS18B20 on a short cable reads.

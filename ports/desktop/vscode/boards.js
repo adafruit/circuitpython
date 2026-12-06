@@ -7,7 +7,7 @@ const DESCRIPTIONS = {
     virtual: 'the window, the keyboard and game controllers as buttons',
     ft232h: 'real pins through an FT232H: digitalio, busio.SPI, busio.I2C',
     mcp2221: 'real pins through an MCP2221A: digitalio, busio.I2C, busio.UART, analogio',
-    mcp2222: 'real pins through an MCP2222: digitalio, busio.I2C, busio.SPI, busio.UART',
+    mcp2222: 'real pins through an MCP2222 (experimental): digitalio, busio.I2C, busio.SPI, busio.UART',
     gpiochip: "this computer's own GPIO, I2C, SPI and UART (a Raspberry Pi and the like)",
     pico: 'real pins through a Raspberry Pi Pico running the bridge firmware: digitalio, busio, analogio, pwmio and more',
 };

@@ -358,28 +358,27 @@ def fake_stage2():
     check("OneWire: written bits reach the bridge", f.ow_written == [(4, 1), (4, 0)], f.ow_written)
     check("OneWire: standard timing unless the board file asks", f.ow_flags == {0}, f.ow_flags)
 
-    # Every bit reads 0: the line has no pull-up (whether the reset saw a device or not), and the
-    # program says so.
+    # Bits that read 0 for a long while are a DS18B20 converting, not a missing pull-up: no hint.
     f.ow_zero = True
-    f.ow_present = False
     ok, text = fake_run(
         f,
         "import board, onewireio\now = onewireio.OneWire(board.GP4)\n"
-        "print('presence', not ow.reset(), sum(ow.read_bit() for _ in range(70)))\nprint('zdone')\n",
+        "print('converting', not ow.reset(), sum(ow.read_bit() for _ in range(200)))\nprint('zdone')\n",
         "zdone",
     )
-    check("OneWire: all zeros: a hint about the pull-up", "pull-up" in text and "presence False 0" in text, text)
-    check("OneWire: the hint once", text.count("4.7 kOhm") == 1, text)
+    check("OneWire: zeros alone give no hint", "converting True 0" in text and "pull-up" not in text, text)
     f.ow_zero = False
 
     # Nobody answers and the line stays low: the library reads no bits, the reset says it.
     f.ow_line_low = True
+    f.ow_present = False
     ok, text = fake_run(
         f,
         "import board, onewireio\now = onewireio.OneWire(board.GP4)\nprint('low', ow.reset())\n",
         "low",
     )
     check("OneWire: a line low after a reset: the hint", "stays low" in text and "low True" in text, text)
+    check("OneWire: the hint once", text.count("4.7 kOhm") == 1, text)
     f.ow_line_low = False
 
     # [board] onewire = "internal-pullup": the Pico's own pull-up and a late sample, said at the start.
