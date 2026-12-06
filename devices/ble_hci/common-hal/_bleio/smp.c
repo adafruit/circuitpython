@@ -138,7 +138,7 @@ MP_WEAK bool bleio_hci_sc_dhkey(const uint8_t peer_key[64], uint8_t own_key[64],
     return false;
 }
 
-// AuthReq of our Security Requests: SC asked for when we can do it.
+// AuthReq of Connection.pair()'s Security Request: SC asked for when we can do it.
 static uint8_t _auth_req(bool bond) {
     return (bond ? SMP_AUTH_BONDING : 0) | (bleio_hci_sc_available() ? SMP_AUTH_SC : 0);
 }
@@ -785,8 +785,13 @@ static void _connection_background(bleio_connection_internal_t *c) {
         // A peer we have a bond with is asked to encrypt at once, so a central that does not by
         // itself still gets its CCCDs back; an unknown one is never pushed to pair.
         const bt_addr_le_t *own = _own_identity();
-        if (!c->is_central && own != NULL && bonding_find_peer(own, &c->addr) != NULL) {
-            const uint8_t pdu[2] = { SMP_SECURITY_REQUEST, _auth_req(true) };
+        const bonding_record_t *record = !c->is_central && own != NULL
+            ? bonding_find_peer(own, &c->addr) : NULL;
+        if (record != NULL) {
+            // SC asked for as the bond has it: a legacy bond's peer encrypts, not pairs again.
+            const uint8_t pdu[2] = {
+                SMP_SECURITY_REQUEST, SMP_AUTH_BONDING | (record->flags & BONDING_SC ? SMP_AUTH_SC : 0)
+            };
             _send(c, pdu, sizeof(pdu));
         }
     }

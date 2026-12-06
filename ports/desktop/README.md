@@ -400,8 +400,9 @@ then pairs as a port without it does: LE Legacy only.
 
 The program pairs as a CLUE does, "Just Works" (no code to compare or type): with LE Secure
 Connections when the phone asks for them (Windows does, and pairs with nothing less), else with
-LE Legacy pairing (an iPhone takes either). A characteristic with `Attribute.ENCRYPT_NO_MITM` needs an encrypted link: a phone is refused (ATT
-error 0x05) and pairs by itself, so a BLE keyboard (`adafruit_ble`'s `HIDService`) works. The
+LE Legacy pairing (an iPhone takes either). A characteristic with `Attribute.ENCRYPT_NO_MITM`
+needs an encrypted link: a phone is refused (ATT error 0x05) and pairs by itself, so a BLE
+keyboard (`adafruit_ble`'s `HIDService`) works. The
 program can ask: `connection.pair()` waits until the link is encrypted or raises
 `SecurityError`; `pair(bond=False)` keeps nothing; `connection.paired` says whether the link is
 encrypted. A bonded phone comes back without pairing again and gets its subscriptions back; if
@@ -416,13 +417,14 @@ fails. Not there: numeric comparison and passkeys, so `*_WITH_MITM` attributes s
 one that heard the pairing; legacy pairing only from a later one. Neither, being Just Works,
 protects from a man in the middle.
 
-`cpapi`'s phone pairs as a phone does (`auto_pair=False` shows the bare refusals):
+`cpapi`'s phone pairs as a phone does (`auto_pair=False` shows the bare refusals), with LE Legacy
+pairing, or with LE Secure Connections as Windows asks for them (`connect(sc=True)`,
+`pair(sc=True)`):
 
 ```python
 p = b.ble.connect(identity=cpapi.Identity())  # from a resolvable private address of its own
 print(p.read(0x2A4B))                         # refused, so it pairs, then reads; or p.pair()
 bond = p.bond                                 # the keys and identities exchanged
-p.pair(sc=True)                               # or LE Secure Connections, as Windows asks
 p.disconnect()
 p = b.ble.connect(bond=bond)                  # back from a new address, encrypted at once
 print(b.ble.bonds())                          # the program's bond store

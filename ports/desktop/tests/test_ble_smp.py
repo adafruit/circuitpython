@@ -472,8 +472,8 @@ with relaunch() as b:
     unknown_requests = unknown.security_requests(timeout=1)
     unknown_read = att_error(lambda: unknown.read(0x1241))
     trace = b.trace(since=0)["data"]
-# AuthReq 0x09: bonding, and LE Secure Connections, which the lab can do.
-check("a known peer gets a Security Request on connecting", requests == [9], requests)
+# AuthReq 0x01: bonding, no SC (the bond is a legacy one).
+check("a known peer gets a Security Request on connecting", requests == [1], requests)
 check("a known peer that has not encrypted: 0x0F", known == 0x0F, known)
 check(
     "the bond survived the restart: encrypted with it",

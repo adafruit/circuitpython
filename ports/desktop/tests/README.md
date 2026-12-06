@@ -27,9 +27,10 @@ Each script takes the program and works in its own directory, so run them from a
   of the control API and cpapi; `CIRCUITPY_BLE_VIRTUAL_FAULT=no-public-address` gives the virtual
   controller no public address, as Zephyr's on an nRF, `=small-buffers` ACL buffers of 27 bytes;
   `CIRCUITPY_LIB` (or `frozen/Adafruit_CircuitPython_BLE` fetched) gives it `adafruit_ble`.
-- `test_ble_smp.py`: pairing (LE Legacy, Just Works), bonds and `CIRCUITPY.bonds`, encryption, with
-  cpapi's phone; the crypto on the Bluetooth Core's sample data;
-  `CIRCUITPY_BLE_VIRTUAL_FAULT=no-static-address` gives the virtual controller neither a public
+- `test_ble_smp.py`: pairing (Just Works, LE Legacy and LE Secure Connections), bonds and
+  `CIRCUITPY.bonds`, encryption, with cpapi's phone; the crypto on the Bluetooth Core's sample
+  data and RFC 4493's; `CIRCUITPY_BLE_VIRTUAL_FAULT=no-sc` leaves the host without P-256,
+  `no-static-address` gives the virtual controller neither a public
   nor a static address; `CIRCUITPY_LIB` with `adafruit_ble` adds an HID keyboard.
 - `test_ble_workflow.py`: the BLE workflow (`--ble-workflow`): its advertisement and services,
   the file transfer on a folder and an image, reloads that keep the phone connected, BLE serial,

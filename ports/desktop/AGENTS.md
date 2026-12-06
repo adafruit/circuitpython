@@ -139,8 +139,8 @@ headless.
   also allows 8 sockets (`--sockets N` any number), then `RuntimeError: Out of sockets`.
 - 64-bit sizes: use the i386 program when `size_t`, pointers or `mp_int_t` may matter.
 - The nRF port's own `_bleio`: BLE here is the HCI host stack the AirLift boards use
-  (`devices/ble_hci`), as a peripheral and as a central, at an MTU of 23; it pairs (LE Legacy,
-  Just Works) and bonds as a peripheral only, not as a central (`pair()` there raises).
+  (`devices/ble_hci`), as a peripheral and as a central, at an MTU of 23; it pairs (Just Works,
+  LE Secure Connections or LE Legacy) and bonds as a peripheral only, not as a central (`pair()` there raises).
   Its devices and other labs answer at once: radio timing, lost packets and a distance are
   not there. A bug of a CLUE's SoftDevice code needs the board. The lab's
   adapter comes on at its first use, so a program that sets `adapter.enabled = False` and then
