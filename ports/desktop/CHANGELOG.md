@@ -96,3 +96,11 @@ trace. Nothing renamed below keeps its old name; a script that uses one needs th
 - `CIRCUITPY_BLE_VIRTUAL_FAULT` -> `CIRCUITPY_TEST_BLE_FAULT`; with `CIRCUITPY_TEST_HARD_FAULT`,
   `CIRCUITPY_TEST_KEYS` and `GET /api/ble/test-crypto` it is test-only: for the lab's own tests,
   not a stable interface.
+
+### Pico bridge constants
+
+- Names only; the command values on the wire are unchanged: `I2C_DEINIT` -> `I2C_STOP`,
+  `SPI_DEINIT` -> `SPI_STOP` (as `PWM_STOP`, `UART_STOP`), `ENC_*` -> `ENCODER_*`, `OW_*` ->
+  `ONEWIRE_*` (with `OW_INTERNAL_PULLUP` -> `ONEWIRE_INTERNAL_PULLUP`), `PULSEIN_*` ->
+  `PULSE_IN_*` and `PULSEOUT` -> `PULSE_OUT`, as their capability bits are named; `PB_` in
+  `protocol.h`, bare in `bridge.py`.

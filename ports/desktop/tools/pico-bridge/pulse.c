@@ -73,7 +73,7 @@ void pb_pulse_off(void) {
 size_t pb_handle_pulse(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) {
     out[0] = PB_OK;
     switch (cmd) {
-        case PB_PULSEIN_START: {
+        case PB_PULSE_IN_START: {
             if (len != 4) {
                 out[0] = PB_BAD_ARG;
                 return 1;
@@ -110,7 +110,7 @@ size_t pb_handle_pulse(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out)
             gpio_set_irq_enabled(pin, GPIO_IRQ_EDGE_RISE | GPIO_IRQ_EDGE_FALL, true);
             return 1;
         }
-        case PB_PULSEIN_READ: {
+        case PB_PULSE_IN_READ: {
             if (len != 2) {
                 out[0] = PB_BAD_ARG;
                 return 1;
@@ -126,7 +126,7 @@ size_t pb_handle_pulse(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out)
             }
             return 1 + 2 * n;
         }
-        case PB_PULSEIN_STOP:
+        case PB_PULSE_IN_STOP:
             pb_pulse_off();
             return 1;
         default:

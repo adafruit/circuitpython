@@ -58,7 +58,7 @@ class FakeBridge:
         self.enc_steps = {}
         self.enc_pins = {}  # pin a -> (a, b)
         self.pulsein = None  # (pin, idle, trigger)
-        self.pulses_in = []  # what PULSEIN_READ hands out
+        self.pulses_in = []  # what PULSE_IN_READ hands out
         self.pulses_stream = 0  # pulses that arrive between two reads, for ever
         self.ow_present = False  # a 1-Wire device answers a reset
         self.ow_bits = []  # what 1-Wire reads get, then 1s
@@ -198,10 +198,10 @@ class FakeBridge:
             out = p[3:] if len(p) > 3 else bytes([p[0]]) * n
             self.spi_data += out
             return OK + bytes(out)
-        if cmd == pb.I2C_DEINIT:
+        if cmd == pb.I2C_STOP:
             self.bus_pins -= self.i2c_pins
             return OK
-        if cmd == pb.SPI_DEINIT:
+        if cmd == pb.SPI_STOP:
             self.bus_pins -= self.spi_pins
             return OK
         return self._answer2(cmd, p)
@@ -223,7 +223,7 @@ class FakeBridge:
             self.pwm[pin] = [hz, int.from_bytes(p[5:7], "little")]
             self.bus_pins.add(pin)
             return OK + hz.to_bytes(4, "little")
-        if cmd in (pb.PWM_DUTY, pb.PWM_FREQ, pb.PWM_STOP, pb.PULSEOUT) and p[0] not in self.pwm:
+        if cmd in (pb.PWM_DUTY, pb.PWM_FREQ, pb.PWM_STOP, pb.PULSE_OUT) and p[0] not in self.pwm:
             return bytes([pb.BAD_ARG])
         if cmd == pb.PWM_DUTY:
             self.pwm[p[0]][1] = int.from_bytes(p[1:3], "little")
@@ -235,7 +235,7 @@ class FakeBridge:
             del self.pwm[p[0]]
             self.bus_pins.discard(p[0])
             return OK
-        if cmd == pb.PULSEOUT:
+        if cmd == pb.PULSE_OUT:
             durations = [int.from_bytes(p[i : i + 2], "little") for i in range(3, len(p), 2)]
             self.pulses_out.append((p[0], int.from_bytes(p[1:3], "little"), durations))
             return OK
@@ -273,45 +273,45 @@ class FakeBridge:
             self.bus_pins -= {x for x in self.uarts[p[0]][:2] if x != pb.NO_PIN}
             del self.uarts[p[0]]
             return OK
-        if cmd == pb.ENC_START:
+        if cmd == pb.ENCODER_START:
             if len(self.encoders) >= 4:
                 return bytes([pb.PIN_IN_USE])
             self.encoders.add(p[0])
             self.enc_pins[p[0]] = (p[0], p[1])
             self.bus_pins |= {p[0], p[1]}
             return OK
-        if cmd in (pb.ENC_READ, pb.ENC_STOP) and p[0] not in self.encoders:
+        if cmd in (pb.ENCODER_READ, pb.ENCODER_STOP) and p[0] not in self.encoders:
             return bytes([pb.BAD_ARG])
-        if cmd == pb.ENC_READ:
+        if cmd == pb.ENCODER_READ:
             return OK + (self.enc_steps.get(p[0], 0) & 0xFFFFFFFF).to_bytes(4, "little")
-        if cmd == pb.ENC_STOP:
+        if cmd == pb.ENCODER_STOP:
             self.encoders.discard(p[0])
             self.bus_pins -= set(self.enc_pins.pop(p[0], ()))
             return OK
-        if cmd == pb.PULSEIN_START:
+        if cmd == pb.PULSE_IN_START:
             if self.pulsein is not None and self.pulsein[0] != p[0]:
                 return bytes([pb.PIN_IN_USE])
             self.pulsein = (p[0], p[1], int.from_bytes(p[2:4], "little"))
             return OK
-        if cmd == pb.PULSEIN_READ:
+        if cmd == pb.PULSE_IN_READ:
             most = min(int.from_bytes(p[:2], "little"), 2047)
             self.pulses_in += [50] * self.pulses_stream
             out, self.pulses_in = self.pulses_in[:most], self.pulses_in[most:]
             return OK + b"".join(d.to_bytes(2, "little") for d in out)
-        if cmd == pb.PULSEIN_STOP:
+        if cmd == pb.PULSE_IN_STOP:
             self.pulsein = None
             return OK
         return self._answer3(cmd, p)
 
     def _answer3(self, cmd, p):
         OK = bytes([pb.OK])
-        if cmd in (pb.OW_RESET, pb.OW_READ_BIT, pb.OW_WRITE_BIT):
+        if cmd in (pb.ONEWIRE_RESET, pb.ONEWIRE_READ_BIT, pb.ONEWIRE_WRITE_BIT):
             if p[0] > 29:
                 return bytes([pb.BAD_PIN])
-            self.ow_flags.add(p[-1])  # the last byte: OW_INTERNAL_PULLUP or 0
-            if cmd == pb.OW_RESET:
+            self.ow_flags.add(p[-1])  # the last byte: ONEWIRE_INTERNAL_PULLUP or 0
+            if cmd == pb.ONEWIRE_RESET:
                 return OK + bytes([0 if self.ow_present else 1, 1 if self.ow_line_low else 0])
-            if cmd == pb.OW_READ_BIT:
+            if cmd == pb.ONEWIRE_READ_BIT:
                 if self.ow_zero:
                     return OK + bytes([0])
                 return OK + bytes([self.ow_bits.pop(0) if self.ow_bits else 1])

@@ -443,7 +443,7 @@ static bool _i2c_construct(uint32_t frequency, uint32_t *actual_hz) {
 
 static void _i2c_deinit(void) {
     uint8_t status;
-    pico_bridge_request(PB_I2C_DEINIT, NULL, 0, &status, 1, NULL);
+    pico_bridge_request(PB_I2C_STOP, NULL, 0, &status, 1, NULL);
     _i2c_open = false;
 }
 
@@ -553,7 +553,7 @@ static desktop_spi_result_t _spi_configure(uint32_t hz, uint8_t polarity, uint8_
 
 static void _spi_deinit(void) {
     uint8_t status;
-    pico_bridge_request(PB_SPI_DEINIT, NULL, 0, &status, 1, NULL);
+    pico_bridge_request(PB_SPI_STOP, NULL, 0, &status, 1, NULL);
     _spi_open = false;
     _spi_sent[5] = 0;
 }
@@ -725,7 +725,7 @@ static bool _pwm_pulses(uint8_t pin, uint16_t duty, const uint16_t *durations, s
             total_us += durations[i];
         }
         uint8_t status;
-        if (!_request(PB_PULSEOUT, req, 3 + 2 * n, &status, 1, NULL, _reply_ms() + (int)(total_us / 1000))) {
+        if (!_request(PB_PULSE_OUT, req, 3 + 2 * n, &status, 1, NULL, _reply_ms() + (int)(total_us / 1000))) {
             return false;
         }
         if (status != PB_OK) {
@@ -879,13 +879,13 @@ static const desktop_uart_ops_t _uart_ops = {
 // rotaryio: up to four encoders, counted on the Pico.
 static desktop_hw_result_t _encoder_start(uint8_t pin_a, uint8_t pin_b) {
     uint8_t req[2] = { pin_a, pin_b };
-    return _simple(PB_ENC_START, req, sizeof(req));
+    return _simple(PB_ENCODER_START, req, sizeof(req));
 }
 
 static bool _encoder_read(uint8_t pin_a, int32_t *quarter_steps) {
     uint8_t reply[5];
     size_t got;
-    if (!pico_bridge_request(PB_ENC_READ, &pin_a, 1, reply, sizeof(reply), &got)) {
+    if (!pico_bridge_request(PB_ENCODER_READ, &pin_a, 1, reply, sizeof(reply), &got)) {
         return false;
     }
     if (reply[0] != PB_OK || got != 5) {
@@ -897,7 +897,7 @@ static bool _encoder_read(uint8_t pin_a, int32_t *quarter_steps) {
 }
 
 static void _encoder_stop(uint8_t pin_a) {
-    _stop(PB_ENC_STOP, &pin_a, 1);
+    _stop(PB_ENCODER_STOP, &pin_a, 1);
 }
 
 static const desktop_encoder_ops_t _encoder_ops = {
@@ -909,7 +909,7 @@ static const desktop_encoder_ops_t _encoder_ops = {
 // pulseio.PulseIn: one pin, timed on the Pico.
 static desktop_hw_result_t _pulsein_start(uint8_t pin, bool idle_state, uint16_t trigger_us) {
     uint8_t req[4] = { pin, idle_state, trigger_us & 0xff, trigger_us >> 8 };
-    return _simple(PB_PULSEIN_START, req, sizeof(req));
+    return _simple(PB_PULSE_IN_START, req, sizeof(req));
 }
 
 static int _pulsein_read(uint16_t *durations, size_t cap) {
@@ -917,7 +917,7 @@ static int _pulsein_read(uint16_t *durations, size_t cap) {
     size_t got;
     // No more than fit: what the bridge sends it no longer has.
     uint8_t req[2] = { cap & 0xff, cap >> 8 };
-    if (!pico_bridge_request(PB_PULSEIN_READ, req, sizeof(req), reply, sizeof(reply), &got)) {
+    if (!pico_bridge_request(PB_PULSE_IN_READ, req, sizeof(req), reply, sizeof(reply), &got)) {
         return -1;
     }
     if (reply[0] != PB_OK || got % 2 != 1) {
@@ -935,7 +935,7 @@ static int _pulsein_read(uint16_t *durations, size_t cap) {
 }
 
 static void _pulsein_stop(void) {
-    _stop(PB_PULSEIN_STOP, NULL, 0);
+    _stop(PB_PULSE_IN_STOP, NULL, 0);
 }
 
 static const desktop_pulsein_ops_t _pulsein_ops = {
@@ -947,7 +947,7 @@ static const desktop_pulsein_ops_t _pulsein_ops = {
 // onewireio: the bridge times each reset and bit.
 static int _onewire(uint8_t cmd, uint8_t pin, int bit) {
     static bool said;
-    uint8_t flags = desktop_onewire_internal_pullup ? PB_OW_INTERNAL_PULLUP : 0;
+    uint8_t flags = desktop_onewire_internal_pullup ? PB_ONEWIRE_INTERNAL_PULLUP : 0;
     if (flags && !said) {
         said = true;
         fprintf(stderr, "circuitpython: 1-Wire on the Pico's internal pull-up, read late: out of spec, for a short cable; "
@@ -967,27 +967,27 @@ static int _onewire(uint8_t cmd, uint8_t pin, int bit) {
     if (reply[0] == PB_BAD_PIN || reply[0] == PB_PIN_IN_USE) {
         return -2;
     }
-    size_t want = cmd == PB_OW_RESET ? 3u : bit < 0 ? 2u : 1u;
+    size_t want = cmd == PB_ONEWIRE_RESET ? 3u : bit < 0 ? 2u : 1u;
     if (reply[0] != PB_OK || got != want) {
         _set_lost("a 1-Wire answer it could not give");
         return -1;
     }
-    if (cmd == PB_OW_RESET) {
+    if (cmd == PB_ONEWIRE_RESET) {
         return reply[1] | (reply[2] ? DESKTOP_ONEWIRE_LINE_LOW : 0);
     }
     return bit < 0 ? reply[1] : 0;
 }
 
 static int _onewire_reset(uint8_t pin) {
-    return _onewire(PB_OW_RESET, pin, -1);
+    return _onewire(PB_ONEWIRE_RESET, pin, -1);
 }
 
 static int _onewire_read_bit(uint8_t pin) {
-    return _onewire(PB_OW_READ_BIT, pin, -1);
+    return _onewire(PB_ONEWIRE_READ_BIT, pin, -1);
 }
 
 static int _onewire_write_bit(uint8_t pin, bool bit) {
-    return _onewire(PB_OW_WRITE_BIT, pin, bit);
+    return _onewire(PB_ONEWIRE_WRITE_BIT, pin, bit);
 }
 
 static const desktop_onewire_ops_t _onewire_ops = {

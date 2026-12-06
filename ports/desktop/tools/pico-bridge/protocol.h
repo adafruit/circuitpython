@@ -32,11 +32,11 @@
 #define PB_I2C_CONFIG 0x20              // scl, sda, u32 hz -> status, u32 actual hz
 #define PB_I2C_WRITE 0x21               // addr, stop, data... -> status
 #define PB_I2C_READ 0x22                // addr, u16 len -> status, data
-#define PB_I2C_DEINIT 0x23              // -> status
+#define PB_I2C_STOP 0x23              // -> status
 #define PB_SPI_CONFIG 0x30              // sck, mosi, miso (0xff none), u32 hz, mode, bits -> status, u32 actual hz
 #define PB_SPI_WRITE 0x31               // data... -> status
 #define PB_SPI_TRANSFER 0x32            // fill, u16 len, out... (empty: fill goes out) -> status, data in
-#define PB_SPI_DEINIT 0x33              // -> status
+#define PB_SPI_STOP 0x33              // -> status
 #define PB_ADC_READ 0x40                // pin (GP26-28) -> status, u16 (12 bits)
 #define PB_PWM_START 0x50               // pin, u32 hz, u16 duty, variable -> status, u32 actual hz
 #define PB_PWM_DUTY 0x51                // pin, u16 duty -> status
@@ -48,17 +48,17 @@
 #define PB_UART_WRITE 0x71              // uart, bytes... -> status
 #define PB_UART_READ 0x72               // uart, u16 most -> status, the bytes that have arrived
 #define PB_UART_STOP 0x73               // uart -> status
-#define PB_ENC_START 0x80               // pin a, pin b -> status
-#define PB_ENC_READ 0x81                // pin a -> status, i32 quarter steps
-#define PB_ENC_STOP 0x82                // pin a -> status
-#define PB_PULSEIN_START 0x90           // pin, idle level, u16 trigger us -> status
-#define PB_PULSEIN_READ 0x91            // u16 most -> status, u16 durations in us
-#define PB_PULSEIN_STOP 0x92            // -> status
-#define PB_PULSEOUT 0x93                // pin (running PWM), u16 durations in us... -> status
-// 1-Wire: the last byte is flags, PB_OW_INTERNAL_PULLUP or 0.
-#define PB_OW_RESET 0xA0                // pin, flags -> status, 1 when nothing answered, 1 when the line stayed low
-#define PB_OW_READ_BIT 0xA1             // pin, flags -> status, bit
-#define PB_OW_WRITE_BIT 0xA2            // pin, bit, flags -> status
+#define PB_ENCODER_START 0x80               // pin a, pin b -> status
+#define PB_ENCODER_READ 0x81                // pin a -> status, i32 quarter steps
+#define PB_ENCODER_STOP 0x82                // pin a -> status
+#define PB_PULSE_IN_START 0x90           // pin, idle level, u16 trigger us -> status
+#define PB_PULSE_IN_READ 0x91            // u16 most -> status, u16 durations in us
+#define PB_PULSE_IN_STOP 0x92            // -> status
+#define PB_PULSE_OUT 0x93                // pin (running PWM), u16 durations in us... -> status
+// 1-Wire: the last byte is flags, PB_ONEWIRE_INTERNAL_PULLUP or 0.
+#define PB_ONEWIRE_RESET 0xA0                // pin, flags -> status, 1 when nothing answered, 1 when the line stayed low
+#define PB_ONEWIRE_READ_BIT 0xA1             // pin, flags -> status, bit
+#define PB_ONEWIRE_WRITE_BIT 0xA2            // pin, bit, flags -> status
 #define PB_COUNT_START 0xB0             // pin (PWM channel B), edge (0 rise, 1 fall), pull -> status
 #define PB_COUNT_READ 0xB1              // pin -> status, u32 edges since the start
 #define PB_COUNT_STOP 0xB2              // pin -> status
@@ -75,7 +75,7 @@
 
 // 1-Wire flags: the Pico's own pull-up and a read sampled at 25 us, out of spec, for a line
 // without its 4.7 kOhm pull-up.
-#define PB_OW_INTERNAL_PULLUP 0x01
+#define PB_ONEWIRE_INTERNAL_PULLUP 0x01
 
 // UART_START parity.
 #define PB_PARITY_NONE 0

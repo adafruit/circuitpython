@@ -113,7 +113,7 @@ def check_i2c(b):
         "a read from an absent address: NACK",
         b.call(pb.I2C_READ, bytes([absent, 1, 0]))[0] == pb.NACK,
     )
-    check("I2C deinit", b.call(pb.I2C_DEINIT)[0] == pb.OK)
+    check("I2C deinit", b.call(pb.I2C_STOP)[0] == pb.OK)
     check("GP4 free again", b.call(pb.GPIO_CONFIG, bytes([4, 0]))[0] == pb.OK)
 
 
@@ -143,7 +143,7 @@ def check_spi(b):
         ok = all(p[:1] == bytes([pb.OK]) for p in b.replies(n))
     fps = frames / (time.perf_counter() - t)
     check("240x240 RGB565 frames: %.1f fps, at least 5" % fps, ok and fps >= 5)
-    check("SPI deinit", b.call(pb.SPI_DEINIT)[0] == pb.OK)
+    check("SPI deinit", b.call(pb.SPI_STOP)[0] == pb.OK)
 
 
 def main():

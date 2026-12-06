@@ -87,7 +87,7 @@ static encoder_t *_find(uint8_t a) {
 
 size_t pb_handle_encoder(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) {
     out[0] = PB_OK;
-    if (cmd == PB_ENC_START) {
+    if (cmd == PB_ENCODER_START) {
         if (len != 2) {
             out[0] = PB_BAD_ARG;
             return 1;
@@ -118,7 +118,7 @@ size_t pb_handle_encoder(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *ou
         }
         return 1;
     }
-    if (cmd != PB_ENC_READ && cmd != PB_ENC_STOP) {
+    if (cmd != PB_ENCODER_READ && cmd != PB_ENCODER_STOP) {
         out[0] = PB_BAD_COMMAND;
         return 1;
     }
@@ -127,7 +127,7 @@ size_t pb_handle_encoder(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *ou
         out[0] = PB_BAD_ARG;
         return 1;
     }
-    if (cmd == PB_ENC_STOP) {
+    if (cmd == PB_ENCODER_STOP) {
         _stop(e);
         return 1;
     }

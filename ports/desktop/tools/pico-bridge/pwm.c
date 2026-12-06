@@ -187,7 +187,7 @@ size_t pb_handle_pwm(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) {
             }
             _stop(in[0]);
             return 1;
-        case PB_PULSEOUT: {
+        case PB_PULSE_OUT: {
             // pin, u16 duty while on, then durations: on, off, on, ...
             if (len < 3 || len % 2 == 0 || !_running(in, len)) {
                 out[0] = PB_BAD_ARG;

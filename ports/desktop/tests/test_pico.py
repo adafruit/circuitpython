@@ -124,7 +124,10 @@ def fake_tier():
     check("and the bridge is not lost", "after True" in text and "lost" not in text, text)
     check(
         "no 1-Wire command went to it",
-        not any(c in (pb.OW_RESET, pb.OW_READ_BIT, pb.OW_WRITE_BIT) for c, _ in f.requests),
+        not any(
+            c in (pb.ONEWIRE_RESET, pb.ONEWIRE_READ_BIT, pb.ONEWIRE_WRITE_BIT)
+            for c, _ in f.requests
+        ),
         f.requests,
     )
     f.close()
@@ -439,7 +442,7 @@ def fake_stage2():
     )
     check(
         "OneWire: internal-pullup reaches the bridge",
-        f.ow_flags == {pb.OW_INTERNAL_PULLUP},
+        f.ow_flags == {pb.ONEWIRE_INTERNAL_PULLUP},
         f.ow_flags,
     )
     check("OneWire: internal-pullup is said to be out of spec", "out of spec" in text, text)
@@ -501,7 +504,7 @@ def fake_stage2():
     f.enc_steps[2] = 4  # one detent on
     seen = len(f.requests)
     f.pulls[10] = pb.PULL_UP
-    wait_request(lambda c, q: c == pb.ENC_READ, seen)
+    wait_request(lambda c, q: c == pb.ENCODER_READ, seen)
     f.enc_steps[2] = 3  # a quarter step back
     f.pulls[11] = pb.PULL_UP
     r.wait_for("bounced", 10)

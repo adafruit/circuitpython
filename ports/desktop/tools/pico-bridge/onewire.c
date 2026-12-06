@@ -24,17 +24,17 @@ static void _release(uint8_t pin) {
 
 size_t pb_handle_onewire(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) {
     out[0] = PB_OK;
-    if (cmd > PB_OW_WRITE_BIT) {
+    if (cmd > PB_ONEWIRE_WRITE_BIT) {
         out[0] = PB_BAD_COMMAND;
         return 1;
     }
-    if (len != (cmd == PB_OW_WRITE_BIT ? 3u : 2u)) {
+    if (len != (cmd == PB_ONEWIRE_WRITE_BIT ? 3u : 2u)) {
         out[0] = PB_BAD_ARG;
         return 1;
     }
     // Out of spec, asked for by the board file: the Pico's own ~50 kOhm pull-up rises too slowly
     // for a sample at 12 us, so the read samples at 25 us, while a DS18B20 still holds a 0.
-    bool weak = in[len - 1] & PB_OW_INTERNAL_PULLUP;
+    bool weak = in[len - 1] & PB_ONEWIRE_INTERNAL_PULLUP;
     unsigned sample = weak ? 19 : 6;
     uint8_t pin = in[0];
     if (!pb_pin_free(pin)) {
@@ -47,7 +47,7 @@ size_t pb_handle_onewire(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *ou
     // Interrupts are off only where a late step would misread the line: a longer reset low or gap
     // between slots is within the spec, and PulseIn, the encoders and the UARTs keep their timing.
     switch (cmd) {
-        case PB_OW_RESET: {
+        case PB_ONEWIRE_RESET: {
             _low(pin);
             busy_wait_us(480);
             uint32_t irq = save_and_disable_interrupts();
@@ -61,7 +61,7 @@ size_t pb_handle_onewire(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *ou
             out[2] = !idle;                 // no pull-up, or a short to ground
             return 3;
         }
-        case PB_OW_READ_BIT: {
+        case PB_ONEWIRE_READ_BIT: {
             uint32_t irq = save_and_disable_interrupts();
             _low(pin);
             busy_wait_us(6);
@@ -73,7 +73,7 @@ size_t pb_handle_onewire(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *ou
             out[1] = value;
             return 2;
         }
-        default:                        // PB_OW_WRITE_BIT
+        default:                        // PB_ONEWIRE_WRITE_BIT
         {
             bool bit = in[1] != 0;
             uint32_t irq = save_and_disable_interrupts();

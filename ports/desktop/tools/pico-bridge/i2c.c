@@ -167,7 +167,7 @@ size_t pb_handle_i2c(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) {
             }
             return 1 + want;
         }
-        case PB_I2C_DEINIT:
+        case PB_I2C_STOP:
             pb_i2c_off();
             return 1;
         default:

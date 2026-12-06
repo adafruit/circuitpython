@@ -75,7 +75,7 @@ static pb_handler_t _handler(uint8_t cmd) {
             return pb_handle_encoder;
         case 9:
             // PulseOut runs on a PWM pin.
-            return cmd == PB_PULSEOUT ? pb_handle_pwm : pb_handle_pulse;
+            return cmd == PB_PULSE_OUT ? pb_handle_pwm : pb_handle_pulse;
         case 10:
             return pb_handle_onewire;
         case 11:
