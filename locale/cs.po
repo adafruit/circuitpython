@@ -862,7 +862,7 @@ msgstr ""
 #: ports/raspberrypi/common-hal/rp2pio/StateMachine.c
 #: ports/stm/common-hal/pulseio/PulseIn.c py/argcheck.c
 #: shared-bindings/bitmaptools/__init__.c shared-bindings/canio/Match.c
-#: shared-bindings/time/__init__.c
+#: shared-bindings/time/__init__.c shared-module/displayio/lvgl/Group.c
 msgid "%q out of range"
 msgstr "%q je mimo rozsah"
 
@@ -1756,10 +1756,9 @@ msgstr "Program je příliš dlouhý"
 #: ports/raspberrypi/common-hal/usb_host/Port.c
 #: shared-bindings/digitalio/DigitalInOut.c shared-bindings/emmcio/EMMC.c
 #: shared-bindings/i2cioexpander/IOPin.c shared-bindings/microcontroller/Pin.c
-#: shared-module/_airlift/__init__.c
-#: shared-module/epaperdisplay/EPaperDisplay.c
-#: shared-module/max3421e/Max3421E.c shared-module/usb/core/Device.c
-#: shared-module/usb_host_audio/USBIn.c
+#: shared-module/_airlift/__init__.c shared-module/audiotap/LevelReader.c
+#: shared-module/epaperdisplay/epaper_core.c shared-module/max3421e/Max3421E.c
+#: shared-module/usb/core/Device.c shared-module/usb_host_audio/USBIn.c
 msgid "%q in use"
 msgstr "%q se právě používá"
 
@@ -2064,8 +2063,8 @@ msgstr "Konverze audia není implementována"
 #: shared-bindings/bitmapfilter/__init__.c shared-bindings/canio/CAN.c
 #: shared-bindings/digitalio/Pull.c shared-bindings/picogame/Sprite.c
 #: shared-bindings/supervisor/__init__.c shared-module/audiofilters/__init__.c
-#: shared-module/displayio/legacy/__init__.c
-#: shared-module/synthio/Synthesizer.c shared-module/videocore/VideoBuffer.c
+#: shared-module/displayio/lifetime.c shared-module/synthio/Synthesizer.c
+#: shared-module/videocore/VideoBuffer.c
 msgid "%q must be of type %q or %q, not %q"
 msgstr "%q musí být typu %q nebo %q, ne %q"
 
@@ -2606,6 +2605,10 @@ msgstr "%q musí být <= %d"
 #: shared-module/synthio/__init__.c
 msgid "%q must be of type %q, not %q"
 msgstr "%q musí být typu %q, ne %q"
+
+#: py/argcheck.c
+msgid "%q must be %g-%g"
+msgstr ""
 
 #: py/argcheck.c
 msgid "%q length must be %d-%d"
@@ -4618,12 +4621,18 @@ msgstr ""
 msgid "unsupported bitmap depth"
 msgstr ""
 
+#: shared-module/busdisplay/__init__.c
+msgid "%q must be a DigitalInOut, PWMOut or None"
+msgstr ""
+
 #: shared-module/busdisplay/lvgl/BusDisplay.c
+#: shared-module/epaperdisplay/lvgl/EPaperDisplay.c
 #: shared-module/framebufferio/lvgl/FramebufferDisplay.c
 msgid "LVGL display create failed"
 msgstr ""
 
 #: shared-module/busdisplay/lvgl/BusDisplay.c
+#: shared-module/epaperdisplay/lvgl/EPaperDisplay.c
 #: shared-module/framebufferio/lvgl/FramebufferDisplay.c
 msgid "LVGL buffer alloc failed"
 msgstr ""
@@ -4671,12 +4680,8 @@ msgstr ""
 msgid "Unable to read color palette data"
 msgstr "Nelze číst data palety barev"
 
-#: shared-module/displayio/legacy/__init__.c
-msgid "Too many displays"
-msgstr "Příliš mnoho displejů"
-
-#: shared-module/displayio/legacy/__init__.c
-msgid "Too many display buses; deinit() unused displays"
+#: shared-module/displayio/lifetime.c
+msgid "expected %q"
 msgstr ""
 
 #: shared-module/displayio/lvgl/Group.c
@@ -5011,6 +5016,10 @@ msgstr "Chyba v safemode.py."
 msgid "Stack overflow. Increase stack size."
 msgstr ""
 
+#: ports/espressif/common-hal/usb_host/Port.c
+msgid "USB is a device. Create usb_host.Port in boot.py to make it a host."
+msgstr ""
+
 #: supervisor/shared/safe_mode.c
 msgid "USB devices need more endpoints than are available."
 msgstr "USB zařízení potřebují více endpointů než je k dispozici."
@@ -5101,6 +5110,9 @@ msgstr "vypnuto"
 #: supervisor/shared/web_workflow/web_workflow.c
 msgid "No IP"
 msgstr "Není IP"
+
+#~ msgid "Too many displays"
+#~ msgstr "Příliš mnoho displejů"
 
 #~ msgid "Too many display busses; forgot displayio.release_displays() ?"
 #~ msgstr ""

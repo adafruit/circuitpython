@@ -212,6 +212,19 @@ bool common_hal_pwmio_pwmout_deinited(pwmio_pwmout_obj_t *self) {
     return self->pin == NULL;
 }
 
+bool common_hal_pwmio_pwmout_is_moveable(pwmio_pwmout_obj_t *self) {
+    return !common_hal_pwmio_pwmout_deinited(self);
+}
+
+bool common_hal_pwmio_pwmout_move(pwmio_pwmout_obj_t *self, pwmio_pwmout_obj_t *destination) {
+    if (!common_hal_pwmio_pwmout_is_moveable(self)) {
+        return false;
+    }
+    *destination = *self;
+    self->pin = NULL;
+    return true;
+}
+
 void common_hal_pwmio_pwmout_deinit(pwmio_pwmout_obj_t *self) {
     if (common_hal_pwmio_pwmout_deinited(self)) {
         return;
@@ -243,8 +256,46 @@ void common_hal_pwmio_pwmout_deinit(pwmio_pwmout_obj_t *self) {
     self->pin = NULL;
 }
 
+// TCC periods can be 24 bits. On SAMD21, avoid 64-bit division.
+#ifdef SAMD21
+// Returns period * duty / 0xffff.
+static uint32_t tcc_duty_to_cv(uint32_t period, uint16_t duty) {
+    return (period / 0xffff) * duty + (period % 0xffff) * duty / 0xffff;
+}
+
+// Returns cv * 0xffff / period.
+static uint32_t tcc_cv_to_duty(uint32_t cv, uint32_t period) {
+    uint32_t whole = cv / period;
+    uint32_t start_rem = cv % period;
+    uint32_t rem = start_rem;
+    // rem * 0x10000 / period, one bit at a time.
+    uint32_t frac = 0;
+    for (int i = 0; i < 16; i++) {
+        rem <<= 1;
+        frac <<= 1;
+        if (rem >= period) {
+            rem -= period;
+            frac |= 1;
+        }
+    }
+    // Correct to start_rem * 0xffff / period.
+    if (rem < start_rem) {
+        frac--;
+    }
+    return whole * 0xffff + frac;
+}
+#else
+static uint32_t tcc_duty_to_cv(uint32_t period, uint16_t duty) {
+    return ((uint64_t)period) * duty / 0xffff;
+}
+
+static uint32_t tcc_cv_to_duty(uint32_t cv, uint32_t period) {
+    return ((uint64_t)cv) * 0xffff / period;
+}
+#endif
+
 extern void common_hal_pwmio_pwmout_set_duty_cycle(pwmio_pwmout_obj_t *self, uint16_t duty) {
-    // Store the unadjusted duty cycle. It turns out the the process of adjusting and calculating
+    // Store the unadjusted duty cycle. It turns out the process of adjusting and calculating
     // the duty cycle here and reading it back is lossy - the value will decay over time.
     // Track it here so that if frequency is changed we can use this value to recalculate the
     // proper duty cycle.
@@ -264,7 +315,7 @@ extern void common_hal_pwmio_pwmout_set_duty_cycle(pwmio_pwmout_obj_t *self, uin
         tc->COUNT16.CCBUF[1].reg = adjusted_duty;
         #endif
     } else {
-        uint32_t adjusted_duty = ((uint64_t)tcc_periods[t->index]) * duty / 0xffff;
+        uint32_t adjusted_duty = tcc_duty_to_cv(tcc_periods[t->index], duty);
         uint8_t channel = tcc_channel(t);
         Tcc *tcc = tcc_insts[t->index];
 
@@ -319,7 +370,7 @@ uint16_t common_hal_pwmio_pwmout_get_duty_cycle(pwmio_pwmout_obj_t *self) {
         }
         #endif
 
-        uint32_t duty_cycle = ((uint64_t)cv) * 0xffff / tcc_periods[t->index];
+        uint32_t duty_cycle = tcc_cv_to_duty(cv, tcc_periods[t->index]);
 
         return duty_cycle;
     }

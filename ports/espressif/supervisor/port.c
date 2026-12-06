@@ -66,10 +66,6 @@
 #include "shared-bindings/_bleio/__init__.h"
 #endif
 
-#if CIRCUITPY_ESPCAMERA
-#include "common-hal/espcamera/Camera.h"
-#endif
-
 #if CIRCUITPY_RCLCPY
 #include "common-hal/rclcpy/__init__.h"
 #endif
@@ -412,7 +408,7 @@ void *port_realloc(void *ptr, size_t size, bool dma_capable) {
 
 size_t port_heap_get_largest_free_size(void) {
     size_t largest = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
-    #ifdef CONFIG_SPIRAM
+    #if defined(CONFIG_SPIRAM) && CIRCUITPY_DISPLAYIO_LVGL
     // The VM heap only ever grows, and gc_try_add_heap() takes up to the whole largest free block
     // when it doesn't need the full doubling. Without a reserve a Python allocation can therefore
     // swallow the last of PSRAM, and the next display/LVGL allocation (a framebuffer, a TileGrid
@@ -433,6 +429,22 @@ size_t port_heap_get_largest_free_size(void) {
     #endif
     return largest;
 }
+
+#if CIRCUITPY_INTERNAL_MEMORY
+bool port_heap_ptr_is_internal(const void *ptr) {
+    return esp_ptr_internal(ptr);
+}
+
+// The IDF takes internal RAM at any time, for Wi-Fi and BLE. The heap leaves it this much.
+#define INTERNAL_RAM_RESERVE (64 * 1024)
+
+void *port_heap_grow_internal(size_t size) {
+    if (heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL) < size + INTERNAL_RAM_RESERVE) {
+        return NULL;
+    }
+    return port_malloc(size, true);
+}
+#endif
 
 #if MICROPY_PERSISTENT_CODE_LOAD_NATIVE
 // Loaded native code, kept outside the GC heap until port_gc_deinit().
@@ -496,15 +508,6 @@ void *esp_native_code_commit(void *buf, size_t len, void *reloc) {
     return p;
 }
 #endif
-
-void reset_port_early(void) {
-    // esp-camera adds an I2C device on the ESP I2C bus, and keeps it there. This
-    // is unlike busio.I2C, which adds and removes the device on each operation.
-    // Since the camera object is not deinit'ed yet at this point, we can't call
-    // esp_camera_deinit() from here. Instead, let GC finalization (via __del__)
-    // deinit the camera before reset_board_buses() deletes the I2C bus.
-    // Unfortunately, there is no I2C driver API to enumerate or delete all the devices.
-}
 
 void reset_port(void) {
     #if CIRCUITPY_SSL

@@ -37,7 +37,7 @@
 enable-if-any=$(lastword $(sort $(1) 0))
 enable-if-all=$(firstword $(sort $(1) 1))
 
-# Implement the 'not' function; When first argument argument of $(if) is non-empty,
+# Implement the 'not' function; When first argument of $(if) is non-empty,
 # the result is the 2nd arg, else it's the third arg. So if the value of $(1)
 # is exactly 1, the result of $(filter) is empty, and the result is 0. Otherwise,
 # the result is 1. You use this by $(call)ing it.
@@ -293,6 +293,12 @@ CFLAGS += -DCIRCUITPY_COUNTIO=$(CIRCUITPY_COUNTIO)
 CIRCUITPY_DISPLAYIO ?= $(CIRCUITPY_FULL_BUILD)
 CFLAGS += -DCIRCUITPY_DISPLAYIO=$(CIRCUITPY_DISPLAYIO)
 
+# Keep the user-created primary display and its resources alive across VM stops
+# using proxies and resource adoption. Disable on small builds to save flash by
+# allocating displays and buses directly on the VM heap instead.
+CIRCUITPY_PERSIST_USER_DISPLAY ?= 1
+CFLAGS += -DCIRCUITPY_PERSIST_USER_DISPLAY=$(CIRCUITPY_PERSIST_USER_DISPLAY)
+
 # Select the displayio compositing core implementation: 0 = legacy scanline core (default),
 # 1 = LVGL-based core (shared-module/displayio/lvgl). The LVGL variant requires LVGL be
 # available to the port at build time.
@@ -389,6 +395,10 @@ CFLAGS += -DCIRCUITPY_ESPCAMERA=$(CIRCUITPY_ESPCAMERA)
 
 CIRCUITPY__EVE ?= 0
 CFLAGS += -DCIRCUITPY__EVE=$(CIRCUITPY__EVE)
+
+# microcontroller.internal_memory: a program can ask for allocations in internal RAM.
+CIRCUITPY_INTERNAL_MEMORY ?= 0
+CFLAGS += -DCIRCUITPY_INTERNAL_MEMORY=$(CIRCUITPY_INTERNAL_MEMORY)
 
 CIRCUITPY_FLOPPYIO ?= 0
 CFLAGS += -DCIRCUITPY_FLOPPYIO=$(CIRCUITPY_FLOPPYIO)
@@ -690,11 +700,9 @@ CFLAGS += -DCIRCUITPY_PICOGAME_RGB444=$(CIRCUITPY_PICOGAME_RGB444)
 # boards like the Fruit Jam). Off by default so flash-tight SPI-only boards don't carry it.
 CIRCUITPY_PICOGAME_FRAMEBUFFER ?= 0
 CFLAGS += -DCIRCUITPY_PICOGAME_FRAMEBUFFER=$(CIRCUITPY_PICOGAME_FRAMEBUFFER)
-# Float vs 16.16 fixed path for the 3D helpers: the default follows the architecture
-# (see shared-module/picogame/__init__.h); set 0/1 here only to override for a board.
-ifneq ($(CIRCUITPY_PICOGAME_FPU),)
-CFLAGS += -DCIRCUITPY_PICOGAME_FPU=$(CIRCUITPY_PICOGAME_FPU)
-endif
+# Perspective and 3D drawing for picogame canvases (mode7, road, raycast, project).
+CIRCUITPY_PICOGAME3D ?= $(CIRCUITPY_PICOGAME)
+CFLAGS += -DCIRCUITPY_PICOGAME3D=$(CIRCUITPY_PICOGAME3D)
 
 CIRCUITPY_STATUS_BAR ?= 1
 CFLAGS += -DCIRCUITPY_STATUS_BAR=$(CIRCUITPY_STATUS_BAR)

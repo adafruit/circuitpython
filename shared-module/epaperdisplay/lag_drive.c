@@ -12,6 +12,7 @@
 #include "py/runtime.h"
 #include "shared/runtime/interrupt_char.h"
 #include "shared-bindings/digitalio/DigitalInOut.h"
+#include "shared-module/displayio/__init__.h"
 #include "supervisor/port_heap.h"
 #include "supervisor/shared/tick.h"
 
@@ -69,7 +70,7 @@ void epaperdisplay_lag_release_interrupts(epaperdisplay_epaper_core_t *self) {
     self->lag.busy_deadline = 0;
     if (self->lag.held_exception != MP_OBJ_NULL) {
         mp_sched_exception(self->lag.held_exception);
-        self->lag.held_exception = MP_OBJ_NULL;
+        epaperdisplay_epaper_core_set_held_exception(self, MP_OBJ_NULL);
     }
 }
 
@@ -79,12 +80,12 @@ void epaperdisplay_lag_release_interrupts(epaperdisplay_epaper_core_t *self) {
 bool epaperdisplay_lag_send(epaperdisplay_epaper_core_t *self, display_byte_type_t type,
     const uint8_t *data, uint32_t length) {
     if (!self->lag.holding_interrupts) {
-        self->bus.send(self->bus.bus, type, self->chip_select, data, length);
+        self->bus.ops->send(self->bus.bus, type, self->chip_select, data, length);
         return true;
     }
     nlr_buf_t nlr;
     if (nlr_push(&nlr) == 0) {
-        self->bus.send(self->bus.bus, type, self->chip_select, data, length);
+        self->bus.ops->send(self->bus.bus, type, self->chip_select, data, length);
         nlr_pop();
         return true;
     }
@@ -618,7 +619,7 @@ static void lag_after_raise(epaperdisplay_epaper_core_t *self) {
 MP_NORETURN void epaperdisplay_lag_raise(epaperdisplay_epaper_core_t *self, mp_obj_t raised) {
     if (self->lag.held_exception != MP_OBJ_NULL) {
         raised = self->lag.held_exception;
-        self->lag.held_exception = MP_OBJ_NULL;
+        epaperdisplay_epaper_core_set_held_exception(self, MP_OBJ_NULL);
     }
     lag_after_raise(self);
     nlr_jump(raised);
@@ -626,7 +627,7 @@ MP_NORETURN void epaperdisplay_lag_raise(epaperdisplay_epaper_core_t *self, mp_o
 
 static bool lag_wake(epaperdisplay_epaper_core_t *self) {
     self->awake = false;
-    self->bus.bus_reset(self->bus.bus);
+    self->bus.ops->bus_reset(self->bus.bus);
     epaperdisplay_epaper_core_delay_ms(self, self->start_up_time_ms);
     if (!epaperdisplay_epaper_core_send_command_sequence(self, true, self->start_sequence, self->start_sequence_len)) {
         return false;
@@ -736,7 +737,7 @@ void epaperdisplay_lag_shutdown(epaperdisplay_epaper_core_t *self) {
             lag_abandon_step(self);
             raises++;
             if (self->lag.held_exception == MP_OBJ_NULL) {
-                self->lag.held_exception = nlr.ret_val;
+                epaperdisplay_epaper_core_set_held_exception(self, nlr.ret_val);
             }
         }
     }
@@ -753,7 +754,7 @@ void epaperdisplay_lag_shutdown(epaperdisplay_epaper_core_t *self) {
         self->awake = false;
         nlr_buf_t nlr;
         if (nlr_push(&nlr) == 0) {
-            self->bus.bus_reset(self->bus.bus);
+            self->bus.ops->bus_reset(self->bus.bus);
             epaperdisplay_epaper_core_delay_ms(self, self->start_up_time_ms);
             if (lag_wait_idle(self)) {
                 lag_recover(self);
@@ -762,7 +763,7 @@ void epaperdisplay_lag_shutdown(epaperdisplay_epaper_core_t *self) {
         } else {
             lag_abandon_step(self);
             if (self->lag.held_exception == MP_OBJ_NULL) {
-                self->lag.held_exception = nlr.ret_val;
+                epaperdisplay_epaper_core_set_held_exception(self, nlr.ret_val);
             }
         }
         self->lag.last_try = false;

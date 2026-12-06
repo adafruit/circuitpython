@@ -435,6 +435,9 @@ endif
 ifeq ($(CIRCUITPY_PICOGAME),1)
 SRC_PATTERNS += picogame/%
 endif
+ifeq ($(CIRCUITPY_PICOGAME3D),1)
+SRC_PATTERNS += picogame3d/%
+endif
 ifeq ($(CIRCUITPY_STORAGE),1)
 SRC_PATTERNS += storage/%
 endif
@@ -783,6 +786,7 @@ SRC_SHARED_MODULE_ALL = \
 	picogame/Tilemap.c \
 	picogame/Particles.c \
 	picogame/Canvas.c \
+	picogame3d/__init__.c \
 	aesio/__init__.c \
 	aesio/aes.c \
 	atexit/__init__.c \
@@ -954,7 +958,8 @@ $(filter $(SRC_PATTERNS), \
 	displayio/lvgl/Palette.c \
 	busdisplay/lvgl/BusDisplay.c \
 	displayio/lvgl/TileGrid.c \
-	displayio/legacy/__init__.c \
+	displayio/lifetime.c \
+	displayio/proxy.c \
 	epaperdisplay/lvgl/EPaperDisplay.c \
 	framebufferio/lvgl/FramebufferDisplay.c \
 	vectorio/lvgl/VectorShape.c \
@@ -964,7 +969,8 @@ else
 SRC_SHARED_MODULE_INTERNAL += \
 $(filter $(SRC_PATTERNS), \
 	busdisplay/legacy/BusDisplay.c \
-	displayio/legacy/__init__.c \
+	displayio/lifetime.c \
+	displayio/proxy.c \
 	displayio/legacy/Bitmap.c \
 	displayio/legacy/ColorConverter.c \
 	displayio/legacy/display_core_scanline.c \
@@ -1237,6 +1243,7 @@ $(addprefix lib/,\
 	libm/fmodf.c \
 	libm/nearbyintf.c \
 	libm/ef_sqrt.c \
+	libm/thumb_vfp_sqrtf.c \
 	libm/kf_rem_pio2.c \
 	libm/kf_sin.c \
 	libm/kf_cos.c \

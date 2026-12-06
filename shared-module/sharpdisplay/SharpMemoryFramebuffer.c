@@ -25,6 +25,10 @@ static uint8_t bitrev(uint8_t n) {
     return r;
 }
 
+bool common_hal_sharpdisplay_framebuffer_is_deinited(sharpdisplay_framebuffer_obj_t *self) {
+    return self->bufinfo.buf == NULL;
+}
+
 int common_hal_sharpdisplay_framebuffer_get_width(sharpdisplay_framebuffer_obj_t *self) {
     return self->width;
 }
@@ -53,14 +57,15 @@ static bool common_hal_sharpdisplay_framebuffer_get_pixels_in_byte_share_row(sha
     return true;
 }
 
-void common_hal_sharpdisplay_framebuffer_reset(sharpdisplay_framebuffer_obj_t *self) {
+bool common_hal_sharpdisplay_framebuffer_on_vm_stop(sharpdisplay_framebuffer_obj_t *self) {
     if (self->bus != &self->inline_bus && gc_ptr_on_heap(self->bus)) {
-        busio_spi_obj_t *original_spi = self->bus;
-        memcpy(&self->inline_bus, original_spi, sizeof(busio_spi_obj_t));
+        if (!common_hal_busio_spi_move(self->bus, &self->inline_bus)) {
+            common_hal_busio_spi_deinit(self->bus);
+            return false;
+        }
         self->bus = &self->inline_bus;
-        // Mark the old SPI object so it is considered deinit.
-        common_hal_busio_spi_mark_deinit(original_spi);
     }
+    return true;
 }
 
 void common_hal_sharpdisplay_framebuffer_reconstruct(sharpdisplay_framebuffer_obj_t *self) {
@@ -100,7 +105,7 @@ void common_hal_sharpdisplay_framebuffer_get_bufinfo(sharpdisplay_framebuffer_ob
 }
 
 void common_hal_sharpdisplay_framebuffer_deinit(sharpdisplay_framebuffer_obj_t *self) {
-    if (self->base.type != &sharpdisplay_framebuffer_type) {
+    if (self->bufinfo.buf == NULL) {
         return;
     }
 
@@ -112,7 +117,8 @@ void common_hal_sharpdisplay_framebuffer_deinit(sharpdisplay_framebuffer_obj_t *
 
     port_free(self->bufinfo.buf);
 
-    memset(self, 0, sizeof(*self));
+    self->bufinfo.buf = NULL;
+    self->bufinfo.len = 0;
 }
 
 void common_hal_sharpdisplay_framebuffer_construct(
@@ -134,6 +140,8 @@ void common_hal_sharpdisplay_framebuffer_construct(
     self->jdi_display = jdi_display;
 
     common_hal_sharpdisplay_framebuffer_get_bufinfo(self, NULL);
+
+    displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 static void common_hal_sharpdisplay_framebuffer_swapbuffers(sharpdisplay_framebuffer_obj_t *self, uint8_t *dirty_row_bitmask) {
@@ -175,12 +183,12 @@ static void common_hal_sharpdisplay_framebuffer_swapbuffers(sharpdisplay_framebu
 }
 
 static void sharpdisplay_framebuffer_deinit(mp_obj_t self_in) {
-    sharpdisplay_framebuffer_obj_t *self = self_in;
+    sharpdisplay_framebuffer_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_sharpdisplay_framebuffer_deinit(self);
 }
 
 static void sharpdisplay_framebuffer_get_bufinfo(mp_obj_t self_in, mp_buffer_info_t *bufinfo) {
-    sharpdisplay_framebuffer_obj_t *self = self_in;
+    sharpdisplay_framebuffer_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_sharpdisplay_framebuffer_get_bufinfo(self, bufinfo);
 }
 
@@ -195,42 +203,59 @@ static bool sharpdisplay_framebuffer_get_grayscale(mp_obj_t self_in) {
 }
 
 static int sharpdisplay_framebuffer_get_height(mp_obj_t self_in) {
-    sharpdisplay_framebuffer_obj_t *self = self_in;
+    sharpdisplay_framebuffer_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_sharpdisplay_framebuffer_get_height(self);
 }
 
 static int sharpdisplay_framebuffer_get_width(mp_obj_t self_in) {
-    sharpdisplay_framebuffer_obj_t *self = self_in;
+    sharpdisplay_framebuffer_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_sharpdisplay_framebuffer_get_width(self);
 }
 
 static int sharpdisplay_framebuffer_get_first_pixel_offset(mp_obj_t self_in) {
-    sharpdisplay_framebuffer_obj_t *self = self_in;
+    sharpdisplay_framebuffer_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_sharpdisplay_framebuffer_get_first_pixel_offset(self);
 }
 
 static bool sharpdisplay_framebuffer_get_pixels_in_byte_share_row(mp_obj_t self_in) {
-    sharpdisplay_framebuffer_obj_t *self = self_in;
+    sharpdisplay_framebuffer_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_sharpdisplay_framebuffer_get_pixels_in_byte_share_row(self);
 }
 
 static bool sharpdisplay_framebuffer_get_reverse_pixels_in_byte(mp_obj_t self_in) {
-    sharpdisplay_framebuffer_obj_t *self = self_in;
+    sharpdisplay_framebuffer_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_sharpdisplay_framebuffer_get_reverse_pixels_in_byte(self);
 }
 
 static int sharpdisplay_framebuffer_get_row_stride(mp_obj_t self_in) {
-    sharpdisplay_framebuffer_obj_t *self = self_in;
+    sharpdisplay_framebuffer_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_sharpdisplay_framebuffer_get_row_stride(self);
 }
 
 static void sharpdisplay_framebuffer_swapbuffers(mp_obj_t self_in, uint8_t *dirty_row_bitmask) {
-    sharpdisplay_framebuffer_obj_t *self = self_in;
+    sharpdisplay_framebuffer_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_sharpdisplay_framebuffer_swapbuffers(self, dirty_row_bitmask);
 }
 
+static void sharpdisplay_protocol_deinit(void *self);
+static bool sharpdisplay_protocol_is_deinited(void *self) {
+    return common_hal_sharpdisplay_framebuffer_is_deinited(self);
+}
+static void *sharpdisplay_protocol_on_vm_start(void *self);
+#if CIRCUITPY_PERSIST_USER_DISPLAY
+static bool sharpdisplay_protocol_on_vm_stop(void *self);
+#endif
+
 const framebuffer_p_t sharpdisplay_framebuffer_proto = {
-    MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
+    .displayio = {
+        MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
+        .deinit = sharpdisplay_protocol_deinit,
+        .is_deinited = sharpdisplay_protocol_is_deinited,
+        .on_vm_start = sharpdisplay_protocol_on_vm_start,
+        #if CIRCUITPY_PERSIST_USER_DISPLAY
+        .on_vm_stop = sharpdisplay_protocol_on_vm_stop,
+        #endif
+    },
     .deinit = sharpdisplay_framebuffer_deinit,
     .get_bufinfo = sharpdisplay_framebuffer_get_bufinfo,
     .get_color_depth = sharpdisplay_framebuffer_get_color_depth,
@@ -248,3 +273,33 @@ const framebuffer_p_t sharpdisplay_framebuffer_proto = {
 void common_hal_sharpdisplay_framebuffer_collect_ptrs(sharpdisplay_framebuffer_obj_t *self) {
     gc_collect_ptr(self->bus);
 }
+
+sharpdisplay_framebuffer_gc_heap_pointers_t *sharpdisplay_framebuffer_on_vm_start(sharpdisplay_framebuffer_obj_t *self) {
+    if (self->bus == &self->inline_bus) {
+        assert(self->bus->base.type == &busio_spi_type);
+        busio_spi_obj_t *heap_bus = mp_obj_malloc_with_finaliser(busio_spi_obj_t, &busio_spi_type);
+        if (!common_hal_busio_spi_move(self->bus, heap_bus)) {
+            m_free(heap_bus);
+            common_hal_sharpdisplay_framebuffer_deinit(self);
+            return NULL;
+        }
+        self->bus = heap_bus;
+    }
+    sharpdisplay_framebuffer_gc_heap_pointers_t *vm = m_new_obj(sharpdisplay_framebuffer_gc_heap_pointers_t);
+    vm->bus = MP_OBJ_FROM_PTR(self->bus);
+    return vm;
+}
+
+static void sharpdisplay_protocol_deinit(void *self) {
+    common_hal_sharpdisplay_framebuffer_deinit(self);
+}
+
+static void *sharpdisplay_protocol_on_vm_start(void *self) {
+    return sharpdisplay_framebuffer_on_vm_start(self);
+}
+
+#if CIRCUITPY_PERSIST_USER_DISPLAY
+static bool sharpdisplay_protocol_on_vm_stop(void *self) {
+    return common_hal_sharpdisplay_framebuffer_on_vm_stop(self);
+}
+#endif

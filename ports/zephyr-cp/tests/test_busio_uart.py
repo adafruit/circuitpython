@@ -12,6 +12,12 @@ uart = board.UART()
 for t in (0.5, 2, 0):
     uart.timeout = t
     print("timeout", uart.timeout)
+uart.deinit()
+uart = board.UART()
+uart.timeout = 0.25
+assert uart.timeout == 0.25
+uart.deinit()
+print("reinitialized")
 print("done")
 """
 
@@ -25,4 +31,5 @@ def test_uart_timeout_reads_back_in_seconds(circuitpython):
     assert "timeout 0.5" in output
     assert "timeout 2.0" in output
     assert "timeout 0.0" in output
+    assert "reinitialized" in output
     assert "done" in output

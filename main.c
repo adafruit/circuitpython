@@ -223,10 +223,12 @@ static void start_mp(safe_mode_t safe_mode) {
     common_hal_os_chdir("/");
 
     _vm_is_running = true;
+    #if CIRCUITPY_DISPLAYIO
+    displayio_on_vm_start();
+    #endif
 }
 
 static void stop_mp(void) {
-    _vm_is_running = false;
     #if MICROPY_VFS
 
     // Unmount all heap allocated vfs mounts.
@@ -351,9 +353,6 @@ static void count_strn(void *data, const char *str, size_t len) {
 }
 
 static void cleanup_after_vm(mp_obj_t exception) {
-    // Do any port cleanup needed before anything else, including releasing board buses.
-    reset_port_early();
-
     // Get the traceback of any exception from this run off the heap.
     // MP_OBJ_SENTINEL means "this run does not contribute to traceback storage, don't touch it"
     // MP_OBJ_NULL (=0) means "this run completed successfully, clear any stored traceback"
@@ -388,6 +387,14 @@ static void cleanup_after_vm(mp_obj_t exception) {
     atexit_reset();
     #endif
 
+    // Close files left open while the buses and SD cards under them still work. Hold off a
+    // pending reload or Ctrl-C so it can't stop a close partway through.
+    mp_obj_t pending_exception = MP_STATE_THREAD(mp_pending_exception);
+    MP_STATE_THREAD(mp_pending_exception) = MP_OBJ_NULL;
+    gc_run_finalisers_first();
+    MP_STATE_THREAD(mp_pending_exception) = pending_exception;
+    _vm_is_running = false;
+
     // Restore the panel's pixel format while the display bus is still alive.
     #if CIRCUITPY_PICOGAME_RGB444
     picogame_reset();
@@ -398,9 +405,9 @@ static void cleanup_after_vm(mp_obj_t exception) {
     videogif_reset();
     #endif
 
-    // Turn off the display and flush the filesystem before the heap disappears.
+    // Release or preserve displays while their drivers and the VM still exist.
     #if CIRCUITPY_DISPLAYIO
-    reset_displays();
+    displayio_on_vm_stop();
     #endif
 
     #if CIRCUITPY_MEMORYMONITOR
@@ -445,10 +452,8 @@ static void cleanup_after_vm(mp_obj_t exception) {
     reset_port();
     reset_board();
 
-    // Free the heap last because other modules may reference heap memory and need to shut down.
+    // Free the heap last because other modules may reference heap memory.
     filesystem_flush();
-
-    // Runs finalisers while shutting down the heap.
     stop_mp();
 
     // Let the workflows know we've reset in case they want to restart.
@@ -542,7 +547,6 @@ static bool __attribute__((noinline)) run_code_py(safe_mode_t safe_mode, bool *s
 
 
         // Finished executing python code. Cleanup includes filesystem flush and a board reset.
-        _vm_is_running = false;
         cleanup_after_vm(_exec_result.exception);
         _exec_result.exception = NULL;
 
@@ -708,10 +712,9 @@ static bool __attribute__((noinline)) run_code_py(safe_mode_t safe_mode, bool *s
                 // OK to start sleeping, real or fake.
                 const bool true_deep_sleep = awoke_from_true_deep_sleep || !supervisor_workflow_active();
                 #if CIRCUITPY_DISPLAYIO
-                // A fake sleep doesn't run boot.py again, so keep a display set as
-                // supervisor.runtime.display. Also leave the board as a reload does, because
-                // board_init() can't make its own display if the kept one fills the slots.
-                keep_display_in_fake_sleep = !true_deep_sleep && common_hal_displayio_primary_display_set_by_user();
+                // A fake sleep doesn't run boot.py again, so preserve a user-selected
+                // display and leave the board initialized, as on soft reload.
+                keep_display_in_fake_sleep = !true_deep_sleep && common_hal_supervisor_runtime_display_set_by_user();
                 if (!keep_display_in_fake_sleep) {
                     common_hal_displayio_release_displays();
                 }
@@ -832,9 +835,6 @@ static bool __attribute__((noinline)) run_code_py(safe_mode_t safe_mode, bool *s
     if (fake_sleeping) {
         if (!keep_display_in_fake_sleep) {
             board_init();
-            #if CIRCUITPY_DISPLAYIO
-            common_hal_displayio_auto_primary_display();
-            #endif
         }
         // Undo any preserve_dios.
         #if CIRCUITPY_ALARM_PRESERVE_DIOS
@@ -1139,10 +1139,6 @@ int __attribute__((used)) main(void) {
 
     // displays init after filesystem, since they could share the flash SPI
     board_init();
-
-    #if CIRCUITPY_DISPLAYIO
-    common_hal_displayio_auto_primary_display();
-    #endif
 
     mp_hal_stdout_tx_str(line_clear);
 

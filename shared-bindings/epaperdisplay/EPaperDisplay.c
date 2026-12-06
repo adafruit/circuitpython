@@ -27,7 +27,7 @@
 //|     """Manage updating an epaper display over a display bus
 //|
 //|     This initializes an epaper display and connects it into CircuitPython. Unlike other
-//|     objects in CircuitPython, a EPaperDisplay stays active after your code finishes if it is
+//|     objects in CircuitPython, an EPaperDisplay stays active after your code finishes if it is
 //|     `supervisor.runtime.display <supervisor.Runtime.display>`, so that CircuitPython can use it. Otherwise, it is released
 //|     when your code finishes.
 //|
@@ -74,7 +74,7 @@
 //|         lag_frames: int = 0,
 //|         clean_sequence: Optional[ReadableBuffer] = None,
 //|     ) -> None:
-//|         """Create a EPaperDisplay object on the given display bus (`fourwire.FourWire` or `paralleldisplaybus.ParallelBus`).
+//|         """Create an EPaperDisplay object on the given display bus (`fourwire.FourWire` or `paralleldisplaybus.ParallelBus`).
 //|
 //|         The ``start_sequence`` and ``stop_sequence`` are bitpacked to minimize the ram impact. Every
 //|         command begins with a command byte followed by a byte to determine the parameter count and
@@ -83,6 +83,9 @@
 //|         byte. The bytes following are the parameters. When the delay bit is set, a single byte after
 //|         the parameters specifies the delay duration in milliseconds. The value 0xff will lead to an
 //|         extra long 500 ms delay instead of 255 ms. The next byte will begin a new command definition.
+//|
+//|         Command sequence buffers may be used directly. Do not modify or resize them
+//|         while the display is using them.
 //|
 //|         To drive the display fast, set ``lag_frames`` to at least 1. Each frame is then compared
 //|         against a reference frame ``lag_frames`` refreshes back, kept in the RAM that
@@ -265,11 +268,10 @@ static mp_obj_t epaperdisplay_epaperdisplay_make_new(const mp_obj_type_t *type, 
     }
     #endif // CIRCUITPY_EPAPERDISPLAY_FAST
 
-    // Check the bus before taking a display slot: construct would raise after the slot is in use.
-    displayio_display_bus_validate(display_bus);
-
-    primary_display_t *disp = allocate_display_or_raise();
-    epaperdisplay_epaperdisplay_obj_t *self = &disp->epaper_display;
+    mp_obj_t native_bus = displayio_display_bus_validate(display_bus);
+    if (!mp_obj_is_true(display_bus)) {
+        raise_deinited_error();
+    }
 
     mp_float_t refresh_time = mp_obj_get_float(args[ARG_refresh_time].u_obj);
     mp_float_t seconds_per_frame = mp_obj_get_float(args[ARG_seconds_per_frame].u_obj);
@@ -291,92 +293,88 @@ static mp_obj_t epaperdisplay_epaperdisplay_make_new(const mp_obj_type_t *type, 
     bool two_byte_sequence_length = args[ARG_two_byte_sequence_length].u_bool;
 
     mp_obj_t refresh_obj = args[ARG_refresh_display_command].u_obj;
-    const uint8_t *refresh_buf;
     mp_buffer_info_t refresh_bufinfo;
-    size_t refresh_buf_len = 0;
     mp_int_t refresh_command;
+    bool refresh_is_int = false;
     if (mp_obj_get_int_maybe(refresh_obj, &refresh_command)) {
-        uint8_t *command_buf = m_malloc_without_collect(3);
-        command_buf[0] = refresh_command;
-        command_buf[1] = 0;
-        command_buf[2] = 0;
-        refresh_buf = command_buf;
-        refresh_buf_len = two_byte_sequence_length? 3: 2;
-    } else if (mp_get_buffer(refresh_obj, &refresh_bufinfo, MP_BUFFER_READ)) {
-        refresh_buf = refresh_bufinfo.buf;
-        refresh_buf_len = refresh_bufinfo.len;
-    } else {
+        refresh_is_int = true;
+    } else if (!mp_get_buffer(refresh_obj, &refresh_bufinfo, MP_BUFFER_READ)) {
         mp_raise_ValueError_varg(MP_ERROR_TEXT("Invalid %q"), MP_QSTR_refresh_display_command);
     }
 
-    self->base.type = &epaperdisplay_epaperdisplay_type;
-    epaperdisplay_construct_args_t construct_args = EPAPERDISPLAY_CONSTRUCT_ARGS_DEFAULTS;
-    construct_args.bus = display_bus;
-    construct_args.start_sequence = start_bufinfo.buf;
-    construct_args.start_sequence_len = start_bufinfo.len;
-    construct_args.start_up_time = start_up_time;
-    construct_args.stop_sequence = stop_bufinfo.buf;
-    construct_args.stop_sequence_len = stop_bufinfo.len;
-    construct_args.width = args[ARG_width].u_int;
-    construct_args.height = args[ARG_height].u_int;
-    construct_args.ram_width = args[ARG_ram_width].u_int;
-    construct_args.ram_height = args[ARG_ram_height].u_int;
-    construct_args.colstart = args[ARG_colstart].u_int;
-    construct_args.rowstart = args[ARG_rowstart].u_int;
-    construct_args.rotation = rotation;
-    construct_args.set_column_window_command = args[ARG_set_column_window_command].u_int;
-    construct_args.set_row_window_command = args[ARG_set_row_window_command].u_int;
-    construct_args.set_current_column_command = args[ARG_set_current_column_command].u_int;
-    construct_args.set_current_row_command = args[ARG_set_current_row_command].u_int;
-    construct_args.write_black_ram_command = args[ARG_write_black_ram_command].u_int;
-    construct_args.black_bits_inverted = args[ARG_black_bits_inverted].u_bool;
-    construct_args.write_color_ram_command = write_color_ram_command;
-    construct_args.color_bits_inverted = args[ARG_color_bits_inverted].u_bool;
+    epaperdisplay_construct_args_t construct_args = {
+        .bus = native_bus,
+        .start_sequence = start_bufinfo.buf,
+        .start_sequence_len = start_bufinfo.len,
+        .start_up_time = start_up_time,
+        .stop_sequence = stop_bufinfo.buf,
+        .stop_sequence_len = stop_bufinfo.len,
+        .width = args[ARG_width].u_int,
+        .height = args[ARG_height].u_int,
+        .ram_width = args[ARG_ram_width].u_int,
+        .ram_height = args[ARG_ram_height].u_int,
+        .colstart = args[ARG_colstart].u_int,
+        .rowstart = args[ARG_rowstart].u_int,
+        .rotation = rotation,
+        .set_column_window_command = args[ARG_set_column_window_command].u_int,
+        .set_row_window_command = args[ARG_set_row_window_command].u_int,
+        .set_current_column_command = args[ARG_set_current_column_command].u_int,
+        .set_current_row_command = args[ARG_set_current_row_command].u_int,
+        .write_black_ram_command = args[ARG_write_black_ram_command].u_int,
+        .black_bits_inverted = args[ARG_black_bits_inverted].u_bool,
+        .write_color_ram_command = write_color_ram_command,
+        .color_bits_inverted = args[ARG_color_bits_inverted].u_bool,
+        .highlight_color = highlight_color,
+        .highlight_color2 = highlight_color2,
+        .refresh_time = refresh_time,
+        .busy_pin = busy_pin,
+        .busy_state = args[ARG_busy_state].u_bool,
+        .seconds_per_frame = seconds_per_frame,
+        .always_toggle_chip_select = args[ARG_always_toggle_chip_select].u_bool,
+        .grayscale = args[ARG_grayscale].u_bool,
+        .acep = args[ARG_advanced_color_epaper].u_bool,
+        .spectra6 = args[ARG_spectra6].u_bool,
+        .two_byte_sequence_length = two_byte_sequence_length,
+        .address_little_endian = args[ARG_address_little_endian].u_bool,
+        #if CIRCUITPY_EPAPERDISPLAY_FAST
+        .write_previous_ram_command = write_previous_ram_command,
+        .fast = fast,
+        .lag_frames = lag_frames,
+        #endif
+    };
     #if CIRCUITPY_EPAPERDISPLAY_FAST
-    construct_args.write_previous_ram_command = write_previous_ram_command;
-    #endif
-    construct_args.highlight_color = highlight_color;
-    construct_args.highlight_color2 = highlight_color2;
-    construct_args.refresh_sequence = refresh_buf;
-    construct_args.refresh_sequence_len = refresh_buf_len;
-    construct_args.refresh_time = refresh_time;
-    construct_args.busy_pin = busy_pin;
-    construct_args.busy_state = args[ARG_busy_state].u_bool;
-    construct_args.seconds_per_frame = seconds_per_frame;
-    construct_args.always_toggle_chip_select = args[ARG_always_toggle_chip_select].u_bool;
-    construct_args.grayscale = args[ARG_grayscale].u_bool;
-    construct_args.acep = args[ARG_advanced_color_epaper].u_bool;
-    construct_args.spectra6 = args[ARG_spectra6].u_bool;
-    construct_args.two_byte_sequence_length = two_byte_sequence_length;
-    construct_args.address_little_endian = args[ARG_address_little_endian].u_bool;
-    #if CIRCUITPY_EPAPERDISPLAY_FAST
-    construct_args.fast = fast;
-    construct_args.lag_frames = lag_frames;
-    if (args[ARG_clean_sequence].u_obj != mp_const_none) {
+    mp_obj_t clean_obj = args[ARG_clean_sequence].u_obj;
+    if (clean_obj != mp_const_none) {
         mp_buffer_info_t clean_bufinfo;
-        mp_get_buffer_raise(args[ARG_clean_sequence].u_obj, &clean_bufinfo, MP_BUFFER_READ);
+        mp_get_buffer_raise(clean_obj, &clean_bufinfo, MP_BUFFER_READ);
         construct_args.clean_sequence = clean_bufinfo.buf;
         construct_args.clean_sequence_len = clean_bufinfo.len;
     }
     #endif
-    common_hal_epaperdisplay_epaperdisplay_construct(self, &construct_args);
 
-    return self;
+    epaperdisplay_epaperdisplay_obj_t *self = displayio_native_init(NULL, &epaperdisplay_epaperdisplay_type, sizeof(*self), native_bus, false);
+    if (refresh_is_int) {
+        self->epaper.refresh_command[0] = refresh_command;
+        construct_args.refresh_sequence = self->epaper.refresh_command;
+        construct_args.refresh_sequence_len = two_byte_sequence_length ? 3 : 2;
+    } else {
+        construct_args.refresh_sequence = refresh_bufinfo.buf;
+        construct_args.refresh_sequence_len = refresh_bufinfo.len;
+    }
+    common_hal_epaperdisplay_epaperdisplay_construct(self, &construct_args);
+    return displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 // Helper to ensure we have the native super class instead of a subclass.
 // Raises if the display has been released.
 static epaperdisplay_epaperdisplay_obj_t *native_display(mp_obj_t display_obj) {
-    mp_obj_t native_display = mp_obj_cast_to_native_base(display_obj, &epaperdisplay_epaperdisplay_type);
-    if (native_display == MP_OBJ_NULL) {
+    return displayio_proxy_native(display_obj, &epaperdisplay_epaperdisplay_type);
+}
+
+static void check_for_deinit(epaperdisplay_epaperdisplay_obj_t *self) {
+    if (common_hal_epaperdisplay_epaperdisplay_is_deinited(self)) {
         raise_deinited_error();
     }
-    mp_obj_assert_native_inited(native_display);
-    epaperdisplay_epaperdisplay_obj_t *self = MP_OBJ_TO_PTR(native_display);
-    if (self->base.type != &epaperdisplay_epaperdisplay_type) {
-        raise_deinited_error();
-    }
-    return self;
 }
 
 //|     def deinit(self) -> None:
@@ -385,23 +383,28 @@ static epaperdisplay_epaperdisplay_obj_t *native_display(mp_obj_t display_obj) {
 //|         A `busio.SPI` or `busio.I2C` object that you passed to the display bus is not deinitialized.
 //|
 //|         If a refresh is in progress, this waits for it to finish, which may take seconds.
-//|         If the display uses ``lag_frames`` and can't get its bus, this waits up to 30 seconds.
-//|         It then raises `RuntimeError` and leaves the display as it was.
+//|         If the display uses ``lag_frames`` and can't get its bus, this waits up to 30 seconds
+//|         for the panel and bus before continuing. It does not raise.
 //|
 //|         To release a built-in display, or a display kept from an earlier run,
 //|         use ``supervisor.runtime.display.deinit()``.
-//|         As of CircuitPython 11.0.0, this replaces `displayio.release_displays()`, which is deprecated.
 //|         """
 //|         ...
 //|
 static mp_obj_t epaperdisplay_epaperdisplay_obj_deinit(mp_obj_t self_in) {
-    mp_obj_t native_display = mp_obj_cast_to_native_base(self_in, &epaperdisplay_epaperdisplay_type);
-    if (native_display != MP_OBJ_NULL) {
-        common_hal_displayio_deinit_display(native_display);
+    mp_obj_t native = displayio_native_obj(self_in, &epaperdisplay_epaperdisplay_type);
+    if (native != MP_OBJ_NULL) {
+        displayio_display_deinit(native);
     }
     return mp_const_none;
 }
 MP_DEFINE_CONST_FUN_OBJ_1(epaperdisplay_epaperdisplay_deinit_obj, epaperdisplay_epaperdisplay_obj_deinit);
+
+static mp_obj_t epaperdisplay_epaperdisplay_obj___del__(mp_obj_t self_in) {
+    displayio_display_finalise(MP_OBJ_TO_PTR(self_in));
+    return mp_const_none;
+}
+MP_DEFINE_CONST_FUN_OBJ_1(epaperdisplay_epaperdisplay___del___obj, epaperdisplay_epaperdisplay_obj___del__);
 
 // Undocumented show() implementation with a friendly error message.
 static mp_obj_t epaperdisplay_epaperdisplay_obj_show(mp_obj_t self_in, mp_obj_t group_in) {
@@ -420,6 +423,7 @@ MP_DEFINE_CONST_FUN_OBJ_2(epaperdisplay_epaperdisplay_show_obj, epaperdisplay_ep
 //|         """Updates the ``start_sequence`` and ``seconds_per_frame`` parameters to enable
 //|         varying the refresh mode of the display. With fast updates (``lag_frames`` > 0), the display is
 //|         reset and sent the new ``start_sequence`` before the next refresh.
+//|         Do not modify or resize the buffers while the display is using them.
 //|
 //|         :param ReadableBuffer start_sequence: Byte sequence sent to initialize the display before each refresh.
 //|         :param float seconds_per_frame: Minimum number of seconds between refreshes.
@@ -445,6 +449,7 @@ static mp_obj_t epaperdisplay_epaperdisplay_update_refresh_mode(size_t n_args, c
         #endif
     };
     epaperdisplay_epaperdisplay_obj_t *self = native_display(pos_args[0]);
+    check_for_deinit(self);
     mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
     mp_arg_parse_all(n_args - 1, pos_args + 1, kw_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
 
@@ -463,7 +468,8 @@ static mp_obj_t epaperdisplay_epaperdisplay_update_refresh_mode(size_t n_args, c
     #endif
 
     // Update parameters
-    epaperdisplay_epaperdisplay_change_refresh_mode_parameters(self, &start_sequence, refresh_sequence_ptr, seconds_per_frame);
+    epaperdisplay_epaperdisplay_change_refresh_mode_parameters(self, &start_sequence, refresh_sequence_ptr,
+        seconds_per_frame);
     return mp_const_none;
 }
 MP_DEFINE_CONST_FUN_OBJ_KW(epaperdisplay_epaperdisplay_update_refresh_mode_obj, 1, epaperdisplay_epaperdisplay_update_refresh_mode);
@@ -484,6 +490,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(epaperdisplay_epaperdisplay_update_refresh_mode_obj, 
 //|
 static mp_obj_t epaperdisplay_epaperdisplay_obj_refresh(mp_obj_t self_in) {
     epaperdisplay_epaperdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     bool ok = common_hal_epaperdisplay_epaperdisplay_refresh(self);
     if (!ok) {
         #if CIRCUITPY_EPAPERDISPLAY_FAST
@@ -519,6 +526,7 @@ static mp_obj_t epaperdisplay_epaperdisplay_clean(size_t n_args, const mp_obj_t 
         { MP_QSTR_full, MP_ARG_KW_ONLY | MP_ARG_BOOL, {.u_bool = false} },
     };
     epaperdisplay_epaperdisplay_obj_t *self = native_display(pos_args[0]);
+    check_for_deinit(self);
     mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
     mp_arg_parse_all(n_args - 1, pos_args + 1, kw_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
     if (!common_hal_epaperdisplay_epaperdisplay_has_lag_frames(self)) {
@@ -539,6 +547,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(epaperdisplay_epaperdisplay_clean_obj, 1, epaperdispl
 //|     """Time, in fractional seconds, until the ePaper display can be refreshed."""
 static mp_obj_t epaperdisplay_epaperdisplay_obj_get_time_to_refresh(mp_obj_t self_in) {
     epaperdisplay_epaperdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     uint32_t refresh_ms = common_hal_epaperdisplay_epaperdisplay_get_time_to_refresh(self);
     if (refresh_ms == 0) {
         return mp_obj_new_float(0.0);
@@ -557,6 +566,7 @@ MP_PROPERTY_GETTER(epaperdisplay_epaperdisplay_time_to_refresh_obj,
 //|        given up on, so this goes False and the next ``refresh()`` resets the panel and cleans it."""
 static mp_obj_t epaperdisplay_epaperdisplay_obj_get_busy(mp_obj_t self_in) {
     epaperdisplay_epaperdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     return mp_obj_new_bool(common_hal_epaperdisplay_epaperdisplay_get_busy(self));
 }
 MP_DEFINE_CONST_FUN_OBJ_1(epaperdisplay_epaperdisplay_get_busy_obj, epaperdisplay_epaperdisplay_obj_get_busy);
@@ -568,6 +578,7 @@ MP_PROPERTY_GETTER(epaperdisplay_epaperdisplay_busy_obj,
 //|     """Gets the width of the display in pixels"""
 static mp_obj_t epaperdisplay_epaperdisplay_obj_get_width(mp_obj_t self_in) {
     epaperdisplay_epaperdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_epaperdisplay_epaperdisplay_get_width(self));
 }
 MP_DEFINE_CONST_FUN_OBJ_1(epaperdisplay_epaperdisplay_get_width_obj, epaperdisplay_epaperdisplay_obj_get_width);
@@ -579,6 +590,7 @@ MP_PROPERTY_GETTER(epaperdisplay_epaperdisplay_width_obj,
 //|     """Gets the height of the display in pixels"""
 static mp_obj_t epaperdisplay_epaperdisplay_obj_get_height(mp_obj_t self_in) {
     epaperdisplay_epaperdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_epaperdisplay_epaperdisplay_get_height(self));
 }
 MP_DEFINE_CONST_FUN_OBJ_1(epaperdisplay_epaperdisplay_get_height_obj, epaperdisplay_epaperdisplay_obj_get_height);
@@ -590,11 +602,13 @@ MP_PROPERTY_GETTER(epaperdisplay_epaperdisplay_height_obj,
 //|     """The rotation of the display as an int in degrees."""
 static mp_obj_t epaperdisplay_epaperdisplay_obj_get_rotation(mp_obj_t self_in) {
     epaperdisplay_epaperdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_epaperdisplay_epaperdisplay_get_rotation(self));
 }
 MP_DEFINE_CONST_FUN_OBJ_1(epaperdisplay_epaperdisplay_get_rotation_obj, epaperdisplay_epaperdisplay_obj_get_rotation);
 static mp_obj_t epaperdisplay_epaperdisplay_obj_set_rotation(mp_obj_t self_in, mp_obj_t value) {
     epaperdisplay_epaperdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     common_hal_epaperdisplay_epaperdisplay_set_rotation(self, mp_obj_get_int(value));
     return mp_const_none;
 }
@@ -610,6 +624,7 @@ MP_PROPERTY_GETSET(epaperdisplay_epaperdisplay_rotation_obj,
 //|
 static mp_obj_t epaperdisplay_epaperdisplay_obj_get_bus(mp_obj_t self_in) {
     epaperdisplay_epaperdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     return common_hal_epaperdisplay_epaperdisplay_get_bus(self);
 }
 MP_DEFINE_CONST_FUN_OBJ_1(epaperdisplay_epaperdisplay_get_bus_obj, epaperdisplay_epaperdisplay_obj_get_bus);
@@ -626,12 +641,14 @@ MP_PROPERTY_GETTER(epaperdisplay_epaperdisplay_bus_obj,
 //|
 static mp_obj_t epaperdisplay_epaperdisplay_obj_get_root_group(mp_obj_t self_in) {
     epaperdisplay_epaperdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     return common_hal_epaperdisplay_epaperdisplay_get_root_group(self);
 }
 MP_DEFINE_CONST_FUN_OBJ_1(epaperdisplay_epaperdisplay_get_root_group_obj, epaperdisplay_epaperdisplay_obj_get_root_group);
 
 static mp_obj_t epaperdisplay_epaperdisplay_obj_set_root_group(mp_obj_t self_in, mp_obj_t group_in) {
     epaperdisplay_epaperdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     displayio_group_t *group = NULL;
     if (group_in != mp_const_none) {
         group = MP_OBJ_TO_PTR(native_group(group_in));
@@ -648,6 +665,7 @@ MP_PROPERTY_GETSET(epaperdisplay_epaperdisplay_root_group_obj,
 
 static const mp_rom_map_elem_t epaperdisplay_epaperdisplay_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_deinit), MP_ROM_PTR(&epaperdisplay_epaperdisplay_deinit_obj) },
+    { MP_ROM_QSTR(MP_QSTR___del__), MP_ROM_PTR(&epaperdisplay_epaperdisplay___del___obj) },
     { MP_ROM_QSTR(MP_QSTR_show), MP_ROM_PTR(&epaperdisplay_epaperdisplay_show_obj) },
     { MP_ROM_QSTR(MP_QSTR_update_refresh_mode), MP_ROM_PTR(&epaperdisplay_epaperdisplay_update_refresh_mode_obj) },
     { MP_ROM_QSTR(MP_QSTR_refresh), MP_ROM_PTR(&epaperdisplay_epaperdisplay_refresh_obj) },
@@ -670,5 +688,7 @@ MP_DEFINE_CONST_OBJ_TYPE(
     MP_QSTR_EPaperDisplay,
     MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS,
     make_new, epaperdisplay_epaperdisplay_make_new,
-    locals_dict, &epaperdisplay_epaperdisplay_locals_dict
+    unary_op, displayio_unary_op,
+    locals_dict, &epaperdisplay_epaperdisplay_locals_dict,
+    protocol, &epaperdisplay_epaperdisplay_protocol
     );

@@ -27,13 +27,19 @@ uint8_t display_init_sequence[] = {
     0x29, 0x80, 0xFF, // _DISPON and Delay 500ms
 };
 
+static fourwire_fourwire_obj_t board_display_bus;
+busdisplay_busdisplay_obj_t board_display;
+
 void board_init(void) {
     // GPIO38 (FLASHLIGHT) drives a very bright LED. Default to pulled down
     // (off).
     espressif_board_reset_pin_number(38);
 
     busio_spi_obj_t *spi = common_hal_board_create_spi(0);
-    fourwire_fourwire_obj_t *bus = &allocate_display_bus()->fourwire_bus;
+    fourwire_fourwire_obj_t *bus = displayio_native_init(&board_display_bus, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
+    if (bus == NULL) {
+        return;
+    }
     bus->base.type = &fourwire_fourwire_type;
     common_hal_fourwire_fourwire_construct(
         bus,
@@ -45,7 +51,11 @@ void board_init(void) {
         0, // Polarity
         0); // Phase
 
-    busdisplay_busdisplay_obj_t *display = &allocate_display()->display;
+    busdisplay_busdisplay_obj_t *display = displayio_native_init(&board_display, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+
+    if (display == NULL) {
+        return;
+    }
     display->base.type = &busdisplay_busdisplay_type;
     common_hal_busdisplay_busdisplay_construct(
         display,
@@ -76,6 +86,7 @@ void board_init(void) {
         true, // backlight_on_high
         false, // SH1107_addressing
         50000); // backlight pwm frequency
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 }
 
 // Use the MP_WEAK supervisor/shared/board.c versions of routines not defined here.

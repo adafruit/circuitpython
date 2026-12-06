@@ -68,6 +68,44 @@ def test_board_display_available(circuitpython):
     assert "done" in output
 
 
+SINGLE_DISPLAY_CODE = """\
+import board
+import zephyr_display
+
+
+def reject_second_display():
+    try:
+        zephyr_display.Display()
+    except ValueError as error:
+        assert str(error) == 'Display in use'
+        print('second display rejected')
+    else:
+        raise AssertionError('second display should be rejected')
+
+
+reject_second_display()
+board.DISPLAY.deinit()
+display = zephyr_display.Display()
+reject_second_display()
+display.deinit()
+display = zephyr_display.Display()
+print('reinitialized after deinit')
+print('done')
+"""
+
+
+@pytest.mark.circuitpy_drive({"code.py": SINGLE_DISPLAY_CODE})
+@pytest.mark.display
+@pytest.mark.duration(8)
+def test_only_one_display_at_a_time(circuitpython):
+    circuitpython.wait_until_done()
+
+    output = circuitpython.serial.all_output
+    assert output.count("second display rejected") == 2
+    assert "reinitialized after deinit" in output
+    assert "done" in output
+
+
 CONSOLE_TERMINAL_PRESENT_CODE = """\
 import board
 
@@ -83,10 +121,23 @@ print('done')
 """
 
 
-@pytest.mark.circuitpy_drive({"code.py": CONSOLE_TERMINAL_PRESENT_CODE})
+CONSOLE_TERMINAL_PRIMARY_BOOT_CODE = """\
+import board
+import supervisor
+
+supervisor.runtime.display = board.DISPLAY
+"""
+
+
+@pytest.mark.circuitpy_drive(
+    {
+        "boot.py": CONSOLE_TERMINAL_PRIMARY_BOOT_CODE,
+        "code.py": CONSOLE_TERMINAL_PRESENT_CODE,
+    }
+)
 @pytest.mark.display
 @pytest.mark.duration(8)
-def test_console_terminal_present_by_default(circuitpython):
+def test_console_terminal_after_primary_assignment(circuitpython):
     circuitpython.wait_until_done()
 
     output = circuitpython.serial.all_output
@@ -244,6 +295,57 @@ def test_console_output_golden_mono_no_vtiled(pixel_format, request, circuitpyth
     _golden_compare_or_update(
         request, circuitpython.display_capture_paths(), golden, _CONSOLE_GOLDEN_MASK
     )
+
+
+MONO_PARTIAL_UPDATE_CODE = """\
+import displayio
+import time
+import vectorio
+import zephyr_display
+
+displayio.release_displays()
+display = zephyr_display.Display(auto_refresh=False)
+palette = displayio.Palette(1)
+palette[0] = 0xFFFFFF
+square = vectorio.Rectangle(pixel_shader=palette, width=6, height=6, x=3, y=3)
+group = displayio.Group()
+group.append(square)
+display.root_group = group
+display.refresh()
+time.sleep(0.5)
+square.x = 11
+square.y = 13
+display.refresh()
+print("moved")
+while True:
+    time.sleep(1)
+"""
+
+
+@pytest.mark.circuitpy_drive({"code.py": MONO_PARTIAL_UPDATE_CODE})
+@pytest.mark.display(capture_times_ns=[4_000_000_000])
+@pytest.mark.duration(6)
+@pytest.mark.parametrize(
+    "vtiled",
+    [
+        pytest.param(True, marks=pytest.mark.display_mono_vtiled(True)),
+        pytest.param(False, marks=pytest.mark.display_mono_vtiled(False)),
+    ],
+)
+@pytest.mark.parametrize("pixel_format", MONO_NO_VTILED_FORMATS, indirect=True)
+def test_mono_partial_update_unaligned(pixel_format, vtiled, circuitpython):
+    """Check that moving a square off the 8 pixel grid redraws the whole square."""
+    circuitpython.wait_until_done()
+    assert "moved" in circuitpython.serial.all_output
+
+    image = Image.open(circuitpython.display_capture_paths()[0]).convert("L")
+    wrong_pixels = []
+    for y in range(24):
+        for x in range(24):
+            expected_white = 11 <= x < 17 and 13 <= y < 19
+            if (image.getpixel((x, y)) > 127) != expected_white:
+                wrong_pixels.append((x, y))
+    assert not wrong_pixels
 
 
 def _generate_gradient_bmp(width, height):

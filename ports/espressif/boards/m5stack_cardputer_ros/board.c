@@ -41,9 +41,15 @@ uint8_t display_init_sequence[] = {
 
 
 // Overrides the weakly linked function from supervisor/shared/board.c
+static fourwire_fourwire_obj_t board_display_bus;
+busdisplay_busdisplay_obj_t board_display;
+
 void board_init(void) {
     busio_spi_obj_t *spi = common_hal_board_create_spi(0);
-    fourwire_fourwire_obj_t *bus = &allocate_display_bus()->fourwire_bus;
+    fourwire_fourwire_obj_t *bus = displayio_native_init(&board_display_bus, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
+    if (bus == NULL) {
+        return;
+    }
     bus->base.type = &fourwire_fourwire_type;
 
     // see here for inspiration: https://github.com/m5stack/M5GFX/blob/33d7d3135e816a86a008fae8ab3757938cee95d2/src/M5GFX.cpp#L1350
@@ -57,7 +63,10 @@ void board_init(void) {
         0,              // polarity
         0               // phase
         );
-    busdisplay_busdisplay_obj_t *display = &allocate_display()->display;
+    busdisplay_busdisplay_obj_t *display = displayio_native_init(&board_display, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+    if (display == NULL) {
+        return;
+    }
     display->base.type = &busdisplay_busdisplay_type;
 
     common_hal_busdisplay_busdisplay_construct(
@@ -90,6 +99,7 @@ void board_init(void) {
         false,          // SH1107_addressing
         350             // backlight pwm frequency
         );
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 }
 
 // TODO: Should we turn off the display when asleep, in board_deinit() ?

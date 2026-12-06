@@ -6,14 +6,15 @@ msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2021-01-04 12:55-0600\n"
-"PO-Revision-Date: 2025-06-29 13:01+0000\n"
-"Last-Translator: MAE <martin-aehle@hotmail.de>\n"
+"PO-Revision-Date: 2026-12-01 19:37+0000\n"
+"Last-Translator: Vladimír Smitka "
+"<vladimir.smitka@users.noreply.hosted.weblate.org>\n"
 "Language: de_DE\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 5.13-dev\n"
+"X-Generator: Weblate 2026.12.1.dev0\n"
 
 #: main.c
 msgid ""
@@ -29,7 +30,7 @@ msgid ""
 "Code stopped by auto-reload. Reloading soon.\n"
 msgstr ""
 "\n"
-"Code wurde durch automatisches Neuladen gestoppt. Wird bald neu geladen.\n"
+"Code durch automatisches Neuladen gestoppt. Lädt gleich neu.\n"
 
 #: supervisor/shared/safe_mode.c
 msgid ""
@@ -137,7 +138,7 @@ msgstr "%q in Benutzung"
 
 #: py/objstr.c
 msgid "%q index out of range"
-msgstr "Der Index %q befindet sich außerhalb des Bereiches"
+msgstr "%q-Index außerhalb des Bereichs"
 
 #: py/obj.c
 msgid "%q indices must be integers, not %s"
@@ -278,8 +279,7 @@ msgstr "%q zu lang"
 
 #: py/bc.c py/objnamedtuple.c
 msgid "%q() takes %d positional arguments but %d were given"
-msgstr ""
-"%q() nimmt %d Argumente ohne Schlüsselwort an, aber es wurden %d angegeben"
+msgstr "%q() erwartet %d Positionsargumente, aber %d angegeben"
 
 #: shared-module/jpegio/JpegDecoder.c
 msgid "%q() without %q()"
@@ -646,8 +646,8 @@ msgid ""
 "Auto-reload is on. Simply save files over USB to run them or enter REPL to "
 "disable.\n"
 msgstr ""
-"Automatisches Neuladen ist aktiviert. Speichere Dateien einfach über USB, um "
-"sie auszuführen, oder gib REPL ein, um sie zu deaktivieren.\n"
+"Automatisches Neuladen ist aktiviert. Speichere Dateien über USB, um sie "
+"auszuführen, oder öffne die REPL zum Deaktivieren.\n"
 
 #: ports/espressif/common-hal/canio/CAN.c
 msgid "Baudrate not supported by peripheral"
@@ -817,12 +817,11 @@ msgstr "Aufnahme in eine Datei nicht möglich"
 
 #: shared-module/storage/__init__.c
 msgid "Cannot remount path when visible via USB."
-msgstr ""
-"Der Pfad kann nicht neu gemountet werden, wenn er über USB sichtbar ist."
+msgstr "Pfad kann nicht neu gemountet werden, wenn per USB sichtbar."
 
 #: shared-bindings/digitalio/DigitalInOut.c
 msgid "Cannot set value when direction is input."
-msgstr "Der Wert kann nicht gesetzt werden, wenn die Richtung input ist."
+msgstr "Wert kann bei Richtung input nicht gesetzt werden."
 
 #: ports/espressif/common-hal/busio/UART.c
 #: ports/mimxrt10xx/common-hal/busio/UART.c
@@ -958,7 +957,7 @@ msgstr "Fertig"
 
 #: shared-bindings/digitalio/DigitalInOut.c
 msgid "Drive mode not used when direction is input."
-msgstr "Drive mode wird nicht verwendet, wenn die Richtung input ist."
+msgstr "Drive mode wird bei Richtung input nicht verwendet."
 
 #: py/obj.c
 msgid "During handling of the above exception, another exception occurred:"
@@ -1143,7 +1142,7 @@ msgstr ""
 #: shared-bindings/bitbangio/I2C.c shared-bindings/bitbangio/SPI.c
 #: shared-bindings/busio/I2C.c shared-bindings/busio/SPI.c
 msgid "Function requires lock"
-msgstr "Die Funktion erwartet, dass der 'lock'-Befehl zuvor ausgeführt wurde"
+msgstr "Funktion erfordert einen Lock"
 
 #: ports/cxd56/common-hal/gnss/GNSS.c
 msgid "GNSS init"
@@ -1872,9 +1871,7 @@ msgstr "Polygone brauchen mindestens 3 Punkte"
 
 #: supervisor/shared/safe_mode.c
 msgid "Power dipped. Make sure you are providing enough power."
-msgstr ""
-"Die Stromversorgung ist abgesackt. Stelle sicher, dass du genug Strom "
-"bereitstellst."
+msgstr "Stromversorgung ist eingebrochen. Sorge für ausreichend Strom."
 
 #: shared-bindings/_bleio/Adapter.c
 msgid "Prefix buffer must be on the heap"
@@ -1882,9 +1879,7 @@ msgstr "Präfix-Puffer muss sich auf dem Heap befinden"
 
 #: main.c
 msgid "Press any key to enter the REPL. Use CTRL-D to reload.\n"
-msgstr ""
-"Drücke eine beliebige Taste um REPL zu betreten. Drücke STRG-D zum "
-"neuladen.\n"
+msgstr "Drücke eine Taste für die REPL. STRG-D zum Neuladen.\n"
 
 #: main.c
 msgid "Pretending to deep sleep until alarm, CTRL-C or file write.\n"
@@ -1913,7 +1908,7 @@ msgstr "Herausgeber können nur aus einem übergeordneten Knoten erstellt werden
 
 #: shared-bindings/digitalio/DigitalInOut.c
 msgid "Pull not used when direction is output."
-msgstr "Pull wird nicht verwendet, wenn die Richtung output ist."
+msgstr "Pull wird bei Richtung output nicht verwendet."
 
 #: ports/raspberrypi/common-hal/countio/Counter.c
 msgid "RISE_AND_FALL not available on this chip"
@@ -1974,7 +1969,7 @@ msgstr "Fehler bei der Erzeugung von Zufallszahlen"
 #: shared-bindings/pulseio/PulseIn.c shared-module/bitmaptools/__init__.c
 #: shared-module/displayio/Bitmap.c shared-module/displayio/Group.c
 msgid "Read-only"
-msgstr "Nur lesen möglich, da Schreibgeschützt"
+msgstr "Schreibgeschützt"
 
 #: extmod/vfs_fat.c py/moderrno.c
 msgid "Read-only filesystem"
@@ -2382,9 +2377,7 @@ msgstr "Unbekannter System-Firmware-Fehler: %d"
 #: shared-module/_pixelmap/PixelMap.c
 #, c-format
 msgid "Unmatched number of items on RHS (expected %d, got %d)."
-msgstr ""
-"Nicht übereinstimmende Anzahl von Elementen auf der rechten Seite (erwartet "
-"%d, %d erhalten)."
+msgstr "Anzahl der Elemente auf RHS passt nicht (erwartet %d, erhalten %d)."
 
 #: ports/nordic/common-hal/_bleio/__init__.c
 msgid ""
@@ -2438,8 +2431,7 @@ msgstr "Zeitüberschreitung beim Lesen der Spannung"
 
 #: main.c
 msgid "WARNING: Your code filename has two extensions\n"
-msgstr ""
-"WARNUNG: Der Dateiname deines Programms hat zwei Dateityperweiterungen\n"
+msgstr "WARNUNG: Dein Code-Dateiname hat zwei Endungen\n"
 
 #: ports/nordic/common-hal/watchdog/WatchDogTimer.c
 msgid "WatchDogTimer cannot be deinitialized once mode is set to RESET"
@@ -2458,9 +2450,9 @@ msgid ""
 msgstr ""
 "Willkommen bei Adafruit CircuitPython %s!\n"
 "\n"
-"Besuche circuitpython.org für mher Information.\n"
+"Mehr Informationen auf circuitpython.org.\n"
 "\n"
-"Um die vorhandenen Module anzuzeigen, gebe `help(\"modules\")` ein.\n"
+"Eingebaute Module anzeigen mit `help(\"modules\")`.\n"
 
 #: supervisor/shared/web_workflow/web_workflow.c
 msgid "Wi-Fi: "
@@ -2786,9 +2778,7 @@ msgstr "nur eine einzige unbekannte Dimension kann angegeben werden"
 
 #: py/objtype.c
 msgid "can't add special method to already-subclassed class"
-msgstr ""
-"Der bereits untergeordneten Klasse kann keine spezielle Methode hinzugefügt "
-"werden"
+msgstr "Kann Klasse mit Unterklassen keine Spezialmethode hinzufügen"
 
 #: py/compile.c
 msgid "can't assign to expression"
@@ -2879,9 +2869,7 @@ msgstr "kann keinen relativen Import durchführen"
 
 #: py/objgenerator.c
 msgid "can't send non-None value to a just-started generator"
-msgstr ""
-"Nicht-None-Wert kann nicht an einen gerade gestarteten Generator gesendet "
-"werden"
+msgstr "Kann keinen Nicht-None-Wert an gerade gestarteten Generator senden"
 
 #: shared-module/sdcardio/SDCard.c
 msgid "can't set 512 block size"
@@ -2995,8 +2983,7 @@ msgstr "Farbpuffer muss 3 Bytes (RGB) oder 4 Bytes (RGB + pad byte) sein"
 
 #: shared-bindings/displayio/Palette.c
 msgid "color buffer must be a buffer, tuple, list, or int"
-msgstr ""
-"Der Farbpuffer muss ein Puffer, ein Tupel, eine Liste oder ein Int sein"
+msgstr "Farbpuffer muss Puffer, Tupel, Liste oder Int sein"
 
 #: shared-bindings/displayio/Palette.c
 msgid "color buffer must be a bytearray or array of type 'b' or 'B'"
@@ -3078,7 +3065,7 @@ msgstr "Dezimalzahlen nicht unterstützt"
 
 #: py/compile.c
 msgid "default 'except' must be last"
-msgstr "Die Standart-Ausnahmebehandlung muss als letztes sein"
+msgstr "Standard-'except' muss zuletzt stehen"
 
 #: shared-bindings/msgpack/__init__.c
 msgid "default is not a function"
@@ -3097,7 +3084,7 @@ msgstr "Der Zielpuffer muss ein Array vom Typ 'H' für bit_depth = 16 sein"
 
 #: py/objdict.c
 msgid "dict update sequence has wrong length"
-msgstr "Die Wörterbuch-Aktualisierungssequenz hat eine falsche Länge"
+msgstr "Update-Sequenz für dict hat falsche Länge"
 
 #: extmod/ulab/code/numpy/numerical.c
 msgid "diff argument must be an ndarray"
@@ -3178,7 +3165,7 @@ msgstr "erwarte tuple/list"
 
 #: py/modthread.c
 msgid "expecting a dict for keyword args"
-msgstr "erwarte ein dict als Schlüsselwort-Argumente"
+msgstr "erwarte ein dict für Schlüsselwortargumente"
 
 #: py/compile.c
 msgid "expecting an assembler instruction"
@@ -3198,11 +3185,11 @@ msgstr "ext_hook ist keine Funktion"
 
 #: py/argcheck.c
 msgid "extra keyword arguments given"
-msgstr "Es wurden zusätzliche Schlüsselwort-Argumente angegeben"
+msgstr "Zusätzliche Schlüsselwortargumente angegeben"
 
 #: py/argcheck.c
 msgid "extra positional arguments given"
-msgstr "Es wurden zusätzliche Argumente ohne Schlüsselwort angegeben"
+msgstr "Zusätzliche Positionsargumente angegeben"
 
 #: shared-bindings/audiocore/WaveFile.c shared-bindings/audiomp3/MP3Decoder.c
 #: shared-bindings/displayio/OnDiskBitmap.c shared-bindings/gifio/OnDiskGif.c
@@ -3302,28 +3289,26 @@ msgstr "Funktion ist nur für ndarrays implementiert"
 #: py/argcheck.c
 #, c-format
 msgid "function missing %d required positional arguments"
-msgstr "Funktion vermisst %d benötigte Argumente ohne Schlüsselwort"
+msgstr "Der Funktion fehlen %d benötigte Positionsargumente"
 
 #: py/bc.c
 msgid "function missing keyword-only argument"
-msgstr "Funktion vermisst Nur-Schlüsselwort-Argument"
+msgstr "Der Funktion fehlt Nur-Schlüsselwortargument"
 
 #: py/bc.c
 msgid "function missing required keyword argument '%q'"
-msgstr "Funktion vermisst benötigtes Schlüsselwort-Argumente '%q'"
+msgstr "Der Funktion fehlt benötigtes Schlüsselwortargument '%q'"
 
 #: py/bc.c
 #, c-format
 msgid "function missing required positional argument #%d"
-msgstr "Funktion vermisst benötigtes Argumente ohne Schlüsselwort #%d"
+msgstr "Der Funktion fehlt benötigtes Positionsargument #%d"
 
 #: py/argcheck.c py/bc.c py/objnamedtuple.c shared-bindings/_eve/__init__.c
 #: shared-bindings/time/__init__.c
 #, c-format
 msgid "function takes %d positional arguments but %d were given"
-msgstr ""
-"Funktion nimmt %d Argumente ohne Schlüsselwort an, aber es wurden %d "
-"angegeben"
+msgstr "Funktion erwartet %d Positionsargumente, aber %d angegeben"
 
 #: py/objgenerator.c
 msgid "generator already executing"
@@ -3393,7 +3378,7 @@ msgstr "Index muss tuple oder int sein"
 #: ports/espressif/common-hal/pulseio/PulseIn.c
 #: shared-bindings/bitmaptools/__init__.c
 msgid "index out of range"
-msgstr "index außerhalb der Reichweite"
+msgstr "Index außerhalb des Bereichs"
 
 #: py/obj.c
 msgid "indices must be integers"
@@ -3615,9 +3600,7 @@ msgstr "Lokales '%q' verwendet bevor Typ bekannt"
 
 #: py/vm.c
 msgid "local variable referenced before assignment"
-msgstr ""
-"Es wurde versucht auf eine Variable zuzugreifen, die es (noch) nicht gibt. "
-"Variablen immer zuerst Zuweisen"
+msgstr "lokale Variable vor der Zuweisung verwendet"
 
 #: ports/espressif/common-hal/canio/CAN.c
 msgid "loopback + silent mode not supported by peripheral"
@@ -3735,7 +3718,7 @@ msgstr "muss Schlüsselwortargument für key function verwenden"
 
 #: py/runtime.c
 msgid "name '%q' isn't defined"
-msgstr "Name '%q' ist nirgends definiert worden (Schreibweise kontrollieren)"
+msgstr "Name '%q' ist nicht definiert"
 
 #: py/runtime.c
 msgid "name not defined"
@@ -3788,7 +3771,7 @@ msgstr "keine SD-Karte"
 
 #: py/vm.c
 msgid "no active exception to reraise"
-msgstr "Keine aktive Ausnahme zum Wiederaufwerfen (reraise)"
+msgstr "Keine aktive Ausnahme zum erneuten Auslösen"
 
 #: py/compile.c
 msgid "no binding for nonlocal found"
@@ -3913,7 +3896,7 @@ msgstr "Objekt vom Typ '%s' hat keine len()"
 
 #: py/obj.c
 msgid "object with buffer protocol required"
-msgstr "Objekt mit Pufferprotokoll (buffer protocol) erforderlich"
+msgstr "Objekt mit Pufferprotokoll erforderlich"
 
 #: py/objstr.c
 msgid "odd-length string"
@@ -3962,8 +3945,7 @@ msgstr "nur eine sample_rate=16000 wird unterstützt"
 #: shared-bindings/alarm/SleepMemory.c shared-bindings/memorymap/AddressRange.c
 #: shared-bindings/nvm/ByteArray.c
 msgid "only slices with step=1 (aka None) are supported"
-msgstr ""
-"Es werden nur Slices mit Schritt = 1 (auch bekannt als None) unterstützt"
+msgstr "Nur Slices mit step=1 (bzw. None) werden unterstützt"
 
 #: py/vm.c
 msgid "opcode"
@@ -4005,9 +3987,7 @@ msgstr "ord erwartet ein Zeichen"
 #: py/modbuiltins.c
 #, c-format
 msgid "ord() expected a character, but string of length %d found"
-msgstr ""
-"ord() erwartet einen Buchstaben(char) aber es wurde ein String mit Länge %d "
-"gefunden"
+msgstr "ord() erwartet ein Zeichen, aber String der Länge %d gefunden"
 
 #: extmod/ulab/code/utils/utils.c
 msgid "out array is too small"
@@ -4126,7 +4106,7 @@ msgstr "relativer Import"
 #: py/obj.c
 #, c-format
 msgid "requested length %d but object has length %d"
-msgstr "die ersuchte Länge ist %d, aber das Objekt hat eine Länge von %d"
+msgstr "Länge %d angefordert, aber Objekt hat Länge %d"
 
 #: extmod/ulab/code/ndarray_operators.c
 msgid "results cannot be cast to specified type"
@@ -4273,7 +4253,7 @@ msgstr "String-Argument ohne Encoding"
 
 #: py/objstrunicode.c
 msgid "string index out of range"
-msgstr "String index außerhalb des Bereiches"
+msgstr "String-Index außerhalb des Bereichs"
 
 #: py/objstrunicode.c
 #, c-format
@@ -4402,18 +4382,16 @@ msgstr "ulonglong zu groß"
 
 #: py/parse.c
 msgid "unexpected indent"
-msgstr ""
-"unerwarteter Einzug (Einrückung) Bitte Leerzeichen am Zeilenanfang "
-"kontrollieren"
+msgstr "unerwartete Einrückung"
 
 #: py/bc.c
 msgid "unexpected keyword argument"
-msgstr "unerwartetes Schlüsselwort-Argument"
+msgstr "unerwartetes Schlüsselwortargument"
 
 #: py/argcheck.c py/bc.c py/objnamedtuple.c
 #: shared-bindings/traceback/__init__.c
 msgid "unexpected keyword argument '%q'"
-msgstr "unerwartetes Schlüsselwort-Argument '%q'"
+msgstr "unerwartetes Schlüsselwortargument '%q'"
 
 #: py/lexer.c
 msgid "unicode name escapes"
@@ -4443,7 +4421,7 @@ msgstr "unbekannter Typ '%q'"
 #: py/objstr.c
 #, c-format
 msgid "unmatched '%c' in format"
-msgstr "'%c' in Format konnte nicht zugeordnet werden"
+msgstr "'%c' im Format ohne Gegenstück"
 
 #: py/objtype.c py/runtime.c
 msgid "unreadable attribute"

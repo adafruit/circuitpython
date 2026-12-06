@@ -40,7 +40,7 @@
 //|     Discovery of other devices happens during a scanning process that listens for small packets of
 //|     information, known as advertisements, that are broadcast unencrypted. The advertising packets
 //|     have two different uses. The first is to broadcast a small piece of data to anyone who cares and
-//|     and nothing more. These are known as beacons. The second class of advertisement is to promote
+//|     nothing more. These are known as beacons. The second class of advertisement is to promote
 //|     additional functionality available after the devices establish a connection. For example, a
 //|     BLE heart rate monitor would advertise that it provides the standard BLE Heart Rate Service.
 //|
@@ -98,7 +98,13 @@ static mp_obj_t bleio_adapter_make_new(const mp_obj_type_t *type, size_t n_args,
 }
 
 //|     enabled: bool
-//|     """State of the BLE adapter."""
+//|     """State of the BLE adapter.
+//|
+//|     Disabling and re-enabling the adapter resets all of its state: for example, the name
+//|     reverts to its default and `Service` objects created beforehand are no longer served.
+//|     To save power while idle, stop advertising and disconnect instead of disabling the
+//|     adapter. If you do disable it, set the name and re-create any services after enabling
+//|     it again."""
 static mp_obj_t bleio_adapter_get_enabled(mp_obj_t self) {
     return mp_obj_new_bool(common_hal_bleio_adapter_get_enabled(self));
 }

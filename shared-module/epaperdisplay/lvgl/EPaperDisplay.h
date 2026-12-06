@@ -17,11 +17,12 @@
 
 struct epaperdisplay_epaperdisplay_obj_t {
     mp_obj_base_t base;
+    // Follows base for the display registry. Its proxy ties VM-owned references to this VM.
+    displayio_display_link_t link;
     epaperdisplay_epaper_core_t epaper;
 
-    // LVGL display. The draw buffer is RGB565; the flush callback converts it into the
-    // packed panel planes below.
-    lv_display_t *lv_display;
+    // LVGL display state lives in epaper.core. The draw buffer is RGB565; the flush callback
+    // converts it into the packed panel planes below.
     lv_color_format_t lv_color_format;
     uint8_t *lv_buf;
     size_t lv_buf_size;

@@ -78,7 +78,7 @@ static mp_obj_t mipidsi_bus_deinit(mp_obj_t self_in) {
 static MP_DEFINE_CONST_FUN_OBJ_1(mipidsi_bus_deinit_obj, mipidsi_bus_deinit);
 
 static void check_for_deinit(mipidsi_bus_obj_t *self) {
-    if (common_hal_mipidsi_bus_deinited(self)) {
+    if (common_hal_mipidsi_bus_is_deinited(self)) {
         raise_deinited_error();
     }
 }

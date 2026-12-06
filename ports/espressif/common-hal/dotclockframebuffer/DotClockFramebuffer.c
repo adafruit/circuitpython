@@ -39,6 +39,9 @@
 #define LCD_RGB_ISR_IRAM_SAFE (1)
 #define LCD_RGB_INTR_ALLOC_FLAGS     (ESP_INTR_FLAG_IRAM | ESP_INTR_FLAG_INTRDISABLED)
 
+// At least LV_DRAW_BUF_ALIGN, so LVGL can render straight into the frame buffer.
+#define DOTCLOCKFRAMEBUFFER_ALIGNMENT (64)
+
 #define common_hal_mcu_pin_number_maybe(x) ((x) ? common_hal_mcu_pin_number((x)) : -1)
 
 static void claim_and_record(const mcu_pin_obj_t *pin, uint64_t *used_pins_mask) {
@@ -69,6 +72,17 @@ void common_hal_dotclockframebuffer_framebuffer_construct(dotclockframebuffer_fr
     int hsync_pulse_width, int hsync_back_porch, int hsync_front_porch, bool hsync_idle_low,
     int vsync_pulse_width, int vsync_back_porch, int vsync_front_porch, bool vsync_idle_low,
     bool de_idle_high, bool pclk_active_high, bool pclk_idle_high, int overscan_left) {
+
+    nlr_buf_t nlr;
+    if (nlr_push(&nlr) != 0) {
+        reset_pin_mask(self->used_pins_mask);
+        self->used_pins_mask = 0;
+        if (self->panel_handle != NULL) {
+            esp_lcd_panel_del(self->panel_handle);
+            self->panel_handle = NULL;
+        }
+        nlr_jump(nlr.ret_val);
+    }
 
     if (num_red != 5 || num_green != 6 || num_blue != 5) {
         mp_raise_ValueError(MP_ERROR_TEXT("Must provide 5/6/5 RGB pins"));
@@ -136,7 +150,7 @@ void common_hal_dotclockframebuffer_framebuffer_construct(dotclockframebuffer_fr
 
     cfg->flags.disp_active_low = 0;
     cfg->flags.refresh_on_demand = 0;
-    cfg->flags.fb_in_psram = 1; // allocate frame buffer in PSRAM
+    cfg->flags.fb_in_psram = 1; // the frame buffer is in PSRAM
 
     // Stream the PSRAM frame buffer through bounce buffers in internal RAM so
     // that PSRAM access stalls cannot starve the LCD DMA. The frame buffer size
@@ -148,43 +162,68 @@ void common_hal_dotclockframebuffer_framebuffer_construct(dotclockframebuffer_fr
     }
     cfg->bounce_buffer_size_px = cfg->timings.h_res * bounce_lines;
 
+    // The driver uses this frame buffer instead of allocating its own, and doesn't free it.
+    size_t framebuffer_size = 2 * cfg->timings.h_res * cfg->timings.v_res;
+    uint8_t *framebuffer = heap_caps_aligned_calloc(DOTCLOCKFRAMEBUFFER_ALIGNMENT, 1, framebuffer_size,
+        MALLOC_CAP_SPIRAM | MALLOC_CAP_DMA | MALLOC_CAP_8BIT);
+    if (framebuffer == NULL) {
+        m_malloc_fail(framebuffer_size);
+    }
+    cfg->user_fbs[0] = framebuffer;
+
+    self->panel_handle = NULL;
     esp_err_t ret = esp_lcd_new_rgb_panel(&self->panel_config, &self->panel_handle);
-    CHECK_ESP_RESULT(ret);
-    CHECK_ESP_RESULT(esp_lcd_panel_reset(self->panel_handle));
-    CHECK_ESP_RESULT(esp_lcd_panel_init(self->panel_handle));
-
-    uint16_t color = 0;
-    CHECK_ESP_RESULT(self->panel_handle->draw_bitmap(self->panel_handle, 0, 0, 1, 1, &color));
-
-    void *fb;
-    CHECK_ESP_RESULT(esp_lcd_rgb_panel_get_frame_buffer(self->panel_handle, 1, &fb));
+    if (ret == ESP_OK) {
+        ret = esp_lcd_panel_reset(self->panel_handle);
+    }
+    if (ret == ESP_OK) {
+        ret = esp_lcd_panel_init(self->panel_handle);
+    }
+    if (ret == ESP_OK) {
+        uint16_t color = 0;
+        ret = self->panel_handle->draw_bitmap(self->panel_handle, 0, 0, 1, 1, &color);
+    }
+    if (ret != ESP_OK) {
+        // Stop the panel's DMA before freeing the frame buffer it reads.
+        if (self->panel_handle != NULL) {
+            esp_lcd_panel_del(self->panel_handle);
+        }
+        heap_caps_free(framebuffer);
+        CHECK_ESP_RESULT(ret);
+    }
 
     self->frequency = frequency;
     self->width = width;
     self->row_stride = 2 * (cfg->timings.h_res);
     self->first_pixel_offset = 2 * overscan_left;
     self->refresh_rate = frequency / (cfg->timings.h_res + hsync_front_porch + hsync_back_porch) / (height + vsync_front_porch + vsync_back_porch);
-    self->bufinfo.buf = (uint8_t *)fb;
-    self->bufinfo.len = 2 * (cfg->timings.h_res * cfg->timings.v_res);
+    self->bufinfo.buf = framebuffer;
+    self->bufinfo.len = framebuffer_size;
     self->bufinfo.typecode = 'H' | MP_OBJ_ARRAY_TYPECODE_FLAG_RW;
 
 //  LCD_CAM.lcd_ctrl2.lcd_vsync_idle_pol = _vsync_polarity;
 //  LCD_CAM.lcd_ctrl2.lcd_hsync_idle_pol = _hsync_polarity;
 
+    nlr_pop();
+
+    displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 
 void common_hal_dotclockframebuffer_framebuffer_deinit(dotclockframebuffer_framebuffer_obj_t *self) {
-    if (common_hal_dotclockframebuffer_framebuffer_deinitialized(self)) {
+    if (common_hal_dotclockframebuffer_framebuffer_is_deinited(self)) {
         return;
     }
 
     reset_pin_mask(self->used_pins_mask);
     self->used_pins_mask = 0;
     esp_lcd_panel_del(self->panel_handle);
+    self->panel_handle = NULL;
+    heap_caps_free(self->bufinfo.buf);
+    self->bufinfo.buf = NULL;
 }
 
-bool common_hal_dotclockframebuffer_framebuffer_deinitialized(dotclockframebuffer_framebuffer_obj_t *self) {
+bool common_hal_dotclockframebuffer_framebuffer_is_deinited(dotclockframebuffer_framebuffer_obj_t *self) {
     return self->used_pins_mask == 0;
 }
 

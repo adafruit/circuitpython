@@ -200,11 +200,18 @@ bool board_reset_pin_number(uint8_t pin_number) {
     return false;
 }
 
+static fourwire_fourwire_obj_t board_display_bus;
+epaperdisplay_epaperdisplay_obj_t board_display;
+
 void board_init(void) {
     board_reset_pin_number(DISPLAY_EN_PIN);
     _set_vid(); // sets vid_setting global
 
-    fourwire_fourwire_obj_t *bus = &allocate_display_bus()->fourwire_bus;
+    fourwire_fourwire_obj_t *bus = displayio_native_init(&board_display_bus, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
+
+    if (bus == NULL) {
+        return;
+    }
     busio_spi_obj_t *spi = &bus->inline_bus;
     common_hal_busio_spi_construct(spi, &pin_GPIO14, &pin_GPIO15, NULL, false);
 
@@ -224,7 +231,10 @@ void board_init(void) {
     epaperdisplay_epaperdisplay_obj_t *display = NULL;
 
     // Set up the DisplayIO epaper object
-    display = &allocate_display()->epaper_display;
+    display = displayio_native_init(&board_display, &epaperdisplay_epaperdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+    if (display == NULL) {
+        return;
+    }
     display->base.type = &epaperdisplay_epaperdisplay_type;
 
     // default to no rotation
@@ -278,6 +288,7 @@ void board_init(void) {
         args.always_toggle_chip_select = true;
         args.address_little_endian = true;
         common_hal_epaperdisplay_epaperdisplay_construct(display, &args);
+        common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
     } else if (vid_setting == 2) {  // Explorer SSD1608 BW
         epaperdisplay_construct_args_t args = EPAPERDISPLAY_CONSTRUCT_ARGS_DEFAULTS;
         args.bus = bus;
@@ -306,19 +317,19 @@ void board_init(void) {
         args.always_toggle_chip_select = true;
         args.address_little_endian = true;
         common_hal_epaperdisplay_epaperdisplay_construct(display, &args);
+        common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
     } else {
         // what should happen if this firmware is installed on some other board?
         // currently, we mark the display as None
         display->base.type = &mp_type_NoneType;
     }
-
 }
 
 void board_deinit(void) {
     if ((vid_setting == 1) || (vid_setting == 2)) {
         // we initialized an ePaper display so we can de-init it
-        epaperdisplay_epaperdisplay_obj_t *display = &displays[0].epaper_display;
-        if (display->base.type == &epaperdisplay_epaperdisplay_type) {
+        epaperdisplay_epaperdisplay_obj_t *display = &board_display;
+        if (display != NULL && display->base.type == &epaperdisplay_epaperdisplay_type) {
             while (common_hal_epaperdisplay_epaperdisplay_get_busy(display)) {
                 // RUN_BACKGROUND_TASKS;
             }

@@ -345,6 +345,10 @@ void gc_init(void *start, void *end) {
     // set last free ATB index to start of heap
     #if MICROPY_GC_SPLIT_HEAP
     MP_STATE_MEM(gc_last_free_area) = &MP_STATE_MEM(area);
+    // CIRCUITPY-CHANGE
+    #if MICROPY_GC_INTERNAL_AREAS
+    MP_STATE_MEM(gc_last_free_internal_area) = &MP_STATE_MEM(area);
+    #endif
     #endif
 
     // unlock the GC
@@ -352,6 +356,11 @@ void gc_init(void *start, void *end) {
 
     // allow auto collection
     MP_STATE_MEM(gc_auto_collect_enabled) = 1;
+
+    // CIRCUITPY-CHANGE
+    #if MICROPY_GC_INTERNAL_AREAS
+    MP_STATE_MEM(gc_internal_depth) = 0;
+    #endif
 
     #if MICROPY_GC_ALLOC_THRESHOLD
     // by default, maxuint for gc threshold, effectively turning gc-by-threshold off
@@ -364,7 +373,8 @@ void gc_init(void *start, void *end) {
 }
 
 #if MICROPY_GC_SPLIT_HEAP
-void gc_add(void *start, void *end) {
+// CIRCUITPY-CHANGE: MP_NOINLINE, the callers in this file would each get a copy
+MP_NOINLINE void gc_add(void *start, void *end) {
     // Place the area struct at the start of the area.
     mp_state_mem_area_t *area = (mp_state_mem_area_t *)start;
     start = (void *)((uintptr_t)start + sizeof(mp_state_mem_area_t));
@@ -773,6 +783,10 @@ void gc_collect_end(void) {
     gc_sweep_free_blocks();
     #if MICROPY_GC_SPLIT_HEAP
     MP_STATE_MEM(gc_last_free_area) = &MP_STATE_MEM(area);
+    // CIRCUITPY-CHANGE
+    #if MICROPY_GC_INTERNAL_AREAS
+    MP_STATE_MEM(gc_last_free_internal_area) = &MP_STATE_MEM(area);
+    #endif
     #endif
     for (mp_state_mem_area_t *area = &MP_STATE_MEM(area); area != NULL; area = NEXT_AREA(area)) {
         area->gc_last_free_atb_index = 0;
@@ -813,7 +827,7 @@ static void gc_sweep_run_finalisers(void) {
     MP_STATIC_ASSERT(BLOCKS_PER_FTB == BLOCKS_PER_WTB);
     #endif
     for (const mp_state_mem_area_t *area = &MP_STATE_MEM(area); area != NULL; area = NEXT_AREA(area)) {
-        assert(area->gc_last_used_block <= area->gc_alloc_table_byte_len * BLOCKS_PER_ATB);
+        assert(area->gc_last_used_block < area->gc_alloc_table_byte_len * BLOCKS_PER_ATB);
         // Small speed optimisation: skip over empty FTB blocks
         size_t ftb_end = area->gc_last_used_block / BLOCKS_PER_FTB; // index is inclusive
         for (size_t ftb_idx = 0; ftb_idx <= ftb_end; ftb_idx++) {
@@ -825,6 +839,8 @@ static void gc_sweep_run_finalisers(void) {
                 if (ftb & 1) { // FTB_GET(area, block) shortcut
                     if (ATB_GET_KIND(area, block) == AT_HEAD) {
                         mp_obj_base_t *obj = (mp_obj_base_t *)PTR_FROM_BLOCK(area, block);
+                        // CIRCUITPY-CHANGE: Catch finalisable objects whose type was never set.
+                        assert(obj->type != NULL);
                         if (obj->type != NULL) {
                             // if the object has a type then see if it has a __del__ method
                             mp_obj_t dest[2];
@@ -869,6 +885,53 @@ static void gc_sweep_run_finalisers(void) {
     #endif // MICROPY_ENABLE_FINALISER || MICROPY_PY_WEAKREF
 }
 
+// CIRCUITPY-CHANGE: added
+void gc_run_finalisers_first(void) {
+    #if MICROPY_ENABLE_FINALISER
+    for (;;) {
+        // Find a few objects and take them out of the finaliser table so a collection can't
+        // finalise them a second time. Holding them here on the C stack keeps them alive while
+        // their finalisers run. Nothing in the scan allocates.
+        mp_obj_base_t *found[8];
+        size_t count = 0;
+        for (mp_state_mem_area_t *area = &MP_STATE_MEM(area); area != NULL && count < MP_ARRAY_SIZE(found); area = NEXT_AREA(area)) {
+            size_t ftb_end = area->gc_last_used_block / BLOCKS_PER_FTB; // index is inclusive
+            for (size_t ftb_idx = 0; ftb_idx <= ftb_end && count < MP_ARRAY_SIZE(found); ftb_idx++) {
+                byte ftb = area->gc_finaliser_table_start[ftb_idx];
+                for (size_t block = ftb_idx * BLOCKS_PER_FTB; ftb && count < MP_ARRAY_SIZE(found); ftb >>= 1, block++) {
+                    if (!(ftb & 1) || ATB_GET_KIND(area, block) != AT_HEAD) {
+                        continue;
+                    }
+                    mp_obj_base_t *obj = (mp_obj_base_t *)PTR_FROM_BLOCK(area, block);
+                    if (obj->type != NULL && (obj->type->flags & MP_TYPE_FLAG_FINALISER_FIRST)) {
+                        FTB_CLEAR(area, block);
+                        found[count++] = obj;
+                    }
+                }
+            }
+        }
+        if (count == 0) {
+            return;
+        }
+        // Then run their finalisers as user code calling close() would. They may allocate, for a
+        // block device written in Python, and so may start a collection.
+        for (size_t i = 0; i < count; i++) {
+            mp_obj_t dest[2];
+            mp_load_method_maybe(MP_OBJ_FROM_PTR(found[i]), MP_QSTR___del__, dest);
+            if (dest[0] != MP_OBJ_NULL) {
+                #if MICROPY_ENABLE_SCHEDULER
+                mp_sched_lock();
+                #endif
+                mp_call_function_1_protected(dest[0], dest[1]);
+                #if MICROPY_ENABLE_SCHEDULER
+                mp_sched_unlock();
+                #endif
+            }
+        }
+    }
+    #endif
+}
+
 // Free unmarked heads and their tails
 static void gc_sweep_free_blocks(void) {
     #if MICROPY_PY_GC_COLLECT_RETVAL
@@ -881,9 +944,10 @@ static void gc_sweep_free_blocks(void) {
 
     for (mp_state_mem_area_t *area = &MP_STATE_MEM(area); area != NULL; area = NEXT_AREA(area)) {
         size_t last_used_block = 0;
-        // CIRCUITPY-CHANGE: last_used_block is also 0 when only the first block is in use
+        // CIRCUITPY-CHANGE: last_used_block is also 0 when only the first block is in use.
+        // micropython/micropython#20010 fixes this upstream; take its version when merged.
         bool any_used = false;
-        assert(area->gc_last_used_block <= area->gc_alloc_table_byte_len * BLOCKS_PER_ATB);
+        assert(area->gc_last_used_block < area->gc_alloc_table_byte_len * BLOCKS_PER_ATB);
 
         for (size_t block = 0; block <= area->gc_last_used_block; block++) {
             MICROPY_GC_HOOK_LOOP(block);
@@ -1075,6 +1139,53 @@ bool gc_alloc_possible(void) {
     return MP_STATE_MEM(area).gc_pool_start != 0;
 }
 
+// CIRCUITPY-CHANGE: allocations that ask for internal RAM
+#if MICROPY_GC_INTERNAL_AREAS
+// There is a collection before each area that is added, so the areas grow: the first one is
+// this big and every next one twice as big, up to the maximum.
+#define GC_INTERNAL_AREA_MIN_BYTES (16384)
+#define GC_INTERNAL_AREA_MAX_BYTES (65536)
+
+void gc_internal_memory_enter(void) {
+    // Where the heap itself is in internal RAM there is nothing to do differently.
+    if (!MP_PLAT_PTR_IS_INTERNAL(MP_STATE_MEM(area).gc_pool_start)) {
+        MP_STATE_MEM(gc_internal_depth)++;
+    }
+}
+
+void gc_internal_memory_exit(void) {
+    if (MP_STATE_MEM(gc_internal_depth) > 0) {
+        MP_STATE_MEM(gc_internal_depth)--;
+    }
+}
+
+// Adds an area in internal RAM. Other allocations may use its free blocks too.
+static bool gc_try_add_internal_area(size_t failed_alloc) {
+    size_t needed = compute_heap_size((failed_alloc + BYTES_PER_BLOCK - 1) / BYTES_PER_BLOCK);
+    size_t to_alloc = needed;
+    // An object that does not fit the smallest area gets an area of its own size.
+    if (needed <= GC_INTERNAL_AREA_MIN_BYTES) {
+        to_alloc = GC_INTERNAL_AREA_MIN_BYTES;
+        for (mp_state_mem_area_t *area = NEXT_AREA(&MP_STATE_MEM(area));
+             area != NULL && to_alloc < GC_INTERNAL_AREA_MAX_BYTES; area = NEXT_AREA(area)) {
+            if (MP_PLAT_PTR_IS_INTERNAL(area->gc_pool_start)) {
+                to_alloc *= 2;
+            }
+        }
+    }
+    mp_state_mem_area_t *new_heap;
+    while ((new_heap = MP_PLAT_ALLOC_HEAP_INTERNAL(to_alloc)) == NULL) {
+        if (to_alloc == needed) {
+            return false;
+        }
+        // Internal RAM has no room for an area that big: try half.
+        to_alloc = MAX(to_alloc / 2, needed);
+    }
+    gc_add(new_heap, (byte *)new_heap + to_alloc);
+    return true;
+}
+#endif
+
 void *gc_alloc(size_t n_bytes, unsigned int alloc_flags) {
     bool has_finaliser = alloc_flags & GC_ALLOC_FLAG_HAS_FINALISER;
     size_t n_blocks = ((n_bytes + BYTES_PER_BLOCK - 1) & (~(BYTES_PER_BLOCK - 1))) / BYTES_PER_BLOCK;
@@ -1101,6 +1212,10 @@ void *gc_alloc(size_t n_bytes, unsigned int alloc_flags) {
     #if MICROPY_GC_SPLIT_HEAP_AUTO
     bool added = false;
     #endif
+    // CIRCUITPY-CHANGE
+    #if MICROPY_GC_INTERNAL_AREAS
+    bool want_internal = MP_STATE_MEM(gc_internal_depth) > 0;
+    #endif
 
     #if MICROPY_GC_ALLOC_THRESHOLD
     if (!collected && MP_STATE_MEM(gc_alloc_amount) >= MP_STATE_MEM(gc_alloc_threshold)) {
@@ -1123,9 +1238,21 @@ void *gc_alloc(size_t n_bytes, unsigned int alloc_flags) {
         if (area == 0) {
             reset_into_safe_mode(SAFE_MODE_GC_ALLOC_OUTSIDE_VM);
         }
+        // CIRCUITPY-CHANGE: the areas in internal RAM have a last free area of their own
+        #if MICROPY_GC_INTERNAL_AREAS
+        if (want_internal) {
+            area = MP_STATE_MEM(gc_last_free_internal_area);
+        }
+        #endif
 
         // look for a run of n_blocks available blocks
         for (; area != NULL; area = NEXT_AREA(area), i = 0) {
+            // CIRCUITPY-CHANGE
+            #if MICROPY_GC_INTERNAL_AREAS
+            if (want_internal && !MP_PLAT_PTR_IS_INTERNAL(area->gc_pool_start)) {
+                continue;
+            }
+            #endif
             n_free = 0;
             for (i = area->gc_last_free_atb_index; i < area->gc_alloc_table_byte_len; i++) {
                 MICROPY_GC_HOOK_LOOP(i);
@@ -1143,7 +1270,8 @@ void *gc_alloc(size_t n_bytes, unsigned int alloc_flags) {
             // space is freed.
             #if MICROPY_GC_SPLIT_HEAP
             if (n_blocks == 1) {
-                area->gc_last_free_atb_index = (i + 1) / BLOCKS_PER_ATB; // or (size_t)-1
+                // Here i is an ATB byte index, so point past the end of the table.
+                area->gc_last_free_atb_index = area->gc_alloc_table_byte_len;
             }
             #endif
         }
@@ -1152,7 +1280,12 @@ void *gc_alloc(size_t n_bytes, unsigned int alloc_flags) {
         // nothing found!
         if (collected) {
             #if MICROPY_GC_SPLIT_HEAP_AUTO
+            // CIRCUITPY-CHANGE
+            #if MICROPY_GC_INTERNAL_AREAS
+            if (!added && (want_internal ? gc_try_add_internal_area(n_bytes) : gc_try_add_heap(n_bytes))) {
+            #else
             if (!added && gc_try_add_heap(n_bytes)) {
+                #endif
                 added = true;
                 continue;
             }
@@ -1183,6 +1316,12 @@ found:
     // if this index needs adjusting (see gc_realloc and gc_free).
     if (n_free == 1) {
         #if MICROPY_GC_SPLIT_HEAP
+        // CIRCUITPY-CHANGE: an allocation in internal RAM passes over areas with free blocks
+        #if MICROPY_GC_INTERNAL_AREAS
+        if (want_internal) {
+            MP_STATE_MEM(gc_last_free_internal_area) = area;
+        } else
+        #endif
         MP_STATE_MEM(gc_last_free_area) = area;
         #endif
         area->gc_last_free_atb_index = (i + 1) / BLOCKS_PER_ATB;
@@ -1332,6 +1471,12 @@ void gc_free(void *ptr) {
         // before the last free block).
         MP_STATE_MEM(gc_last_free_area) = &MP_STATE_MEM(area);
     }
+    // CIRCUITPY-CHANGE
+    #if MICROPY_GC_INTERNAL_AREAS
+    if (MP_STATE_MEM(gc_last_free_internal_area) != area) {
+        MP_STATE_MEM(gc_last_free_internal_area) = &MP_STATE_MEM(area);
+    }
+    #endif
     #endif
 
     // set the last_free pointer to this block if it's earlier in the heap
@@ -1423,7 +1568,7 @@ void *gc_realloc(void *ptr_in, size_t n_bytes, bool allow_move) {
     size_t block = BLOCK_FROM_PTR(area, ptr);
     assert(ATB_GET_KIND(area, block) == AT_HEAD);
 
-    // compute number of new blocks that are requested
+    // compute the total number of blocks needed for n_bytes
     size_t new_blocks = (n_bytes + BYTES_PER_BLOCK - 1) / BYTES_PER_BLOCK;
 
     // Get the total number of consecutive blocks that are already allocated to
@@ -1470,6 +1615,12 @@ void *gc_realloc(void *ptr_in, size_t n_bytes, bool allow_move) {
             // See comment in gc_free.
             MP_STATE_MEM(gc_last_free_area) = &MP_STATE_MEM(area);
         }
+        // CIRCUITPY-CHANGE
+        #if MICROPY_GC_INTERNAL_AREAS
+        if (MP_STATE_MEM(gc_last_free_internal_area) != area) {
+            MP_STATE_MEM(gc_last_free_internal_area) = &MP_STATE_MEM(area);
+        }
+        #endif
         #endif
 
         // set the last_free pointer to end of this block if it's earlier in the heap
@@ -1499,9 +1650,11 @@ void *gc_realloc(void *ptr_in, size_t n_bytes, bool allow_move) {
 
     // check if we can expand in place
     if (new_blocks <= n_blocks + n_free) {
+        // last block of the expanded memory, inclusive
+        size_t end_block = block + new_blocks - 1;
+
         // mark few more blocks as used tail
-        size_t end_block = block + new_blocks;
-        for (size_t bl = block + n_blocks; bl < end_block; bl++) {
+        for (size_t bl = block + n_blocks; bl <= end_block; bl++) {
             assert(ATB_GET_KIND(area, bl) == AT_FREE);
             ATB_FREE_TO_TAIL(area, bl);
         }

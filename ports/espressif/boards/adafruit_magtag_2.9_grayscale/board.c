@@ -277,6 +277,9 @@ static display_type_t detect_display_type(void) {
     }
 }
 
+static fourwire_fourwire_obj_t board_display_bus;
+epaperdisplay_epaperdisplay_obj_t board_display;
+
 void board_init(void) {
     // GPIO16 (SPEAKER_ENABLE) has an external pull-down that keeps the speaker
     // off. Default to no internal pull, so as not to fight it.
@@ -284,7 +287,11 @@ void board_init(void) {
 
     display_type_t display_type = detect_display_type();
 
-    fourwire_fourwire_obj_t *bus = &allocate_display_bus()->fourwire_bus;
+    fourwire_fourwire_obj_t *bus = displayio_native_init(&board_display_bus, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
+
+    if (bus == NULL) {
+        return;
+    }
     busio_spi_obj_t *spi = &bus->inline_bus;
     common_hal_busio_spi_construct(spi, &pin_GPIO36, &pin_GPIO35, NULL, false);
 
@@ -298,7 +305,11 @@ void board_init(void) {
         0, // Polarity
         0); // Phase
 
-    epaperdisplay_epaperdisplay_obj_t *display = &allocate_display()->epaper_display;
+    epaperdisplay_epaperdisplay_obj_t *display = displayio_native_init(&board_display, &epaperdisplay_epaperdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+
+    if (display == NULL) {
+        return;
+    }
     display->base.type = &epaperdisplay_epaperdisplay_type;
 
     if (display_type == DISPLAY_IL0373) {
@@ -357,6 +368,7 @@ void board_init(void) {
         args.address_little_endian = true;
         common_hal_epaperdisplay_epaperdisplay_construct(display, &args);
     }
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 }
 
 bool espressif_board_reset_pin_number(gpio_num_t pin_number) {
@@ -383,8 +395,8 @@ bool espressif_board_reset_pin_number(gpio_num_t pin_number) {
 }
 
 void board_deinit(void) {
-    epaperdisplay_epaperdisplay_obj_t *display = &displays[0].epaper_display;
-    if (display->base.type == &epaperdisplay_epaperdisplay_type) {
+    epaperdisplay_epaperdisplay_obj_t *display = &board_display;
+    if (display != NULL && display->base.type == &epaperdisplay_epaperdisplay_type) {
         size_t i = 0;
         while (common_hal_epaperdisplay_epaperdisplay_get_busy(display)) {
             RUN_BACKGROUND_TASKS;

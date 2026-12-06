@@ -16,7 +16,6 @@
 #define NO_COMMAND 0x100
 
 typedef struct {
-    mp_obj_t bus;
     display_bus_bus_reset bus_reset;
     display_bus_bus_free bus_free;
     display_bus_begin_transaction begin_transaction;
@@ -27,7 +26,11 @@ typedef struct {
     display_bus_send send_async;
     display_bus_end_transaction end_transaction;
     display_bus_flush flush;
-    display_bus_collect_ptrs collect_ptrs;
+} displayio_bus_ops_t;
+
+typedef struct {
+    mp_obj_t bus;
+    const displayio_bus_ops_t *ops;
     uint16_t ram_width;
     uint16_t ram_height;
     int16_t colstart;
@@ -44,9 +47,11 @@ typedef struct {
     bool address_little_endian;
 } displayio_display_bus_t;
 
-// Raise ValueError if bus isn't a supported display bus type. Call it before allocating a
-// display, so a bad bus doesn't leave a half-built display in its slot.
-void displayio_display_bus_validate(mp_obj_t bus);
+// Resolve bus to the native object behind a Python subclass or the proxy of a
+// bus that survives a soft reload, raising ValueError if it isn't a supported
+// display bus type. Call it before allocating a display, so a bad bus doesn't
+// leave a partially constructed native display.
+mp_obj_t displayio_display_bus_validate(mp_obj_t bus);
 
 void displayio_display_bus_construct(displayio_display_bus_t *self,
     mp_obj_t bus, uint16_t ram_width, uint16_t ram_height, int16_t colstart, int16_t rowstart,
@@ -69,5 +74,3 @@ void displayio_display_bus_send_init_sequence(displayio_display_bus_t *self,
 void displayio_display_bus_flush(displayio_display_bus_t *self);
 
 void release_display_bus(displayio_display_bus_t *self);
-
-void displayio_display_bus_collect_ptrs(displayio_display_bus_t *self);

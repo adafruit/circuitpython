@@ -20,6 +20,8 @@
  */
 #pragma once
 
+#include "shared-module/displayio/lifetime.h"
+
 #include "py/obj.h"
 #include "shared-bindings/busio/SPI.h"
 #include "shared-bindings/digitalio/DigitalInOut.h"
@@ -35,7 +37,9 @@ enum AuroraType {
 
 typedef struct {
     mp_obj_base_t base;
+    displayio_bus_lifetime_t bus_lifetime;
     busio_spi_obj_t *bus;
+    busio_spi_obj_t inline_bus;
     digitalio_digitalinout_obj_t chip_select;
     digitalio_digitalinout_obj_t reset;
     digitalio_digitalinout_obj_t busy;
@@ -49,9 +53,16 @@ typedef struct {
     enum AuroraType type;
 
     bool free_bus;
+    bool deinited;
 } aurora_epaper_framebuffer_obj_t;
 
+typedef struct {
+    mp_obj_t bus;
+} aurora_epaper_framebuffer_gc_heap_pointers_t;
+
 extern const framebuffer_p_t aurora_epaper_framebuffer_proto;
+
+aurora_epaper_framebuffer_gc_heap_pointers_t *aurora_epaper_framebuffer_on_vm_start(aurora_epaper_framebuffer_obj_t *self);
 
 void common_hal_aurora_epaper_framebuffer_construct(aurora_epaper_framebuffer_obj_t *self, busio_spi_obj_t *spi, const mcu_pin_obj_t *chip_select, const mcu_pin_obj_t *reset, const mcu_pin_obj_t *busy, const mcu_pin_obj_t *discharge, const mcu_pin_obj_t *power, int width, int height, bool free_bus);
 int common_hal_aurora_epaper_framebuffer_get_width(aurora_epaper_framebuffer_obj_t *self);
@@ -62,6 +73,7 @@ bool common_hal_aurora_epaper_framebuffer_get_pixels_in_byte_share_row(aurora_ep
 void common_hal_aurora_epaper_framebuffer_get_bufinfo(aurora_epaper_framebuffer_obj_t *self, mp_buffer_info_t *bufinfo);
 void common_hal_aurora_epaper_framebuffer_swapbuffers(aurora_epaper_framebuffer_obj_t *self, uint8_t *dirty_row_bitmask);
 void common_hal_aurora_epaper_framebuffer_deinit(aurora_epaper_framebuffer_obj_t *self);
+bool common_hal_aurora_epaper_framebuffer_is_deinited(aurora_epaper_framebuffer_obj_t *self);
 
 void common_hal_aurora_epaper_framebuffer_set_temperature(aurora_epaper_framebuffer_obj_t *self, double celsius);
 void common_hal_aurora_epaper_framebuffer_set_free_bus(aurora_epaper_framebuffer_obj_t *self, bool val);

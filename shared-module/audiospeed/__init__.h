@@ -62,6 +62,8 @@ typedef struct {
     audiospeed_speed_t speed;
     bool source_done;  // source returned DONE on last get_buffer
     bool source_exhausted; // source DONE and we consumed all of it
+    // The last frame of the previous source buffer, for the interpolation at the first frame
+    int32_t previous_frame[2];
 } audiospeed_base_t;
 
 void audiospeed_construct(audiospeed_base_t *self, mp_obj_t source, mp_obj_t rate_obj);

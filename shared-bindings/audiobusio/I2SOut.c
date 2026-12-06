@@ -27,7 +27,7 @@
 //|         left_justified: bool = False,
 //|         external_clock: bool = False,
 //|     ) -> None:
-//|         """Create a I2SOut object associated with the given pins.
+//|         """Create an I2SOut object associated with the given pins.
 //|
 //|         :param ~microcontroller.Pin bit_clock: The bit clock (or serial clock) pin
 //|         :param ~microcontroller.Pin word_select: The word select (or left/right clock) pin

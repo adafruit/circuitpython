@@ -216,7 +216,7 @@ void common_hal_wifi_radio_start_ap(wifi_radio_obj_t *self, uint8_t *ssid, size_
     mp_arg_validate_int_max(channel, 13, MP_QSTR_channel);
 
     /* TODO: If the AP is stopped once it cannot be restarted.
-     * This means that if if the user does:
+     * This means that if the user does:
      *
      * wifi.radio.start_ap(...)
      * wifi.radio.stop_ap()

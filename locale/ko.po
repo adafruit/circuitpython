@@ -861,7 +861,7 @@ msgstr ""
 #: ports/raspberrypi/common-hal/rp2pio/StateMachine.c
 #: ports/stm/common-hal/pulseio/PulseIn.c py/argcheck.c
 #: shared-bindings/bitmaptools/__init__.c shared-bindings/canio/Match.c
-#: shared-bindings/time/__init__.c
+#: shared-bindings/time/__init__.c shared-module/displayio/lvgl/Group.c
 #, fuzzy
 msgid "%q out of range"
 msgstr "%q가 범위를 벗어남"
@@ -1767,10 +1767,9 @@ msgstr "프로그램이 너무 깁니다"
 #: ports/raspberrypi/common-hal/usb_host/Port.c
 #: shared-bindings/digitalio/DigitalInOut.c shared-bindings/emmcio/EMMC.c
 #: shared-bindings/i2cioexpander/IOPin.c shared-bindings/microcontroller/Pin.c
-#: shared-module/_airlift/__init__.c
-#: shared-module/epaperdisplay/EPaperDisplay.c
-#: shared-module/max3421e/Max3421E.c shared-module/usb/core/Device.c
-#: shared-module/usb_host_audio/USBIn.c
+#: shared-module/_airlift/__init__.c shared-module/audiotap/LevelReader.c
+#: shared-module/epaperdisplay/epaper_core.c shared-module/max3421e/Max3421E.c
+#: shared-module/usb/core/Device.c shared-module/usb_host_audio/USBIn.c
 msgid "%q in use"
 msgstr "%q 사용 중입니다"
 
@@ -2079,8 +2078,8 @@ msgstr "오디오 변환이 구현되지 않음"
 #: shared-bindings/bitmapfilter/__init__.c shared-bindings/canio/CAN.c
 #: shared-bindings/digitalio/Pull.c shared-bindings/picogame/Sprite.c
 #: shared-bindings/supervisor/__init__.c shared-module/audiofilters/__init__.c
-#: shared-module/displayio/legacy/__init__.c
-#: shared-module/synthio/Synthesizer.c shared-module/videocore/VideoBuffer.c
+#: shared-module/displayio/lifetime.c shared-module/synthio/Synthesizer.c
+#: shared-module/videocore/VideoBuffer.c
 msgid "%q must be of type %q or %q, not %q"
 msgstr "%q는 %q가 아닌 %q 또는 %q 유형이어야 합니다"
 
@@ -2637,6 +2636,10 @@ msgstr "%q 는 <= %d 여야 합니다"
 #: shared-module/synthio/__init__.c
 msgid "%q must be of type %q, not %q"
 msgstr "%q는 %q가 아니라 %q 유형이어야 합니다"
+
+#: py/argcheck.c
+msgid "%q must be %g-%g"
+msgstr ""
 
 #: py/argcheck.c
 msgid "%q length must be %d-%d"
@@ -4660,12 +4663,18 @@ msgstr ""
 msgid "unsupported bitmap depth"
 msgstr ""
 
+#: shared-module/busdisplay/__init__.c
+msgid "%q must be a DigitalInOut, PWMOut or None"
+msgstr ""
+
 #: shared-module/busdisplay/lvgl/BusDisplay.c
+#: shared-module/epaperdisplay/lvgl/EPaperDisplay.c
 #: shared-module/framebufferio/lvgl/FramebufferDisplay.c
 msgid "LVGL display create failed"
 msgstr ""
 
 #: shared-module/busdisplay/lvgl/BusDisplay.c
+#: shared-module/epaperdisplay/lvgl/EPaperDisplay.c
 #: shared-module/framebufferio/lvgl/FramebufferDisplay.c
 msgid "LVGL buffer alloc failed"
 msgstr ""
@@ -4714,12 +4723,8 @@ msgstr ""
 msgid "Unable to read color palette data"
 msgstr ""
 
-#: shared-module/displayio/legacy/__init__.c
-msgid "Too many displays"
-msgstr ""
-
-#: shared-module/displayio/legacy/__init__.c
-msgid "Too many display buses; deinit() unused displays"
+#: shared-module/displayio/lifetime.c
+msgid "expected %q"
 msgstr ""
 
 #: shared-module/displayio/lvgl/Group.c
@@ -5055,6 +5060,10 @@ msgstr "safemode.py에 오류가 있습니다."
 
 #: supervisor/shared/safe_mode.c
 msgid "Stack overflow. Increase stack size."
+msgstr ""
+
+#: ports/espressif/common-hal/usb_host/Port.c
+msgid "USB is a device. Create usb_host.Port in boot.py to make it a host."
 msgstr ""
 
 #: supervisor/shared/safe_mode.c

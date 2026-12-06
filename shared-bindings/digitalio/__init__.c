@@ -35,7 +35,7 @@
 //|   pin = digitalio.DigitalInOut(board.LED)
 //|   print(pin.value)
 //|
-//| This example will initialize the the device, read
+//| This example will initialize the device, read
 //| :py:data:`~digitalio.DigitalInOut.value` and then
 //| :py:meth:`~digitalio.DigitalInOut.deinit` the hardware.
 //|
@@ -64,7 +64,7 @@
 //|    A pin can read as high even when driven or pulled low, if the input signal is high
 //|    impedance or if an attached pull-down resistor is too weak (has too high a value).
 //|
-//|    To prevent this problem, drive the the input pin with a strong signal that can overcome
+//|    To prevent this problem, drive the input pin with a strong signal that can overcome
 //|    the leakage current. If you need to use a pull-down,
 //|    connect a strong external pull-down resistor that is 8.2k ohms or less.
 //|

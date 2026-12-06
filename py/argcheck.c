@@ -218,14 +218,20 @@ mp_float_t mp_arg_validate_type_float(mp_obj_t obj, qstr arg_name) {
     return a_float;
 }
 
-mp_float_t mp_arg_validate_obj_float_range(mp_obj_t float_in, mp_int_t min, mp_int_t max, qstr arg_name) {
+mp_float_t mp_arg_validate_obj_float_range(mp_obj_t float_in, mp_float_t min, mp_float_t max, qstr arg_name) {
     const mp_float_t f = mp_arg_validate_type_float(float_in, arg_name);
     return mp_arg_validate_float_range(f, min, max, arg_name);
 }
 
-mp_float_t mp_arg_validate_float_range(mp_float_t f, mp_int_t min, mp_int_t max, qstr arg_name) {
-    if (f < (mp_float_t)min || f > (mp_float_t)max) {
-        mp_raise_ValueError_varg(MP_ERROR_TEXT("%q must be %d-%d"), arg_name, min, max);
+mp_float_t mp_arg_validate_float_range(mp_float_t f, mp_float_t min, mp_float_t max, qstr arg_name) {
+    if (f < min || f > max) {
+        #if MICROPY_PRINTF_FLOAT
+        mp_raise_ValueError_varg(MP_ERROR_TEXT("%q must be %g-%g"), arg_name,
+            float_to_double(min), float_to_double(max));
+        #else
+        // Not every build can format a float, so print the limits as integers.
+        mp_raise_ValueError_varg(MP_ERROR_TEXT("%q must be %d-%d"), arg_name, (mp_int_t)min, (mp_int_t)max);
+        #endif
     }
     return f;
 }

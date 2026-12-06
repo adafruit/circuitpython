@@ -27,6 +27,7 @@ void common_hal_paralleldisplaybus_parallelbus_construct(paralleldisplaybus_para
     const mcu_pin_obj_t *data0, const mcu_pin_obj_t *command, const mcu_pin_obj_t *chip_select,
     const mcu_pin_obj_t *write, const mcu_pin_obj_t *read, const mcu_pin_obj_t *reset, uint32_t frequency) {
 
+    self->deinited = false;
     uint8_t data_pin = data0->number;
     for (uint8_t i = 0; i < 8; i++) {
         if (!pin_number_is_free(data_pin + i)) {
@@ -87,9 +88,13 @@ void common_hal_paralleldisplaybus_parallelbus_construct(paralleldisplaybus_para
         PIO_FIFO_TYPE_DEFAULT,
         PIO_MOV_STATUS_DEFAULT, PIO_MOV_N_DEFAULT);
 
+    displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 void common_hal_paralleldisplaybus_parallelbus_deinit(paralleldisplaybus_parallelbus_obj_t *self) {
+    if (common_hal_paralleldisplaybus_parallelbus_is_deinited(self)) {
+        return;
+    }
     common_hal_rp2pio_statemachine_deinit(&self->state_machine);
 
     for (uint8_t i = 0; i < 8; i++) {
@@ -105,6 +110,7 @@ void common_hal_paralleldisplaybus_parallelbus_deinit(paralleldisplaybus_paralle
     if (self->reset.base.type != &mp_type_NoneType) {
         reset_pin_number(self->reset.pin->number);
     }
+    self->deinited = true;
 }
 
 bool common_hal_paralleldisplaybus_parallelbus_reset(mp_obj_t obj) {

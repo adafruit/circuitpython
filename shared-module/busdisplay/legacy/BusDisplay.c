@@ -42,7 +42,7 @@ void common_hal_busdisplay_busdisplay_construct(busdisplay_busdisplay_obj_t *sel
     uint16_t rotation, uint16_t color_depth, bool grayscale, bool pixels_in_byte_share_row,
     uint8_t bytes_per_cell, bool reverse_pixels_in_byte, bool reverse_bytes_in_word, uint8_t set_column_command,
     uint8_t set_row_command, uint8_t write_ram_command,
-    uint8_t *init_sequence, uint16_t init_sequence_len, const mcu_pin_obj_t *backlight_pin,
+    uint8_t *init_sequence, uint16_t init_sequence_len, const void *backlight_pin,
     uint16_t brightness_command, mp_float_t brightness,
     bool single_byte_bounds, bool data_as_commands, bool auto_refresh, uint16_t native_frames_per_second,
     bool backlight_on_high, bool SH1107_addressing, uint16_t backlight_pwm_frequency) {
@@ -71,16 +71,13 @@ void common_hal_busdisplay_busdisplay_construct(busdisplay_busdisplay_obj_t *sel
 
     displayio_display_bus_send_init_sequence(&self->bus, init_sequence, init_sequence_len);
 
-    busdisplay_backlight_construct(&self->backlight, backlight_pin, backlight_pwm_frequency);
+    busdisplay_backlight_construct(&self->backlight, (mp_obj_t)backlight_pin, backlight_pwm_frequency);
 
     common_hal_busdisplay_busdisplay_set_brightness(self, brightness);
 
-    // Set the group after initialization otherwise we may send pixels while we delay in
-    // initialization.
-    if (!circuitpython_splash.in_group) {
-        common_hal_busdisplay_busdisplay_set_root_group(self, &circuitpython_splash);
-    }
     common_hal_busdisplay_busdisplay_set_auto_refresh(self, auto_refresh);
+
+    displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 uint16_t common_hal_busdisplay_busdisplay_get_width(busdisplay_busdisplay_obj_t *self) {
@@ -106,12 +103,12 @@ bool common_hal_busdisplay_busdisplay_set_brightness(busdisplay_busdisplay_obj_t
         if (ok) {
             if (self->bus.data_as_commands) {
                 uint8_t set_brightness[2] = {self->brightness_command, (uint8_t)(0xff * brightness)};
-                self->bus.send(self->bus.bus, DISPLAY_COMMAND, CHIP_SELECT_TOGGLE_EVERY_BYTE, set_brightness, 2);
+                self->bus.ops->send(self->bus.bus, DISPLAY_COMMAND, CHIP_SELECT_TOGGLE_EVERY_BYTE, set_brightness, 2);
             } else {
                 uint8_t command = self->brightness_command;
                 uint8_t hex_brightness = 0xff * brightness;
-                self->bus.send(self->bus.bus, DISPLAY_COMMAND, CHIP_SELECT_TOGGLE_EVERY_BYTE, &command, 1);
-                self->bus.send(self->bus.bus, DISPLAY_DATA, CHIP_SELECT_UNTOUCHED, &hex_brightness, 1);
+                self->bus.ops->send(self->bus.bus, DISPLAY_COMMAND, CHIP_SELECT_TOGGLE_EVERY_BYTE, &command, 1);
+                self->bus.ops->send(self->bus.bus, DISPLAY_DATA, CHIP_SELECT_UNTOUCHED, &hex_brightness, 1);
             }
             displayio_display_bus_end_transaction(&self->bus);
         }
@@ -124,7 +121,7 @@ bool common_hal_busdisplay_busdisplay_set_brightness(busdisplay_busdisplay_obj_t
 }
 
 mp_obj_t common_hal_busdisplay_busdisplay_get_bus(busdisplay_busdisplay_obj_t *self) {
-    return self->bus.bus;
+    return displayio_proxy(MP_OBJ_FROM_PTR(self->link.bus));
 }
 
 mp_obj_t common_hal_busdisplay_busdisplay_get_root_group(busdisplay_busdisplay_obj_t *self) {
@@ -146,21 +143,21 @@ static const displayio_area_t *_get_refresh_areas(busdisplay_busdisplay_obj_t *s
 
 static void _send_pixels(busdisplay_busdisplay_obj_t *self, uint8_t *pixels, uint32_t length) {
     if (!self->bus.data_as_commands) {
-        self->bus.send(self->bus.bus, DISPLAY_COMMAND, CHIP_SELECT_TOGGLE_EVERY_BYTE, &self->write_ram_command, 1);
+        self->bus.ops->send(self->bus.bus, DISPLAY_COMMAND, CHIP_SELECT_TOGGLE_EVERY_BYTE, &self->write_ram_command, 1);
     }
-    self->bus.send(self->bus.bus, DISPLAY_DATA, CHIP_SELECT_UNTOUCHED, pixels, length);
+    self->bus.ops->send(self->bus.bus, DISPLAY_DATA, CHIP_SELECT_UNTOUCHED, pixels, length);
 }
 
 // Whether the bus sends in the background. Always false without async SPI, so that code is
 // left out. Not a local variable: GCC would then compile the refresh loop twice.
-#define SEND_ASYNC(self) (CIRCUITPY_BUSIO_SPI_ASYNC && (self)->bus.send_async != NULL)
+#define SEND_ASYNC(self) (CIRCUITPY_BUSIO_SPI_ASYNC && (self)->bus.ops->send_async != NULL)
 
 // The data half of _send_pixels, handed to the bus without waiting for it to be sent.
 static void _send_pixels_async(busdisplay_busdisplay_obj_t *self, uint8_t *pixels, uint32_t length) {
     if (!self->bus.data_as_commands) {
-        self->bus.send(self->bus.bus, DISPLAY_COMMAND, CHIP_SELECT_TOGGLE_EVERY_BYTE, &self->write_ram_command, 1);
+        self->bus.ops->send(self->bus.bus, DISPLAY_COMMAND, CHIP_SELECT_TOGGLE_EVERY_BYTE, &self->write_ram_command, 1);
     }
-    self->bus.send_async(self->bus.bus, DISPLAY_DATA, CHIP_SELECT_UNTOUCHED, pixels, length);
+    self->bus.ops->send_async(self->bus.bus, DISPLAY_DATA, CHIP_SELECT_UNTOUCHED, pixels, length);
 }
 
 // Call only with the bus transaction closed: a background task may use the same bus.
@@ -377,24 +374,42 @@ void busdisplay_busdisplay_background(busdisplay_busdisplay_obj_t *self) {
     }
 }
 
+bool common_hal_busdisplay_busdisplay_is_deinited(busdisplay_busdisplay_obj_t *self) {
+    return self->core.deinited;
+}
+
 void release_busdisplay(busdisplay_busdisplay_obj_t *self) {
+    if (common_hal_busdisplay_busdisplay_is_deinited(self)) {
+        return;
+    }
     common_hal_busdisplay_busdisplay_set_auto_refresh(self, false);
-    release_display_core(&self->core);
+    displayio_display_core_deinit(&self->core);
     busdisplay_backlight_deinit(&self->backlight);
 }
 
 void reset_busdisplay(busdisplay_busdisplay_obj_t *self) {
     common_hal_busdisplay_busdisplay_set_auto_refresh(self, true);
-    circuitpython_splash.x = 0; // reset position in case someone moved it.
-    circuitpython_splash.y = 0;
-    supervisor_start_terminal(self->core.width, self->core.height);
-    // Show the splash if it is free, otherwise nothing. Other groups are on the VM heap.
-    if (!displayio_display_core_set_root_group(&self->core, &circuitpython_splash)) {
-        displayio_display_core_set_root_group(&self->core, NULL);
-    }
 }
 
-void busdisplay_busdisplay_collect_ptrs(busdisplay_busdisplay_obj_t *self) {
-    displayio_display_core_collect_ptrs(&self->core);
-    displayio_display_bus_collect_ptrs(&self->bus);
+bool busdisplay_busdisplay_on_vm_stop(busdisplay_busdisplay_obj_t *self) {
+    #if CIRCUITPY_PERSIST_USER_DISPLAY
+    if (displayio_is_primary_display(self)) {
+        busdisplay_backlight_on_vm_stop(&self->backlight);
+    }
+    #endif
+    reset_busdisplay(self);
+    displayio_display_core_on_vm_stop(&self->core);
+    return true;
+}
+
+busdisplay_busdisplay_gc_heap_pointers_t *busdisplay_busdisplay_on_vm_start(busdisplay_busdisplay_obj_t *self) {
+    busdisplay_busdisplay_gc_heap_pointers_t *vm = m_new_obj(busdisplay_busdisplay_gc_heap_pointers_t);
+    vm->bus = displayio_proxy(self->link.bus);
+    #if CIRCUITPY_PERSIST_USER_DISPLAY
+    vm->backlight = busdisplay_backlight_on_vm_start(&self->backlight);
+    #else
+    vm->backlight = self->backlight.object;
+    #endif
+    displayio_display_core_on_vm_start(&self->core, &vm->core);
+    return vm;
 }

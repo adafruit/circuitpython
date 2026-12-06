@@ -7,6 +7,8 @@
 #include <string.h>
 
 #include "shared-module/videocore/VideoBuffer.h"
+#include "shared-module/displayio/lifetime.h"
+#include "shared-module/displayio/proxy.h"
 
 #include "py/runtime.h"
 
@@ -212,7 +214,7 @@ static void videocore_videobuffer_compute_destination(
     }
 
     mp_buffer_info_t bufinfo;
-    self->framebuffer_protocol->get_bufinfo(self->framebuffer, &bufinfo);
+    self->framebuffer_protocol->get_bufinfo(videocore_videobuffer_framebuffer_native(self), &bufinfo);
     if (bufinfo.buf == NULL) {
         mp_raise_ValueError(MP_ERROR_TEXT("framebuffer went away"));
     }
@@ -255,7 +257,7 @@ void videocore_videobuffer_move_dest(videocore_videobuffer_obj_t *self) {
         return;
     }
     mp_buffer_info_t bufinfo;
-    self->framebuffer_protocol->get_bufinfo(self->framebuffer, &bufinfo);
+    self->framebuffer_protocol->get_bufinfo(videocore_videobuffer_framebuffer_native(self), &bufinfo);
     if (bufinfo.buf == NULL) {
         return;
     }
@@ -304,6 +306,11 @@ void videocore_videobuffer_move_dest(videocore_videobuffer_obj_t *self) {
         self->stream_base = dest.base;
         videocore_videobuffer_backend_source_changed(self);
     }
+}
+
+mp_obj_t videocore_videobuffer_framebuffer_native(videocore_videobuffer_obj_t *self) {
+    mp_obj_t native = displayio_find_registered_bus(self->framebuffer);
+    return native == MP_OBJ_NULL ? self->framebuffer : native;
 }
 
 void common_hal_videocore_videobuffer_construct(videocore_videobuffer_obj_t *self, mp_obj_t framebuffer,
@@ -645,16 +652,15 @@ void videocore_videobuffer_validate_framebuffer_target(videocore_videobuffer_obj
     if (rotation != 0) {
         mp_raise_ValueError(MP_ERROR_TEXT("VideoBuffer can't stream into a rotated display"));
     }
-    if (display == self->framebuffer) {
-        return;
-    }
     #if CIRCUITPY_FRAMEBUFFERIO
     // A FramebufferDisplay renders the framebuffer it wraps. That is the only
-    // kind of display a framebuffer-target VideoBuffer can be shown on.
-    mp_obj_t native_display = mp_obj_cast_to_native_base(display, &framebufferio_framebufferdisplay_type);
+    // kind of display a framebuffer-target VideoBuffer can be shown on. Compare
+    // native objects: the display may be a Python subclass or a proxy of the
+    // surviving native display.
+    mp_obj_t native_display = displayio_native_obj(display, &framebufferio_framebufferdisplay_type);
     if (native_display != MP_OBJ_NULL) {
         framebufferio_framebufferdisplay_obj_t *fd = MP_OBJ_TO_PTR(native_display);
-        if (fd->framebuffer == self->framebuffer) {
+        if (fd->framebuffer == videocore_videobuffer_framebuffer_native(self)) {
             return;
         }
     }

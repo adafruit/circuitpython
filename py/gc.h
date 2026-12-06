@@ -38,6 +38,9 @@
 void gc_init(void *start, void *end);
 // CIRCUITPY-CHANGE
 void gc_deinit(void);
+// CIRCUITPY-CHANGE: run the finalisers of types marked MP_TYPE_FLAG_FINALISER_FIRST, for use
+// while the VM and the hardware those objects depend on are still running.
+void gc_run_finalisers_first(void);
 
 #if MICROPY_GC_SPLIT_HEAP
 // Used to add additional memory areas to the heap.
@@ -83,6 +86,13 @@ enum {
     GC_ALLOC_FLAG_DO_NOT_COLLECT = 2,
     #endif
 };
+
+// CIRCUITPY-CHANGE
+#if MICROPY_GC_INTERNAL_AREAS
+// Between the two, allocations come from internal RAM or fail. Calls can nest.
+void gc_internal_memory_enter(void);
+void gc_internal_memory_exit(void);
+#endif
 
 void *gc_alloc(size_t n_bytes, unsigned int alloc_flags);
 void gc_free(void *ptr); // does not call finaliser

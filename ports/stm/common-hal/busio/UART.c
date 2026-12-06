@@ -141,7 +141,7 @@ void common_hal_busio_uart_construct(busio_uart_obj_t *self,
 
     self->tx = tx_periph;
     self->rx = rx_periph;
-    // assign a root pointer pointer for IRQ
+    // assign a root pointer for IRQ
     MP_STATE_PORT(cpy_uart_obj_all)[periph_index] = self;
 
     // GPIO Init

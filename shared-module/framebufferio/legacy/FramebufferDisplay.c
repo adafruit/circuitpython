@@ -79,10 +79,9 @@ void common_hal_framebufferio_framebufferdisplay_construct(framebufferio_framebu
         common_hal_framebufferio_framebufferdisplay_set_rotation(self, rotation);
     }
 
-    // Set the group after initialization otherwise we may send pixels while we delay in
-    // initialization.
-    displayio_display_core_set_root_group(&self->core, &circuitpython_splash);
     common_hal_framebufferio_framebufferdisplay_set_auto_refresh(self, auto_refresh);
+
+    displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 uint16_t common_hal_framebufferio_framebufferdisplay_get_width(framebufferio_framebufferdisplay_obj_t *self) {
@@ -110,6 +109,9 @@ bool common_hal_framebufferio_framebufferdisplay_set_brightness(framebufferio_fr
 }
 
 mp_obj_t common_hal_framebufferio_framebufferdisplay_get_framebuffer(framebufferio_framebufferdisplay_obj_t *self) {
+    if (self->link.bus != MP_OBJ_NULL) {
+        return displayio_proxy(self->link.bus);
+    }
     return self->framebuffer;
 }
 
@@ -338,22 +340,26 @@ void framebufferio_framebufferdisplay_background(framebufferio_framebufferdispla
 }
 
 void release_framebufferdisplay(framebufferio_framebufferdisplay_obj_t *self) {
+    if (common_hal_framebufferio_framebufferdisplay_is_deinited(self)) {
+        return;
+    }
     common_hal_framebufferio_framebufferdisplay_set_auto_refresh(self, false);
-    release_display_core(&self->core);
-    self->framebuffer_protocol->deinit(self->framebuffer);
-    self->base.type = &mp_type_NoneType;
+    displayio_display_core_deinit(&self->core);
+    // The central bus release operation deinitializes and frees the framebuffer.
 }
 
-void framebufferio_framebufferdisplay_collect_ptrs(framebufferio_framebufferdisplay_obj_t *self) {
-    gc_collect_ptr(self->framebuffer);
-    displayio_display_core_collect_ptrs(&self->core);
+framebufferio_framebufferdisplay_gc_heap_pointers_t *framebufferio_framebufferdisplay_on_vm_start(framebufferio_framebufferdisplay_obj_t *self) {
+    framebufferio_framebufferdisplay_gc_heap_pointers_t *vm = m_new_obj(framebufferio_framebufferdisplay_gc_heap_pointers_t);
+    vm->framebuffer = self->link.bus == MP_OBJ_NULL ? self->framebuffer : displayio_proxy(self->link.bus);
+    displayio_display_core_on_vm_start(&self->core, &vm->core);
+    return vm;
 }
+
 
 void framebufferio_framebufferdisplay_reset(framebufferio_framebufferdisplay_obj_t *self) {
     const mp_obj_type_t *fb_type = mp_obj_get_type(self->framebuffer);
     if (fb_type != NULL && fb_type != &mp_type_NoneType) {
         common_hal_framebufferio_framebufferdisplay_set_auto_refresh(self, true);
-        displayio_display_core_set_root_group(&self->core, &circuitpython_splash);
         self->core.full_refresh = true;
     } else {
         release_framebufferdisplay(self);

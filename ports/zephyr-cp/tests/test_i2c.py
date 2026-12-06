@@ -15,6 +15,13 @@ devices = i2c.scan()
 print(f"I2C devices: {[hex(d) for d in devices]}")
 i2c.unlock()
 i2c.deinit()
+i2c = board.I2C()
+while not i2c.try_lock():
+    pass
+assert i2c.scan() == devices
+i2c.unlock()
+i2c.deinit()
+print("reinitialized")
 print("done")
 """
 
@@ -32,6 +39,7 @@ def test_i2c_scan(circuitpython):
     assert "I2C devices:" in output
     # AT24 EEPROM should be at address 0x50
     assert "0x50" in output
+    assert "reinitialized" in output
     assert "done" in output
 
 

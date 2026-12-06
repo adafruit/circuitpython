@@ -25,6 +25,8 @@ endif
 
 ifeq ($(CIRCUITPY_LIB_TLSF),1)
 SRC_SUPERVISOR += lib/tlsf/tlsf.c
+# TLSF forces all its helpers inline, which copies them into every caller. Let the compiler decide.
+$(BUILD)/lib/tlsf/tlsf.o: CFLAGS += -Dalways_inline=unused
 endif
 
 # Awaitable C functions, for the async_* modules.

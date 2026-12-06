@@ -42,7 +42,7 @@
 //|   print(i2c.scan())
 //|   i2c.deinit()
 //|
-//| This example will initialize the the device, run
+//| This example will initialize the device, run
 //| :py:meth:`~bitbangio.I2C.scan` and then :py:meth:`~bitbangio.I2C.deinit` the
 //| hardware. The last step is optional because CircuitPython automatically
 //| resets hardware after a program finishes."""

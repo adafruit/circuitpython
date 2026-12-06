@@ -115,6 +115,7 @@ static void store_pin_digitalinout(rgbmatrix_rgbmatrix_obj_t *self, const mcu_pi
 }
 
 void common_hal_rgbmatrix_rgbmatrix_construct(rgbmatrix_rgbmatrix_obj_t *self, int width, int bit_depth, uint8_t rgb_count, const mcu_pin_obj_t **rgb_pins, uint8_t addr_count, const mcu_pin_obj_t **addr_pins, const mcu_pin_obj_t *clock_pin, const mcu_pin_obj_t *latch_pin, const mcu_pin_obj_t *oe_pin, bool doublebuffer, mp_obj_t framebuffer, int8_t tile, bool serpentine, void *timer, uint8_t row_addr_count, ProtomatterRowAddressMode row_address_mode) {
+    self->deinited = false;
     self->width = width;
     self->bit_depth = bit_depth;
     self->rgb_count = rgb_count;
@@ -150,6 +151,8 @@ void common_hal_rgbmatrix_rgbmatrix_construct(rgbmatrix_rgbmatrix_obj_t *self, i
     self->bufsize = 2 * width * common_hal_rgbmatrix_rgbmatrix_get_height(self);
 
     common_hal_rgbmatrix_rgbmatrix_construct1(self, framebuffer, row_address_mode);
+
+    displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 static void common_hal_rgbmatrix_rgbmatrix_construct1(rgbmatrix_rgbmatrix_obj_t *self, mp_obj_t framebuffer, ProtomatterRowAddressMode row_address_mode) {
@@ -255,6 +258,9 @@ static void common_hal_rgbmatrix_rgbmatrix_deinit1(rgbmatrix_rgbmatrix_obj_t *se
 }
 
 void common_hal_rgbmatrix_rgbmatrix_deinit(rgbmatrix_rgbmatrix_obj_t *self) {
+    if (common_hal_rgbmatrix_rgbmatrix_is_deinited(self)) {
+        return;
+    }
     common_hal_rgbmatrix_rgbmatrix_deinit1(self);
     if (self->timer) {
         common_hal_rgbmatrix_timer_free(self->timer);
@@ -262,8 +268,7 @@ void common_hal_rgbmatrix_rgbmatrix_deinit(rgbmatrix_rgbmatrix_obj_t *self) {
     }
 
     deinit_pin_digitalinouts(self);
-
-    self->base.type = &mp_type_NoneType;
+    self->deinited = true;
 }
 
 void common_hal_rgbmatrix_rgbmatrix_get_bufinfo(rgbmatrix_rgbmatrix_obj_t *self, mp_buffer_info_t *bufinfo) {
@@ -282,6 +287,7 @@ void common_hal_rgbmatrix_rgbmatrix_reconstruct(rgbmatrix_rgbmatrix_obj_t *self)
         }
         self->bufinfo.len = self->bufsize;
         self->bufinfo.typecode = 'H' | MP_OBJ_ARRAY_TYPECODE_FLAG_RW;
+        self->framebuffer = mp_const_none;
     }
     memset(self->bufinfo.buf, 0, self->bufinfo.len);
     common_hal_rgbmatrix_rgbmatrix_set_paused(self, false);
@@ -289,6 +295,12 @@ void common_hal_rgbmatrix_rgbmatrix_reconstruct(rgbmatrix_rgbmatrix_obj_t *self)
 
 void rgbmatrix_rgbmatrix_collect_ptrs(rgbmatrix_rgbmatrix_obj_t *self) {
     gc_collect_ptr(self->framebuffer);
+}
+
+rgbmatrix_rgbmatrix_gc_heap_pointers_t *rgbmatrix_rgbmatrix_on_vm_start(rgbmatrix_rgbmatrix_obj_t *self) {
+    rgbmatrix_rgbmatrix_gc_heap_pointers_t *vm = m_new_obj(rgbmatrix_rgbmatrix_gc_heap_pointers_t);
+    vm->framebuffer = self->framebuffer;
+    return vm;
 }
 
 void common_hal_rgbmatrix_rgbmatrix_set_paused(rgbmatrix_rgbmatrix_obj_t *self, bool paused) {

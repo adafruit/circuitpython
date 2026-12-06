@@ -7,15 +7,16 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"PO-Revision-Date: 2026-07-08 15:01+0000\n"
-"Last-Translator: H B <lydorGicik@proton.me>\n"
+"PO-Revision-Date: 2026-12-01 19:37+0000\n"
+"Last-Translator: ibrahim ışıklı <ibrahim-"
+"isikli@users.noreply.hosted.weblate.org>\n"
 "Language-Team: none\n"
 "Language: tr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.7.1.dev0\n"
+"X-Generator: Weblate 2026.12.1.dev0\n"
 
 #: extmod/modasyncio.c extmod/modheapq.c
 msgid "empty heap"
@@ -128,7 +129,7 @@ msgstr ""
 
 #: extmod/ulab/code/ndarray.c
 msgid "array and index length must be equal"
-msgstr ""
+msgstr "dizi ve indeks uzunlukları eşit olmalıdır"
 
 #: extmod/ulab/code/ndarray.c
 msgid "cannot convert complex to dtype"
@@ -328,7 +329,7 @@ msgstr ""
 #: extmod/ulab/code/numpy/create.c extmod/ulab/code/numpy/numerical.c
 #: extmod/ulab/code/numpy/transform.c
 msgid "arguments must be ndarrays"
-msgstr ""
+msgstr "argümanlar ndarray olmalıdır"
 
 #: extmod/ulab/code/numpy/create.c
 msgid "arguments must be 1D arrays"
@@ -765,7 +766,7 @@ msgstr ""
 
 #: extmod/vfs_fat.c py/moderrno.c
 msgid "Read-only filesystem"
-msgstr ""
+msgstr "Salt okunur dosya sistemi"
 
 #: extmod/vfs_posix_file.c py/objstringio.c
 msgid "I/O operation on closed file"
@@ -797,7 +798,7 @@ msgstr "Otomatik yeniden yükleme devre dışı.\n"
 
 #: main.c
 msgid "Running in safe mode! Not running saved code.\n"
-msgstr ""
+msgstr "Güvenli modda çalışıyor! Kayıtlı kod çalıştırılmıyor.\n"
 
 #: main.c
 msgid " not found.\n"
@@ -865,7 +866,7 @@ msgstr ""
 #: ports/raspberrypi/common-hal/rp2pio/StateMachine.c
 #: ports/stm/common-hal/pulseio/PulseIn.c py/argcheck.c
 #: shared-bindings/bitmaptools/__init__.c shared-bindings/canio/Match.c
-#: shared-bindings/time/__init__.c
+#: shared-bindings/time/__init__.c shared-module/displayio/lvgl/Group.c
 msgid "%q out of range"
 msgstr "%q aralık dışında"
 
@@ -1012,7 +1013,7 @@ msgstr ""
 #: ports/stm/common-hal/analogio/AnalogOut.c
 #: ports/stm/common-hal/audioio/AudioOut.c
 msgid "No DAC on chip"
-msgstr ""
+msgstr "Çipte DAC yok"
 
 #: ports/atmel-samd/common-hal/audiobusio/I2SOut.c
 msgid "%q and %q must share a clock unit"
@@ -1021,7 +1022,7 @@ msgstr "%q ve %q bir saat birimi paylaşmalıdır"
 #: ports/atmel-samd/common-hal/audiobusio/I2SOut.c
 #: ports/atmel-samd/common-hal/audiobusio/PDMIn.c
 msgid "Serializer in use"
-msgstr ""
+msgstr "Serileştirici kullanımda"
 
 #: ports/atmel-samd/common-hal/audiobusio/I2SOut.c
 msgid "Clock unit in use"
@@ -1031,7 +1032,7 @@ msgstr "Saat ünitesi kullanımda"
 #: ports/atmel-samd/common-hal/audiobusio/PDMIn.c
 #: ports/atmel-samd/common-hal/touchio/TouchIn.c
 msgid "No free GCLKs"
-msgstr ""
+msgstr "Boş GCLK yok"
 
 #: ports/atmel-samd/common-hal/audiobusio/I2SOut.c
 msgid "Too many channels in sample"
@@ -1044,7 +1045,7 @@ msgstr ""
 #: ports/raspberrypi/common-hal/audiopwmio/PWMAudioOut.c
 #: ports/raspberrypi/common-hal/mcp4822/MCP4822.c
 msgid "No DMA channel found"
-msgstr ""
+msgstr "DMA kanalı bulunamadı"
 
 #: ports/atmel-samd/common-hal/audiobusio/I2SOut.c
 #: ports/atmel-samd/common-hal/audioio/AudioOut.c
@@ -1082,7 +1083,7 @@ msgstr "Tüm olay kanalları kullanımda"
 #: ports/mimxrt10xx/common-hal/busio/I2C.c ports/nordic/common-hal/busio/I2C.c
 #: ports/raspberrypi/common-hal/busio/I2C.c
 msgid "No pull up found on SDA or SCL; check your wiring"
-msgstr ""
+msgstr "SDA veya SCL üzerinde pull-up bulunamadı; kablolarınızı kontrol edin"
 
 #: ports/atmel-samd/common-hal/busio/UART.c
 #: shared-bindings/usb_host_bulk/InStream.c
@@ -1215,7 +1216,7 @@ msgstr "Kamerayı başlat"
 
 #: ports/cxd56/common-hal/camera/Camera.c
 msgid "Size not supported"
-msgstr ""
+msgstr "Boyut desteklenmiyor"
 
 #: ports/cxd56/common-hal/camera/Camera.c
 #: shared-bindings/busdisplay/BusDisplay.c
@@ -1333,7 +1334,7 @@ msgstr "Halihazırda duyuruluyor."
 #: ports/espressif/common-hal/_bleio/Adapter.c
 #: ports/nordic/common-hal/_bleio/Adapter.c
 msgid "Extended advertisements with scan response not supported."
-msgstr ""
+msgstr "Tarama yanıtlı genişletilmiş reklamlar desteklenmiyor."
 
 #: ports/espressif/common-hal/_bleio/Adapter.c
 #: ports/nordic/common-hal/_bleio/Adapter.c
@@ -1369,7 +1370,7 @@ msgstr ""
 #: ports/nordic/common-hal/_bleio/Characteristic.c
 #: ports/zephyr-cp/common-hal/_bleio/Characteristic.c
 msgid "No CCCD for this Characteristic"
-msgstr ""
+msgstr "Bu Karakteristik için CCCD yok"
 
 #: ports/espressif/common-hal/_bleio/Characteristic.c
 #: ports/nordic/common-hal/_bleio/Characteristic.c
@@ -1385,7 +1386,7 @@ msgstr "Yerel Karakteristikte CCCD ayarlanamaz"
 #: ports/zephyr-cp/common-hal/_bleio/__init__.c
 #: shared-bindings/_bleio/CharacteristicBuffer.c
 msgid "Not connected"
-msgstr ""
+msgstr "Bağlı değil"
 
 #: ports/espressif/common-hal/_bleio/Connection.c
 #: ports/nordic/common-hal/_bleio/__init__.c
@@ -1488,7 +1489,7 @@ msgstr ""
 
 #: ports/espressif/common-hal/alarm/pin/PinAlarm.c
 msgid "Cannot wake on pin edge. Only level."
-msgstr ""
+msgstr "Pin kenarında uyandırılamıyor. Yalnızca seviyede."
 
 #: ports/espressif/common-hal/alarm/pin/PinAlarm.c
 msgid "Cannot pull on input-only pin."
@@ -1511,7 +1512,7 @@ msgstr "Sadece alarm RTC IO'yu uyandırabilir."
 #: ports/espressif/common-hal/alarm/time/TimeAlarm.c
 #: ports/raspberrypi/common-hal/alarm/time/TimeAlarm.c
 msgid "Only one alarm.time alarm can be set."
-msgstr ""
+msgstr "Yalnızca bir alarm.time alarmı ayarlanabilir."
 
 #: ports/espressif/common-hal/alarm/touch/TouchAlarm.c
 msgid "Only one %q can be set in deep sleep."
@@ -1530,7 +1531,7 @@ msgstr "%q 8, 16, 24 veya 32 olmalıdır"
 #: ports/espressif/common-hal/audioi2sin/I2SIn.c
 #: ports/espressif/common-hal/mii/Ethernet.c shared-bindings/emmcio/EMMC.c
 msgid "Peripheral in use"
-msgstr ""
+msgstr "Çevre birimi kullanımda"
 
 #: ports/espressif/common-hal/audioi2sin/I2SIn.c
 #: ports/raspberrypi/common-hal/audioi2sin/I2SIn.c
@@ -1592,7 +1593,7 @@ msgstr ""
 
 #: ports/espressif/common-hal/busio/SPI.c
 msgid "SPI configuration failed"
-msgstr ""
+msgstr "SPI yapılandırması başarısız oldu"
 
 #: ports/espressif/common-hal/busio/SPI.c ports/nordic/common-hal/busio/SPI.c
 #: ports/zephyr-cp/common-hal/async_spi/SPI.c
@@ -1603,7 +1604,7 @@ msgstr "Tüm SPI çevre birimleri kullanımda"
 #: ports/espressif/common-hal/canio/CAN.c
 #: ports/espressif/common-hal/qspibus/QSPIBus.c
 msgid "ESP-IDF memory allocation failed"
-msgstr ""
+msgstr "ESP-IDF bellek ayırma başarısız oldu"
 
 #: ports/espressif/common-hal/busio/UART.c
 #: ports/mimxrt10xx/common-hal/busio/UART.c
@@ -1613,7 +1614,7 @@ msgstr "RS485 modunda RTS veya CTS belirtilemez"
 #: ports/espressif/common-hal/busio/UART.c
 #: ports/mimxrt10xx/common-hal/busio/UART.c
 msgid "RS485 inversion specified when not in RS485 mode"
-msgstr ""
+msgstr "RS485 modunda değilken RS485 ters çevirme belirtildi"
 
 #: ports/espressif/common-hal/canio/CAN.c
 msgid "Baudrate not supported by peripheral"
@@ -1687,11 +1688,11 @@ msgstr ""
 
 #: ports/espressif/common-hal/espidf/__init__.c
 msgid "Generic Failure"
-msgstr ""
+msgstr "Genel Hata"
 
 #: ports/espressif/common-hal/espidf/__init__.c
 msgid "Out of memory"
-msgstr ""
+msgstr "Bellek yetersiz"
 
 #: ports/espressif/common-hal/espidf/__init__.c py/moderrno.c
 msgid "Invalid argument"
@@ -1703,7 +1704,7 @@ msgstr "Geçersiz boyut"
 
 #: ports/espressif/common-hal/espidf/__init__.c
 msgid "Requested resource not found"
-msgstr ""
+msgstr "İstenen kaynak bulunamadı"
 
 #: ports/espressif/common-hal/espidf/__init__.c
 #: ports/espressif/common-hal/jpegio/JpegDecoder.c
@@ -1713,18 +1714,18 @@ msgstr ""
 #: shared-bindings/picogame/Canvas.c shared-bindings/picogame/__init__.c
 #: shared-module/jpegio/JpegDecoder.c shared-module/picogame/Display.c
 msgid "Operation or feature not supported"
-msgstr ""
+msgstr "İşlem veya özellik desteklenmiyor"
 
 #: ports/espressif/common-hal/espidf/__init__.c
 #: ports/espressif/common-hal/qspibus/QSPIBus.c
 #: shared-module/_airlift/__init__.c
 msgid "Operation timed out"
-msgstr ""
+msgstr "İşlem zaman aşımına uğradı"
 
 #: ports/espressif/common-hal/espidf/__init__.c
 #: shared-module/_airlift/__init__.c
 msgid "Received response was invalid"
-msgstr ""
+msgstr "Alınan yanıt geçersizdi"
 
 #: ports/espressif/common-hal/espidf/__init__.c
 msgid "CRC or checksum was invalid"
@@ -1732,7 +1733,7 @@ msgstr "CRC yada checksum geçersiz"
 
 #: ports/espressif/common-hal/espidf/__init__.c
 msgid "Version was invalid"
-msgstr ""
+msgstr "Sürüm geçersizdi"
 
 #: ports/espressif/common-hal/espidf/__init__.c
 msgid "MAC address was invalid"
@@ -1759,10 +1760,9 @@ msgstr ""
 #: ports/raspberrypi/common-hal/usb_host/Port.c
 #: shared-bindings/digitalio/DigitalInOut.c shared-bindings/emmcio/EMMC.c
 #: shared-bindings/i2cioexpander/IOPin.c shared-bindings/microcontroller/Pin.c
-#: shared-module/_airlift/__init__.c
-#: shared-module/epaperdisplay/EPaperDisplay.c
-#: shared-module/max3421e/Max3421E.c shared-module/usb/core/Device.c
-#: shared-module/usb_host_audio/USBIn.c
+#: shared-module/_airlift/__init__.c shared-module/audiotap/LevelReader.c
+#: shared-module/epaperdisplay/epaper_core.c shared-module/max3421e/Max3421E.c
+#: shared-module/usb/core/Device.c shared-module/usb_host_audio/USBIn.c
 msgid "%q in use"
 msgstr "%q kullanımda"
 
@@ -1773,7 +1773,7 @@ msgstr ""
 #: ports/espressif/common-hal/i2ctarget/I2CTarget.c
 #: ports/raspberrypi/common-hal/i2ctarget/I2CTarget.c
 msgid "Only one address is allowed"
-msgstr ""
+msgstr "Yalnızca bir adrese izin verilir"
 
 #: ports/espressif/common-hal/max3421e/Max3421E.c
 #: ports/raspberrypi/common-hal/wifi/__init__.c
@@ -1900,7 +1900,7 @@ msgstr ""
 #: ports/espressif/common-hal/socketpool/Socket.c
 #: ports/raspberrypi/common-hal/socketpool/Socket.c
 msgid "Out of sockets"
-msgstr ""
+msgstr "Soket kalmadı"
 
 #: ports/espressif/common-hal/socketpool/SocketPool.c
 msgid "SocketPool can only be used with %q.%q or any %q.%q"
@@ -1939,23 +1939,23 @@ msgstr ""
 
 #: ports/espressif/common-hal/wifi/ScannedNetworks.c
 msgid "Failed to allocate wifi scan memory"
-msgstr ""
+msgstr "Wifi tarama belleği ayrılamadı"
 
 #: ports/espressif/common-hal/wifi/__init__.c
 msgid "Failed to allocate Wifi memory"
-msgstr ""
+msgstr "Wifi belleği ayrılamadı"
 
 #: ports/espressif/common-hal/wifi/__init__.c
 #: ports/raspberrypi/common-hal/wifi/__init__.c
 #: ports/zephyr-cp/common-hal/wifi/Radio.c
 msgid "Only IPv4 addresses supported"
-msgstr ""
+msgstr "Yalnızca IPv4 adresleri destekleniyor"
 
 #: ports/mimxrt10xx/common-hal/busio/SPI.c
 #: ports/raspberrypi/bindings/wiznet/PIO_SPI.c shared-bindings/async_spi/SPI.c
 #: shared-bindings/busio/SPI.c
 msgid "Must provide MISO or MOSI pin"
-msgstr ""
+msgstr "MISO veya MOSI pini sağlanmalıdır"
 
 #: ports/mimxrt10xx/common-hal/busio/SPI.c
 #: ports/mimxrt10xx/common-hal/busio/UART.c
@@ -1995,12 +1995,12 @@ msgstr ""
 
 #: ports/nordic/common-hal/_bleio/__init__.c
 msgid "Nordic system firmware out of memory"
-msgstr ""
+msgstr "Nordic sistem yazılımının belleği yetersiz"
 
 #: ports/nordic/common-hal/_bleio/__init__.c
 #, c-format
 msgid "Unknown system firmware error: %04x"
-msgstr ""
+msgstr "Bilinmeyen sistem yazılımı hatası: %04x"
 
 #: ports/nordic/common-hal/alarm/pin/PinAlarm.c
 msgid "Cannot wake on pin edge, only level"
@@ -2027,7 +2027,7 @@ msgstr ""
 
 #: ports/nordic/common-hal/busio/UART.c
 msgid "Odd parity is not supported"
-msgstr ""
+msgstr "Tek parite desteklenmiyor"
 
 #: ports/nordic/common-hal/countio/Counter.c
 #: ports/nordic/common-hal/pulseio/PulseIn.c
@@ -2069,8 +2069,8 @@ msgstr "Ses dönüşümü implemente edilmedi"
 #: shared-bindings/bitmapfilter/__init__.c shared-bindings/canio/CAN.c
 #: shared-bindings/digitalio/Pull.c shared-bindings/picogame/Sprite.c
 #: shared-bindings/supervisor/__init__.c shared-module/audiofilters/__init__.c
-#: shared-module/displayio/legacy/__init__.c
-#: shared-module/synthio/Synthesizer.c shared-module/videocore/VideoBuffer.c
+#: shared-module/displayio/lifetime.c shared-module/synthio/Synthesizer.c
+#: shared-module/videocore/VideoBuffer.c
 msgid "%q must be of type %q or %q, not %q"
 msgstr "%q; %q veya %q tipi olmalıdır, %q değil"
 
@@ -2079,11 +2079,11 @@ msgstr "%q; %q veya %q tipi olmalıdır, %q değil"
 #: shared-bindings/audiopwmio/PWMAudioOut.c shared-bindings/mcp4822/MCP4822.c
 #: shared-bindings/usb_audio/USBMicrophone.c
 msgid "Not playing"
-msgstr ""
+msgstr "Çalmıyor"
 
 #: ports/raspberrypi/bindings/rp2pio/StateMachine.c
 msgid "Program size invalid"
-msgstr ""
+msgstr "Program boyutu geçersiz"
 
 #: ports/raspberrypi/bindings/rp2pio/StateMachine.c
 msgid "Init program size invalid"
@@ -2100,7 +2100,7 @@ msgstr ""
 
 #: ports/raspberrypi/bindings/rp2pio/StateMachine.c
 msgid "Out-buffer elements must be <= 4 bytes long"
-msgstr ""
+msgstr "Çıkış arabelleği elemanları <= 4 bayt uzunluğunda olmalıdır"
 
 #: ports/raspberrypi/bindings/rp2pio/StateMachine.c
 msgid "In-buffer elements must be <= 4 bytes long"
@@ -2124,7 +2124,7 @@ msgstr ""
 
 #: ports/raspberrypi/common-hal/async_spi/SPI.c shared-bindings/emmcio/EMMC.c
 msgid "SPI peripheral in use"
-msgstr ""
+msgstr "SPI çevre birimi kullanımda"
 
 #: ports/raspberrypi/common-hal/audiobusio/I2SOut.c
 #: ports/raspberrypi/common-hal/audioi2sin/I2SIn.c
@@ -2154,11 +2154,11 @@ msgstr "%q 16,24 veya 32 olmalıdır"
 
 #: ports/raspberrypi/common-hal/audiopwmio/PWMAudioOut.c
 msgid "Pins must share PWM slice"
-msgstr ""
+msgstr "Pinler aynı PWM dilimini paylaşmalıdır"
 
 #: ports/raspberrypi/common-hal/audiopwmio/PWMAudioOut.c
 msgid "No DMA pacing timer found"
-msgstr ""
+msgstr "DMA hız zamanlayıcısı bulunamadı"
 
 #: ports/raspberrypi/common-hal/busio/I2C.c
 #: ports/raspberrypi/common-hal/i2ctarget/I2CTarget.c
@@ -2171,19 +2171,19 @@ msgstr ""
 
 #: ports/raspberrypi/common-hal/countio/Counter.c
 msgid "Pin must be on PWM Channel B"
-msgstr ""
+msgstr "Pin, PWM B Kanalında olmalıdır"
 
 #: ports/raspberrypi/common-hal/countio/Counter.c
 msgid "RISE_AND_FALL not available on this chip"
-msgstr ""
+msgstr "RISE_AND_FALL bu çipte mevcut değil"
 
 #: ports/raspberrypi/common-hal/countio/Counter.c
 msgid "PWM slice already in use"
-msgstr ""
+msgstr "PWM dilimi zaten kullanımda"
 
 #: ports/raspberrypi/common-hal/countio/Counter.c
 msgid "PWM slice channel A already in use"
-msgstr ""
+msgstr "PWM dilimi A kanalı zaten kullanımda"
 
 #: ports/raspberrypi/common-hal/floppyio/__init__.c
 #: ports/raspberrypi/common-hal/picodvi/Framebuffer_RP2040.c
@@ -2203,7 +2203,7 @@ msgstr ""
 
 #: ports/raspberrypi/common-hal/imagecapture/ParallelImageCapture.c
 msgid "Pins must be sequential"
-msgstr ""
+msgstr "Pinler ardışık olmalıdır"
 
 #: ports/raspberrypi/common-hal/mcp4822/MCP4822.c
 #: ports/raspberrypi/common-hal/picodvi/Framebuffer_RP2350.c
@@ -2229,11 +2229,11 @@ msgstr "Bu pin için tüm zamanlayıcılar kullanımda"
 
 #: ports/raspberrypi/common-hal/rotaryio/IncrementalEncoder.c
 msgid "Pins must be sequential GPIO pins"
-msgstr ""
+msgstr "Pinler ardışık GPIO pinleri olmalıdır"
 
 #: ports/raspberrypi/common-hal/rp2pio/StateMachine.c
 msgid "Pin count too large"
-msgstr ""
+msgstr "Pin sayısı çok büyük"
 
 #: ports/raspberrypi/common-hal/rp2pio/StateMachine.c
 msgid "Missing jmp_pin. %q[%u] jumps on pin"
@@ -2281,11 +2281,11 @@ msgstr ""
 
 #: ports/raspberrypi/common-hal/rp2pio/StateMachine.c
 msgid "Program does IN without loading ISR"
-msgstr ""
+msgstr "Program, ISR'yi yüklemeden IN yapıyor"
 
 #: ports/raspberrypi/common-hal/rp2pio/StateMachine.c
 msgid "Program does OUT without loading OSR"
-msgstr ""
+msgstr "Program, OSR'yi yüklemeden OUT yapıyor"
 
 #: ports/raspberrypi/common-hal/rp2pio/StateMachine.c
 msgid "Initial set pin state conflicts with initial out pin state"
@@ -2301,15 +2301,15 @@ msgstr ""
 
 #: ports/raspberrypi/common-hal/rp2pio/StateMachine.c
 msgid "No out in program"
-msgstr ""
+msgstr "Programda out yok"
 
 #: ports/raspberrypi/common-hal/rp2pio/StateMachine.c
 msgid "No in in program"
-msgstr ""
+msgstr "Programda in yok"
 
 #: ports/raspberrypi/common-hal/rp2pio/StateMachine.c
 msgid "No in or out in program"
-msgstr ""
+msgstr "Programda in veya out yok"
 
 #: ports/raspberrypi/common-hal/rp2pio/StateMachine.c
 msgid "Mismatched swap flag"
@@ -2326,7 +2326,7 @@ msgstr ""
 
 #: ports/raspberrypi/common-hal/socketpool/Socket.c
 msgid "Only IPv4 sockets supported"
-msgstr ""
+msgstr "Yalnızca IPv4 soketleri destekleniyor"
 
 #: ports/raspberrypi/common-hal/socketpool/SocketPool.c
 msgid "SocketPool can only be used with wifi.radio"
@@ -2350,16 +2350,16 @@ msgstr ""
 
 #: ports/stm/common-hal/alarm/pin/PinAlarm.c
 msgid "Only edge detection is available on this hardware"
-msgstr ""
+msgstr "Bu donanımda yalnızca kenar algılama kullanılabilir"
 
 #: ports/stm/common-hal/alarm/pin/PinAlarm.c
 #: ports/stm/common-hal/pulseio/PulseIn.c
 msgid "Pin interrupt already in use"
-msgstr ""
+msgstr "Pin kesmesi zaten kullanımda"
 
 #: ports/stm/common-hal/alarm/pin/PinAlarm.c
 msgid "Pin cannot wake from Deep Sleep"
-msgstr ""
+msgstr "Pin, Derin Uykudan uyandıramaz"
 
 #: ports/stm/common-hal/alarm/pin/PinAlarm.c
 msgid "Deep sleep pins must use a rising edge with pulldown"
@@ -2399,7 +2399,7 @@ msgstr "Mevcut arabellek boyutu %d çok büyük. En fazla %d kadar olmalı"
 
 #: ports/stm/common-hal/audiopwmio/PWMAudioOut.c
 msgid "Failed to buffer the sample"
-msgstr ""
+msgstr "Örnek arabelleğe alınamadı"
 
 #: ports/stm/common-hal/busio/I2C.c
 msgid "I2C init error"
@@ -2443,15 +2443,15 @@ msgstr ""
 
 #: ports/stm/common-hal/os/__init__.c
 msgid "RNG Init Error"
-msgstr ""
+msgstr "RNG Init Hatası"
 
 #: ports/stm/common-hal/os/__init__.c
 msgid "Random number generation error"
-msgstr ""
+msgstr "Rastgele sayı üretme hatası"
 
 #: ports/stm/common-hal/os/__init__.c
 msgid "RNG DeInit Error"
-msgstr ""
+msgstr "RNG DeInit Hatası"
 
 #: ports/stm/common-hal/pwmio/PWMOut.c
 msgid "timer re-init"
@@ -2473,7 +2473,7 @@ msgstr ""
 #: ports/stm/common-hal/sdioio/SDCard.c
 #, c-format
 msgid "SDIO GetCardInfo Error %d"
-msgstr ""
+msgstr "SDIO GetCardInfo Hatası %d"
 
 #: ports/zephyr-cp/bindings/zephyr_display/Display.c
 #: shared-bindings/busdisplay/BusDisplay.c
@@ -2587,7 +2587,7 @@ msgstr ""
 #: py/argcheck.c shared-bindings/_stage/__init__.c
 #: shared-bindings/digitalio/DigitalInOut.c shared-bindings/picogame/__init__.c
 msgid "argument num/types mismatch"
-msgstr ""
+msgstr "argüman sayısı/tipleri uyuşmuyor"
 
 #: py/argcheck.c
 msgid "keyword argument(s) not implemented - use normal args instead"
@@ -2611,6 +2611,10 @@ msgstr "%q <= %d olmalıdır"
 #: shared-module/synthio/__init__.c
 msgid "%q must be of type %q, not %q"
 msgstr "%q; %q tipi olmalıdır, %q değil"
+
+#: py/argcheck.c
+msgid "%q must be %g-%g"
+msgstr ""
 
 #: py/argcheck.c
 msgid "%q length must be %d-%d"
@@ -2683,7 +2687,7 @@ msgstr ""
 
 #: py/builtinhelp.c
 msgid "Plus any modules on the filesystem\n"
-msgstr ""
+msgstr "Ayrıca dosya sistemindeki tüm modüller\n"
 
 #: py/builtinhelp.c
 msgid "object "
@@ -2805,7 +2809,7 @@ msgstr ""
 
 #: py/compile.c
 msgid "LHS of keyword arg must be an id"
-msgstr ""
+msgstr "Anahtar kelime argümanının sol tarafı bir tanımlayıcı olmalıdır"
 
 #: py/compile.c
 msgid "positional arg after **"
@@ -2849,7 +2853,7 @@ msgstr ""
 
 #: py/compile.c
 msgid "argument name reused"
-msgstr ""
+msgstr "argüman adı yeniden kullanıldı"
 
 #: py/compile.c
 msgid "inline assembler must be a function"
@@ -3155,7 +3159,7 @@ msgstr ""
 
 #: py/moderrno.c
 msgid "No such file/directory"
-msgstr ""
+msgstr "Böyle bir dosya/dizin yok"
 
 #: py/moderrno.c
 msgid "Input/output error"
@@ -3163,7 +3167,7 @@ msgstr "Giriş/çıkış hatası"
 
 #: py/moderrno.c
 msgid "Permission denied"
-msgstr ""
+msgstr "İzin reddedildi"
 
 #: py/moderrno.c
 msgid "File exists"
@@ -3175,7 +3179,7 @@ msgstr ""
 
 #: py/moderrno.c
 msgid "No space left on device"
-msgstr ""
+msgstr "Cihazda yer kalmadı"
 
 #: py/modmath.c shared-bindings/math/__init__.c
 msgid "math domain error"
@@ -3426,7 +3430,7 @@ msgstr ""
 
 #: py/objint.c shared-bindings/time/__init__.c
 msgid "No long integer support"
-msgstr ""
+msgstr "Uzun tamsayı desteği yok"
 
 #: py/objint.c py/sequence.c
 msgid "small int overflow"
@@ -3888,13 +3892,12 @@ msgid "interval must be in range %s-%s"
 msgstr ""
 
 #: shared-bindings/_bleio/Adapter.c
-#, fuzzy
 msgid "Cannot have scan responses for extended, connectable advertisements."
-msgstr "Genişletilmiş, bağlanabilir reklamlar için tarama yanıtları yapılamaz."
+msgstr "Genişletilmiş, bağlanılabilir reklamlar için tarama yanıtları olamaz."
 
 #: shared-bindings/_bleio/Adapter.c
 msgid "Only connectable advertisements can be directed"
-msgstr ""
+msgstr "Yalnızca bağlanılabilir reklamlar yönlendirilebilir"
 
 #: shared-bindings/_bleio/Adapter.c
 msgid "non-zero timeout must be >= interval"
@@ -3906,7 +3909,7 @@ msgstr ""
 
 #: shared-bindings/_bleio/Adapter.c
 msgid "Prefix buffer must be on the heap"
-msgstr ""
+msgstr "Önek arabelleği heap üzerinde olmalıdır"
 
 #: shared-bindings/_bleio/CharacteristicBuffer.c
 msgid "CharacteristicBuffer writing not provided"
@@ -3925,7 +3928,7 @@ msgstr "Buffer bitten %d daha az"
 
 #: shared-bindings/_bleio/PacketBuffer.c
 msgid "No connection: length cannot be determined"
-msgstr ""
+msgstr "Bağlantı yok: uzunluk belirlenemiyor"
 
 #: shared-bindings/_bleio/UUID.c
 msgid "UUID string not 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'"
@@ -3946,7 +3949,7 @@ msgstr ""
 #: shared-module/displayio/legacy/Group.c shared-module/displayio/lvgl/Bitmap.c
 #: shared-module/displayio/lvgl/Group.c
 msgid "Read-only"
-msgstr ""
+msgstr "Salt okunur"
 
 #: shared-bindings/_pew/PewPew.c
 msgid "Incorrect buffer size"
@@ -3970,13 +3973,13 @@ msgstr ""
 
 #: shared-bindings/adafruit_bus_device/spi_device/SPIDevice.c
 msgid "Pin is input only"
-msgstr ""
+msgstr "Pin yalnızca giriştir"
 
 #: shared-bindings/adafruit_pixelbuf/PixelBuf.c
 #: shared-module/_pixelmap/PixelMap.c
 #, c-format
 msgid "Unmatched number of items on RHS (expected %d, got %d)."
-msgstr ""
+msgstr "Sağ taraftaki öğe sayısı eşleşmiyor (%d bekleniyordu, %d alındı)."
 
 #: shared-bindings/aesio/aes.c
 msgid "Key must be 16, 24, or 32 bytes long"
@@ -4018,7 +4021,7 @@ msgstr ""
 
 #: shared-bindings/alarm/time/TimeAlarm.c shared-bindings/time/__init__.c
 msgid "RTC is not supported on this board"
-msgstr ""
+msgstr "RTC bu kartta desteklenmiyor"
 
 #: shared-bindings/alarm/time/TimeAlarm.c
 msgid "Supply one of monotonic_time or epoch_time"
@@ -4206,7 +4209,7 @@ msgstr "Giriş buffer uzunluğu (%d) strand sayımının (%d) katı olmalıdır"
 
 #: shared-bindings/board/__init__.c
 msgid "No default %q bus"
-msgstr ""
+msgstr "Varsayılan %q veriyolu yok"
 
 #: shared-bindings/busdisplay/BusDisplay.c
 msgid "%q must be 1 when %q is True"
@@ -4223,7 +4226,7 @@ msgstr ""
 
 #: shared-bindings/busio/UART.c shared-bindings/displayio/Group.c
 msgid "Must be a %q subclass."
-msgstr ""
+msgstr "Bir %q alt sınıfı olmalıdır."
 
 #: shared-bindings/canio/RemoteTransmissionRequest.c
 msgid "RemoteTransmissionRequests limited to 8 bytes"
@@ -4257,7 +4260,7 @@ msgstr "Yön, giriş olduğunda sürüş modu kullanılmaz."
 #: shared-bindings/digitalio/DigitalInOut.c
 #: shared-bindings/i2cioexpander/IOPin.c
 msgid "Pull not used when direction is output."
-msgstr ""
+msgstr "Yön çıkış olduğunda pull kullanılmaz."
 
 #: shared-bindings/digitalio/DigitalInOutProtocol.c
 msgid "%q object missing '%q' method"
@@ -4303,7 +4306,7 @@ msgstr ""
 
 #: shared-bindings/displayio/TileGrid.c
 msgid "Tile width must exactly divide bitmap width"
-msgstr ""
+msgstr "Döşeme genişliği bitmap genişliğini tam olarak bölmelidir"
 
 #: shared-bindings/displayio/TileGrid.c
 msgid "Tile height must exactly divide bitmap height"
@@ -4354,7 +4357,7 @@ msgstr ""
 
 #: shared-bindings/ipaddress/IPv4Address.c shared-bindings/ipaddress/__init__.c
 msgid "Not a valid IP string"
-msgstr ""
+msgstr "Geçerli bir IP dizgesi değil"
 
 #: shared-bindings/ipaddress/IPv4Address.c
 #, c-format
@@ -4363,7 +4366,7 @@ msgstr "Adres %d byte uzunluğunda olmalıdır"
 
 #: shared-bindings/ipaddress/__init__.c
 msgid "Only int or string supported for ip"
-msgstr ""
+msgstr "IP için yalnızca int veya string destekleniyor"
 
 #: shared-bindings/is31fl3741/FrameBuffer.c
 msgid "width must be greater than zero"
@@ -4371,7 +4374,7 @@ msgstr ""
 
 #: shared-bindings/is31fl3741/FrameBuffer.c
 msgid "Scale dimensions must divide by 3"
-msgstr ""
+msgstr "Ölçek boyutları 3'e bölünebilmelidir"
 
 #: shared-bindings/is31fl3741/FrameBuffer.c
 msgid "LED mappings must match display size"
@@ -4424,7 +4427,7 @@ msgstr ""
 
 #: shared-bindings/os/__init__.c
 msgid "No hardware random available"
-msgstr ""
+msgstr "Donanımsal rastgele sayı üreteci mevcut değil"
 
 #: shared-bindings/paralleldisplaybus/ParallelBus.c
 msgid "Specify exactly one of data0 or data_pins"
@@ -4466,7 +4469,7 @@ msgstr ""
 #: shared-bindings/rgbmatrix/RGBMatrix.c
 #, c-format
 msgid "Must use a multiple of 6 rgb pins, not %d"
-msgstr ""
+msgstr "6'nın katı sayıda rgb pini kullanılmalıdır, %d değil"
 
 #: shared-bindings/rgbmatrix/RGBMatrix.c
 #, c-format
@@ -4494,7 +4497,7 @@ msgstr ""
 
 #: shared-bindings/ssl/SSLContext.c
 msgid "Server side context cannot have hostname"
-msgstr ""
+msgstr "Sunucu tarafı bağlamında ana makine adı olamaz"
 
 #: shared-bindings/storage/__init__.c shared-bindings/usb_audio/__init__.c
 #: shared-bindings/usb_cdc/__init__.c shared-bindings/usb_hid/__init__.c
@@ -4538,6 +4541,8 @@ msgstr "%q, %q ve %q aynı uzunlukta olmalıdır"
 msgid ""
 "Object has been deinitialized and can no longer be used. Create a new object."
 msgstr ""
+"Nesnenin başlatması kaldırıldı ve artık kullanılamaz. Yeni bir nesne "
+"oluşturun."
 
 #: shared-bindings/warnings/__init__.c
 msgid "%q must be a subclass of %q"
@@ -4569,7 +4574,7 @@ msgstr "Kimlik doğrulama hatası"
 
 #: shared-bindings/wifi/Radio.c
 msgid "No network with that ssid"
-msgstr ""
+msgstr "Bu SSID'ye sahip ağ yok"
 
 #: shared-bindings/wifi/Radio.c
 #, c-format
@@ -4621,12 +4626,18 @@ msgstr ""
 msgid "unsupported bitmap depth"
 msgstr ""
 
+#: shared-module/busdisplay/__init__.c
+msgid "%q must be a DigitalInOut, PWMOut or None"
+msgstr ""
+
 #: shared-module/busdisplay/lvgl/BusDisplay.c
+#: shared-module/epaperdisplay/lvgl/EPaperDisplay.c
 #: shared-module/framebufferio/lvgl/FramebufferDisplay.c
 msgid "LVGL display create failed"
 msgstr ""
 
 #: shared-module/busdisplay/lvgl/BusDisplay.c
+#: shared-module/epaperdisplay/lvgl/EPaperDisplay.c
 #: shared-module/framebufferio/lvgl/FramebufferDisplay.c
 msgid "LVGL buffer alloc failed"
 msgstr ""
@@ -4641,14 +4652,13 @@ msgstr ""
 
 #: shared-module/displayio/legacy/Bitmap.c
 #: shared-module/displayio/lvgl/Bitmap.c
-#, fuzzy
 msgid "Invalid bits per value"
-msgstr "Geçersiz bit başına değer"
+msgstr "Değer başına geçersiz bit sayısı"
 
 #: shared-module/displayio/legacy/ColorConverter.c
 #: shared-module/displayio/lvgl/ColorConverter.c
 msgid "Only one color can be transparent at a time"
-msgstr ""
+msgstr "Aynı anda yalnızca bir renk şeffaf olabilir"
 
 #: shared-module/displayio/legacy/Group.c shared-module/displayio/lvgl/Group.c
 msgid "Layer already in a group"
@@ -4664,6 +4674,8 @@ msgstr "Katman, bir Grup ya da TileGrid alt sınıfı olmalıdır"
 msgid ""
 "Only Windows format, uncompressed BMP supported: given header size is %d"
 msgstr ""
+"Yalnızca Windows biçiminde, sıkıştırılmamış BMP destekleniyor: verilen "
+"başlık boyutu %d"
 
 #: shared-module/displayio/legacy/OnDiskBitmap.c
 #: shared-module/displayio/lvgl/OnDiskBitmap.c
@@ -4675,12 +4687,8 @@ msgstr ""
 msgid "Unable to read color palette data"
 msgstr ""
 
-#: shared-module/displayio/legacy/__init__.c
-msgid "Too many displays"
-msgstr ""
-
-#: shared-module/displayio/legacy/__init__.c
-msgid "Too many display buses; deinit() unused displays"
+#: shared-module/displayio/lifetime.c
+msgid "expected %q"
 msgstr ""
 
 #: shared-module/displayio/lvgl/Group.c
@@ -4812,10 +4820,13 @@ msgid ""
 "bytes.  If this cannot be avoided, pass allow_inefficient=True to the "
 "constructor"
 msgstr ""
+"Pin düzeni eleman başına %d bayt kullanıyor, bu da ideal olan %d bayttan "
+"fazlasını tüketiyor.  Bundan kaçınılamıyorsa, yapıcıya "
+"allow_inefficient=True geçirin"
 
 #: shared-module/rgbmatrix/RGBMatrix.c
 msgid "No timer available"
-msgstr ""
+msgstr "Kullanılabilir zamanlayıcı yok"
 
 #: shared-module/rgbmatrix/RGBMatrix.c
 #, c-format
@@ -4844,7 +4855,7 @@ msgstr ""
 
 #: shared-module/sdcardio/SDCard.c
 msgid "SD card CSD format not supported"
-msgstr ""
+msgstr "SD kart CSD biçimi desteklenmiyor"
 
 #: shared-module/sdcardio/SDCard.c
 msgid "can't set 512 block size"
@@ -4892,7 +4903,7 @@ msgstr ""
 
 #: shared-module/touchio/TouchIn.c
 msgid "No pulldown on pin; 1Mohm recommended"
-msgstr ""
+msgstr "Pinde pull-down yok; 1Mohm önerilir"
 
 #: shared-module/usb/core/Device.c
 msgid "No usb host port initialized"
@@ -4917,7 +4928,7 @@ msgstr ""
 
 #: shared-module/vectorio/Polygon.c
 msgid "Polygon needs at least 3 points"
-msgstr ""
+msgstr "Çokgen en az 3 nokta gerektirir"
 
 #: shared-module/videocore/VideoBuffer.c
 msgid "framebuffer went away"
@@ -5015,6 +5026,10 @@ msgstr ""
 msgid "Stack overflow. Increase stack size."
 msgstr ""
 
+#: ports/espressif/common-hal/usb_host/Port.c
+msgid "USB is a device. Create usb_host.Port in boot.py to make it a host."
+msgstr ""
+
 #: supervisor/shared/safe_mode.c
 msgid "USB devices need more endpoints than are available."
 msgstr ""
@@ -5057,7 +5072,7 @@ msgstr ""
 
 #: supervisor/shared/safe_mode.c
 msgid "NLR jump failed. Likely memory corruption."
-msgstr ""
+msgstr "NLR atlaması başarısız oldu. Muhtemelen bellek bozulması."
 
 #: supervisor/shared/safe_mode.c
 msgid "Unable to allocate to the heap."

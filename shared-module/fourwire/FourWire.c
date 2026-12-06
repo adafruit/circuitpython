@@ -6,8 +6,6 @@
 
 #include "shared-bindings/fourwire/FourWire.h"
 
-#include <stdint.h>
-
 #include "py/gc.h"
 #include "shared-bindings/busio/SPI.h"
 #include "shared-bindings/digitalio/DigitalInOut.h"
@@ -22,6 +20,7 @@ void common_hal_fourwire_fourwire_construct(fourwire_fourwire_obj_t *self,
     mp_obj_t chip_select, mp_obj_t reset, uint32_t baudrate,
     uint8_t polarity, uint8_t phase) {
 
+    self->deinited = false;
     self->bus = spi;
 
     self->frequency = baudrate;
@@ -46,9 +45,18 @@ void common_hal_fourwire_fourwire_construct(fourwire_fourwire_obj_t *self,
     if (self->chip_select != mp_const_none) {
         digitalinout_protocol_switch_to_output(self->chip_select, true, DRIVE_MODE_PUSH_PULL);
     }
+
+    displayio_register(MP_OBJ_FROM_PTR(self));
+}
+
+bool common_hal_fourwire_fourwire_is_deinited(fourwire_fourwire_obj_t *self) {
+    return self->deinited;
 }
 
 void common_hal_fourwire_fourwire_deinit(fourwire_fourwire_obj_t *self) {
+    if (common_hal_fourwire_fourwire_is_deinited(self)) {
+        return;
+    }
     if (self->bus == &self->inline_bus) {
         common_hal_busio_spi_deinit(self->bus);
     }
@@ -66,7 +74,64 @@ void common_hal_fourwire_fourwire_deinit(fourwire_fourwire_obj_t *self) {
         digitalinout_protocol_deinit(self->reset);
         circuitpy_free_obj(self->reset);
     }
+    self->command = mp_const_none;
+    self->chip_select = mp_const_none;
+    self->reset = mp_const_none;
+    self->deinited = true;
 }
+
+static void fourwire_protocol_deinit(void *self) {
+    common_hal_fourwire_fourwire_deinit(self);
+}
+
+static bool fourwire_protocol_is_deinited(void *self) {
+    return common_hal_fourwire_fourwire_is_deinited(self);
+}
+
+#if CIRCUITPY_PERSIST_USER_DISPLAY
+static void *fourwire_protocol_on_vm_start(void *self) {
+    return fourwire_fourwire_on_vm_start(self);
+}
+
+static bool fourwire_can_move(void *self_in) {
+    fourwire_fourwire_obj_t *self = self_in;
+    // Protocol objects borrowed from the VM cannot be used between runs.
+    if (gc_ptr_on_heap(MP_OBJ_TO_PTR(self->command)) ||
+        gc_ptr_on_heap(MP_OBJ_TO_PTR(self->chip_select)) ||
+        gc_ptr_on_heap(MP_OBJ_TO_PTR(self->reset))) {
+        return false;
+    }
+    return !gc_ptr_on_heap(self->bus) || common_hal_busio_spi_is_moveable(self->bus);
+}
+
+static bool fourwire_protocol_on_vm_stop(void *self_in) {
+    fourwire_fourwire_obj_t *self = self_in;
+    if (!fourwire_can_move(self)) {
+        if (gc_ptr_on_heap(self->bus)) {
+            common_hal_busio_spi_deinit(self->bus);
+        }
+        return false;
+    }
+    if (gc_ptr_on_heap(self->bus)) {
+        if (!common_hal_busio_spi_move(self->bus, &self->inline_bus)) {
+            common_hal_busio_spi_deinit(self->bus);
+            return false;
+        }
+        self->bus = &self->inline_bus;
+    }
+    return true;
+}
+#endif
+
+const displayio_protocol_t fourwire_fourwire_protocol = {
+    MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
+    .deinit = fourwire_protocol_deinit,
+    .is_deinited = fourwire_protocol_is_deinited,
+    #if CIRCUITPY_PERSIST_USER_DISPLAY
+    .on_vm_start = fourwire_protocol_on_vm_start,
+    .on_vm_stop = fourwire_protocol_on_vm_stop,
+    #endif
+};
 
 bool common_hal_fourwire_fourwire_reset(mp_obj_t obj) {
     fourwire_fourwire_obj_t *self = MP_OBJ_TO_PTR(obj);
@@ -205,7 +270,23 @@ void common_hal_fourwire_fourwire_end_transaction(mp_obj_t obj) {
     common_hal_busio_spi_unlock(self->bus);
 }
 
-void common_hal_fourwire_fourwire_collect_ptrs(mp_obj_t obj) {
-    fourwire_fourwire_obj_t *self = MP_OBJ_TO_PTR(obj);
-    gc_collect_ptr((void *)self->bus);
+#if CIRCUITPY_PERSIST_USER_DISPLAY
+fourwire_fourwire_gc_heap_pointers_t *fourwire_fourwire_on_vm_start(fourwire_fourwire_obj_t *self) {
+    if (self->bus == &self->inline_bus) {
+        assert(self->bus->base.type == &busio_spi_type);
+        busio_spi_obj_t *heap_bus = mp_obj_malloc_with_finaliser(busio_spi_obj_t, &busio_spi_type);
+        if (!common_hal_busio_spi_move(self->bus, heap_bus)) {
+            m_free(heap_bus);
+            common_hal_fourwire_fourwire_deinit(self);
+            return NULL;
+        }
+        self->bus = heap_bus;
+    }
+    fourwire_fourwire_gc_heap_pointers_t *vm = m_new_obj(fourwire_fourwire_gc_heap_pointers_t);
+    vm->bus = MP_OBJ_FROM_PTR(self->bus);
+    vm->command = self->command;
+    vm->chip_select = self->chip_select;
+    vm->reset = self->reset;
+    return vm;
 }
+#endif

@@ -53,6 +53,9 @@ SRC_BITMAP := \
 	shared-bindings/audiomixer/MixerVoice.c \
 	shared-bindings/audiomp3/__init__.c \
 	shared-bindings/audiomp3/MP3Decoder.c \
+	shared-bindings/audiospeed/__init__.c \
+	shared-bindings/audiospeed/Resampler.c \
+	shared-bindings/audiospeed/SpeedChanger.c \
 	shared-bindings/bitmapfilter/__init__.c \
 	shared-bindings/bitmaptools/__init__.c \
 	shared-bindings/codeop/__init__.c \
@@ -105,6 +108,9 @@ SRC_BITMAP := \
 	shared-module/audiomp3/MP3Decoder.c \
 	shared-module/audiomixer/Mixer.c \
 	shared-module/audiomixer/MixerVoice.c \
+	shared-module/audiospeed/__init__.c \
+	shared-module/audiospeed/Resampler.c \
+	shared-module/audiospeed/SpeedChanger.c \
 	shared-module/bitmapfilter/__init__.c \
 	shared-module/bitmaptools/__init__.c \
 	shared-module/displayio/area.c \
@@ -168,6 +174,7 @@ CFLAGS += \
 	-DCIRCUITPY_AUDIOMIXER_USE_PORT_MIX=0 \
 	-DCIRCUITPY_AUDIOTAP=1 \
 	-DCIRCUITPY_AUDIOMP3=1 \
+	-DCIRCUITPY_AUDIOSPEED=1 \
 	-DCIRCUITPY_AUDIOCORE_DEBUG=1 \
 	-DCIRCUITPY_BITMAPTOOLS=1 \
 	-DCIRCUITPY_BITMAPTOOLS_FAST_ROTOZOOM=1 \

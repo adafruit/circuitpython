@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include "shared-module/displayio/lifetime.h"
+
 #include "shared-bindings/digitalio/DigitalInOut.h"
 #include "shared-bindings/displayio/Group.h"
 #if CIRCUITPY_PWMIO
@@ -18,6 +20,7 @@
 
 typedef struct {
     mp_obj_base_t base;
+    displayio_display_link_t link;
     displayio_display_core_t core;
     displayio_display_bus_t bus;
     busdisplay_backlight_t backlight;
@@ -32,7 +35,14 @@ typedef struct {
     bool backlight_on_high;
 } busdisplay_busdisplay_obj_t;
 
+typedef struct {
+    displayio_display_core_gc_heap_pointers_t core;
+    mp_obj_t bus;
+    mp_obj_t backlight;
+} busdisplay_busdisplay_gc_heap_pointers_t;
+
 void busdisplay_busdisplay_background(busdisplay_busdisplay_obj_t *self);
 void release_busdisplay(busdisplay_busdisplay_obj_t *self);
 void reset_busdisplay(busdisplay_busdisplay_obj_t *self);
-void busdisplay_busdisplay_collect_ptrs(busdisplay_busdisplay_obj_t *self);
+busdisplay_busdisplay_gc_heap_pointers_t *busdisplay_busdisplay_on_vm_start(busdisplay_busdisplay_obj_t *self);
+bool busdisplay_busdisplay_on_vm_stop(busdisplay_busdisplay_obj_t *self);

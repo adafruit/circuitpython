@@ -23,8 +23,7 @@
 
 // The underlying esp-camera driver only handles a singleton camera.
 // Track the camera object that owns the shared esp-camera driver so deinit
-// can tell whether it should release it (and its device on the shared I2C
-// bus) before the I2C bus is deinited.
+// can tell whether it should release the driver and its shared I2C device.
 static espcamera_camera_obj_t *live_camera = NULL;
 
 static void i2c_lock(espcamera_camera_obj_t *self) {

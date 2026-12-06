@@ -1,5 +1,7 @@
 #pragma once
 
+#include "shared-module/displayio/lifetime.h"
+
 /*
  * This file is part of the Micro Python project, http://micropython.org/
  *
@@ -84,6 +86,7 @@ struct dvi_audio_state;
 
 typedef struct {
     mp_obj_base_t base;
+    displayio_bus_lifetime_t bus_lifetime;
     struct dvi_audio_state *dvi_audio;
     // The picodvi.AudioOut using this framebuffer, or MP_OBJ_NULL. It lives
     // as long as the framebuffer.
@@ -100,6 +103,13 @@ typedef struct {
     int dma_pixel_channel;
     int dma_command_channel;
 } picodvi_framebuffer_obj_t;
+
+#if CIRCUITPY_PICODVI_AUDIOOUT
+typedef struct {
+    mp_obj_t audioout;
+    mp_obj_t sample;
+} picodvi_framebuffer_gc_heap_pointers_t;
+#endif
 
 // The framebuffer the frame interrupt is driving, or NULL.
 extern picodvi_framebuffer_obj_t *active_picodvi;
