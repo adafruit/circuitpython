@@ -50,7 +50,8 @@ class FakeBridge:
         self.uart_in = bytearray()
         self.uart_echo = False  # what is written comes back, as a wire from TX to RX would
         self.encoders = set()  # pin a of each running encoder
-        self.enc_steps = {}  # pin a -> the quarter steps ENC_READ answers
+        self.enc_steps = {}
+        self.enc_pins = {}  # pin a -> (a, b)
         self.pulsein = None  # (pin, idle, trigger)
         self.pulses_in = []  # what PULSEIN_READ hands out
         self.i2c_pins = set()
@@ -250,6 +251,7 @@ class FakeBridge:
             if len(self.encoders) >= 4:
                 return bytes([pb.PIN_IN_USE])
             self.encoders.add(p[0])
+            self.enc_pins[p[0]] = (p[0], p[1])
             self.bus_pins |= {p[0], p[1]}
             return OK
         if cmd in (pb.ENC_READ, pb.ENC_STOP) and p[0] not in self.encoders:
@@ -258,6 +260,7 @@ class FakeBridge:
             return OK + (self.enc_steps.get(p[0], 0) & 0xFFFFFFFF).to_bytes(4, "little")
         if cmd == pb.ENC_STOP:
             self.encoders.discard(p[0])
+            self.bus_pins -= set(self.enc_pins.pop(p[0], ()))
             return OK
         if cmd == pb.PULSEIN_START:
             if self.pulsein is not None and self.pulsein[0] != p[0]:
@@ -265,7 +268,8 @@ class FakeBridge:
             self.pulsein = (p[0], p[1], int.from_bytes(p[2:4], "little"))
             return OK
         if cmd == pb.PULSEIN_READ:
-            out, self.pulses_in = self.pulses_in[:2047], self.pulses_in[2047:]
+            most = min(int.from_bytes(p[:2], "little"), 2047)
+            out, self.pulses_in = self.pulses_in[:most], self.pulses_in[most:]
             return OK + b"".join(d.to_bytes(2, "little") for d in out)
         if cmd == pb.PULSEIN_STOP:
             self.pulsein = None

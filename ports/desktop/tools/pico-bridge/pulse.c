@@ -49,6 +49,7 @@ void pb_pulse_off(void) {
     gpio_init(_pin);
     pb_bus_pins &= ~(1u << _pin);
     _pin = PB_NO_PIN;
+    _head = _tail = 0;
 }
 
 size_t pb_handle_pulse(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) {
@@ -90,8 +91,13 @@ size_t pb_handle_pulse(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out)
             return 1;
         }
         case PB_PULSEIN_READ: {
+            if (len != 2) {
+                out[0] = PB_BAD_ARG;
+                return 1;
+            }
+            size_t most = in[0] | in[1] << 8;
             size_t n = 0;
-            while (_tail != _head && 1 + 2 * (n + 1) <= PB_PAYLOAD_MAX) {
+            while (_tail != _head && n < most && 1 + 2 * (n + 1) <= PB_PAYLOAD_MAX) {
                 uint16_t d = _ring[_tail];
                 _tail = (_tail + 1) % RING;
                 out[1 + 2 * n] = d & 0xff;
@@ -102,7 +108,6 @@ size_t pb_handle_pulse(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out)
         }
         case PB_PULSEIN_STOP:
             pb_pulse_off();
-            _head = _tail = 0;
             return 1;
         default:
             out[0] = PB_BAD_COMMAND;

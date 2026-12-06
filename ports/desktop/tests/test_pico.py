@@ -8,7 +8,7 @@ through the environment:
   PICO_BME280=0x77       a BME280 on GP4 (SDA) / GP5 (SCL)
 """
 
-import os, subprocess, sys
+import os, subprocess, sys, time
 
 from harness import BIN, HEADLESS, Run, check, drive
 
@@ -287,6 +287,49 @@ def fake_stage2():
         "PulseOut: the durations and duty reach the bridge",
         (6, 0x8000, [9000, 4500, 560]) in f.pulses_out,
         f.pulses_out,
+    )
+
+    f.pulses_in = list(range(1, 301))
+    ok, text = fake_run(
+        f,
+        "import board, pulseio\n"
+        "p = pulseio.PulseIn(board.GP5, maxlen=500)\nprint('many', len(p), p[299])\n",
+        "many",
+    )
+    check("PulseIn: 300 waiting pulses all arrive", "many 300 300" in text, text)
+
+    # Contact bounce at a detent: one quarter step back must not move the position.
+    # The program waits for GP10, reads, waits for GP11, reads; the test turns the knob in between.
+    f.enc_steps[2] = 0
+    d = drive(
+        "import board, digitalio, rotaryio\n"
+        "e = rotaryio.IncrementalEncoder(board.GP2, board.GP3)\n"
+        "a = digitalio.DigitalInOut(board.GP10)\nb = digitalio.DigitalInOut(board.GP11)\n"
+        "while not a.value:\n    pass\nfirst = e.position\n"
+        "while not b.value:\n    pass\nprint('first', first)\nprint('bounced', e.position)\n"
+    )
+
+    def wait_request(test, after=0):
+        for _ in range(100):
+            if any(test(c, q) for c, q in list(f.requests)[after:]):
+                return
+            time.sleep(0.1)
+
+    r = Run(["--board", "pico", "--drive", d], env=dict(HEADLESS, CIRCUITPY_PICO_BRIDGE=f.path))
+    wait_request(lambda c, q: c == pb.GPIO_CONFIG and q[0] == 11)
+    f.enc_steps[2] = 4  # one detent on
+    seen = len(f.requests)
+    f.pulls[10] = pb.PULL_UP
+    wait_request(lambda c, q: c == pb.ENC_READ, seen)
+    f.enc_steps[2] = 3  # a quarter step back
+    f.pulls[11] = pb.PULL_UP
+    r.wait_for("bounced", 10)
+    r.stop()
+    text = r.text()
+    check(
+        "IncrementalEncoder: a quarter step back at a detent keeps the position",
+        "first 1" in text and "bounced 1" in text,
+        text,
     )
 
     # A program that ends with everything still on: the next one gets the pins back.

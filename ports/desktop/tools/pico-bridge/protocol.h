@@ -47,7 +47,7 @@
 #define PB_ENC_READ 0x81                // pin a -> status, i32 quarter steps
 #define PB_ENC_STOP 0x82                // pin a -> status
 #define PB_PULSEIN_START 0x90           // pin, idle level, u16 trigger us -> status
-#define PB_PULSEIN_READ 0x91            // -> status, u16 durations in us
+#define PB_PULSEIN_READ 0x91            // u16 most -> status, u16 durations in us
 #define PB_PULSEIN_STOP 0x92            // -> status
 #define PB_PULSEOUT 0x93                // pin (running PWM), u16 durations in us... -> status
 

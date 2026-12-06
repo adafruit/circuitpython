@@ -18,7 +18,8 @@ typedef struct {
     const mcu_pin_obj_t *pin_b;
     void *part;
     int sign;
-    int32_t base_steps;     // the part's steps when the position was last set
-    mp_int_t base_position;
+    int32_t base_steps;     // the steps when the position was last worked out
+    mp_int_t base_position; // the position then
+    int32_t sub_count;      // quarter steps toward the next position change
     mp_int_t divisor;
 } rotaryio_incrementalencoder_obj_t;

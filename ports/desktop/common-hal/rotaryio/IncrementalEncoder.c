@@ -25,6 +25,7 @@ void common_hal_rotaryio_incrementalencoder_construct(rotaryio_incrementalencode
         self->sign = 1;
         self->base_steps = 0;
         self->base_position = 0;
+        self->sub_count = 0;
         self->divisor = 4;
         return;
     }
@@ -49,6 +50,7 @@ void common_hal_rotaryio_incrementalencoder_construct(rotaryio_incrementalencode
     self->sign = sign;
     self->base_steps = part->steps;
     self->base_position = 0;
+    self->sub_count = 0;
     self->divisor = 4;
 }
 
@@ -85,13 +87,28 @@ static int32_t _steps(rotaryio_incrementalencoder_obj_t *self) {
     return count;
 }
 
+// The quarter steps since the last look, counted as shared-module/rotaryio does: a whole
+// divisor's worth in one direction moves the position, and the partial count starts again.
 mp_int_t common_hal_rotaryio_incrementalencoder_get_position(rotaryio_incrementalencoder_obj_t *self) {
-    int32_t steps = (_steps(self) - self->base_steps) * self->sign;
-    return self->base_position + steps / self->divisor;
+    int32_t now = _steps(self);
+    int32_t delta = (now - self->base_steps) * self->sign;
+    self->base_steps = now;
+    int step = delta > 0 ? 1 : -1;
+    for (int32_t i = 0; i != delta; i += step) {
+        self->sub_count += step;
+        if (self->sub_count >= self->divisor) {
+            self->base_position++;
+            self->sub_count = 0;
+        } else if (self->sub_count <= -self->divisor) {
+            self->base_position--;
+            self->sub_count = 0;
+        }
+    }
+    return self->base_position;
 }
 
 void common_hal_rotaryio_incrementalencoder_set_position(rotaryio_incrementalencoder_obj_t *self, mp_int_t new_position) {
-    self->base_steps = _steps(self);
+    common_hal_rotaryio_incrementalencoder_get_position(self);
     self->base_position = new_position;
 }
 
@@ -101,6 +118,6 @@ mp_int_t common_hal_rotaryio_incrementalencoder_get_divisor(rotaryio_incremental
 
 void common_hal_rotaryio_incrementalencoder_set_divisor(rotaryio_incrementalencoder_obj_t *self, mp_int_t new_divisor) {
     // Counted from here on with the new divisor.
-    common_hal_rotaryio_incrementalencoder_set_position(self, common_hal_rotaryio_incrementalencoder_get_position(self));
+    common_hal_rotaryio_incrementalencoder_get_position(self);
     self->divisor = new_divisor;
 }

@@ -77,9 +77,12 @@ static bool _lost_now(void) {
     return _lost;
 }
 
+static int _reply_ms(void);
+
 static bool _write_all(const uint8_t *data, size_t len) {
     while (len > 0) {
-        int n = serial_host_write(&_port, data, len, REPLY_MS);
+        // The bridge stops reading while it does a long request (UART at a low baud rate).
+        int n = serial_host_write(&_port, data, len, _reply_ms());
         if (n <= 0) {
             _set_lost("cannot write to it");
             return false;
@@ -886,7 +889,9 @@ static desktop_hw_result_t _pulsein_start(uint8_t pin, bool idle_state, uint16_t
 static int _pulsein_read(uint16_t *durations, size_t cap) {
     static uint8_t reply[PB_PAYLOAD_MAX];
     size_t got;
-    if (!pico_bridge_request(PB_PULSEIN_READ, NULL, 0, reply, sizeof(reply), &got)) {
+    // No more than fit: what the bridge sends it no longer has.
+    uint8_t req[2] = { cap & 0xff, cap >> 8 };
+    if (!pico_bridge_request(PB_PULSEIN_READ, req, sizeof(req), reply, sizeof(reply), &got)) {
         return -1;
     }
     if (reply[0] != PB_OK || got % 2 != 1) {
