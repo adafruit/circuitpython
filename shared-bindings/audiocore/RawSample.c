@@ -38,6 +38,8 @@
 //|                                    In single buffered transfers, a change in buffer contents will not affect active playback.
 //|                                    In double buffered transfers, changed buffer contents will
 //|                                    be played back when the transfer reaches the next half-buffer point.
+//|                                    A double buffered sample played with ``loop=False`` plays the whole
+//|                                    buffer once and then stops.
 //|
 //|         Playing 8ksps 440 Hz and 880 Hz sine waves::
 //|
