@@ -404,22 +404,41 @@ check("find() returns a tuple, empty when nothing answers", "find tuple 0" in ou
 check("after deinit(): deinitialized", "deinited Object has been deinitialized" in out, out)
 check("hostnetwork.HostNetwork() as the interface", "hostnetwork True" in out, out)
 
-# The web workflow advertises _circuitpython._tcp and answers circuitpython.local, as a board; the
-# program's Server(wifi.radio) is the workflow's.
-web = 18000 + random.randrange(2000)
-with launch(
-    """import mdns, time, wifi
+WEB_CODE = """import mdns, time, wifi
 s = mdns.Server(wifi.radio)
 s.advertise_service(service_type="_http", protocol="_tcp", port=%d)
 print("web", s.instance_name)
 while True:
     time.sleep(1)
 """
-    % PORT,
-    files={
-        "settings.toml": 'CIRCUITPY_WEB_API_PASSWORD = "pw"\nCIRCUITPY_WEB_API_PORT = %d\nCIRCUITPY_WEB_INSTANCE_NAME = "Lab web %s"\n'
-        % (web, TAG)
-    },
+
+
+def web_files(port, name):
+    return {
+        "settings.toml": 'CIRCUITPY_WEB_API_PASSWORD = "pw"\nCIRCUITPY_WEB_API_PORT = %d\nCIRCUITPY_WEB_INSTANCE_NAME = "%s"\n'
+        % (port, name)
+    }
+
+
+# A web workflow on 127.0.0.1 (the default) is not advertised: nothing else could reach it.
+web = 18000 + random.randrange(2000)
+with launch(WEB_CODE % PORT, files=web_files(web, "Lab local " + TAG)) as b:
+    seen(b, "web Lab local " + TAG, 10)
+    rs = query(["_circuitpython", "_tcp", "local"], PTR, 2)
+    ptr = [r for r in rs if r.type == PTR and r.target()[0] == "Lab local " + TAG]
+    check("a web workflow on 127.0.0.1: no _circuitpython._tcp", ptr == [], ptr)
+    http = [
+        r
+        for r in query(["_http", "_tcp", "local"], PTR, 2)
+        if r.type == PTR and r.target()[0] == "Lab local " + TAG
+    ]
+    check("the program's own services still advertised", len(http) == 1, http)
+
+# With --web-host the web workflow advertises _circuitpython._tcp and answers circuitpython.local,
+# as a board; the program's Server(wifi.radio) is the workflow's.
+web = 18000 + random.randrange(2000)
+with launch(
+    WEB_CODE % PORT, files=web_files(web, "Lab web " + TAG), args=["--web-host", "0.0.0.0"]
 ) as b:
     check(
         "with the web workflow, Server(wifi.radio) is the workflow's",

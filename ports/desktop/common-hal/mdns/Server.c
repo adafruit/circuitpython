@@ -17,6 +17,7 @@
 #include "shared-bindings/wifi/Radio.h"
 #include "shared-bindings/wifi/__init__.h"
 #include "supervisor/shared/tick.h"
+#include "supervisor/shared/web_workflow/web_workflow.h"
 #if CIRCUITPY_HOSTNETWORK
 #include "bindings/hostnetwork/__init__.h"
 #endif
@@ -198,6 +199,12 @@ mp_obj_t common_hal_mdns_server_find(mdns_server_obj_t *self, const char *servic
 void common_hal_mdns_server_advertise_service(mdns_server_obj_t *self, const char *service_type, const char *protocol, mp_int_t port, const char *txt_records[], size_t num_txt_records) {
     (void)self;
     mp_arg_validate_length_max(num_txt_records, MDNS_HOST_MAX_TXT, MP_QSTR_txt_records);
+    // A web workflow only this computer can reach is not offered to the network.
+    if (self->workflow && strcmp(service_type, "_circuitpython") == 0
+        && strncmp(supervisor_web_workflow_host(), "127.", 4) == 0) {
+        bus_trace_text("MDNS advertise %s.%s %d (web workflow on 127.0.0.1: not advertised)", service_type, protocol, (int)port);
+        return;
+    }
     bus_trace_text("MDNS advertise %s.%s %d%s", service_type, protocol, (int)port, mdns_host_on() ? "" : " (mdns off)");
     if (!mdns_host_add_service(service_type, protocol, (uint16_t)port, txt_records, num_txt_records)) {
         mp_raise_RuntimeError(MP_ERROR_TEXT("Out of MDNS service slots"));
