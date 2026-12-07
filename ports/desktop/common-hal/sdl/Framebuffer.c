@@ -11,6 +11,7 @@
 #include "bindings/sdl/Framebuffer.h"
 #include "shared-bindings/framebufferio/FramebufferDisplay.h"
 #include "shared-bindings/os/__init__.h"
+#include "shared-bindings/supervisor/Runtime.h"
 #include "shared-module/displayio/__init__.h"
 #include "supervisor/port.h"
 #include "supervisor/port_heap.h"
@@ -52,8 +53,7 @@ void common_hal_sdl_framebuffer_refresh(sdl_framebuffer_obj_t *self) {
     desktop_sdl_present();
 }
 
-mp_int_t common_hal_sdl_framebuffer_get_buffer(mp_obj_t self_in, mp_buffer_info_t *bufinfo, mp_uint_t flags) {
-    sdl_framebuffer_obj_t *self = (sdl_framebuffer_obj_t *)self_in;
+mp_int_t common_hal_sdl_framebuffer_get_buffer(sdl_framebuffer_obj_t *self, mp_buffer_info_t *bufinfo, mp_uint_t flags) {
     if (self->pixels == NULL) {
         return 1;
     }
@@ -62,6 +62,9 @@ mp_int_t common_hal_sdl_framebuffer_get_buffer(mp_obj_t self_in, mp_buffer_info_
     bufinfo->typecode = 'H';
     return 0;
 }
+
+static sdl_framebuffer_obj_t board_display_bus;
+framebufferio_framebufferdisplay_obj_t board_display;
 
 void sdl_framebuffer_autoconstruct(int width, int height, int scale, bool fullscreen) {
     mp_int_t setting = width;
@@ -93,16 +96,16 @@ void sdl_framebuffer_autoconstruct(int width, int height, int scale, bool fullsc
     }
     desktop_sdl_configure(scale, fullscreen);
 
-    sdl_framebuffer_obj_t *fb = &allocate_display_bus()->sdl;
-    if (fb == NULL) {
+    sdl_framebuffer_obj_t *fb = displayio_native_init(&board_display_bus, &sdl_framebuffer_type, 0, MP_OBJ_NULL, true);
+    if (fb == NULL || !common_hal_sdl_framebuffer_construct(fb, width, height)) {
         return;
     }
-    fb->base.type = &sdl_framebuffer_type;
-    if (!common_hal_sdl_framebuffer_construct(fb, width, height)) {
-        fb->base.type = &mp_type_NoneType;
+    displayio_register(MP_OBJ_FROM_PTR(fb));
+    framebufferio_framebufferdisplay_obj_t *display = displayio_native_init(&board_display,
+        &framebufferio_framebufferdisplay_type, 0, MP_OBJ_FROM_PTR(fb), true);
+    if (display == NULL) {
         return;
     }
-    framebufferio_framebufferdisplay_obj_t *display = &allocate_display()->framebuffer_display;
-    display->base.type = &framebufferio_framebufferdisplay_type;
     common_hal_framebufferio_framebufferdisplay_construct(display, MP_OBJ_FROM_PTR(fb), rotation, true);
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 }

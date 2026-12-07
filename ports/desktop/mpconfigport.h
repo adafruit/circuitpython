@@ -90,9 +90,6 @@
 // microcontroller.nvm, the size a raspberrypi board has; kept in a file beside the drive.
 #define CIRCUITPY_INTERNAL_NVM_SIZE             (4 * 1024)
 
-// board.DISPLAY and up to three the program puts on the buses (a TFT, an OLED, an RGB matrix).
-#define CIRCUITPY_DISPLAY_LIMIT                 (4)
-
 // boot_out.txt is written at once: a computer's power does not fail as a battery's may.
 #define CIRCUITPY_BOOT_OUTPUT_DELAY_MS          (0)
 

@@ -12,6 +12,7 @@
 #include "bindings/picodvi/Framebuffer.h"
 #include "shared-bindings/util.h"
 #include "shared-module/displayio/__init__.h"
+#include "shared-module/displayio/proxy.h"
 #include "shared-module/framebufferio/__init__.h"
 #include "shared-module/framebufferio/FramebufferDisplay.h"
 
@@ -109,28 +110,27 @@ static mp_obj_t picodvi_framebuffer_make_new(const mp_obj_type_t *type, size_t n
     mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
     mp_arg_parse_all_kw_array(n_args, n_kw, all_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
 
-    picodvi_framebuffer_obj_t *self = &allocate_display_bus_or_raise()->picodvi;
-    self->base.type = &picodvi_framebuffer_type;
-
     mp_uint_t width = (mp_uint_t)mp_arg_validate_int_min(args[ARG_width].u_int, 0, MP_QSTR_width);
     mp_uint_t height = (mp_uint_t)mp_arg_validate_int_min(args[ARG_height].u_int, 0, MP_QSTR_height);
     mp_uint_t color_depth = args[ARG_color_depth].u_int;
     if (color_depth != 1 && color_depth != 2 && color_depth != 4 && color_depth != 8 && color_depth != 16 && color_depth != 32) {
         mp_raise_ValueError_varg(MP_ERROR_TEXT("Invalid %q"), MP_QSTR_color_depth);
     }
+    const mcu_pin_obj_t *clk_dp = validate_obj_is_free_pin(args[ARG_clk_dp].u_obj, MP_QSTR_clk_dp);
+    const mcu_pin_obj_t *clk_dn = validate_obj_is_free_pin(args[ARG_clk_dn].u_obj, MP_QSTR_clk_dn);
+    const mcu_pin_obj_t *red_dp = validate_obj_is_free_pin(args[ARG_red_dp].u_obj, MP_QSTR_red_dp);
+    const mcu_pin_obj_t *red_dn = validate_obj_is_free_pin(args[ARG_red_dn].u_obj, MP_QSTR_red_dn);
+    const mcu_pin_obj_t *green_dp = validate_obj_is_free_pin(args[ARG_green_dp].u_obj, MP_QSTR_green_dp);
+    const mcu_pin_obj_t *green_dn = validate_obj_is_free_pin(args[ARG_green_dn].u_obj, MP_QSTR_green_dn);
+    const mcu_pin_obj_t *blue_dp = validate_obj_is_free_pin(args[ARG_blue_dp].u_obj, MP_QSTR_blue_dp);
+    const mcu_pin_obj_t *blue_dn = validate_obj_is_free_pin(args[ARG_blue_dn].u_obj, MP_QSTR_blue_dn);
+
+    picodvi_framebuffer_obj_t *self = displayio_native_init(NULL, &picodvi_framebuffer_type, sizeof(*self), MP_OBJ_NULL, false);
     common_hal_picodvi_framebuffer_construct(self,
         width, height,
-        validate_obj_is_free_pin(args[ARG_clk_dp].u_obj, MP_QSTR_clk_dp),
-        validate_obj_is_free_pin(args[ARG_clk_dn].u_obj, MP_QSTR_clk_dn),
-        validate_obj_is_free_pin(args[ARG_red_dp].u_obj, MP_QSTR_red_dp),
-        validate_obj_is_free_pin(args[ARG_red_dn].u_obj, MP_QSTR_red_dn),
-        validate_obj_is_free_pin(args[ARG_green_dp].u_obj, MP_QSTR_green_dp),
-        validate_obj_is_free_pin(args[ARG_green_dn].u_obj, MP_QSTR_green_dn),
-        validate_obj_is_free_pin(args[ARG_blue_dp].u_obj, MP_QSTR_blue_dp),
-        validate_obj_is_free_pin(args[ARG_blue_dn].u_obj, MP_QSTR_blue_dn),
+        clk_dp, clk_dn, red_dp, red_dn, green_dp, green_dn, blue_dp, blue_dn,
         color_depth);
-
-    return MP_OBJ_FROM_PTR(self);
+    return displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 //|     def deinit(self) -> None:
@@ -140,12 +140,29 @@ static mp_obj_t picodvi_framebuffer_make_new(const mp_obj_type_t *type, size_t n
 //|         ...
 //|
 static mp_obj_t picodvi_framebuffer_deinit(mp_obj_t self_in) {
-    picodvi_framebuffer_obj_t *self = (picodvi_framebuffer_obj_t *)self_in;
-    common_hal_picodvi_framebuffer_deinit(self);
+    displayio_bus_deinit_obj(self_in, &picodvi_framebuffer_type);
     return mp_const_none;
 }
 
 static MP_DEFINE_CONST_FUN_OBJ_1(picodvi_framebuffer_deinit_obj, picodvi_framebuffer_deinit);
+
+static mp_obj_t picodvi_framebuffer___del__(mp_obj_t self_in) {
+    displayio_bus_finalise(MP_OBJ_TO_PTR(self_in));
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(picodvi_framebuffer___del___obj, picodvi_framebuffer___del__);
+
+static void picodvi_protocol_deinit(void *self) {
+    common_hal_picodvi_framebuffer_deinit(self);
+}
+
+static bool picodvi_protocol_is_deinited(void *self) {
+    return common_hal_picodvi_framebuffer_deinited(self);
+}
+
+static picodvi_framebuffer_obj_t *native_framebuffer(mp_obj_t obj) {
+    return displayio_proxy_native(obj, &picodvi_framebuffer_type);
+}
 
 static void check_for_deinit(picodvi_framebuffer_obj_t *self) {
     if (common_hal_picodvi_framebuffer_deinited(self)) {
@@ -156,7 +173,7 @@ static void check_for_deinit(picodvi_framebuffer_obj_t *self) {
 //|     width: int
 //|     """The width of the framebuffer, in pixels. It may be doubled for output."""
 static mp_obj_t picodvi_framebuffer_get_width(mp_obj_t self_in) {
-    picodvi_framebuffer_obj_t *self = (picodvi_framebuffer_obj_t *)self_in;
+    picodvi_framebuffer_obj_t *self = native_framebuffer(self_in);
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_picodvi_framebuffer_get_width(self));
 }
@@ -169,7 +186,7 @@ MP_PROPERTY_GETTER(picodvi_framebuffer_width_obj,
 //|
 //|
 static mp_obj_t picodvi_framebuffer_get_height(mp_obj_t self_in) {
-    picodvi_framebuffer_obj_t *self = (picodvi_framebuffer_obj_t *)self_in;
+    picodvi_framebuffer_obj_t *self = native_framebuffer(self_in);
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_picodvi_framebuffer_get_height(self));
 }
@@ -181,7 +198,7 @@ MP_PROPERTY_GETTER(picodvi_framebuffer_height_obj,
 //|     color_depth: int
 //|     """The color depth of the framebuffer."""
 static mp_obj_t picodvi_framebuffer_get_color_depth(mp_obj_t self_in) {
-    picodvi_framebuffer_obj_t *self = (picodvi_framebuffer_obj_t *)self_in;
+    picodvi_framebuffer_obj_t *self = native_framebuffer(self_in);
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_picodvi_framebuffer_get_color_depth(self));
 }
@@ -199,7 +216,7 @@ MP_PROPERTY_GETTER(picodvi_framebuffer_color_depth_obj,
 //|         signal is active. No-op on the RP2040 PIO-DVI path."""
 //|         ...
 static mp_obj_t picodvi_framebuffer_wait_for_vblank(mp_obj_t self_in) {
-    picodvi_framebuffer_obj_t *self = (picodvi_framebuffer_obj_t *)self_in;
+    picodvi_framebuffer_obj_t *self = native_framebuffer(self_in);
     check_for_deinit(self);
     common_hal_picodvi_framebuffer_wait_for_vblank(self);
     return mp_const_none;
@@ -209,6 +226,7 @@ static MP_DEFINE_CONST_FUN_OBJ_1(picodvi_framebuffer_wait_for_vblank_obj, picodv
 
 static const mp_rom_map_elem_t picodvi_framebuffer_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_deinit), MP_ROM_PTR(&picodvi_framebuffer_deinit_obj) },
+    { MP_ROM_QSTR(MP_QSTR___del__), MP_ROM_PTR(&picodvi_framebuffer___del___obj) },
     { MP_ROM_QSTR(MP_QSTR_wait_for_vblank), MP_ROM_PTR(&picodvi_framebuffer_wait_for_vblank_obj) },
 
     { MP_ROM_QSTR(MP_QSTR_width), MP_ROM_PTR(&picodvi_framebuffer_width_obj) },
@@ -265,7 +283,11 @@ static int picodvi_framebuffer_get_row_stride_proto(mp_obj_t self_in) {
 }
 
 static const framebuffer_p_t picodvi_framebuffer_proto = {
-    MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
+    .displayio = {
+        MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
+        .deinit = picodvi_protocol_deinit,
+        .is_deinited = picodvi_protocol_is_deinited,
+    },
     .get_bufinfo = picodvi_framebuffer_get_bufinfo,
     .get_width = picodvi_framebuffer_get_width_proto,
     .get_height = picodvi_framebuffer_get_height_proto,
@@ -279,12 +301,17 @@ static const framebuffer_p_t picodvi_framebuffer_proto = {
     .deinit = picodvi_framebuffer_deinit_proto,
 };
 
+static mp_int_t picodvi_framebuffer_get_buffer(mp_obj_t self_in, mp_buffer_info_t *bufinfo, mp_uint_t flags) {
+    return common_hal_picodvi_framebuffer_get_buffer(native_framebuffer(self_in), bufinfo, flags);
+}
+
 MP_DEFINE_CONST_OBJ_TYPE(
     picodvi_framebuffer_type,
     MP_QSTR_Framebuffer,
     MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS,
     locals_dict, &picodvi_framebuffer_locals_dict,
     make_new, picodvi_framebuffer_make_new,
-    buffer, common_hal_picodvi_framebuffer_get_buffer,
+    buffer, picodvi_framebuffer_get_buffer,
+    unary_op, displayio_unary_op,
     protocol, &picodvi_framebuffer_proto
     );

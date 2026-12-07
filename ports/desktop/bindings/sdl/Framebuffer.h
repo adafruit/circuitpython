@@ -15,4 +15,4 @@ bool common_hal_sdl_framebuffer_construct(sdl_framebuffer_obj_t *self, mp_uint_t
 void common_hal_sdl_framebuffer_deinit(sdl_framebuffer_obj_t *self);
 bool common_hal_sdl_framebuffer_deinited(sdl_framebuffer_obj_t *self);
 void common_hal_sdl_framebuffer_refresh(sdl_framebuffer_obj_t *self);
-mp_int_t common_hal_sdl_framebuffer_get_buffer(mp_obj_t self_in, mp_buffer_info_t *bufinfo, mp_uint_t flags);
+mp_int_t common_hal_sdl_framebuffer_get_buffer(sdl_framebuffer_obj_t *self, mp_buffer_info_t *bufinfo, mp_uint_t flags);

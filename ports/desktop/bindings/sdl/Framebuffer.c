@@ -12,6 +12,7 @@
 #include "sdl_host.h"
 #include "shared-bindings/util.h"
 #include "shared-module/displayio/__init__.h"
+#include "shared-module/displayio/proxy.h"
 #include "shared-module/framebufferio/__init__.h"
 #include "shared-module/framebufferio/FramebufferDisplay.h"
 
@@ -40,13 +41,11 @@ static mp_obj_t sdl_framebuffer_make_new(const mp_obj_type_t *type, size_t n_arg
     mp_uint_t width = mp_arg_validate_int_range(args[ARG_width].u_int, 1, 4096, MP_QSTR_width);
     mp_uint_t height = mp_arg_validate_int_range(args[ARG_height].u_int, 1, 4096, MP_QSTR_height);
 
-    sdl_framebuffer_obj_t *self = &allocate_display_bus_or_raise()->sdl;
-    self->base.type = &sdl_framebuffer_type;
+    sdl_framebuffer_obj_t *self = displayio_native_init(NULL, &sdl_framebuffer_type, sizeof(*self), MP_OBJ_NULL, false);
     if (!common_hal_sdl_framebuffer_construct(self, width, height)) {
-        self->base.type = &mp_type_NoneType;
         mp_raise_RuntimeError(MP_ERROR_TEXT("No display"));
     }
-    return MP_OBJ_FROM_PTR(self);
+    return displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 //|     def deinit(self) -> None:
@@ -54,13 +53,27 @@ static mp_obj_t sdl_framebuffer_make_new(const mp_obj_type_t *type, size_t n_arg
 //|         ...
 //|
 static mp_obj_t sdl_framebuffer_deinit(mp_obj_t self_in) {
-    common_hal_sdl_framebuffer_deinit(MP_OBJ_TO_PTR(self_in));
+    displayio_bus_deinit_obj(self_in, &sdl_framebuffer_type);
     return mp_const_none;
 }
 static MP_DEFINE_CONST_FUN_OBJ_1(sdl_framebuffer_deinit_obj, sdl_framebuffer_deinit);
 
+static mp_obj_t sdl_framebuffer___del__(mp_obj_t self_in) {
+    displayio_bus_finalise(MP_OBJ_TO_PTR(self_in));
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(sdl_framebuffer___del___obj, sdl_framebuffer___del__);
+
+static void sdl_protocol_deinit(void *self) {
+    common_hal_sdl_framebuffer_deinit(self);
+}
+
+static bool sdl_protocol_is_deinited(void *self) {
+    return common_hal_sdl_framebuffer_deinited(self);
+}
+
 static sdl_framebuffer_obj_t *_checked(mp_obj_t self_in) {
-    sdl_framebuffer_obj_t *self = MP_OBJ_TO_PTR(self_in);
+    sdl_framebuffer_obj_t *self = displayio_proxy_native(self_in, &sdl_framebuffer_type);
     if (common_hal_sdl_framebuffer_deinited(self)) {
         raise_deinited_error();
     }
@@ -95,6 +108,7 @@ MP_PROPERTY_GETTER(sdl_framebuffer_color_depth_obj, (mp_obj_t)&sdl_framebuffer_g
 
 static const mp_rom_map_elem_t sdl_framebuffer_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_deinit), MP_ROM_PTR(&sdl_framebuffer_deinit_obj) },
+    { MP_ROM_QSTR(MP_QSTR___del__), MP_ROM_PTR(&sdl_framebuffer___del___obj) },
     { MP_ROM_QSTR(MP_QSTR_width), MP_ROM_PTR(&sdl_framebuffer_width_obj) },
     { MP_ROM_QSTR(MP_QSTR_height), MP_ROM_PTR(&sdl_framebuffer_height_obj) },
     { MP_ROM_QSTR(MP_QSTR_color_depth), MP_ROM_PTR(&sdl_framebuffer_color_depth_obj) },
@@ -102,7 +116,7 @@ static const mp_rom_map_elem_t sdl_framebuffer_locals_dict_table[] = {
 static MP_DEFINE_CONST_DICT(sdl_framebuffer_locals_dict, sdl_framebuffer_locals_dict_table);
 
 static void sdl_framebuffer_get_bufinfo(mp_obj_t self_in, mp_buffer_info_t *bufinfo) {
-    common_hal_sdl_framebuffer_get_buffer(self_in, bufinfo, 0);
+    common_hal_sdl_framebuffer_get_buffer(MP_OBJ_TO_PTR(self_in), bufinfo, 0);
 }
 
 static void sdl_framebuffer_swapbuffers(mp_obj_t self_in, uint8_t *dirty_row_bitmap) {
@@ -137,7 +151,11 @@ static bool sdl_framebuffer_set_brightness_proto(mp_obj_t self_in, mp_float_t br
 }
 
 static const framebuffer_p_t sdl_framebuffer_proto = {
-    MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
+    .displayio = {
+        MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
+        .deinit = sdl_protocol_deinit,
+        .is_deinited = sdl_protocol_is_deinited,
+    },
     .get_bufinfo = sdl_framebuffer_get_bufinfo,
     .get_width = sdl_framebuffer_get_width_proto,
     .get_height = sdl_framebuffer_get_height_proto,
@@ -148,12 +166,17 @@ static const framebuffer_p_t sdl_framebuffer_proto = {
     .set_brightness = sdl_framebuffer_set_brightness_proto,
 };
 
+static mp_int_t sdl_framebuffer_get_buffer(mp_obj_t self_in, mp_buffer_info_t *bufinfo, mp_uint_t flags) {
+    return common_hal_sdl_framebuffer_get_buffer(displayio_proxy_native(self_in, &sdl_framebuffer_type), bufinfo, flags);
+}
+
 MP_DEFINE_CONST_OBJ_TYPE(
     sdl_framebuffer_type,
     MP_QSTR_Framebuffer,
     MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS,
     locals_dict, &sdl_framebuffer_locals_dict,
     make_new, sdl_framebuffer_make_new,
-    buffer, common_hal_sdl_framebuffer_get_buffer,
+    buffer, sdl_framebuffer_get_buffer,
+    unary_op, displayio_unary_op,
     protocol, &sdl_framebuffer_proto
     );

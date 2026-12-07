@@ -6,6 +6,7 @@
 
 #include "shared-bindings/board/__init__.h"
 #include "shared-module/displayio/__init__.h"
+#include "board.h"
 
 #include "desktop_pins.h"
 
@@ -52,6 +53,6 @@ mp_map_elem_t pico_board_table[] = {
     { MP_ROM_QSTR(MP_QSTR_GP28), MP_OBJ_FROM_PTR(&pin_GPIO28) },
     { MP_ROM_QSTR(MP_QSTR_A2), MP_OBJ_FROM_PTR(&pin_GPIO28) },
 
-    { MP_ROM_QSTR(MP_QSTR_DISPLAY), MP_OBJ_FROM_PTR(&displays[0].framebuffer_display) },
+    { MP_ROM_QSTR(MP_QSTR_DISPLAY), MP_ROM_PTR(&board_display) },
 };
 const size_t pico_board_table_count = MP_ARRAY_SIZE(pico_board_table);

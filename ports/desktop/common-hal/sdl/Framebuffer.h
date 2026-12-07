@@ -7,9 +7,11 @@
 #pragma once
 
 #include "py/obj.h"
+#include "shared-module/displayio/lifetime.h"
 
 typedef struct {
     mp_obj_base_t base;
+    displayio_bus_lifetime_t bus_lifetime;
     uint16_t *pixels;           // RGB565, native byte order; NULL once deinitialized
     uint16_t width;
     uint16_t height;

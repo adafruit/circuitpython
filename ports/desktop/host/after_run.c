@@ -56,16 +56,11 @@ static uint64_t _own_dio(mp_obj_t dio, bool own) {
 // The pins of the displays kept after the VM, as the supervisor keeps them for the terminal.
 static uint64_t _display_pins(void) {
     uint64_t pins = 0;
-    for (size_t i = 0; i < CIRCUITPY_DISPLAY_LIMIT; i++) {
-        primary_display_bus_t *bus = &display_buses[i];
-        const mp_obj_type_t *type = bus->bus_base.type;
-        if (type == NULL || type == &mp_type_NoneType) {
-            continue;
-        }
+    for (mp_obj_t bus = displayio_bus_next(MP_OBJ_NULL); bus != MP_OBJ_NULL; bus = displayio_bus_next(bus)) {
+        const mp_obj_type_t *type = mp_obj_get_type(bus);
         #if CIRCUITPY_FOURWIRE
         if (type == &fourwire_fourwire_type) {
-            // reset_displays() has moved a bus of the heap inline; another one is the board's.
-            fourwire_fourwire_obj_t *fw = &bus->fourwire_bus;
+            fourwire_fourwire_obj_t *fw = MP_OBJ_TO_PTR(bus);
             pins |= _bit(fw->bus->clock) | _bit(fw->bus->mosi) | _bit(fw->bus->miso);
             pins |= _own_dio(fw->command, fw->own_command) | _own_dio(fw->chip_select, fw->own_chip_select) |
                 _own_dio(fw->reset, fw->own_reset);
@@ -73,13 +68,13 @@ static uint64_t _display_pins(void) {
         #endif
         #if CIRCUITPY_I2CDISPLAYBUS
         if (type == &i2cdisplaybus_i2cdisplaybus_type) {
-            i2cdisplaybus_i2cdisplaybus_obj_t *i2c = &bus->i2cdisplay_bus;
+            i2cdisplaybus_i2cdisplaybus_obj_t *i2c = MP_OBJ_TO_PTR(bus);
             pins |= _bit(i2c->bus->scl) | _bit(i2c->bus->sda) | _bit(i2c->reset.pin);
         }
         #endif
         #if CIRCUITPY_RGBMATRIX
         if (type == &rgbmatrix_RGBMatrix_type) {
-            rgbmatrix_rgbmatrix_obj_t *m = &bus->rgbmatrix;
+            rgbmatrix_rgbmatrix_obj_t *m = MP_OBJ_TO_PTR(bus);
             for (size_t j = 0; j < m->rgb_count; j++) {
                 pins |= 1ull << m->rgb_pins[j];
             }
@@ -91,16 +86,17 @@ static uint64_t _display_pins(void) {
         #endif
         #if CIRCUITPY_PICODVI
         if (type == &picodvi_framebuffer_type) {
-            pins |= bus->picodvi.pins;
+            pins |= ((picodvi_framebuffer_obj_t *)MP_OBJ_TO_PTR(bus))->pins;
         }
         #endif
     }
     #if CIRCUITPY_EPAPERDISPLAY
-    // An e-paper display's busy pin is its own, inside the display.
-    for (size_t i = 0; i < CIRCUITPY_DISPLAY_LIMIT; i++) {
-        if (displays[i].display_base.type == &epaperdisplay_epaperdisplay_type &&
-            displays[i].epaper_display.epaper.busy.base.type == &digitalio_digitalinout_type) {
-            pins |= _bit(displays[i].epaper_display.epaper.busy.pin);
+    // An e-paper display's busy pin is its own, inside the display; only the primary is kept.
+    mp_obj_t primary = displayio_primary_display_native();
+    if (primary != MP_OBJ_NULL && mp_obj_get_type(primary) == &epaperdisplay_epaperdisplay_type) {
+        epaperdisplay_epaperdisplay_obj_t *epaper = MP_OBJ_TO_PTR(primary);
+        if (epaper->epaper.busy.base.type == &digitalio_digitalinout_type) {
+            pins |= _bit(epaper->epaper.busy.pin);
         }
     }
     #endif

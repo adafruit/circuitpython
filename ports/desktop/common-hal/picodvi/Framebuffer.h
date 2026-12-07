@@ -11,12 +11,14 @@
 
 #include "py/obj.h"
 
+#include "shared-module/displayio/lifetime.h"
 #include "vdisplay.h"
 
 // A DVI output as a display of the board panel: the framebuffer in the program's format,
 // converted to the panel's RGB565 at each refresh.
 typedef struct {
     mp_obj_base_t base;
+    displayio_bus_lifetime_t bus_lifetime;
     uint32_t *framebuffer;      // NULL once deinited
     size_t framebuffer_len;     // in words
     mp_uint_t width, height;
