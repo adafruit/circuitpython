@@ -272,7 +272,8 @@ int socketpool_socket_accept(socketpool_socket_obj_t *self, mp_obj_t *peer_out, 
         }
     }
 
-    if (timed_out) {
+    // A connection that came as the timeout ran out is still taken.
+    if (timed_out && newsoc == -1) {
         return -ETIMEDOUT;
     }
 
@@ -553,7 +554,8 @@ mp_uint_t common_hal_socketpool_socket_recvfrom_into(socketpool_socket_obj_t *se
         }
     }
 
-    if (timed_out) {
+    // A datagram that came as the timeout ran out is still returned.
+    if (timed_out && received < 0) {
         mp_raise_OSError(ETIMEDOUT);
     }
 
@@ -652,7 +654,8 @@ int socketpool_socket_recv_into(socketpool_socket_obj_t *self,
         return -MP_EBADF;
     }
 
-    if (timed_out) {
+    // Bytes that came as the timeout ran out are still returned: read, they are gone from the socket.
+    if (timed_out && received < 0) {
         return -ETIMEDOUT;
     }
     return received;
