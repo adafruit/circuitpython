@@ -47,12 +47,13 @@ with launch(MANY) as b:
         reports,
     )
 
-KEPT = """import board, displayio, framebufferio, picodvi
+KEPT = """import board, displayio, framebufferio, picodvi, supervisor
 displayio.release_displays()
 fb = picodvi.Framebuffer(320, 240, clk_dp=board.GPIO12, clk_dn=board.GPIO13,
     red_dp=board.GPIO18, red_dn=board.GPIO19, green_dp=board.GPIO16, green_dn=board.GPIO17,
     blue_dp=board.GPIO14, blue_dn=board.GPIO15, color_depth=8)
-framebufferio.FramebufferDisplay(fb)
+# Kept after the run only as the primary display.
+supervisor.runtime.display = framebufferio.FramebufferDisplay(fb)
 print("shown")
 """
 
