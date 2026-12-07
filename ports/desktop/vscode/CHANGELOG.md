@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
+
+Needs desktop-v0.9.18 or newer.
 
 - The debug port needs a token. A launch gives the program a random one in its environment
   (`CIRCUITPY_DEBUG_TOKEN`), so F5 works as before. An attach takes `"token"` (what

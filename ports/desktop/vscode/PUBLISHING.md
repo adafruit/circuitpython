@@ -13,8 +13,8 @@ GitHub; on a `desktop-v*` tag the release job pins that tag's own packages). The
 the fallback for packaging by hand; refresh it with `node tools/pin-release.js --latest`.
 
 So publish an extension version only after a `desktop-v*` release whose program understands the
-extension's command line. desktop-v0.9.16 predates `--trace` (it has `--trace-bus`), so 0.5.0
-needs a newer desktop release first.
+extension's command line. 0.6.0 needs desktop-v0.9.18 or newer: older programs have no debug
+token.
 
 ## One-time setup
 
