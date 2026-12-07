@@ -4,6 +4,7 @@
 
 The first version for the Visual Studio Marketplace and Open VSX.
 
+- An icon: the MakerClass pixel-art logo with "LAB".
 - The program is found without a launch.json entry: launch.json's `program`, else the
   `cpDesktopLab.program` setting, else the program the extension downloaded, else `circuitpython`
   (`circuitpython.exe` on Windows) on the PATH. `program` is no longer required.
