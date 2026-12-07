@@ -188,6 +188,12 @@ COPT = -O2 -g
 endif
 
 CFLAGS += $(INC) -Wall -Werror -std=gnu11 $(BASE_CFLAGS) $(COPT)
+# ASAN=1 (Linux, in its own BUILD= directory): setjmp's NLR, as ASan's frame spills break the
+# assembly one, which the compiler does not know returns twice.
+ifeq ($(ASAN),1)
+CFLAGS += -fsanitize=address -fno-omit-frame-pointer -DMICROPY_NLR_SETJMP=1
+LDFLAGS += -fsanitize=address
+endif
 # clang (llvm-mingw, macOS) has neither -fsingle-precision-constant nor GCC's inlining parameter;
 # the shared code writes its float constants as floats anyway.
 ifneq (,$(findstring clang,$(shell $(CC) --version 2>/dev/null)))

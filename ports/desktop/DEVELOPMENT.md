@@ -69,6 +69,12 @@ repr skips board names that are strings, not qstrs), `lib/tjpgd/src/tjpgd.h` (`_
 tables are not rebuilt on a configuration change. clang warns about more than GCC; the Makefile
 filters the GCC-only flags and silences the classes the GCC builds keep checking.
 
+AddressSanitizer on Linux: `make BUILD=build-asan ASAN=1`. It takes setjmp's NLR: the assembly one
+(`py/nlrx64.c`) returns twice without the compiler knowing, and the frame ASan spills to the stack
+is read back wrong after an exception (the first caught one stops on `py/objexcept.c`'s assert or
+an ASan heap-buffer-overflow in `mp_execute_bytecode`). Do not set `COPT`/`LDFLAGS` on the command
+line for it: they replace the Makefile's own.
+
 A native build on Windows: `tools/bootstrap-msys2.sh` in an MSYS2 UCRT64 shell installs GCC,
 SDL2, Python and make, then `make BUILD=build-windows SDL_DIR=/ucrt64`. The Makefile takes
 `OS=Windows_NT` as a Windows build and GCC keeps its own flags (the clang filters do not apply).
