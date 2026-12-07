@@ -6,6 +6,19 @@ Built on CircuitPython 11.0.0. 1.0 freezes the lab's interfaces: the command lin
 file, the panel's language, the `lab` module, the control API, `cpapi`, the MCP server and the
 trace. Nothing renamed below keeps its old name; a script that uses one needs the new one.
 
+### Built on CircuitPython 11
+
+Two changes of CircuitPython 11 that a program notices:
+
+- `board.I2C()`, `board.SPI()`, `board.UART()` and `board.STEMMA_I2C()` stay up between runs. A
+  later run's `busio.I2C(board.SCL, board.SDA)` gets `SCL in use` until a reset
+  (`microcontroller.reset()`) or a new start; use `board.I2C()` in every run, or `busio` in every
+  run. The lab prints which bus holds the pin before the error: `board.I2C() from an earlier run
+  holds SCL: use board.I2C() again, or reset`.
+- A display the program makes (a display bus and a display, a board file's OLED too) is released
+  when the run ends unless the program sets `supervisor.runtime.display = display`.
+  `board.DISPLAY`, the window, is kept as before.
+
 ### Pico bridge protocol
 
 - The program takes a bridge of protocol version 3 (`PB_VERSION_OLDEST`) or newer, no longer

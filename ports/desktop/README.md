@@ -717,6 +717,11 @@ A display no board file names appears when the program makes it: a `busdisplay.B
 an `i2cdisplaybus` at any address an SSD1306 (`OLED`...), 128x32 when the driver says so. The
 program's `rotation` is turned back, so the panel shows the picture upright, as on the module.
 
+A display the program makes (a display bus and a display, a board file's OLED too) is released
+when the run ends, with its pins, as on a board since CircuitPython 11. To keep it after the run,
+the program sets `supervisor.runtime.display = display`. The window (`board.DISPLAY`) is kept
+either way.
+
 ### E-paper
 
 An `epaperdisplay.EPaperDisplay` on a `fourwire` bus of the virtual board gets a panel, `EPD`
@@ -1376,6 +1381,17 @@ for the terminal keeps its own, which is no leak), the bytes allocated outside t
 their change since the VM before. A change that repeats from run to run is memory a board loses
 on every reload. `tests/test_after_run.py` makes every kind of object without `deinit()` and
 makes them again.
+
+The board's buses, `board.I2C()`, `board.SPI()`, `board.UART()` and `board.STEMMA_I2C()`, stay up
+from one run to the next, as on a board since CircuitPython 11: the next run's `board.I2C()`
+gets the same bus, ready to use. A later run's `busio.I2C(board.SCL, board.SDA)` finds the pins
+taken and gets `ValueError: SCL in use` until a reset (`microcontroller.reset()`) or a new start.
+Use `board.I2C()` in every run, or `busio` in every run. The lab says which bus holds the pin,
+just before the error:
+
+```
+board.I2C() from an earlier run holds SCL: use board.I2C() again, or reset
+```
 
 ### Recording the sound
 
