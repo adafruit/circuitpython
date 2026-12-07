@@ -154,9 +154,23 @@ static const char *vfs_posix_confine(mp_obj_vfs_posix_t *self, const char *path)
     v->len = root_n;
     const char *parts[2] = { "", path };
     char cwd[VFS_POSIX_REAL_MAX];
-    if (!VFS_POSIX_SEP(path[0]) && getcwd(cwd, sizeof(cwd)) != NULL
-        && vfs_posix_same(cwd, v->buf, root_n) && (cwd[root_n] == '\0' || VFS_POSIX_SEP(cwd[root_n]))) {
-        parts[0] = cwd + root_n;
+    if (!VFS_POSIX_SEP(path[0]) && getcwd(cwd, sizeof(cwd)) != NULL) {
+        if (vfs_posix_same(cwd, v->buf, root_n) && (cwd[root_n] == '\0' || VFS_POSIX_SEP(cwd[root_n]))) {
+            parts[0] = cwd + root_n;
+        } else {
+            // getcwd() gives the root with its links resolved (macOS: /var is /private/var).
+            static char real_root[VFS_POSIX_REAL_MAX];
+            char root[VFS_POSIX_REAL_MAX];
+            size_t r;
+            if (root_n < sizeof(root)) {
+                memcpy(root, v->buf, root_n);
+                root[root_n] = '\0';
+                if (vfs_posix_real(root, real_root, sizeof(real_root)) && (r = strlen(real_root)) > 0
+                    && vfs_posix_same(cwd, real_root, r) && (cwd[r] == '\0' || VFS_POSIX_SEP(cwd[r]))) {
+                    parts[0] = cwd + r;
+                }
+            }
+        }
     }
     for (int i = 0; i < 2; i++) {
         const char *p = parts[i];

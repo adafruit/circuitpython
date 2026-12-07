@@ -43,4 +43,17 @@ check(
     (p.returncode, out[-300:]),
 )
 
+# A drive reached through a link (macOS: /var is /private/var): an import beside the file still
+# finds its neighbour, though the working directory comes back with the link resolved.
+if sys.platform != "win32":
+    linked = d + "_LINK"
+    if os.path.lexists(linked):
+        os.remove(linked)
+    os.symlink(d, linked)
+    with cpapi.Board.launch(BIN, linked, code_file="games/snake.py") as b:
+        ok = seen(b, "the helper beside it", 10)
+        out = b.console(since=0)["data"]
+    check("a drive through a link: an import beside the file", ok, out[-300:])
+    os.remove(linked)
+
 print("DONE")
