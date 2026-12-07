@@ -128,6 +128,37 @@ async function run() {
     await sleep(1000);
     let checks = 9;
 
+    // A launch with no program finds the one in the setting; a conditional breakpoint stops once,
+    // at i == 3, and a logpoint prints without stopping.
+    fs.writeFileSync(path.join(drive, 'code.py'), 'total = 0\nfor i in range(5):\n    total += i\nprint("done", total)\n');
+    vscode.debug.removeBreakpoints(vscode.debug.breakpoints);
+    const at = (line) => new vscode.Location(uri, new vscode.Position(line, 0));
+    vscode.debug.addBreakpoints([
+        new vscode.SourceBreakpoint(at(2), true, 'i == 3'),
+        new vscode.SourceBreakpoint(at(3), true, undefined, undefined, 'total is {total}'),
+    ]);
+    await vscode.workspace.getConfiguration('cpDesktopLab').update('program', program, vscode.ConfigurationTarget.Global);
+    const bare = Object.assign({}, config, { name: 'e2e no program' });
+    delete bare.program;
+    assert.ok(await vscode.debug.startDebugging(folder, bare), 'start without a program');
+    const cond = await until('a session without a program', () => {
+        const s = vscode.debug.activeDebugSession;
+        return s && s.name === 'e2e no program' ? s : undefined;
+    }, 30000);
+    const stop4 = await until('the conditional breakpoint', () => stoppedIn(cond.id), 30000);
+    const f4 = await topFrame(cond, stop4[2].threadId);
+    assert.strictEqual(f4.line, 3, 'stopped on the conditional line');
+    const iv = await cond.customRequest('evaluate', { expression: 'i', frameId: f4.id, context: 'watch' });
+    assert.strictEqual(iv.result, '3', 'stopped when i == 3');
+    await cond.customRequest('continue', { threadId: stop4[2].threadId });
+    await until('the run to end', () => events.find((e) => e[0] === cond.id && e[1] === 'terminated'), 30000);
+    const stops = events.filter((e) => e[0] === cond.id && e[1] === 'stopped').length;
+    assert.strictEqual(stops, 1, 'one stop: the logpoint does not stop');
+    const said = events.filter((e) => e[0] === cond.id && e[1] === 'output').map((e) => e[2].output).join('');
+    assert.match(said, /total is 10/, 'the logpoint printed');
+    vscode.debug.removeBreakpoints(vscode.debug.breakpoints);
+    checks += 3;
+
     // The libraries code.py imports, from PyPI into lib/ (skipped offline: CP_E2E_OFFLINE=1).
     if (process.env.CP_E2E_OFFLINE !== '1') {
         fs.writeFileSync(path.join(drive, 'code.py'), 'import board\nimport adafruit_pcf8523.pcf8523\n');
