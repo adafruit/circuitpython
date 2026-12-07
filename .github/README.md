@@ -87,13 +87,17 @@ Claude Code:
 claude mcp add circuitpython -- python3 /path/to/package/cp_mcp.py
 ```
 
-Claude Desktop, in `claude_desktop_config.json` (on Windows `python` and a `C:\\...` path):
+Claude Desktop, in `claude_desktop_config.json` (on Windows `python` and `C:\\...` paths); it
+starts servers outside any project, so `--root` names the project folder:
 
 ```json
-{"mcpServers": {"circuitpython": {"command": "python3", "args": ["/path/to/package/cp_mcp.py"]}}}
+{"mcpServers": {"circuitpython": {"command": "python3",
+  "args": ["/path/to/package/cp_mcp.py", "--root", "/path/to/project"]}}}
 ```
 
-The server finds the program beside it; `--program PATH` names another.
+The server finds the program beside it; `--program PATH` names another. The assistant reaches
+only files inside the root (default the folder the server starts in: the project, for Claude
+Code) and cannot choose the program.
 
 How to build it, every option and what is missing: [`ports/desktop/README.md`](../ports/desktop/README.md).
 

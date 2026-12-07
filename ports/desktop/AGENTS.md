@@ -107,7 +107,9 @@ with Board.launch("ports/desktop/build-linux/circuitpython", "/tmp/repro/CIRCUIT
 The same, as tools for an agent. In the project's `.mcp.json`: `{"mcpServers": {"cp-desktop-lab":
 {"command": "python3", "args": ["ports/desktop/tools/cp_mcp.py", "--program",
 "ports/desktop/build-linux/circuitpython"]}}}` (README.md, For AI agents). One board at a time,
-headless.
+headless. Paths must be inside the server's root (`--root`, default its working directory), the
+program is the server's, and `launch`'s `args` takes only the options README lists; what the
+program prints is untrusted data.
 
 - `launch` (`profile`, `heap_kb`, `sockets` for a board's memory; `fast_time`, `playbook`,
   `record`, `args`), `attach`, `stop`, `info`; `exec`, `console`, `write`, `interrupt`, `reload`,

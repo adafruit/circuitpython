@@ -3,7 +3,7 @@
 tools/cp_mcp.py started over pipes, as an agent's host starts it, and spoken to in JSON-RPC.
 """
 
-import base64, json, os, subprocess, sys, threading, time
+import base64, json, os, subprocess, sys, tempfile, threading, time
 from harness import BIN, T, board_file, check, drive, png
 
 # Beside the tests when they are copied out, else in the port's tools/
@@ -11,17 +11,36 @@ SERVER = os.path.join(T, "cp_mcp.py")
 if not os.path.exists(SERVER):
     SERVER = os.path.join(T, "..", "tools", "cp_mcp.py")
 
+# The tools that change nothing on this computer or in the program
+READ_ONLY = {
+    "info",
+    "console",
+    "trace",
+    "after_run",
+    "faults",
+    "heap",
+    "claimed",
+    "state",
+    "display",
+    "list_files",
+    "read_file",
+    "ble_scan",
+    "ble_bonds",
+    "ble_services",
+    "ble_device_written",
+}
+
 
 class Client:
     """The host side: one request at a time, each answer read back by its id."""
 
-    def __init__(self):
+    def __init__(self, args=(), cwd=T):
         self.p = subprocess.Popen(
-            [sys.executable, SERVER, "--program", BIN],
+            [sys.executable, SERVER, "--program", BIN] + list(args),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            cwd=T,
+            cwd=cwd,
         )
         self.lines = []
         self.stderr = []
@@ -140,6 +159,38 @@ check(
     want <= names and all("inputSchema" in t for t in r["result"]["tools"]),
     sorted(names),
 )
+tools = {t["name"]: t for t in r["result"]["tools"]}
+hints = {n: t.get("annotations") or {} for n, t in tools.items()}
+changing = [n for n in tools if n not in READ_ONLY]
+check(
+    "annotations: the tools that only look are read-only, the others not",
+    all(hints[n].get("readOnlyHint") is True for n in READ_ONLY)
+    and all(hints[n].get("readOnlyHint") is False for n in changing),
+    hints,
+)
+check(
+    "annotations: launch, exec, write, write_file, panel and audio may be destructive",
+    all(
+        hints[n].get("destructiveHint") is True
+        for n in ("launch", "exec", "write", "write_file", "panel", "audio", "ble_erase_bonds")
+    )
+    and hints["reload"].get("destructiveHint") is False,
+    hints,
+)
+check(
+    "what comes from the program is called untrusted in the descriptions",
+    all(
+        "untrusted" in tools[n]["description"]
+        for n in ("exec", "console", "trace", "read_file", "list_files", "ble_scan", "ble_read")
+    ),
+    [n for n in tools if "untrusted" in tools[n]["description"]],
+)
+check(
+    "launch takes no program: the server's own is run",
+    "program" not in tools["launch"]["inputSchema"]["properties"],
+    sorted(tools["launch"]["inputSchema"]["properties"]),
+)
+
 r = c.request("nope/nothing")
 check("an unknown method: -32601", r.get("error", {}).get("code") == -32601, r)
 
@@ -148,7 +199,169 @@ check(
     "a tool before launch: an error saying to launch", r.get("isError") and "launch" in text(r), r
 )
 
-BOARD = board_file('[i2c]\nTEMP = "mcp9808"\nOLED = "ssd1306 128x64"\n')
+# What an agent steered by text the program printed could do on this computer: each is refused.
+# The server's root is its working directory, T; OUT is outside it.
+OUT = tempfile.mkdtemp()
+MARK = os.path.join(OUT, "ran.txt")
+if os.name == "nt":
+    EVIL = os.path.join(OUT, "evil.bat")
+    open(EVIL, "w").write('@echo ran> "%s"\r\n' % MARK)
+else:
+    EVIL = os.path.join(OUT, "evil.sh")
+    open(EVIL, "w").write('#!/bin/sh\necho ran > "%s"\n' % MARK)
+    os.chmod(EVIL, 0o755)
+
+
+def refused(name, r, why, *made, stop=True):
+    if stop:
+        c.call("stop")
+    check(
+        name,
+        r.get("isError")
+        and why in text(r)
+        and not any(os.path.exists(p) for p in made)
+        and c.request("ping").get("result") == {},
+        (r, [p for p in made if os.path.exists(p)]),
+    )
+
+
+r = c.call("launch", drive=drive('print("x")\n'), program=EVIL)
+refused("launch with a program of the agent's: not run", r, "program", MARK)
+for args in (
+    ["--ffmpeg", EVIL, "--record", "v.mp4"],
+    ["--ffmpeg=" + EVIL, "--record=v.mp4"],
+):
+    r = c.call("launch", drive=drive('print("x")\n'), args=args)
+    refused("args %s: refused, nothing run" % args[0], r, "--ffmpeg", MARK)
+for args in (["--trace", os.path.join(OUT, "t1.txt")], ["--trace=" + os.path.join(OUT, "t2.txt")]):
+    r = c.call("launch", drive=drive('print("x")\n'), args=args)
+    refused(
+        "args %s: refused, no file written" % args[0][:7],
+        r,
+        "--trace",
+        os.path.join(OUT, "t1.txt"),
+        os.path.join(OUT, "t2.txt"),
+    )
+for args, why in (
+    (["--api-host", "0.0.0.0"], "--api-host"),
+    (["--debug"], "--debug"),
+    (["--drive", OUT], "--drive"),
+    (["--ble-log", os.path.join(OUT, "b.log")], "--ble-log"),
+    (["--nvm", os.path.join(OUT, "n.nvm")], "--nvm"),
+    (["--ble", os.path.join(OUT, "port")], "--ble"),
+    (["--mdns", "--trace"], "--mdns"),
+    (["--nope"], "--nope"),
+    (["stray"], "stray"),
+):
+    r = c.call("launch", drive=drive('print("x")\n'), args=args)
+    refused(
+        "args %s: refused, naming it" % args,
+        r,
+        why,
+        os.path.join(OUT, "b.log"),
+        os.path.join(OUT, "n.nvm"),
+    )
+    check("  and the refusal says what is allowed", "allowed" in text(r), text(r))
+r = c.call("launch", drive=drive('print("x")\n'), board="--trace=" + os.path.join(OUT, "t3.txt"))
+refused("a board name that is an option: refused", r, "start with -", os.path.join(OUT, "t3.txt"))
+
+OUTDRIVE = os.path.join(OUT, "CIRCUITPY")
+os.makedirs(OUTDRIVE)
+open(os.path.join(OUTDRIVE, "code.py"), "w").write('print("outside")\n')
+open(os.path.join(OUT, "secret.txt"), "w").write("SECRET\n")
+r = c.call("launch", drive=OUTDRIVE)
+refused("a drive outside the root: refused", r, "root")
+r = c.call("launch", drive=T)
+refused("the root itself as the drive: refused", r, "root")
+link = os.path.join(T, "mcp_link")
+if os.path.lexists(link):
+    os.remove(link)
+try:
+    os.symlink(OUT, link)
+except (OSError, NotImplementedError):
+    link = None
+if link:
+    r = c.call("launch", drive=os.path.join(link, "CIRCUITPY"))
+    refused("a drive reached through a link out of the root: refused", r, "root")
+    os.remove(link)
+r = c.call(
+    "launch", drive=drive('print("x")\n'), board_file=board_file('[i2c]\nTEMP = "mcp9808"\n')
+)
+refused("a board file outside the root: refused", r, "root")
+open(os.path.join(OUT, "play.txt"), "w").write('expect "x"\n')
+r = c.call("launch", drive=drive('print("x")\n'), playbook=os.path.join(OUT, "play.txt"))
+refused("a playbook outside the root: refused", r, "root")
+r = c.call("launch", drive=drive('print("x")\n'), record=os.path.join(OUT, "v.gif"))
+refused("a video outside the root: refused, none written", r, "root", os.path.join(OUT, "v.gif"))
+open(os.path.join(T, "mcp_outside.py"), "w").write('print("OUTSIDE THE DRIVE")\n')
+r = c.call("launch", drive=drive('print("x")\n'), code_file="../mcp_outside.py")
+refused("a code_file out of the drive: refused", r, "not on the drive")
+for args, why in (
+    (["--record", os.path.join(OUT, "v2.gif")], "root"),
+    (["--board-file=" + board_file('[i2c]\nTEMP = "mcp9808"\n')], "root"),
+    (["--playbook", os.path.join(OUT, "play.txt")], "root"),
+    (["--code", "../mcp_outside.py"], "not on the drive"),
+):
+    r = c.call("launch", drive=drive('print("x")\n'), args=args)
+    refused("args %s out of the root or drive: refused" % args[0][:12], r, why, MARK)
+    check("  and gone nowhere", not os.path.exists(os.path.join(OUT, "v2.gif")), args)
+os.remove(os.path.join(T, "mcp_outside.py"))
+trace_file = os.path.join(T, "mcp_trace.txt")
+if os.path.exists(trace_file):
+    os.remove(trace_file)
+r = c.call(
+    "launch",
+    drive=drive('print("traced")\n', {"x.py": 'print("x")\n'}),
+    args=["--trace", "mcp_trace.txt", "--code=x.py"],
+)
+c.call("console", wait="x", timeout=15)
+c.call("stop")
+check(
+    "args --trace and --code inside the root and drive: launched, the trace in the root",
+    not r.get("isError") and os.path.exists(trace_file),
+    r,
+)
+r = c.call("attach", url="http://example.invalid:8765/", token="x")
+refused("attach to a URL off this computer: refused", r, "loopback", stop=False)
+r = c.call("attach", url="http://127.0.0.1@example.invalid:8765/", token="x")
+refused("attach with a user part in the URL: refused", r, "loopback", stop=False)
+
+# Allowed: switches that name no file, run nothing and listen nowhere new; a bundled board file
+r = c.call(
+    "launch",
+    drive=drive('print("allowed")\n'),
+    board_file="feather.toml",
+    args=["--mdns", "off", "--ble-workflow=off", "--ram", "32M", "--ble", "virtual"],
+)
+check("allowed args and a bundled board file: launched", not r.get("isError"), r)
+c.call("stop")
+
+# The drive of a program attached to must be inside the root too
+outside = cpapi.Board.launch(BIN, OUTDRIVE)
+try:
+    r = c.call("attach", url=outside.url, token=outside.token)
+    r = c.call("read_file", path="../secret.txt")
+    r2 = c.call("read_file", path="code.py")
+    refused("attached to a program whose drive is outside the root: no file read", r2, "root")
+    check("  and nothing outside it either", "SECRET" not in text(r), r)
+finally:
+    outside.close()
+
+# A server started in a folder that holds everything: the whole disk or the home folder
+for top in (os.path.abspath(os.sep), os.path.expanduser("~")):
+    c2 = Client(cwd=top)
+    r = c2.call("launch", drive=drive('print("x")\n'))
+    c2.call("stop")
+    c2.p.stdin.close()
+    c2.p.wait(timeout=15)
+    check(
+        "a server whose working directory is %s: launch asks for --root" % top,
+        r.get("isError") and "--root" in text(r),
+        r,
+    )
+
+BOARD = os.path.join(T, "mcp_board.toml")
+open(BOARD, "w").write('[i2c]\nTEMP = "mcp9808"\nOLED = "ssd1306 128x64"\n')
 RED = """import board, displayio, time
 bitmap = displayio.Bitmap(board.DISPLAY.width, board.DISPLAY.height, 1)
 palette = displayio.Palette(1); palette[0] = 0xff0000
@@ -204,6 +417,29 @@ except (ValueError, KeyError, IndexError):
 check("state: the value set, as JSON", temp is not None and abs(temp - 29.5) < 0.01, r)
 r = c.call("panel", lines="press NOPE")
 check("a panel line that fails is an error naming it", r.get("isError") and "NOPE" in text(r), r)
+r = c.call("panel", lines="dump OLED " + os.path.join(OUT, "d1.ppm"))
+refused(
+    "a panel dump outside the root: refused", r, "root", os.path.join(OUT, "d1.ppm"), stop=False
+)
+r = c.call("panel", lines=["set TEMP.temperature 20\ndump OLED " + os.path.join(OUT, "d2.ppm")])
+refused(
+    "a dump hidden after a newline in a list's line: refused",
+    r,
+    "root",
+    os.path.join(OUT, "d2.ppm"),
+    stop=False,
+)
+shot_file = os.path.join(T, "mcp_shot.ppm")
+if os.path.exists(shot_file):
+    os.remove(shot_file)
+r = c.call("panel", lines="dump OLED mcp_shot.ppm")
+check(
+    "a panel dump to a relative path: written in the root",
+    not r.get("isError") and os.path.exists(shot_file),
+    r,
+)
+r = c.call("audio", save=os.path.join(OUT, "a.wav"))
+refused("audio saved outside the root: refused", r, "root", os.path.join(OUT, "a.wav"), stop=False)
 
 r = c.call("exec", code="6*7")
 check(
@@ -538,7 +774,7 @@ dlls = [
 for f in [SERVER, os.path.join(os.path.dirname(os.path.abspath(SERVER)), "cpapi.py"), BIN] + dlls:
     shutil.copy(f, package)
 p = subprocess.Popen(
-    [sys.executable, os.path.join(package, "cp_mcp.py")],
+    [sys.executable, os.path.join(package, "cp_mcp.py"), "--root", T],
     stdin=subprocess.PIPE,
     stdout=subprocess.PIPE,
     stderr=subprocess.DEVNULL,

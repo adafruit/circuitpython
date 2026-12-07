@@ -34,6 +34,18 @@ trace. Nothing renamed below keeps its old name; a script that uses one needs th
 - MCP: server name `circuitpython` -> `cp-desktop-lab`, `serverInfo.version` `"1.0"` -> the API
   version (`"1"`); `panel`'s argument `commands` -> `lines`; `launch`'s `board_file` takes a list;
   `launch`'s `sockets` minimum 0 -> 1 (the command line refuses 0).
+- MCP, confined to what the person who starts the server allows (an agent can be steered by what
+  the program prints): `launch`'s `program` is gone (the server's `--program`,
+  `CIRCUITPY_PROGRAM` or the build beside it; a bare name is looked up in PATH only, not the
+  working directory). New `--root DIR` (default the working directory; a whole disk or the home
+  folder is refused): `drive` (a folder in the root, not the root), `board_file` (or a bundled
+  one by name), `playbook`, `record`, `audio`'s `save` and a panel `dump` path must resolve inside
+  it; `code_file` on the drive; the file tools refuse an attached program's drive outside it.
+  `launch`'s `args` takes only the options README lists (paths in the root, serial and GPIO
+  devices by their names); `--ffmpeg`, `--api`, `--api-host`, `--debug`, `--drive` and unknown
+  options are refused. `attach` takes only `http://127.0.0.1:PORT/` or `localhost`. Tools carry
+  annotations (`readOnlyHint`, `destructiveHint`, `openWorldHint`) from protocol 2025-03-26, and
+  the descriptions of tools that return the program's output call it untrusted.
 
 ### The lab module and sensor channels
 
