@@ -92,7 +92,11 @@ async function run() {
     fs.writeFileSync(path.join(drive, 'code.py'), 'def boom():\n    return 1 / 0\nboom()\n');
     const pending = until('a session', () => vscode.debug.activeDebugSession, 30000);
     await vscode.debug.startDebugging(folder, config);
-    await pending;
+    const raising = await pending;
+    // The uncaught-exception filter (on by default) stops where it is raised; then it ends code.py.
+    const stop3 = await until('the uncaught exception', () => stoppedIn(raising.id), 30000);
+    assert.strictEqual((await topFrame(raising, stop3[2].threadId)).line, 2, 'stopped where it was raised');
+    await raising.customRequest('continue', { threadId: stop3[2].threadId });
     const problem = await until('the exception in Problems', () => {
         const list = vscode.languages.getDiagnostics(uri);
         return list.length > 0 ? list[0] : undefined;
