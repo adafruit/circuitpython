@@ -357,7 +357,8 @@ static void _stream(request_t *r, api_ring_t *ring) {
 }
 
 void control_api_linger(void) {
-    for (int i = 0; i < 60; i++) {
+    // Up to 2 s: a reader between two requests on a busy machine comes back later than 300 ms.
+    for (int i = 0; i < 400; i++) {
         pthread_mutex_lock(&_lock);
         bool done = !_on || _console_served == 0 || _console_served >= api_ring_end(&_console);
         pthread_mutex_unlock(&_lock);
