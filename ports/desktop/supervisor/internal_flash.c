@@ -42,6 +42,10 @@ static bool _drive_is_directory(void) {
 const char *supervisor_filesystem_posix_root(void) {
     return _drive_is_directory() ? desktop_options.drive_path : NULL;
 }
+
+bool supervisor_filesystem_posix_confined(void) {
+    return !desktop_options.host_files;
+}
 #endif
 
 void supervisor_flash_init(void) {

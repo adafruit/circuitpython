@@ -4,8 +4,10 @@ lab is the program's view of the lab: parts, panel lines, the run's result and t
 board has the board's pins and buses only, as on a board.
 """
 
-import os, re, subprocess, sys
-from harness import BIN, T, check, launch, png
+import os, re, shutil, subprocess, sys
+from harness import BIN, T, board_file, check, launch, png
+from harness import drive as fresh_drive
+import cpapi
 
 # Beside the tests when they are copied out, else in the port's tools/
 CPAPI = os.path.join(T, "cpapi.py")
@@ -174,6 +176,124 @@ finally:
     for p in shots:
         if os.path.exists(p):
             os.remove(p)
+
+# The program's files end at the drive: no "..", no host path, no link out; lab.screenshot and
+# dump write pictures only, beside the drive as before.
+OUTSIDE = os.path.join(T, "outside_" + str(os.getpid()))
+os.makedirs(OUTSIDE, exist_ok=True)
+open(os.path.join(OUTSIDE, "secret.txt"), "w").write("host secret")
+ESCAPES = """import lab, os
+def tried(what, f):
+    try:
+        print(what, "allowed", f())
+    except Exception as e:
+        print(what, "refused", type(e).__name__)
+tried("open /..", lambda: open("/../{o}/secret.txt").read())
+tried("open ..", lambda: open("../{o}/secret.txt").read())
+tried("listdir /..", lambda: "code.py" in os.listdir("/.."))
+tried("stat /..", lambda: os.stat("/../{o}/secret.txt")[6])
+tried("open lib/../..", lambda: open("lib/../../{o}/secret.txt").read())
+tried("chdir ..", lambda: (os.chdir(".."), "code.py" in os.listdir("."), os.chdir("/"))[1])
+tried("open link", lambda: open("/link/secret.txt").read())
+tried("listdir link", lambda: os.listdir("/link"))
+tried("open own", lambda: open("/lib/own.txt").read())
+os.chdir("/lib")
+tried("open own relative", lambda: open("own.txt").read())
+tried("open own up", lambda: open("../code.py").read()[:6])
+os.chdir("/")
+tried("shot absolute", lambda: lab.screenshot({shot!r}))
+tried("shot ..", lambda: lab.screenshot("../shot_up.png"))
+tried("shot no picture", lambda: lab.screenshot("shot.txt"))
+tried("shot in start dir", lambda: lab.screenshot("shot_ok.png"))
+tried("dump absolute", lambda: lab.panel("dump OLED {dump}"))
+tried("dump ..", lambda: lab.panel("dump OLED ../dump_up.ppm"))
+tried("dump no picture", lambda: lab.panel("dump OLED dump.txt"))
+tried("dump in start dir", lambda: lab.panel("dump OLED dump_ok.ppm"))
+print("escapes done")
+"""
+o = os.path.basename(OUTSIDE)
+shot_abs = os.path.join(OUTSIDE, "shot_abs.png")
+dump_abs = os.path.join(OUTSIDE, "dump_abs.ppm")
+code = ESCAPES.replace("{o}", o).replace("{shot!r}", repr(shot_abs)).replace("{dump}", dump_abs)
+files = {"lib/own.txt": "own file"}
+d = fresh_drive(code, files)
+try:
+    os.symlink(OUTSIDE, os.path.join(d, "link"), target_is_directory=True)
+    linked = True
+except OSError:
+    # Windows without the right to make links: a directory junction needs none.
+    linked = (
+        sys.platform == "win32"
+        and subprocess.run(
+            ["cmd", "/c", "mklink", "/J", os.path.join(d, "link"), OUTSIDE], capture_output=True
+        ).returncode
+        == 0
+    )
+cpapi_board = cpapi.Board.launch(BIN, d, board_file=board_file('[i2c]\nOLED = "ssd1306 128x64"\n'))
+with cpapi_board as b:
+    out = b.wait("escapes done", timeout=15)
+for what in ("open /..", "open ..", "stat /..", "open lib/../.."):
+    check("the drive's edge: %s refused" % what, what + " refused" in out, out[-600:])
+# The VFS keeps "/.." at the top, as on a board.
+for what in ("listdir /..", "chdir .."):
+    check(
+        "the drive's edge: %s stays on the drive" % what, what + " allowed True" in out, out[-600:]
+    )
+if linked:
+    for what in ("open link", "listdir link"):
+        check(
+            "the drive's edge: %s out of the drive refused" % what, what + " refused" in out, out
+        )
+check("the program's own files", "open own allowed own file" in out, out[-600:])
+check("relative paths inside the drive", "open own relative allowed own file" in out, out[-600:])
+check("'..' inside the drive", "open own up allowed import" in out, out[-600:])
+for what in (
+    "shot absolute",
+    "shot ..",
+    "shot no picture",
+    "dump absolute",
+    "dump ..",
+    "dump no picture",
+):
+    check("pictures: %s refused" % what, what + " refused" in out, out[-600:])
+start = os.path.dirname(d)
+check("pictures: lab.screenshot beside the drive", "shot in start dir allowed" in out, out[-600:])
+check("pictures: dump beside the drive", "dump in start dir allowed" in out, out[-600:])
+written = [
+    p
+    for p in (
+        shot_abs,
+        dump_abs,
+        os.path.join(os.path.dirname(start), "shot_up.png"),
+        os.path.join(os.path.dirname(start), "dump_up.ppm"),
+        os.path.join(start, "shot.txt"),
+        os.path.join(start, "dump.txt"),
+    )
+    if os.path.exists(p)
+]
+check("pictures: nothing written outside", not written, written)
+for n in ("shot_ok.png", "dump_ok.ppm", "shot_up.png", "dump_up.ppm", "shot.txt", "dump.txt"):
+    for where in (start, os.path.dirname(start)):
+        if os.path.exists(os.path.join(where, n)):
+            os.remove(os.path.join(where, n))
+
+# --host-files: the computer's files as before 1.0.
+d = fresh_drive(code, files)
+with cpapi.Board.launch(
+    BIN, d, board_file=board_file('[i2c]\nOLED = "ssd1306 128x64"\n'), args=["--host-files"]
+) as b:
+    out = b.wait("escapes done", timeout=15)
+check("--host-files: open /.. reaches the host", "open /.. allowed host secret" in out, out[-600:])
+check(
+    "--host-files: an absolute screenshot",
+    "shot absolute allowed" in out and os.path.exists(shot_abs),
+    out[-600:],
+)
+for n in ("shot_ok.png", "dump_ok.ppm", "shot_up.png", "dump_up.ppm", "shot.txt", "dump.txt"):
+    for where in (start, os.path.dirname(start)):
+        if os.path.exists(os.path.join(where, n)):
+            os.remove(os.path.join(where, n))
+shutil.rmtree(OUTSIDE, ignore_errors=True)
 
 # The result: the run's, from the run that reported it; gone in a run that does not.
 REPORT = """import lab, supervisor

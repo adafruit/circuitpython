@@ -41,6 +41,7 @@ typedef struct {
     int api_port;               // --api: the control API's port, 0 = any free one, -1 = off
     const char *api_host;       // --api-host: the address it listens on, NULL = 127.0.0.1
     const char *web_host;       // --web-host: the web workflow's address, NULL = 127.0.0.1
+    bool host_files;            // --host-files: Python reaches files outside the drive
     bool fast_time;             // --fast-time: sleeps return at once and move the program's clock on
     bool audio_capture;         // --audio-capture: record what the audio outputs play from the start
     const char *record;         // --record: the video file, or NULL
@@ -88,6 +89,11 @@ extern bool desktop_was_reset;
 
 // Whether the caller runs on the VM thread (the main thread), where the pins' USB device may be used.
 bool desktop_on_vm_thread(void);
+
+// The file a picture named by Python or a panel line goes to: a relative path in the start
+// directory, without "..", ending in one of exts (".png", ...). NULL when it is fine, else why not.
+// --host-files takes any path, as before 1.0.
+const char *desktop_picture_path(const char *given, const char *const *exts, char *out, size_t cap);
 
 // Interrupts (interrupts.c): the timer thread, its lock, and waking the VM out of idle.
 bool desktop_interrupts_init(void);

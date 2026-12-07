@@ -57,6 +57,9 @@ mp_obj_t mp_vfs_posix_file_open(const mp_obj_type_t *type, mp_obj_t file_in, mp_
 void mp_vfs_posix_init_static(mp_obj_vfs_posix_t *vfs, const char *root, char *buf, size_t buf_len);
 // The descriptor of an open VfsPosix file, -1 once it is closed.
 int mp_vfs_posix_file_fd(mp_obj_t file_in);
+// Whether the host path, where it exists (else its nearest directory that does), is inside the
+// directory root (root_len characters, no trailing separator) once links are resolved.
+bool mp_vfs_posix_inside(const char *root, size_t root_len, const char *path);
 #endif
 
 #endif // MICROPY_INCLUDED_EXTMOD_VFS_POSIX_H

@@ -52,7 +52,9 @@ and `supervisor/shared/filesystem.c` (the host-directory variant beside FAT and 
 `shared-module/terminalio/Terminal.c` (no nested function), `supervisor/shared/web_workflow/web_workflow.c`
 (no `strchrnul`; `mdns.Server(wifi.radio)` is the workflow's on a host network too; the
 listeners, `display_stream.c`'s too, bind `supervisor_web_workflow_host()`, weak, "" on boards), `extmod/vfs_posix*.c/.h` (public struct with a blockdev prefix, static init,
-file descriptor accessor, no VfsPosix stdio), `py/emitbc.c`, `py/emitglue.h`, `py/profile.c`,
+file descriptor accessor, no VfsPosix stdio; with a root, a path is resolved and refused when `..`
+or a link leads out of it, `supervisor_filesystem_posix_confined()` saying whether to,
+`mp_vfs_posix_inside()` shared with `filesystem.c`'s web workflow paths), `py/emitbc.c`, `py/emitglue.h`, `py/profile.c`,
 `py/objcell.c` (local names for `f_locals`; `f_catches` for the debugger's uncaught exceptions),
 `py/vm.c` (settrace only: each traced instruction saves `exc_sp_idx`; a jump back retraces its
 line, not FOR_ITER), `py/compile.c` (while a trace function is set, `for ... in range()` and

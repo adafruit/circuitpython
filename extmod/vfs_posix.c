@@ -52,11 +52,165 @@
 
 // CIRCUITPY-CHANGE: mp_obj_vfs_posix_t is in vfs_posix.h.
 #if defined(CIRCUITPY_FILESYSTEM_POSIX) && CIRCUITPY_FILESYSTEM_POSIX
+#include <ctype.h>
+#include <limits.h>
+#include <stdlib.h>
 #include "supervisor/filesystem.h"
+#endif
+
+// CIRCUITPY-CHANGE: a supervisor's directory is the program's whole filesystem. A path is made
+// absolute (a relative one against the working directory) and its "." and ".." resolved; one
+// that leads above the root, or through a link out of it, is refused as missing.
+#if defined(CIRCUITPY_FILESYSTEM_POSIX) && CIRCUITPY_FILESYSTEM_POSIX
+#ifdef _WIN32
+#define VFS_POSIX_SEP(c) ((c) == '/' || (c) == '\\')
+#else
+#define VFS_POSIX_SEP(c) ((c) == '/')
+#endif
+#define VFS_POSIX_REAL_MAX (4096)
+
+// The first n characters of a and b name the same path (Windows: any case, either separator).
+static bool vfs_posix_same(const char *a, const char *b, size_t n) {
+    for (size_t i = 0; i < n; i++) {
+        char x = a[i], y = b[i];
+        #ifdef _WIN32
+        x = VFS_POSIX_SEP(x) ? '/' : (char)tolower((unsigned char)x);
+        y = VFS_POSIX_SEP(y) ? '/' : (char)tolower((unsigned char)y);
+        #endif
+        if (x != y) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// path with its links resolved, false when it does not exist.
+static bool vfs_posix_real(const char *path, char *out, size_t len) {
+    #ifdef _WIN32
+    HANDLE h = CreateFileA(path, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+        OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    if (h == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+    DWORD n = GetFinalPathNameByHandleA(h, out, (DWORD)len, FILE_NAME_NORMALIZED);
+    CloseHandle(h);
+    return n > 0 && n < len;
+    #else
+    char buf[PATH_MAX];
+    if (realpath(path, buf) == NULL || strlen(buf) >= len) {
+        return false;
+    }
+    strcpy(out, buf);
+    return true;
+    #endif
+}
+
+bool mp_vfs_posix_inside(const char *root, size_t root_len, const char *path) {
+    static char work[VFS_POSIX_REAL_MAX];
+    static char real_root[VFS_POSIX_REAL_MAX];
+    static char real_path[VFS_POSIX_REAL_MAX];
+    size_t n = strlen(path);
+    if (root_len >= sizeof(work) || n >= sizeof(work)) {
+        return false;
+    }
+    memcpy(work, root, root_len);
+    work[root_len] = '\0';
+    if (!vfs_posix_real(work, real_root, sizeof(real_root))) {
+        return true;
+    }
+    strcpy(work, path);
+    // A path not there yet (a new file): the nearest directory of it that is.
+    while (!vfs_posix_real(work, real_path, sizeof(real_path))) {
+        // There but not resolved: a link that leads nowhere, which a write would follow.
+        #ifdef _WIN32
+        if (GetFileAttributesA(work) != INVALID_FILE_ATTRIBUTES
+            || (GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND)) {
+            return false;
+        }
+        #else
+        struct stat st;
+        if (lstat(work, &st) == 0) {
+            return false;
+        }
+        #endif
+        while (n > root_len && !VFS_POSIX_SEP(work[n - 1])) {
+            n--;
+        }
+        if (n <= root_len) {
+            return true;
+        }
+        work[--n] = '\0';
+    }
+    size_t r = strlen(real_root);
+    bool ends_in_sep = r > 0 && VFS_POSIX_SEP(real_root[r - 1]);   // "/" or "C:\\"
+    return vfs_posix_same(real_path, real_root, r)
+           && (ends_in_sep || real_path[r] == '\0' || VFS_POSIX_SEP(real_path[r]));
+}
+
+// The host path of path in self->root's buffer, NULL when it leaves the root.
+static const char *vfs_posix_confine(mp_obj_vfs_posix_t *self, const char *path) {
+    size_t root_n = self->root_len - 1;
+    vstr_t *v = &self->root;
+    v->len = root_n;
+    const char *parts[2] = { "", path };
+    char cwd[VFS_POSIX_REAL_MAX];
+    if (!VFS_POSIX_SEP(path[0]) && getcwd(cwd, sizeof(cwd)) != NULL
+        && vfs_posix_same(cwd, v->buf, root_n) && (cwd[root_n] == '\0' || VFS_POSIX_SEP(cwd[root_n]))) {
+        parts[0] = cwd + root_n;
+    }
+    for (int i = 0; i < 2; i++) {
+        const char *p = parts[i];
+        while (*p != '\0') {
+            while (VFS_POSIX_SEP(*p)) {
+                p++;
+            }
+            const char *start = p;
+            while (*p != '\0' && !VFS_POSIX_SEP(*p)) {
+                p++;
+            }
+            size_t n = p - start;
+            if (n == 0 || (n == 1 && start[0] == '.')) {
+                continue;
+            }
+            if (n == 2 && start[0] == '.' && start[1] == '.') {
+                if (v->len <= root_n) {
+                    return NULL;
+                }
+                while (v->len > root_n && v->buf[v->len - 1] != '/') {
+                    v->len--;
+                }
+                v->len--;
+                continue;
+            }
+            #ifdef _WIN32
+            if (memchr(start, ':', n) != NULL) {
+                return NULL;
+            }
+            #endif
+            vstr_add_char(v, '/');
+            vstr_add_strn(v, start, n);
+        }
+    }
+    if (v->len == root_n) {
+        vstr_add_char(v, '/');
+    }
+    const char *full = vstr_null_terminated_str(v);
+    return mp_vfs_posix_inside(v->buf, root_n, full) ? full : NULL;
+}
 #endif
 
 static const char *vfs_posix_get_path_str(mp_obj_vfs_posix_t *self, mp_obj_t path) {
     const char *path_str = mp_obj_str_get_str(path);
+    // CIRCUITPY-CHANGE: confined to the root.
+    #if defined(CIRCUITPY_FILESYSTEM_POSIX) && CIRCUITPY_FILESYSTEM_POSIX
+    if (self->root_len != 0 && supervisor_filesystem_posix_confined()) {
+        const char *full = vfs_posix_confine(self, path_str);
+        if (full == NULL) {
+            mp_raise_OSError(MP_ENOENT);
+        }
+        return full;
+    }
+    #endif
     if (self->root_len == 0 || path_str[0] != '/') {
         return path_str;
     } else {
@@ -67,6 +221,12 @@ static const char *vfs_posix_get_path_str(mp_obj_vfs_posix_t *self, mp_obj_t pat
 }
 
 static mp_obj_t vfs_posix_get_path_obj(mp_obj_vfs_posix_t *self, mp_obj_t path) {
+    // CIRCUITPY-CHANGE: confined to the root.
+    #if defined(CIRCUITPY_FILESYSTEM_POSIX) && CIRCUITPY_FILESYSTEM_POSIX
+    if (self->root_len != 0 && supervisor_filesystem_posix_confined()) {
+        return mp_obj_new_str_from_cstr(vfs_posix_get_path_str(self, path));
+    }
+    #endif
     const char *path_str = mp_obj_str_get_str(path);
     if (self->root_len == 0 || path_str[0] != '/') {
         return path;
@@ -89,6 +249,14 @@ static mp_obj_t vfs_posix_fun1_helper(mp_obj_t self_in, mp_obj_t path_in, int (*
 static mp_import_stat_t mp_vfs_posix_import_stat(void *self_in, const char *path) {
     mp_obj_vfs_posix_t *self = self_in;
     // CIRCUITPY-CHANGE: a relative path is the working directory's, as in vfs_posix_get_path_str.
+    #if defined(CIRCUITPY_FILESYSTEM_POSIX) && CIRCUITPY_FILESYSTEM_POSIX
+    if (self->root_len != 0 && supervisor_filesystem_posix_confined()) {
+        path = vfs_posix_confine(self, path);
+        if (path == NULL) {
+            return MP_IMPORT_STAT_NO_EXIST;
+        }
+    } else
+    #endif
     if (self->root_len != 0 && path[0] == '/') {
         self->root.len = self->root_len - 1;
         vstr_add_str(&self->root, path);

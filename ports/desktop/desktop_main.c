@@ -17,6 +17,7 @@
 #include <sys/stat.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <unistd.h>
 #ifdef _WIN32
 #include <malloc.h>
@@ -24,6 +25,7 @@
 #include <alloca.h>
 #endif
 
+#include "extmod/vfs_posix.h"
 #include "py/runtime.h"
 #include "supervisor/shared/web_workflow/web_workflow.h"
 
@@ -101,6 +103,8 @@ static void usage(const char *prog) {
         "  --api-host ADDR   listen on ADDR instead; needs CIRCUITPY_API_TOKEN\n"
         "  --web-host ADDR   the web workflow listens on ADDR (default 127.0.0.1; 0.0.0.0 = every\n"
         "                    interface: its password then gives the network your account)\n"
+        "  --host-files      code.py, lab.screenshot() and the panel's dump reach files outside the\n"
+        "                    drive (\"..\", links, any path), as before 1.0\n"
         "  --fast-time       sleeps return at once and move the program's clock on (virtual board)\n"
         "  --audio-capture   record what the audio outputs play, for the API's /api/audio\n"
         "  --playbook FILE   play FILE's panel lines, waits and checks at each code.py run\n"
@@ -215,6 +219,39 @@ static bool ipv4_address(const char *s) {
 // The web workflow's listeners: only this computer unless --web-host says otherwise.
 const char *supervisor_web_workflow_host(void) {
     return desktop_options.web_host != NULL ? desktop_options.web_host : "127.0.0.1";
+}
+
+const char *desktop_picture_path(const char *given, const char *const *exts, char *out, size_t cap) {
+    if (!desktop_options.host_files) {
+        if (given[0] == '\0' || given[0] == '/' || given[0] == '\\' || platform_is_absolute(given)) {
+            return "a path relative to the directory the lab started in";
+        }
+        for (const char *c = given; *c != '\0'; c++) {
+            bool start = c == given || c[-1] == '/' || c[-1] == '\\';
+            if ((start && c[0] == '.' && c[1] == '.' && (c[2] == '\0' || c[2] == '/' || c[2] == '\\')) || *c == ':') {
+                return "no \"..\" or \":\" in the path";
+            }
+        }
+        size_t n = strlen(given);
+        bool known = false;
+        for (const char *const *e = exts; *e != NULL; e++) {
+            size_t m = strlen(*e);
+            known = known || (n > m && strcasecmp(given + n - m, *e) == 0);
+        }
+        if (!known) {
+            return "a picture's file name";
+        }
+    }
+    int len = platform_is_absolute(given)
+        ? snprintf(out, cap, "%s", given)
+        : snprintf(out, cap, "%s/%s", desktop_options.start_dir, given);
+    if (len < 0 || (size_t)len >= cap) {
+        return "a shorter path";
+    }
+    if (!desktop_options.host_files && !mp_vfs_posix_inside(desktop_options.start_dir, strlen(desktop_options.start_dir), out)) {
+        return "no link out of the directory the lab started in";
+    }
+    return NULL;
 }
 
 // The options that take a value, for a message when it is missing.
@@ -362,6 +399,8 @@ int main(int argc, char **argv) {
                 bad_option("%s takes 1 to 1024, not %s", "--sockets", argv[i]);
             }
             desktop_options.sockets = n;
+        } else if (strcmp(argv[i], "--host-files") == 0) {
+            desktop_options.host_files = true;
         } else if (strcmp(argv[i], "--fast-time") == 0) {
             desktop_options.fast_time = true;
         } else if (strcmp(argv[i], "--audio-capture") == 0) {

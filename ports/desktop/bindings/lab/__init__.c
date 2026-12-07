@@ -59,13 +59,36 @@
 //| def panel(*lines: str) -> None:
 //|     """Applies panel lines (``press A``, ``set A0 40000``, ``fault sd.write error once`` ...)
 //|     in order, as the control API's ``/api/panel`` does; the faults set here end with the run.
+//|     ``dump NAME PATH`` writes a ``.ppm`` beside the drive, as :func:`screenshot` does.
 //|     ValueError naming the first line that is not one."""
 //|     ...
 //|
 //|
+// A dump from Python: its path as lab.screenshot takes one, made absolute in buf.
+static const char *_python_line(const char *line, char *buf, size_t cap) {
+    char verb[16], name[32];
+    int used = 0;
+    if (sscanf(line, "%15s", verb) != 1 || strcmp(verb, "dump") != 0
+        || sscanf(line, " dump %31s %n", name, &used) != 1 || used == 0) {
+        return line;
+    }
+    char given[512];
+    snprintf(given, sizeof(given), "%s", line + used);
+    given[strcspn(given, "\r\n")] = '\0';
+    static const char *const exts[] = { ".ppm", NULL };
+    char path[PATH_MAX];
+    const char *why = desktop_picture_path(given, exts, path, sizeof(path));
+    if (why != NULL) {
+        mp_raise_ValueError_varg(MP_ERROR_TEXT("dump needs %s (.ppm); --host-files lifts this"), why);
+    }
+    snprintf(buf, cap, "dump %s %s", name, path);
+    return buf;
+}
+
 static mp_obj_t _panel(size_t n_args, const mp_obj_t *args) {
     for (size_t i = 0; i < n_args; i++) {
-        const char *line = mp_obj_str_get_str(args[i]);
+        char buf[PATH_MAX + 48];
+        const char *line = _python_line(mp_obj_str_get_str(args[i]), buf, sizeof(buf));
         char err[160];
         if (!panel_apply_inside(line, err, sizeof(err))) {
             mp_raise_ValueError_varg(MP_ERROR_TEXT("%s"), err);
@@ -207,10 +230,12 @@ static MP_DEFINE_CONST_FUN_OBJ_0(_info_obj, _info);
 #if CIRCUITPY_SDL
 //| def screenshot(path: str | None = None, display: str = "DISPLAY") -> str:
 //|     """Saves what a display shows now and returns the file's path. A path ending in ``.png``
-//|     is a PNG, any other a BMP; without one, ``screenshot-NNN.bmp`` as F12 saves. A relative
-//|     path is in the directory the lab started in. ``display`` names a board file's display.
+//|     is a PNG, ``.bmp`` a BMP; without one, ``screenshot-NNN.bmp`` as F12 saves. The path is
+//|     relative to the directory the lab started in and stays in it (no ``..``, no absolute
+//|     path; ``--host-files`` lifts this). ``display`` names a board file's display.
 //|     With auto_refresh off, call the display's refresh() first. RuntimeError when that display
-//|     shows nothing, OSError when the file cannot be written."""
+//|     shows nothing, ValueError for a path it does not take, OSError when the file cannot be
+//|     written."""
 //|     ...
 //|
 //|
@@ -246,12 +271,10 @@ static mp_obj_t _screenshot(size_t n_args, const mp_obj_t *pos_args, mp_map_t *k
     if (args[ARG_path].u_obj == mp_const_none) {
         desktop_sdl_screenshot_path(file, sizeof(file));
     } else {
-        const char *given = mp_obj_str_get_str(args[ARG_path].u_obj);
-        int len = platform_is_absolute(given)
-            ? snprintf(file, sizeof(file), "%s", given)
-            : snprintf(file, sizeof(file), "%s/%s", desktop_options.start_dir, given);
-        if (len < 0 || (size_t)len >= sizeof(file)) {
-            mp_raise_ValueError(MP_ERROR_TEXT("path too long"));
+        static const char *const exts[] = { ".png", ".bmp", NULL };
+        const char *why = desktop_picture_path(mp_obj_str_get_str(args[ARG_path].u_obj), exts, file, sizeof(file));
+        if (why != NULL) {
+            mp_raise_ValueError_varg(MP_ERROR_TEXT("lab.screenshot needs %s (.png or .bmp); --host-files lifts this"), why);
         }
     }
 

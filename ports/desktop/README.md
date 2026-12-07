@@ -82,6 +82,15 @@ and host edits stop reloading `code.py`. Unlike FAT, file names are case-sensiti
 `storage.erase_filesystem()` leaves the directory as it is. `storage.map_file()` maps a file of
 the directory straight into memory.
 
+The directory is the program's whole filesystem, as the drive is a board's: `open("/../x")`,
+`../x` from the top and a link that leads out of the directory raise `OSError` (ENOENT), so an
+example or a library from the internet cannot read or write your other files.
+`lab.screenshot(path)` and `lab.panel("dump NAME PATH")` write a picture (`.png`/`.bmp`, `.ppm`)
+in the directory the lab started in, under a relative path without `..`. `--host-files` lifts
+all of this, as before 1.0 (a `lib/` that is a link to a folder elsewhere needs it). What you
+pass on the command line (`--trace`, `--record`, `--ble-log` ...), a playbook and the control
+API are yours and take any path.
+
 On Windows the drive is `.\CIRCUITPY` by default and any path works, `C:\Users\me\game` as well
 as a relative one.
 
@@ -1254,8 +1263,10 @@ lab's own things are here:
   `/api/heap`, `/api/audio`, `/api/info`) read as JSON, so the program and `cpapi`
   (`b.claimed()`, `b.heap()`, `b.audio()`, `b.info()`) see the same.
 - `lab.screenshot(path=None, display="DISPLAY")`: saves what a display shows now and returns
-  the file's path. A path ending in `.png` is a PNG, any other a BMP; without a path it is
-  `screenshot-NNN.bmp`, as F12 names it. A relative path is in the directory the lab started in.
+  the file's path. A path ending in `.png` is a PNG, `.bmp` a BMP; without a path it is
+  `screenshot-NNN.bmp`, as F12 names it. The path is relative to the directory the lab started
+  in and stays in it: an absolute path, `..` or another ending raises `ValueError`
+  (`--host-files` takes any path).
   `display` names a board file's display. With `auto_refresh` off, call `refresh()` first.
 - `lab.exit(status=0)`: ends the process.
 

@@ -43,6 +43,8 @@ typedef union _supervisor_vfs_t {
 // A port that runs on a host returns the absolute directory to serve as CIRCUITPY, or NULL
 // (the default) to use its flash. filesystem_init() creates a missing directory.
 const char *supervisor_filesystem_posix_root(void);
+// Whether Python's paths stay inside that directory (no "..", no link out); default true.
+bool supervisor_filesystem_posix_confined(void);
 #endif
 
 extern volatile bool filesystem_flush_requested;

@@ -20,6 +20,8 @@ Each script takes the program and works in its own directory, so run them from a
     MCP2221_LOOP=G2,G3 MCP2221_UART_LOOP=1 MCP2221_PCF8523=0x68 python3 test_mcp2221.py $B   # with an MCP2221A
     MCP2222_LOOP=G0,G1 MCP2222_UART_LOOP=1 MCP2222_SPI_LOOP=1 MCP2222_PCF8523=0x68 python3 test_mcp2222.py $B   # with an MCP2222
 
+- `test_lab.py` also checks the drive's edge: `..`, a link out of the drive, `lab.screenshot`
+  and a dump from `lab.panel` refused outside the start directory, and `--host-files`.
 - `test_folder.py`: the directory drive (defaults, auto-reload on host edits, read-only Python
   and `storage.remount`, `os` functions and their errors, imports, `storage.map_file`,
   settings.toml, the web workflow on 127.0.0.1 only and on the network with `--web-host 0.0.0.0`

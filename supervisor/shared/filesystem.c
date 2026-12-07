@@ -78,6 +78,10 @@ MP_WEAK const char *supervisor_filesystem_posix_root(void) {
     return NULL;
 }
 
+MP_WEAK bool supervisor_filesystem_posix_confined(void) {
+    return true;
+}
+
 static bool is_posix(supervisor_vfs_t *vfs) {
     return vfs->common.base.type == &mp_type_vfs_posix;
 }
@@ -122,7 +126,11 @@ static const char *posix_path(supervisor_vfs_t *vfs, const char *path, char *buf
         }
     }
     int n = snprintf(buf, len, "%.*s/%s", (int)(vfs->posix.root_len - 1), vfs->posix.root.buf, path);
-    return n < 0 || (size_t)n >= len ? NULL : buf;
+    if (n < 0 || (size_t)n >= len) {
+        return NULL;
+    }
+    // Nor through a link out of the directory.
+    return mp_vfs_posix_inside(vfs->posix.root.buf, vfs->posix.root_len - 1, buf) ? buf : NULL;
 }
 
 #ifdef _WIN32

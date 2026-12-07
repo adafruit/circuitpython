@@ -49,6 +49,14 @@ trace. Nothing renamed below keeps its old name; a script that uses one needs th
 
 ### The lab module and sensor channels
 
+- The drive is the program's whole filesystem: `..` above the top (`open("/../x")`, `../x`),
+  a link out of the directory and, on Windows, a `:` in a name raise `OSError` (ENOENT); they
+  reached the computer's files. `lab.screenshot(path)` takes a relative path without `..`
+  ending in `.png` or `.bmp`, in the directory the lab started in (it took any path, and any
+  other ending as a BMP); `lab.panel("dump NAME PATH")` the same with `.ppm`, also there (it
+  wrote relative to the drive's working directory). `ValueError` otherwise. New
+  `--host-files`: everything as before. The control API, a playbook and the key script still
+  dump to any path.
 - `lab.parts.Button(pin, pressed="low")` -> `Button(pin, active="low")`; the key that presses it
   is its own keyword, `key="Z"` (it was smuggled in as `pressed="low key=Z"`). `.pressed` is
   still the bool.
