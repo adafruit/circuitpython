@@ -1,9 +1,10 @@
 # CP Desktop Lab for VS Code
 
 Debug `code.py` running in CP Desktop Lab, CircuitPython as a program for Linux, Windows and
-macOS: breakpoints, stepping, the call stack, local and global variables, and expressions, with
-the display in its window, on the virtual board or with real pins through an FT232H, an MCP2221A
-or a Raspberry Pi Pico. Unofficial: CP Desktop Lab is not made by Adafruit and is not part of the
+macOS: breakpoints (with conditions, hit counts and log messages), stops on uncaught or raised
+exceptions, stepping, the call stack, local and global variables, and expressions, with the
+display in its window, on the virtual board or with real pins through an FT232H, an MCP2221A or
+a Raspberry Pi Pico. Unofficial: CP Desktop Lab is not made by Adafruit and is not part of the
 CircuitPython project; it runs CircuitPython-compatible code.
 
 The boards: `virtual` (the window, the keyboard and game controllers), `ft232h`, `mcp2221`,
@@ -133,8 +134,9 @@ any PyPI project. The files come from PyPI, each wheel checked against the sha25
 ## Errors
 
 `File "code.py", line 3` and `File "/lib/x.py", line 2` in a traceback in the CircuitPython
-terminal are links to that line. An exception that ends `code.py` under the debugger also goes to
-the **Problems** panel, on the line where it was raised; the next run clears it.
+terminal are links to that line. An exception that would end `code.py` stops the debugger where it
+was raised (the Uncaught Exceptions filter in the Breakpoints view, on by default); after Continue
+it goes to the **Problems** panel, on that line, and the next run clears it.
 
 ## Reconnecting
 

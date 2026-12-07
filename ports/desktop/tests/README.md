@@ -49,7 +49,10 @@ Each script takes the program and works in its own directory, so run them from a
 - `test_closed_file.py`: a closed file on a directory drive fails as on FAT, and a refresh survives it.
 - `test_dap.py`: the debugger over the Debug Adapter Protocol, like an editor: breakpoints,
   stack, scopes, locals, evaluate, step into a library file, step out, step over, Stop, the
-  reconnect after a saved file, and the report of an exception that ended `code.py`.
+  reconnect after a saved file, and the report of an exception that ended `code.py`; then
+  conditions, hit counts, logpoints, a moved and an unverified breakpoint, one in `lib/`,
+  expanding dicts, lists and objects, step over a call, the uncaught and raised exception
+  filters with `exceptionInfo`, pause in a sleeping loop, disconnect and terminate.
 - `test_board_option.py`: `--board`: an unknown name, the virtual board's names, `busio` refusing
   to construct without an FT232H.
 - `test_ft232h.py`: real pins through an FT232H; skips without one. Tiers by what is wired:

@@ -1428,6 +1428,25 @@ done:
 static void compile_while_stmt(compiler_t *comp, mp_parse_node_struct_t *pns) {
     START_BREAK_CONTINUE_BLOCK
 
+    #if MICROPY_PY_SYS_SETTRACE
+    // CIRCUITPY-CHANGE: under sys.settrace the test at the top, on the while line; at the bottom
+    // it runs as the body's last line, a line event there before the first pass.
+    if (MP_STATE_THREAD(prof_trace_callback) != MP_OBJ_NULL
+        && !mp_parse_node_is_const_false(pns->nodes[0])
+        && !mp_parse_node_is_const_true(pns->nodes[0])) {
+        uint else_label = comp_next_label(comp);
+        EMIT_ARG(label_assign, continue_label);
+        c_if_cond(comp, pns->nodes[0], false, else_label); // condition
+        compile_node(comp, pns->nodes[1]); // body
+        EMIT_ARG(jump, continue_label);
+        EMIT_ARG(label_assign, else_label);
+        END_BREAK_CONTINUE_BLOCK
+        compile_node(comp, pns->nodes[2]); // else
+        EMIT_ARG(label_assign, break_label);
+        return;
+    }
+    #endif
+
     if (!mp_parse_node_is_const_false(pns->nodes[0])) { // optimisation: don't emit anything for "while False"
         uint top_label = comp_next_label(comp);
         if (!mp_parse_node_is_const_true(pns->nodes[0])) { // optimisation: don't jump to cond for "while True"
@@ -1595,6 +1614,13 @@ static void compile_for_stmt(compiler_t *comp, mp_parse_node_struct_t *pns) {
                     }
                 }
             }
+            // CIRCUITPY-CHANGE: under sys.settrace the plain loop: the optimised one tests on the
+            // body's last line, a line event there before the first pass.
+            #if MICROPY_PY_SYS_SETTRACE
+            if (MP_STATE_THREAD(prof_trace_callback) != MP_OBJ_NULL) {
+                optimize = false;
+            }
+            #endif
             if (optimize) {
                 compile_for_stmt_optimised_range(comp, pns->nodes[0], pn_range_start, pn_range_end, pn_range_step, pns->nodes[2], pns->nodes[3]);
                 return;

@@ -1,6 +1,8 @@
 # A Debug Adapter Protocol client that drives circuitpython --debug like an editor would:
 # breakpoints (one on the first line of code.py), stack, scopes, locals, evaluate, step into a
-# library file, step out, step over, continue, and the end of the program.
+# library file, step out, step over, continue, and the end of the program. Then one saved code.py
+# per session: conditions, hit counts, logpoints, breakpoint lines, objects, exception filters,
+# pause, disconnect and terminate.
 import json, os, shutil, socket, time
 from harness import Run, T, check
 
@@ -38,6 +40,84 @@ def boom():
     return 1 / 0
 boom()
 """
+
+FEATURES = """import helper
+data = {"k": [1, 2], "n": 3}
+items = [10, 20, 30]
+class P:
+    def __init__(self):
+        self.a = 1
+        self.b = [4, 5]
+p = P()
+
+# a comment
+total = 0
+for i in range(6):
+    total += helper.double(i)
+print("total", total)
+"""
+
+EXCEPTIONS = """def caught():
+    raise ValueError("handled")
+def middle():
+    try:
+        caught()
+    finally:
+        pass
+try:
+    middle()
+except ValueError:
+    pass
+def boom(d):
+    secret = d * 7
+    return secret / 0
+def outer():
+    try:
+        boom(6)
+    finally:
+        print("cleanup")
+outer()
+"""
+
+MISMATCH = """def parse(s):
+    return int(s)
+def read():
+    try:
+        return parse("x")
+    except OSError:
+        return 0
+read()
+"""
+
+RAISED = """import sys
+try:
+    raise KeyboardInterrupt
+except KeyboardInterrupt:
+    pass
+def caught():
+    raise ValueError("handled")
+def middle():
+    caught()
+try:
+    middle()
+except ValueError:
+    pass
+try:
+    sys.exit()
+except SystemExit:
+    pass
+"""
+
+LOOP = """import time
+done = False
+n = 0
+while not done:
+    n += 1
+    time.sleep(0.05)
+print("loop ended %s")
+"""
+
+waits = [2]  # how many times the program has said it waits for the editor
 
 
 class Client:
@@ -112,6 +192,49 @@ class Client:
                     return msg
                 self.events.append(msg)
         return None
+
+
+def session(name, code, breakpoints=None, filters=()):
+    """A new code.py, saved: the program reloads, and an editor connects and configures it."""
+    open(os.path.join(D, "code.py"), "w").write(code)
+    waits[0] += 1
+    check(
+        "%s: the program waits for the editor" % name,
+        p.wait_for("waiting for the editor", 30, waits[0]),
+        text()[-300:],
+    )
+    c = Client()
+    c.connect(10)
+    c.request("initialize", {"clientID": "test", "adapterID": "circuitpython"})
+    c.wait_event("initialized")
+    c.set_breakpoints = {}
+    for rel, bps in (breakpoints or {}).items():
+        r = c.request(
+            "setBreakpoints",
+            {"source": {"path": os.path.join(D, *rel.split("/"))}, "breakpoints": bps},
+        )
+        c.set_breakpoints[rel] = r["body"]["breakpoints"]
+    c.request("setExceptionBreakpoints", {"filters": list(filters)})
+    c.request("configurationDone")
+    return c
+
+
+def top(c):
+    return c.request("stackTrace", {"threadId": 1})["body"]["stackFrames"]
+
+
+def scope(c, name):
+    scopes = c.request("scopes", {"frameId": 1})["body"]["scopes"]
+    return [s for s in scopes if s["name"] == name][0]["variablesReference"]
+
+
+def names(c, ref):
+    r = c.request("variables", {"variablesReference": ref})
+    return {v["name"]: v for v in r["body"]["variables"]}
+
+
+def stops(c):
+    return [m for m in c.events if m.get("event") == "stopped"]
 
 
 c = Client()
@@ -266,6 +389,214 @@ try:
             and b.get("text") == "ZeroDivisionError: division by zero",
             e,
         )
+        c3.wait_event("terminated", 20)
+        c3.sock.close()
+
+    # Conditions, hit counts, logpoints, a moved breakpoint, one in lib/, objects, step over a call.
+    c = session(
+        "features",
+        FEATURES,
+        {
+            "code.py": [
+                {"line": 9},
+                {"line": 13, "condition": "i >= 2", "hitCondition": "2"},
+                {"line": 14, "logMessage": "total is {total}, twice {total * 2}"},
+                {"line": 40},
+            ],
+            "lib/helper.py": [{"line": 2, "condition": "v == 4"}],
+        },
+    )
+    bps = c.set_breakpoints["code.py"]
+    check(
+        "a breakpoint on a blank line moves to the next line with code",
+        bps[0]["verified"] and bps[0]["line"] == 11,
+        bps,
+    )
+    check(
+        "breakpoints on code lines stay where they are",
+        [(b["verified"], b["line"]) for b in bps[1:3]] == [(True, 13), (True, 14)],
+        bps,
+    )
+    check(
+        "a breakpoint after the last line is unverified, with a message",
+        not bps[3]["verified"] and bps[3].get("message"),
+        bps,
+    )
+    check("a breakpoint in lib/ is verified", c.set_breakpoints["lib/helper.py"][0]["verified"])
+    e = c.wait_event("stopped")
+    check("stops at the moved breakpoint, line 11", top(c)[0]["line"] == 11, e)
+    g = names(c, scope(c, "Globals"))
+    d = names(c, g["data"]["variablesReference"])
+    check("a dict expands to its keys", sorted(d) == ["k", "n"] and d["n"]["value"] == "3", d)
+    k = names(c, d["k"]["variablesReference"])
+    check("a list in a dict expands to its items", [k["0"]["value"], k["1"]["value"]] == ["1", "2"], k)
+    it = names(c, g["items"]["variablesReference"])
+    check("a list expands", [it[str(n)]["value"] for n in range(3)] == ["10", "20", "30"], it)
+    o = names(c, g["p"]["variablesReference"])
+    check(
+        "an object expands to its attributes",
+        o.get("a", {}).get("value") == "1" and o.get("b", {}).get("variablesReference", 0) > 0,
+        o,
+    )
+    c.request("next", {"threadId": 1})
+    c.wait_event("stopped")
+    c.request("next", {"threadId": 1})
+    c.wait_event("stopped")
+    st = top(c)
+    check("step over reaches line 13", st[0]["line"] == 13, st)
+    c.request("next", {"threadId": 1})
+    e = c.wait_event("stopped")
+    st = top(c)
+    check(
+        "step over a call does not enter it",
+        e["body"]["reason"] == "step" and st[0]["name"] == "<module>" and st[0]["line"] == 12,
+        st,
+    )
+    c.request("continue", {"threadId": 1})
+    e = c.wait_event("stopped")
+    r = c.request("evaluate", {"expression": "i", "frameId": 1, "context": "watch"})
+    check(
+        "a condition and a hit count: the second hit with i >= 2 is i == 3",
+        e["body"]["reason"] == "breakpoint" and top(c)[0]["line"] == 13 and r["body"]["result"] == "3",
+        (e, r),
+    )
+    c.request("continue", {"threadId": 1})
+    e = c.wait_event("stopped")
+    st = top(c)
+    loc = names(c, scope(c, "Locals"))
+    check(
+        "a conditional breakpoint in lib/helper.py stops when v == 4",
+        st[0]["name"] == "double"
+        and st[0]["source"]["path"].replace("\\", "/").endswith("/lib/helper.py")
+        and loc.get("v", {}).get("value") == "4",
+        (st, loc),
+    )
+    c.request("continue", {"threadId": 1})
+    e = c.wait_event("terminated", 30)
+    check("no more stops after the last condition", e is not None and not stops(c), c.events)
+    out = "".join(m["body"].get("output", "") for m in c.events if m.get("event") == "output")
+    check("a logpoint writes its message, braces evaluated", "total is 30, twice 60\n" in out, out)
+    c.sock.close()
+
+    # Hit count "% 4" and a condition that raises: debugpy stops there and says why.
+    c = session(
+        "hits",
+        "n = 0\nfor i in range(10):\n    n += i\nprint('n', n)\n",
+        {"code.py": [{"line": 3, "hitCondition": "% 4"}, {"line": 4, "condition": "nosuch > 1"}]},
+    )
+    seen = []
+    for _ in range(3):
+        e = c.wait_event("stopped")
+        if e is None:
+            break
+        r = c.request("evaluate", {"expression": "i", "frameId": 1, "context": "watch"})
+        seen.append((top(c)[0]["line"], r["body"]["result"]))
+        c.request("continue", {"threadId": 1})
+    check("hit count % 4 stops at hits 4 and 8", seen[:2] == [(3, "3"), (3, "7")], seen)
+    check("a condition that raises stops at its line", seen[2:] == [(4, "9")], seen)
+    c.wait_event("terminated", 30)
+    out = "".join(m["body"].get("output", "") for m in c.events if m.get("event") == "output")
+    check(
+        "a condition that raises is reported once",
+        out.count("nosuch > 1") == 1 and "NameError" in out,
+        out,
+    )
+    c.sock.close()
+
+    # Uncaught exceptions: stop where it is raised, once, with the variables, before the end.
+    c = session("uncaught", EXCEPTIONS, filters=["uncaught"])
+    e = c.wait_event("stopped")
+    st = top(c)
+    check(
+        "uncaught: stops where it was raised, not where a caught one was",
+        e["body"]["reason"] == "exception"
+        and [f["name"] for f in st] == ["boom", "outer", "<module>"]
+        and st[0]["line"] == 14,
+        (e, st),
+    )
+    loc = names(c, scope(c, "Locals"))
+    check("uncaught: the frame's variables", loc.get("secret", {}).get("value") == "42", loc)
+    r = c.request("exceptionInfo", {"threadId": 1})
+    check(
+        "exceptionInfo: type and message",
+        r["success"]
+        and r["body"].get("exceptionId") == "ZeroDivisionError"
+        and r["body"].get("description") == "division by zero"
+        and r["body"].get("breakMode") == "unhandled",
+        r,
+    )
+    c.request("continue", {"threadId": 1})
+    e = c.wait_event("circuitpython.uncaught", 20)
+    check("uncaught: the Problems event still comes", e is not None and e["body"]["line"] == 14, e)
+    check("uncaught: one stop, not one per frame", not stops(c), c.events)
+    c.wait_event("terminated", 20)
+    c.sock.close()
+
+    # An except clause for another type: the stop comes where the exception leaves it.
+    c = session("uncaught past a non-matching except", MISMATCH, filters=["uncaught"])
+    e = c.wait_event("stopped")
+    st = top(c)
+    check(
+        "uncaught past except OSError: stops in read()",
+        e["body"]["reason"] == "exception" and st[0]["name"] == "read",
+        (e, st),
+    )
+    c.request("continue", {"threadId": 1})
+    c.wait_event("terminated", 20)
+    check("uncaught past except OSError: one stop", not stops(c), c.events)
+    c.sock.close()
+
+    # All raised exceptions: once each; not KeyboardInterrupt, not SystemExit (caught: an
+    # uncaught one would leave the program in the REPL).
+    c = session("raised", RAISED, filters=["raised"])
+    e = c.wait_event("stopped")
+    st = top(c)
+    check(
+        "raised: stops where the handled ValueError is raised",
+        e["body"]["reason"] == "exception" and st[0]["name"] == "caught" and st[0]["line"] == 7,
+        (e, st),
+    )
+    r = c.request("exceptionInfo", {"threadId": 1})
+    check("raised: exceptionInfo says ValueError", r["body"].get("exceptionId") == "ValueError", r)
+    c.request("continue", {"threadId": 1})
+    e = c.wait_event("terminated", 20)
+    check(
+        "raised: no stop again while it unwinds, none for KeyboardInterrupt or sys.exit()",
+        e is not None and not stops(c),
+        c.events,
+    )
+    c.sock.close()
+
+    # Pause in a loop that sleeps, then disconnect: the program runs on without the debugger.
+    c = session("pause", LOOP % "pause")
+    time.sleep(0.5)
+    c.request("pause", {"threadId": 1})
+    e = c.wait_event("stopped", 10)
+    st = top(c) if e else []
+    check(
+        "pause stops the running loop",
+        e is not None and e["body"]["reason"] == "pause" and st[0]["line"] in (4, 5, 6),
+        (e, st),
+    )
+    r = c.request("evaluate", {"expression": "globals().__setitem__('done', True)", "frameId": 1})
+    check("evaluate can end the loop", r["success"], r)
+    r = c.request("disconnect", {})
+    check("disconnect answers", r["success"], r)
+    check("after disconnect the program runs on", p.wait_for("loop ended pause", 10), text()[-300:])
+    c.sock.close()
+
+    # Stop: the program reloads and waits for the editor again.
+    c = session("terminate", LOOP % "terminate")
+    time.sleep(0.5)
+    r = c.request("terminate", {})
+    check("terminate answers", r["success"], r)
+    waits[0] += 1
+    check(
+        "terminate: the program reloads and waits again",
+        p.wait_for("waiting for the editor", 30, waits[0]),
+        text()[-300:],
+    )
+    check("terminate: the loop did not end", "loop ended terminate" not in text())
 except Exception as ex:
     check("protocol run (%r)" % ex, False)
 finally:

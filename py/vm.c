@@ -176,6 +176,13 @@
     } \
 } while(0)
 
+// CIRCUITPY-CHANGE: a jump back starts a new pass, so its line traces again (as in CPython).
+#define TRACE_JUMP_BACK(slab) do { \
+    if ((mp_int_t)(slab) < 0 && code_state->frame) { \
+        code_state->frame->lineno = 0; \
+    } \
+} while (0)
+
 #define TRACE_TICK(current_ip, current_sp, is_exception) do { \
     assert(code_state != code_state->prev_state); \
     assert(MP_STATE_THREAD(current_code_state) == code_state); \
@@ -183,6 +190,8 @@
         MP_PROF_INSTR_DEBUG_PRINT(code_state->ip); \
     } \
     if (!mp_prof_is_executing && code_state->frame && code_state->frame->callback) { \
+        /* CIRCUITPY-CHANGE: the open try blocks, for frame.f_catches */ \
+        code_state->exc_sp_idx = MP_CODE_STATE_EXC_SP_IDX_FROM_PTR(exc_stack, exc_sp); \
         mp_prof_instr_tick(code_state, is_exception); \
     } \
 } while(0)
@@ -193,6 +202,7 @@
 #define FRAME_LEAVE()
 #define FRAME_UPDATE()
 #define TRACE_TICK(current_ip, current_sp, is_exception)
+#define TRACE_JUMP_BACK(slab)
 #endif // MICROPY_PY_SYS_SETTRACE
 
 // CIRCUITPY-CHANGE
@@ -594,6 +604,7 @@ dispatch_loop:
                 ENTRY(MP_BC_JUMP): {
                     DECODE_SLABEL;
                     ip += slab;
+                    TRACE_JUMP_BACK(slab);
                     DISPATCH_WITH_PEND_EXC_CHECK();
                 }
 
@@ -601,6 +612,7 @@ dispatch_loop:
                     DECODE_SLABEL;
                     if (mp_obj_is_true(POP())) {
                         ip += slab;
+                        TRACE_JUMP_BACK(slab);
                     }
                     DISPATCH_WITH_PEND_EXC_CHECK();
                 }
@@ -609,6 +621,7 @@ dispatch_loop:
                     DECODE_SLABEL;
                     if (!mp_obj_is_true(POP())) {
                         ip += slab;
+                        TRACE_JUMP_BACK(slab);
                     }
                     DISPATCH_WITH_PEND_EXC_CHECK();
                 }
@@ -822,12 +835,8 @@ unwind_jump:;
                         ip += ulab; // jump to after for-block
                     } else {
                         PUSH(value); // push the next iteration value
-                        #if MICROPY_PY_SYS_SETTRACE
-                        // LINE event should trigger for every iteration so invalidate last trigger
-                        if (code_state->frame) {
-                            code_state->frame->lineno = 0;
-                        }
-                        #endif
+                        // CIRCUITPY-CHANGE: no line reset here, it traced the for line twice; the
+                        // jump back to FOR_ITER resets it (TRACE_JUMP_BACK).
                     }
                     DISPATCH();
                 }

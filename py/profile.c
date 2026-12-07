@@ -139,6 +139,21 @@ static void frame_attr(mp_obj_t self_in, qstr attr, mp_obj_t *dest) {
             dest[0] = locals;
             break;
         }
+        // CIRCUITPY-CHANGE: whether an except clause of this frame covers where it runs (not a
+        // with or finally block); the VM saves exc_sp_idx on each traced instruction.
+        case MP_QSTR_f_catches: {
+            const mp_code_state_t *cs = o->code_state;
+            const mp_exc_stack_t *exc_stack = (const mp_exc_stack_t *)(cs->state + cs->n_state);
+            size_t n = cs->exc_sp_idx == MP_CODE_STATE_EXC_SP_IDX_SENTINEL ? 0 : cs->exc_sp_idx;
+            bool catches = false;
+            for (size_t i = 0; i < n; i++) {
+                if (exc_stack[i].handler > cs->ip && !MP_TAGPTR_TAG1(exc_stack[i].val_sp)) {
+                    catches = true;
+                }
+            }
+            dest[0] = mp_obj_new_bool(catches);
+            break;
+        }
     }
 }
 

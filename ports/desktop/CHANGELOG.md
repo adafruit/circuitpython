@@ -105,6 +105,26 @@ trace. Nothing renamed below keeps its old name; a script that uses one needs th
   `PULSE_IN_*` and `PULSEOUT` -> `PULSE_OUT`, as their capability bits are named; `PB_` in
   `protocol.h`, bare in `bridge.py`.
 
+### Debugging
+
+- Conditional breakpoints, hit counts (`N`, `>= N`, `% N`, ...) and logpoints. A condition that
+  raises stops and says why once in the Debug Console.
+- Exception filters `raised` ("Raised Exceptions", off) and `uncaught` ("Uncaught Exceptions",
+  on): the old `all` filter is `raised`. Either stops once per exception, not in each frame it
+  leaves; `uncaught` stops where the exception is raised, with its variables, before `code.py`
+  ends. The `exceptionInfo` request gives its type and message. Core: the settrace build keeps
+  each traced frame's open try blocks (`py/vm.c`) and the frame tells whether an `except` clause
+  covers it (`frame.f_catches`, `py/profile.c`).
+- A breakpoint on a line without code moves to the next line with code, or is unverified with a
+  message after the last one.
+- Loops trace as in CPython, so breakpoints, hit counts and steps in them are right: the `for`
+  line was traced twice per pass, and the last line of a `for i in range(...)` or `while` body
+  once before the first pass (its test ran there). Core, settrace build only: a jump back
+  retraces its line (`py/vm.c`), and while a trace function is set those loops compile with the
+  test at the top (`py/compile.c`); the program runs them as before without the debugger.
+- `test_dap.py` covers pause, disconnect, terminate, a breakpoint in `lib/`, expanding dicts,
+  lists and objects, and step over a call.
+
 ### The VS Code extension
 
 - 0.5.0, ready for the Visual Studio Marketplace and Open VSX: it finds the program (launch.json,

@@ -4,13 +4,12 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""A debug adapter inside CircuitPython on a host.
-
-An editor speaking the Debug Adapter Protocol (VS Code) connects over TCP, and the program
-runs under sys.settrace: breakpoints, stepping, the call stack, variables and expressions.
-``circuitpython --debug PORT`` imports this file before code.py and calls start(); it waits for
-the editor, takes its configuration and installs the trace function.
-"""
+# A debug adapter inside CircuitPython on a host.
+#
+# An editor speaking the Debug Adapter Protocol (VS Code) connects over TCP, and the program
+# runs under sys.settrace: breakpoints, stepping, the call stack, variables and expressions.
+# ``circuitpython --debug PORT`` imports this file before code.py and calls start(); it waits for
+# the editor, takes its configuration and installs the trace function.
 
 import json
 import sys
@@ -24,6 +23,9 @@ import supervisor
 _OWN_FILES = ("debugadapter.py", "<debug>")
 # Ways a program stops that are no error to show.
 _NOT_ERRORS = ("KeyboardInterrupt", "SystemExit", "GeneratorExit", "ReloadException")
+# Raised for C code that catches them (a for loop), never seen by a Python except clause.
+_ITERATION = ("StopIteration", "StopAsyncIteration")
+_HIT_OPS = (">=", "<=", "==", ">", "<", "%")
 _POLL_NS = 50000000  # how often the running program looks for editor requests
 _REPR_MAX = 200
 _PRIMITIVE = (int, float, str, bool, bytes, type(None))
@@ -32,6 +34,38 @@ _THREAD = {"id": 1, "name": "main"}
 
 def _basename(path):
     return path.replace("\\", "/").rsplit("/", 1)[-1]
+
+
+def _hit_test(text):
+    # VS Code's hit count as (operator, n): "5" is "== 5", also ">= 5" and "% 5".
+    text = text.strip()
+    for op in _HIT_OPS:
+        if text.startswith(op):
+            return op, int(text[len(op) :])
+    return "==", int(text)
+
+
+def _hit_ok(op, n, hits):
+    if op == "%":
+        return n > 0 and hits % n == 0
+    if op == ">=":
+        return hits >= n
+    if op == "<=":
+        return hits <= n
+    if op == ">":
+        return hits > n
+    if op == "<":
+        return hits < n
+    return hits == n
+
+
+def _code_lines(code, lines):
+    for _start, _end, line in code.co_lines():
+        lines.add(line)
+    for const in code.co_consts:
+        if type(const) is type(code):
+            _code_lines(const, lines)
+    return lines
 
 
 def _short(value):
@@ -55,8 +89,8 @@ class Adapter:
         self.seq = 1
         self.connected = False
         self.configured = False
-        self.breakpoints = {}  # "/lib/x.py" -> set of lines
-        self.break_on_exception = False
+        self.breakpoints = {}  # "/lib/x.py" -> {line: breakpoint}
+        self.filters = ()  # "raised", "uncaught"
         self.mode = "run"  # run, step, next, out
         self.step_depth = 0
         self.pause_requested = False
@@ -67,12 +101,14 @@ class Adapter:
         self.handles = []
         self.last_poll = 0
         self.raised = None  # (exception, "/x.py", line) where the latest one was raised
+        self.raised_stopped = False  # the debugger has stopped for that one already
+        self.exception = None  # (exception, breakMode) while stopped for one
         self.uncaught = False  # it reached code.py's own frame and nothing handled it there
 
     # -- paths -------------------------------------------------------------
 
     def rel_path(self, filename):
-        """A path on the drive, as the VM names it, as "/lib/x.py"."""
+        # A path on the drive, as the VM names it, as "/lib/x.py".
         return "/" + filename.replace("\\", "/").lstrip("/")
 
     def editor_to_rel(self, path):
@@ -153,7 +189,7 @@ class Adapter:
         return json.loads(body)
 
     def read_message(self, block, timeout=0.2):
-        """The next request, or None when none arrived within the wait."""
+        # The next request, or None when none arrived within the wait.
         while True:
             message = self._take_message()
             if message is not None:
@@ -216,27 +252,91 @@ class Adapter:
                 "supportsConfigurationDoneRequest": True,
                 "supportsEvaluateForHovers": True,
                 "supportsTerminateRequest": True,
+                "supportsConditionalBreakpoints": True,
+                "supportsHitConditionalBreakpoints": True,
+                "supportsLogPoints": True,
+                "supportsExceptionInfoRequest": True,
                 "exceptionBreakpointFilters": [
-                    {"filter": "all", "label": "All exceptions", "default": False},
+                    {
+                        "filter": "raised",
+                        "label": "Raised Exceptions",
+                        "default": False,
+                    },
+                    {
+                        "filter": "uncaught",
+                        "label": "Uncaught Exceptions",
+                        "default": True,
+                    },
                 ],
             },
         )
         self.event("initialized")
 
+    def code_lines(self, rel):
+        # The lines of rel that have code, or None when it cannot be compiled here.
+        try:
+            with open(rel) as f:
+                source = f.read()
+            return _code_lines(compile(source, rel, "exec"), set())
+        except Exception:
+            return None
+
     def on_setBreakpoints(self, request, args):
         rel = self.editor_to_rel(args["source"]["path"])
-        lines = [b["line"] for b in args.get("breakpoints") or []]
-        if lines:
-            self.breakpoints[rel] = set(lines)
+        wanted = args.get("breakpoints") or []
+        lines = self.code_lines(rel) if wanted else None
+        table = {}
+        answers = []
+        for b in wanted:
+            line = b["line"]
+            if lines is not None and line not in lines:
+                later = [n for n in lines if n > line]
+                if not later:
+                    answers.append(
+                        {"verified": False, "line": line, "message": "No code on or after this line"}
+                    )
+                    continue
+                line = min(later)
+            try:
+                hit = _hit_test(b["hitCondition"]) if b.get("hitCondition") else None
+            except ValueError:
+                answers.append(
+                    {"verified": False, "line": line, "message": "Hit count: N, >= N or % N"}
+                )
+                continue
+            table[line] = {
+                "condition": b.get("condition") or None,
+                "hit": hit,
+                "hits": 0,
+                "log": b.get("logMessage") or None,
+                "told": False,
+            }
+            answers.append({"verified": True, "line": line})
+        if table:
+            self.breakpoints[rel] = table
         else:
             self.breakpoints.pop(rel, None)
-        self.respond(
-            request, {"breakpoints": [{"verified": True, "line": line} for line in lines]}
-        )
+        self.respond(request, {"breakpoints": answers})
 
     def on_setExceptionBreakpoints(self, request, args):
-        self.break_on_exception = "all" in (args.get("filters") or [])
+        self.filters = tuple(args.get("filters") or ())
         self.respond(request)
+
+    def on_exceptionInfo(self, request, args):
+        if self.exception is None:
+            self.respond(request, error="not stopped on an exception")
+            return
+        exc, mode = self.exception
+        name = type(exc).__name__
+        self.respond(
+            request,
+            {
+                "exceptionId": name,
+                "description": str(exc),
+                "breakMode": mode,
+                "details": {"typeName": name, "message": str(exc)},
+            },
+        )
 
     def on_configurationDone(self, request, args):
         self.configured = True
@@ -315,7 +415,7 @@ class Adapter:
         return self.frame
 
     def namespaces(self, frame):
-        """The locals and globals of frame; a module's locals are its globals."""
+        # The locals and globals of frame; a module's locals are its globals.
         if frame.f_code.co_name == "<module>":
             return frame.f_globals, frame.f_globals
         return frame.f_locals, frame.f_globals
@@ -414,14 +514,80 @@ class Adapter:
         return n
 
     def poll(self):
-        """Requests that arrive while the program runs: breakpoints, pause, disconnect."""
+        # Requests that arrive while the program runs: breakpoints, pause, disconnect.
         while self.connected:
             message = self.read_message(False)
             if message is None:
                 return
             self.handle(message)
 
+    def output(self, text, rel=None, line=None):
+        body = {"category": "console", "output": text}
+        if rel is not None:
+            body["source"] = {"name": _basename(rel), "path": self.rel_to_editor(rel)}
+            body["line"] = line
+        self.event("output", body)
+
+    def interpolate(self, text, frame):
+        # A logpoint's message with each {expression} evaluated in the frame.
+        locals_, globals_ = self.namespaces(frame)
+        out = []
+        i = 0
+        while i < len(text):
+            if text.startswith("{{", i) or text.startswith("}}", i):
+                out.append(text[i])
+                i += 2
+                continue
+            if text[i] == "{":
+                end = text.find("}", i)
+                if end > i:
+                    try:
+                        out.append(str(eval(text[i + 1 : end], globals_, locals_)))
+                    except Exception as e:
+                        out.append("<%s: %s>" % (type(e).__name__, e))
+                    i = end + 1
+                    continue
+            out.append(text[i])
+            i += 1
+        return "".join(out)
+
+    def breakpoint_hit(self, frame):
+        # Whether a breakpoint stops here: its condition, then its hit count, then a logpoint
+        # writes its message instead of stopping.
+        rel = self.rel_path(frame.f_code.co_filename)
+        table = self.breakpoints.get(rel)
+        bp = table.get(frame.f_lineno) if table else None
+        if bp is None:
+            return False
+        if bp["condition"] is not None:
+            locals_, globals_ = self.namespaces(frame)
+            try:
+                ok = eval(bp["condition"], globals_, locals_)
+            except Exception as e:
+                # As debugpy: stop, and say why once.
+                ok = True
+                if not bp["told"]:
+                    bp["told"] = True
+                    self.output(
+                        "Error while evaluating the breakpoint condition %s: %s: %s\n"
+                        % (bp["condition"], type(e).__name__, e),
+                        rel,
+                        frame.f_lineno,
+                    )
+            if not ok:
+                return False
+        if bp["hit"] is not None:
+            bp["hits"] += 1
+            if not _hit_ok(bp["hit"][0], bp["hit"][1], bp["hits"]):
+                return False
+        if bp["log"] is not None:
+            self.output(self.interpolate(bp["log"], frame) + "\n", rel, frame.f_lineno)
+            return False
+        return True
+
     def stop_reason(self, frame):
+        # The breakpoint first: its hit count and logpoint run even when a step stops here.
+        hit = self.breakpoint_hit(frame)
         if self.pause_requested:
             return "pause"
         if self.mode == "step":
@@ -432,10 +598,7 @@ class Adapter:
                 return "step"
             if self.mode == "out" and depth < self.step_depth:
                 return "step"
-        lines = self.breakpoints.get(self.rel_path(frame.f_code.co_filename))
-        if lines and frame.f_lineno in lines:
-            return "breakpoint"
-        return None
+        return "breakpoint" if hit else None
 
     def stop(self, frame, reason, exc):
         self.mode = "run"
@@ -446,6 +609,7 @@ class Adapter:
         body = {"reason": reason, "threadId": 1, "allThreadsStopped": True}
         if exc is not None:
             body["description"] = _short(exc)
+            body["text"] = type(exc).__name__
         self.event("stopped", body)
         self.resumed = False
         while self.connected and not self.resumed:
@@ -455,6 +619,7 @@ class Adapter:
         self.frame = None
         self.frames = []
         self.handles = []
+        self.exception = None
         if self.terminate_requested:
             supervisor.reload()
 
@@ -472,20 +637,42 @@ class Adapter:
             if reason is not None:
                 self.stop(frame, reason, None)
         elif event == "exception":
-            self.note_exception(frame, arg)
-            if self.break_on_exception:
-                self.stop(frame, "exception", arg)
+            # MicroPython's event carries no argument; the exception is the one being handled.
+            exc = sys.exc_info()[1] if arg is None else arg[1] if isinstance(arg, tuple) else arg
+            self.on_exception(frame, exc)
         return self.trace
 
-    def note_exception(self, frame, arg):
-        # MicroPython's event carries no argument; the exception is the one being handled.
-        exc = sys.exc_info()[1] if arg is None else arg[1] if isinstance(arg, tuple) else arg
-        if type(exc).__name__ in _NOT_ERRORS:
+    def caught(self, frame):
+        # Whether an except clause of frame or a caller covers where they run. MicroPython
+        # reports an exception in each frame it passes, Exception subclasses only.
+        while frame is not None:
+            if frame.f_catches:
+                return True
+            frame = frame.f_back
+        return False
+
+    def on_exception(self, frame, exc):
+        name = type(exc).__name__
+        if name in _NOT_ERRORS:
             return
-        if self.raised is None or self.raised[0] is not exc:
+        new = self.raised is None or self.raised[0] is not exc
+        if new:
             self.raised = (exc, self.rel_path(frame.f_code.co_filename), frame.f_lineno)
+            self.raised_stopped = False
         if frame.f_back is None:
             self.uncaught = True
+        if self.raised_stopped or not self.connected:
+            return
+        if "raised" in self.filters and new:
+            mode = "always"
+        elif "uncaught" in self.filters and name not in _ITERATION and not self.caught(frame):
+            # An except clause for another type re-raises: then it is checked again here.
+            mode = "unhandled"
+        else:
+            return
+        self.raised_stopped = True
+        self.exception = (exc, mode)
+        self.stop(frame, "exception", exc)
 
     def finish(self):
         # An exception that ended code.py, for the editor's Problems panel.

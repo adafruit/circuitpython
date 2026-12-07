@@ -964,6 +964,32 @@ window while the program is stopped. `vscode/` is the VS Code extension: it star
 in a terminal and connects the editor (see `vscode/README.md`; the packaged `.vsix` is on the
 Releases page). Any other DAP client attaches the same way.
 
+Breakpoints take a condition (`count > 3`), a hit count (`5` stops at the fifth hit, also
+`>= 5` and `% 5`; counted only when the condition holds) and a log message (`count is
+{count}`, written to the Debug Console instead of stopping). A condition that raises stops there
+and says why once, as debugpy does. A breakpoint on a blank or comment line moves to the next line
+with code; one after the last line is unverified. Lines are checked by compiling the file in the
+program; a `.mpy` or a file that does not compile keeps its breakpoints where they were set.
+
+Exception breakpoints:
+- **Uncaught Exceptions** (on by default) stops where an exception is raised that no `except`
+  clause of that frame or its callers covers, with its frames and variables, before `code.py`
+  ends; after Continue it also goes to the Problems panel. A `with` or `finally` block does not
+  count as catching. An `except` clause for another type does: the stop then comes where the
+  exception leaves that clause, in that frame. An exception that C code catches (`hasattr()` on a
+  property that raises, `getattr(x, name, default)`) stops although nothing in Python catches
+  it; `StopIteration` never stops.
+- **Raised Exceptions** (off by default) stops where any exception is raised, caught or not.
+
+Either stops once per exception, not again in each frame it leaves, and shows its type and
+message. MicroPython traces only `Exception` subclasses, so `KeyboardInterrupt`, `SystemExit`
+and a reload never stop.
+
+Pause stops at the next line Python runs: in `time.sleep(5)` that is when the sleep ends, as it
+is in C code that does not return. Requests while the program runs (pause, new breakpoints) are
+read every 50 ms of running Python. Disconnect lets the program run on without the debugger;
+Stop reloads it, and it waits for the editor again.
+
 A program under the debugger runs about three times slower. Python files compiled from source
 show their locals; a `.mpy` keeps no variable names. After a reload (a file saved on the drive)
 the program waits for the editor again.

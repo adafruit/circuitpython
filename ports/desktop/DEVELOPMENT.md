@@ -52,7 +52,10 @@ and `supervisor/shared/filesystem.c` (the host-directory variant beside FAT and 
 `shared-module/terminalio/Terminal.c` (no nested function), `supervisor/shared/web_workflow/web_workflow.c`
 (no `strchrnul`; `mdns.Server(wifi.radio)` is the workflow's on a host network too), `extmod/vfs_posix*.c/.h` (public struct with a blockdev prefix, static init,
 file descriptor accessor, no VfsPosix stdio), `py/emitbc.c`, `py/emitglue.h`, `py/profile.c`,
-`py/objcell.c` (local names for `f_locals`), `shared-bindings/microcontroller/Pin.c` (a pin's
+`py/objcell.c` (local names for `f_locals`; `f_catches` for the debugger's uncaught exceptions),
+`py/vm.c` (settrace only: each traced instruction saves `exc_sp_idx`; a jump back retraces its
+line, not FOR_ITER), `py/compile.c` (while a trace function is set, `for ... in range()` and
+`while` compile with the test at the top), `shared-bindings/microcontroller/Pin.c` (a pin's
 repr skips board names that are strings, not qstrs), `lib/tjpgd/src/tjpgd.h` (`_MSC_VER`).
 
 ## Build
