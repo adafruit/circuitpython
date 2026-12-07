@@ -48,6 +48,7 @@
 #include "psa/crypto.h"
 #endif
 
+#include "after_run.h"
 #include "airlift.h"
 #include "ble_host.h"
 #include "control_api.h"
@@ -130,6 +131,7 @@ void reset_port(void) {
     audioout_reset();
     #endif
     parts_reset();
+    after_run_vm_reset();
     #if CIRCUITPY_COUNTIO
     countio_reset();
     #endif

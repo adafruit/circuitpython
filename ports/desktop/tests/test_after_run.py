@@ -47,6 +47,46 @@ with launch(MANY) as b:
         reports,
     )
 
+HELD = """import board, busio, supervisor
+def tries(make):
+    try:
+        make()
+        print("made")
+    except ValueError as e:
+        print("refused:", e)
+if supervisor.runtime.run_reason == supervisor.RunReason.STARTUP:
+    board.I2C()
+    board.SPI()
+    tries(lambda: busio.I2C(board.SCL, board.SDA))
+    print("first run")
+else:
+    tries(lambda: busio.I2C(board.SCL, board.SDA))
+    tries(lambda: busio.SPI(board.SCK, board.MOSI))
+    print("again", board.I2C() is not None, board.SPI() is not None)
+"""
+
+with launch(HELD) as b:
+    first = b.wait("first run", timeout=15)
+    b.wait("Code done running.", timeout=15)
+    b.reload()
+    b.wait("again", timeout=15)
+    b.wait("\n", timeout=5)
+    again = b.console(since=0)["data"].split("first run", 1)[-1]
+    check(
+        "a pin of this run's board.I2C() is refused without a hint",
+        "refused: SCL in use" in first and "earlier run" not in first,
+        first,
+    )
+    i2c_hint = "board.I2C() from an earlier run holds SCL: use board.I2C() again, or reset"
+    spi_hint = "board.SPI() from an earlier run holds SCK: use board.SPI() again, or reset"
+    check(
+        "a pin of an earlier run's board bus is refused with a hint before the error",
+        0 <= again.find(i2c_hint) < again.find("refused: SCL in use")
+        and 0 <= again.find(spi_hint) < again.find("refused: SCK in use"),
+        again,
+    )
+    check("the board buses are taken again", "again True True" in again, again)
+
 KEPT = """import board, displayio, framebufferio, picodvi, supervisor
 displayio.release_displays()
 fb = picodvi.Framebuffer(320, 240, clk_dp=board.GPIO12, clk_dn=board.GPIO13,

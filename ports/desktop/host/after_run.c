@@ -9,6 +9,7 @@
 
 #include "py/gc.h"
 #include "py/obj.h"
+#include "py/runtime.h"
 #include "shared-bindings/board/__init__.h"
 #include "shared-bindings/busio/I2C.h"
 #include "shared-bindings/busio/SPI.h"
@@ -76,6 +77,66 @@ static uint64_t _board_bus_pins(void) {
     }
     #endif
     return pins;
+}
+
+// The board buses up when the last VM ended: a later run finds them in use.
+static struct {
+    bool i2c[CIRCUITPY_BOARD_I2C + 1];
+    bool spi[CIRCUITPY_BOARD_SPI + 1];
+    bool uart[CIRCUITPY_BOARD_UART + 1];
+} _earlier;
+
+void after_run_vm_reset(void) {
+    #if CIRCUITPY_BOARD_I2C
+    for (mp_int_t i = 0; i < CIRCUITPY_BOARD_I2C; i++) {
+        _earlier.i2c[i] = common_hal_board_get_i2c(i) != NULL;
+    }
+    #endif
+    #if CIRCUITPY_BOARD_SPI
+    for (mp_int_t i = 0; i < CIRCUITPY_BOARD_SPI; i++) {
+        _earlier.spi[i] = common_hal_board_get_spi(i) != NULL;
+    }
+    #endif
+    #if CIRCUITPY_BOARD_UART
+    for (mp_int_t i = 0; i < CIRCUITPY_BOARD_UART; i++) {
+        _earlier.uart[i] = common_hal_board_get_uart(i) != NULL;
+    }
+    #endif
+}
+
+void port_pin_in_use(const mcu_pin_obj_t *pin, qstr name) {
+    const char *bus = NULL;
+    #if CIRCUITPY_BOARD_I2C
+    for (mp_int_t i = 0; i < CIRCUITPY_BOARD_I2C && bus == NULL; i++) {
+        const busio_i2c_obj_t *i2c = common_hal_board_get_i2c(i);
+        if (_earlier.i2c[i] && i2c != NULL && !common_hal_busio_i2c_deinited((busio_i2c_obj_t *)i2c)
+            && (pin == i2c->scl || pin == i2c->sda)) {
+            bus = "I2C";
+        }
+    }
+    #endif
+    #if CIRCUITPY_BOARD_SPI
+    for (mp_int_t i = 0; i < CIRCUITPY_BOARD_SPI && bus == NULL; i++) {
+        const busio_spi_obj_t *spi = common_hal_board_get_spi(i);
+        if (_earlier.spi[i] && spi != NULL && !common_hal_busio_spi_deinited((busio_spi_obj_t *)spi)
+            && (pin == spi->clock || pin == spi->mosi || pin == spi->miso)) {
+            bus = "SPI";
+        }
+    }
+    #endif
+    #if CIRCUITPY_BOARD_UART
+    for (mp_int_t i = 0; i < CIRCUITPY_BOARD_UART && bus == NULL; i++) {
+        const busio_uart_obj_t *uart = common_hal_board_get_uart(i);
+        if (_earlier.uart[i] && uart != NULL && !common_hal_busio_uart_deinited((busio_uart_obj_t *)uart)
+            && (pin == uart->tx || pin == uart->rx)) {
+            bus = "UART";
+        }
+    }
+    #endif
+    if (bus != NULL) {
+        mp_printf(&mp_plat_print, "board.%s() from an earlier run holds %q: use board.%s() again, or reset\n",
+            bus, name, bus);
+    }
 }
 
 #if CIRCUITPY_DISPLAYIO

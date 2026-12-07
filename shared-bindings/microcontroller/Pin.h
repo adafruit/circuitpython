@@ -25,6 +25,8 @@ MP_NORETURN void raise_ValueError_invalid_pins(void);
 MP_NORETURN void raise_ValueError_invalid_pin_name(qstr pin_name);
 
 void assert_pin_free(const mcu_pin_obj_t *pin);
+// Called before assert_pin_free() raises "%q in use"; a port may print why. Weak, does nothing.
+void port_pin_in_use(const mcu_pin_obj_t *pin, qstr name);
 
 bool common_hal_mcu_pin_is_free(const mcu_pin_obj_t *pin);
 void common_hal_mcu_pin_reset_number(uint8_t pin_no);

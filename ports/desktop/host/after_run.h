@@ -14,6 +14,8 @@
 
 // From port_background_task(): notices a VM starting and ending.
 void after_run_task(void);
+// From reset_port(): notes the board buses that outlive the VM, for the "in use" hint.
+void after_run_vm_reset(void);
 // The result the running program reports (lab.result): "pass", "fail" or "skip", and a detail.
 void after_run_report(const char *status, const char *detail);
 // {"vm_running": bool, "runs": N, "result": null or {"status", "detail"}, "faults_fired": [...],

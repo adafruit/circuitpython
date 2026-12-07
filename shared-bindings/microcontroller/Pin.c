@@ -171,6 +171,7 @@ void assert_pin_free(const mcu_pin_obj_t *pin) {
         qstr name = MP_QSTR_Pin;
 
         get_pin_name(pin, &package, &module, &name);
+        port_pin_in_use(pin, name);
         mp_raise_ValueError_varg(MP_ERROR_TEXT("%q in use"), name);
     }
 }

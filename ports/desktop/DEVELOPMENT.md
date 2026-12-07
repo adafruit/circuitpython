@@ -59,7 +59,8 @@ or a link leads out of it, `supervisor_filesystem_posix_confined()` saying wheth
 `py/vm.c` (settrace only: each traced instruction saves `exc_sp_idx`; a jump back retraces its
 line, not FOR_ITER), `py/compile.c` (while a trace function is set, `for ... in range()` and
 `while` compile with the test at the top), `shared-bindings/microcontroller/Pin.c` (a pin's
-repr skips board names that are strings, not qstrs), `lib/tjpgd/src/tjpgd.h` (`_MSC_VER`).
+repr skips board names that are strings, not qstrs; `assert_pin_free()` calls
+`port_pin_in_use()`, weak in `supervisor/shared/port.c`, before it raises "in use"), `lib/tjpgd/src/tjpgd.h` (`_MSC_VER`).
 
 ## Build
 

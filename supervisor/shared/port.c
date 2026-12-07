@@ -17,6 +17,10 @@
 #include "lib/tlsf/tlsf.h"
 #endif
 
+#if CIRCUITPY_MICROCONTROLLER
+#include "shared-bindings/microcontroller/Pin.h"
+#endif
+
 #ifdef CIRCUITPY_BOOT_BUTTON
 #include "shared-bindings/digitalio/DigitalInOut.h"
 #include "shared-bindings/time/__init__.h"
@@ -48,6 +52,11 @@ MP_WEAK void port_boot_info(void) {
 
 MP_WEAK void port_before_user_code(void) {
 }
+
+#if CIRCUITPY_MICROCONTROLLER
+MP_WEAK void port_pin_in_use(const mcu_pin_obj_t *pin, qstr name) {
+}
+#endif
 
 #if CIRCUITPY_LIB_TLSF
 MP_WEAK void port_heap_init(void) {
