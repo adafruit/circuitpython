@@ -9,6 +9,10 @@
 
 #include "py/gc.h"
 #include "py/obj.h"
+#include "shared-bindings/board/__init__.h"
+#include "shared-bindings/busio/I2C.h"
+#include "shared-bindings/busio/SPI.h"
+#include "shared-bindings/busio/UART.h"
 #include "shared-bindings/digitalio/DigitalInOut.h"
 #if CIRCUITPY_EPAPERDISPLAY
 #include "shared-bindings/epaperdisplay/EPaperDisplay.h"
@@ -40,10 +44,41 @@ static struct {
     result_t result;
 } _last;
 
-#if CIRCUITPY_DISPLAYIO
 static uint64_t _bit(const mcu_pin_obj_t *pin) {
     return pin != NULL && pin->number < 64 ? 1ull << pin->number : 0;
 }
+
+// board.I2C(), SPI() and UART() stay up from one run to the next, as on a board.
+static uint64_t _board_bus_pins(void) {
+    uint64_t pins = 0;
+    #if CIRCUITPY_BOARD_I2C
+    for (mp_int_t i = 0; i < CIRCUITPY_BOARD_I2C; i++) {
+        const busio_i2c_obj_t *i2c = common_hal_board_get_i2c(i);
+        if (i2c != NULL) {
+            pins |= _bit(i2c->scl) | _bit(i2c->sda);
+        }
+    }
+    #endif
+    #if CIRCUITPY_BOARD_SPI
+    for (mp_int_t i = 0; i < CIRCUITPY_BOARD_SPI; i++) {
+        const busio_spi_obj_t *spi = common_hal_board_get_spi(i);
+        if (spi != NULL) {
+            pins |= _bit(spi->clock) | _bit(spi->mosi) | _bit(spi->miso);
+        }
+    }
+    #endif
+    #if CIRCUITPY_BOARD_UART
+    for (mp_int_t i = 0; i < CIRCUITPY_BOARD_UART; i++) {
+        const busio_uart_obj_t *uart = common_hal_board_get_uart(i);
+        if (uart != NULL) {
+            pins |= _bit(uart->tx) | _bit(uart->rx);
+        }
+    }
+    #endif
+    return pins;
+}
+
+#if CIRCUITPY_DISPLAYIO
 
 // A DigitalInOut a display bus made for itself lives outside the heap and outlives the VM.
 static uint64_t _own_dio(mp_obj_t dio, bool own) {
@@ -105,7 +140,7 @@ static uint64_t _display_pins(void) {
 #endif
 
 static void _ended(void) {
-    uint64_t leaked = desktop_pins_claimed() & ~_claimed_at_start;
+    uint64_t leaked = desktop_pins_claimed() & ~_claimed_at_start & ~_board_bus_pins();
     #if CIRCUITPY_DISPLAYIO
     leaked &= ~_display_pins();
     #endif

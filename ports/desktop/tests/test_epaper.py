@@ -84,6 +84,9 @@ for rotation, highlight, want in (
     (90, 0xFF0000, [BLACK, WHITE, WHITE, RED]),
 ):
     code = SSD1680.replace("ROTATION", str(rotation)).replace("HIGHLIGHT", hex(highlight)) + DRAW
+    if rotation == 90:
+        # Kept after the run only as the primary display.
+        code += "import supervisor\nsupervisor.runtime.display = d\n"
     name = "SSD1680, rotation %d%s" % (rotation, ", red" if highlight else "")
     with launch(code) as b:
         out = b.wait("refreshed", timeout=20)
