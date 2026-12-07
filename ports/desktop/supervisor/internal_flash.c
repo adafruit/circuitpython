@@ -9,6 +9,7 @@
 // first boot like a blank board; the host can open it with mtools or a loop mount, and
 // storage.map_file reads straight from the mapping.
 
+#include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
 
@@ -45,6 +46,16 @@ const char *supervisor_filesystem_posix_root(void) {
 
 bool supervisor_filesystem_posix_confined(void) {
     return !desktop_options.host_files;
+}
+
+// Once a run: an import through lib/ as a link otherwise only says the module is missing.
+void supervisor_filesystem_posix_refused(const char *path) {
+    static bool said;
+    if (!said) {
+        said = true;
+        fprintf(stderr, "circuitpython: %s leads out of the drive (\"..\" or a link), so it is refused; "
+            "--host-files lets the program reach the computer's files\n", path);
+    }
 }
 #endif
 

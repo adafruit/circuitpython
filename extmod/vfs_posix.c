@@ -206,6 +206,7 @@ static const char *vfs_posix_get_path_str(mp_obj_vfs_posix_t *self, mp_obj_t pat
     if (self->root_len != 0 && supervisor_filesystem_posix_confined()) {
         const char *full = vfs_posix_confine(self, path_str);
         if (full == NULL) {
+            supervisor_filesystem_posix_refused(path_str);
             mp_raise_OSError(MP_ENOENT);
         }
         return full;
@@ -251,10 +252,12 @@ static mp_import_stat_t mp_vfs_posix_import_stat(void *self_in, const char *path
     // CIRCUITPY-CHANGE: a relative path is the working directory's, as in vfs_posix_get_path_str.
     #if defined(CIRCUITPY_FILESYSTEM_POSIX) && CIRCUITPY_FILESYSTEM_POSIX
     if (self->root_len != 0 && supervisor_filesystem_posix_confined()) {
-        path = vfs_posix_confine(self, path);
-        if (path == NULL) {
+        const char *full = vfs_posix_confine(self, path);
+        if (full == NULL) {
+            supervisor_filesystem_posix_refused(path);
             return MP_IMPORT_STAT_NO_EXIST;
         }
+        path = full;
     } else
     #endif
     if (self->root_len != 0 && path[0] == '/') {

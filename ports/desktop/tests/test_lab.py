@@ -220,7 +220,7 @@ code = (
     ESCAPES.replace("{o}", o)
     .replace("{secret!r}", repr(os.path.join(OUTSIDE, "secret.txt")))
     .replace("{shot!r}", repr(shot_abs))
-    .replace("{dump}", dump_abs)
+    .replace("{dump}", dump_abs.replace("\\", "/"))
 )
 files = {"lib/own.txt": "own file"}
 d = fresh_drive(code, files)
@@ -253,6 +253,12 @@ for what in ("listdir /..", "chdir .."):
     check(
         "the drive's edge: %s stays on the drive" % what, what + " allowed True" in out, out[-600:]
     )
+said = "".join(b.stderr)
+check(
+    "a refused path: once on stderr, naming --host-files",
+    said.count("leads out of the drive") == 1 and "--host-files" in said,
+    said[-600:],
+)
 if linked:
     for what in ("open link", "listdir link"):
         check(

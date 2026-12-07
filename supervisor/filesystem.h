@@ -45,6 +45,8 @@ typedef union _supervisor_vfs_t {
 const char *supervisor_filesystem_posix_root(void);
 // Whether Python's paths stay inside that directory (no "..", no link out); default true.
 bool supervisor_filesystem_posix_confined(void);
+// Called when a path is refused for leading out of that directory; default nothing.
+void supervisor_filesystem_posix_refused(const char *path);
 #endif
 
 extern volatile bool filesystem_flush_requested;

@@ -82,6 +82,10 @@ MP_WEAK bool supervisor_filesystem_posix_confined(void) {
     return true;
 }
 
+MP_WEAK void supervisor_filesystem_posix_refused(const char *path) {
+    (void)path;
+}
+
 static bool is_posix(supervisor_vfs_t *vfs) {
     return vfs->common.base.type == &mp_type_vfs_posix;
 }
