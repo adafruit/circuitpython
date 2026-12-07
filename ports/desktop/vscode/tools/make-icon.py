@@ -50,7 +50,9 @@ def main():
                 if bit == "1":
                     for dy in range(scale):
                         for dx in range(scale):
-                            mask.add((tx + i * (5 * scale + gap) + c * scale + dx, ty + r * scale + dy))
+                            mask.add(
+                                (tx + i * (5 * scale + gap) + c * scale + dx, ty + r * scale + dy)
+                            )
     for x, y in mask:
         for dx in (-1, 0, 1):
             for dy in (-1, 0, 1):

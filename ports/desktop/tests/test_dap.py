@@ -429,7 +429,11 @@ try:
     d = names(c, g["data"]["variablesReference"])
     check("a dict expands to its keys", sorted(d) == ["k", "n"] and d["n"]["value"] == "3", d)
     k = names(c, d["k"]["variablesReference"])
-    check("a list in a dict expands to its items", [k["0"]["value"], k["1"]["value"]] == ["1", "2"], k)
+    check(
+        "a list in a dict expands to its items",
+        [k["0"]["value"], k["1"]["value"]] == ["1", "2"],
+        k,
+    )
     it = names(c, g["items"]["variablesReference"])
     check("a list expands", [it[str(n)]["value"] for n in range(3)] == ["10", "20", "30"], it)
     o = names(c, g["p"]["variablesReference"])
@@ -457,7 +461,9 @@ try:
     r = c.request("evaluate", {"expression": "i", "frameId": 1, "context": "watch"})
     check(
         "a condition and a hit count: the second hit with i >= 2 is i == 3",
-        e["body"]["reason"] == "breakpoint" and top(c)[0]["line"] == 13 and r["body"]["result"] == "3",
+        e["body"]["reason"] == "breakpoint"
+        and top(c)[0]["line"] == 13
+        and r["body"]["result"] == "3",
         (e, r),
     )
     c.request("continue", {"threadId": 1})
@@ -582,7 +588,9 @@ try:
     check("evaluate can end the loop", r["success"], r)
     r = c.request("disconnect", {})
     check("disconnect answers", r["success"], r)
-    check("after disconnect the program runs on", p.wait_for("loop ended pause", 10), text()[-300:])
+    check(
+        "after disconnect the program runs on", p.wait_for("loop ended pause", 10), text()[-300:]
+    )
     c.sock.close()
 
     # Stop: the program reloads and waits for the editor again.

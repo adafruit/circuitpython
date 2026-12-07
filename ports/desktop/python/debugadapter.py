@@ -293,7 +293,11 @@ class Adapter:
                 later = [n for n in lines if n > line]
                 if not later:
                     answers.append(
-                        {"verified": False, "line": line, "message": "No code on or after this line"}
+                        {
+                            "verified": False,
+                            "line": line,
+                            "message": "No code on or after this line",
+                        }
                     )
                     continue
                 line = min(later)

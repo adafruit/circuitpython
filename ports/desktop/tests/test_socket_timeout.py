@@ -30,7 +30,8 @@ def serve():
 
 threading.Thread(target=serve, daemon=True).start()
 
-CODE = """import wifi, socketpool
+CODE = (
+    """import wifi, socketpool
 pool = socketpool.SocketPool(wifi.radio)
 s = pool.socket(pool.AF_INET, pool.SOCK_STREAM)
 s.connect(("127.0.0.1", %d))
@@ -51,20 +52,27 @@ while not done:
         else:
             got += 1
 print("received", got, "timeouts", timeouts > 0)
-""" % port
+"""
+    % port
+)
 
 r = Run(["--drive", drive(CODE)])
 ok = r.wait_for("received", 30)
 r.stop()
 text = r.text()
-check("bytes that come as a receive times out are not lost", "received %d timeouts True" % SENDS in text, text[-400:])
+check(
+    "bytes that come as a receive times out are not lost",
+    "received %d timeouts True" % SENDS in text,
+    text[-400:],
+)
 
 # The same for datagrams: recvfrom_into returns one that comes as its timeout runs out.
 udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 udp.bind(("127.0.0.1", 0))
 uport = udp.getsockname()[1]
 
-UDP = """import wifi, socketpool
+UDP = (
+    """import wifi, socketpool
 pool = socketpool.SocketPool(wifi.radio)
 s = pool.socket(pool.AF_INET, pool.SOCK_DGRAM)
 s.bind(("127.0.0.1", 0))
@@ -83,7 +91,9 @@ while True:
         break
     got += 1
 print("datagrams", got, "timeouts", timeouts > 0)
-""" % uport
+"""
+    % uport
+)
 
 r = Run(["--drive", drive(UDP)])
 udp.settimeout(10)
@@ -97,4 +107,8 @@ udp.sendto(b"E", peer)
 r.wait_for("datagrams", 20)
 r.stop()
 text = r.text()
-check("datagrams that come as a receive times out are not lost", "datagrams %d timeouts True" % SENDS in text, text[-400:])
+check(
+    "datagrams that come as a receive times out are not lost",
+    "datagrams %d timeouts True" % SENDS in text,
+    text[-400:],
+)
