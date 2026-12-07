@@ -29,6 +29,7 @@
 #include "py/gc.h"
 #include "py/runtime.h"
 #include "shared-bindings/time/__init__.h"
+#include "shared-module/displayio/proxy.h"
 #include "supervisor/background_callback.h"
 #include "supervisor/port.h"
 
@@ -111,6 +112,37 @@ picodvi_framebuffer_obj_t *active_picodvi = NULL;
 
 #if CIRCUITPY_PICODVI_AUDIOOUT
 #include "common-hal/picodvi/AudioOut.h"
+
+picodvi_framebuffer_gc_heap_pointers_t *picodvi_framebuffer_on_vm_start(picodvi_framebuffer_obj_t *self) {
+    picodvi_framebuffer_gc_heap_pointers_t *vm = m_new_obj(picodvi_framebuffer_gc_heap_pointers_t);
+    vm->audioout = self->audioout;
+    vm->sample = self->audioout == MP_OBJ_NULL ? MP_OBJ_NULL :
+        ((picodvi_audioout_obj_t *)MP_OBJ_TO_PTR(self->audioout))->sample;
+    return vm;
+}
+
+void picodvi_framebuffer_set_audioout(picodvi_framebuffer_obj_t *self, mp_obj_t audioout) {
+    self->audioout = audioout;
+    #if CIRCUITPY_PERSIST_USER_DISPLAY
+    picodvi_framebuffer_gc_heap_pointers_t *vm = displayio_proxy_gc_heap_pointers(MP_OBJ_FROM_PTR(self));
+    if (vm != NULL) {
+        vm->audioout = audioout;
+        vm->sample = MP_OBJ_NULL;
+    }
+    #endif
+}
+
+void picodvi_framebuffer_set_audioout_sample(picodvi_framebuffer_obj_t *self, mp_obj_t sample) {
+    #if CIRCUITPY_PERSIST_USER_DISPLAY
+    picodvi_framebuffer_gc_heap_pointers_t *vm = displayio_proxy_gc_heap_pointers(MP_OBJ_FROM_PTR(self));
+    if (vm != NULL) {
+        vm->sample = sample;
+    }
+    #else
+    (void)self;
+    (void)sample;
+    #endif
+}
 #else
 static inline uint32_t *picodvi_audioout_next_frame(void) {
     return active_picodvi->dma_commands;
@@ -545,6 +577,8 @@ void common_hal_picodvi_framebuffer_construct(picodvi_framebuffer_obj_t *self,
 
     common_hal_picodvi_framebuffer_refresh(self);
     dma_irq_handler();
+
+    displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 static void _turn_off_dma(int channel) {
@@ -593,8 +627,6 @@ void common_hal_picodvi_framebuffer_deinit(picodvi_framebuffer_obj_t *self) {
 
     port_free(self->dma_commands);
     self->dma_commands = NULL;
-
-    self->base.type = &mp_type_NoneType;
 }
 
 bool common_hal_picodvi_framebuffer_deinited(picodvi_framebuffer_obj_t *self) {

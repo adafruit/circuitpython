@@ -23,6 +23,8 @@ void serial_write_compressed(mp_rom_error_text_t compressed) {
     mp_printf(MP_PYTHON_PRINTER, "%S", compressed);
 }
 
+extern const uint8_t translation_blob[];
+
 static void get_word(int n, const uint8_t **pos, const uint8_t **end) {
     int len = minlen;
     int i = 0;
@@ -37,15 +39,43 @@ static void get_word(int n, const uint8_t **pos, const uint8_t **end) {
     *end = *pos + len;
 }
 
-static void put_utf8(vstr_t *vstr, unsigned u) {
+// Where the decoded bytes go. With out == NULL they are only counted.
+typedef struct {
+    char *out;
+    size_t len;
+    uint8_t last;
+} sink_t;
+
+static void put_byte(sink_t *s, unsigned c) {
+    if (s->out) {
+        s->out[s->len] = c;
+    }
+    s->len++;
+    s->last = c;
+}
+
+// UTF-8 encode a code point up to U+FFFF.
+static void put_char(sink_t *s, unsigned u) {
+    if (u >= 0x80) {
+        if (u >= 0x800) {
+            put_byte(s, 0xe0 | (u >> 12));
+            put_byte(s, 0x80 | ((u >> 6) & 0x3f));
+        } else {
+            put_byte(s, 0xc0 | (u >> 6));
+        }
+        u = 0x80 | (u & 0x3f);
+    }
+    put_byte(s, u);
+}
+
+static void put_symbol(sink_t *s, unsigned u) {
     if (word_start <= u && u <= word_end) {
         const uint8_t *pos, *end;
         get_word(u - word_start, &pos, &end);
-        // note that at present, entries in the words table are
-        // guaranteed not to represent words themselves, so this adds
-        // at most 1 level of recursive call
+        // entries in the words table do not contain words themselves, so
+        // this adds at most 1 level of recursive call
         for (; pos < end; pos++) {
-            put_utf8(vstr, *pos);
+            put_symbol(s, *pos);
         }
         return;
     }
@@ -53,7 +83,7 @@ static void put_utf8(vstr_t *vstr, unsigned u) {
     if (alphabet_size > 0 && u >= 0x80 && u < 0x80 + alphabet_size) {
         u = alphabet[u - 0x80];
     }
-    vstr_add_char(vstr, u);
+    put_char(s, u);
 }
 
 // The Huffman table used for the next symbol depends on the class of the last
@@ -82,16 +112,6 @@ static translation_class_t base_class(uint8_t last) {
     return CLASS_OTHER;
 }
 
-uint16_t decompress_length(mp_rom_error_text_t compressed) {
-    #ifndef NO_QSTR
-    #if (compress_max_length_bits <= 8)
-    return 1 + (compressed->data >> (8 - compress_max_length_bits));
-    #else
-    return 1 + ((compressed->data * 256 + compressed->tail[0]) >> (16 - compress_max_length_bits));
-    #endif
-    #endif
-}
-
 typedef struct {
     const uint8_t *ptr;
     uint8_t bit;
@@ -115,19 +135,28 @@ static int get_nbits(bitstream_state_t *st, int n) {
     return r;
 }
 
-// note: the vstr must be a fixed-buffer vstr that matches the decompressed length of the string
-static void decompress_vstr(mp_rom_error_text_t compressed, vstr_t *decompressed) {
+// Decode message number `compressed` (1-based) into out, or only count its
+// bytes when out is NULL. Returns the length without the trailing NUL.
+//
+// Each blob entry is a size byte, then the Huffman-coded message. The
+// message length is not stored. Instead, the unused bits of the last byte
+// hold the start of a code that is longer than them, so the symbol that
+// would end past the data marks the end of the message.
+static size_t decode(mp_rom_error_text_t compressed, char *out) {
+    const uint8_t *p = translation_blob;
+    for (size_t n = (uintptr_t)compressed; --n;) {
+        p += *p + 1;
+    }
+    const uint8_t *end = p + 1 + *p;
     bitstream_state_t b = {
-        .ptr = &(compressed->data) + (compress_max_length_bits >> 3),
-        .bit = 1 << (7 - ((compress_max_length_bits) & 0x7)),
+        .ptr = p + 1,
+        .bit = 0x80,
     };
+    // The start of a string is classed like a space.
+    sink_t s = { .out = out, .len = 0, .last = ' ' };
 
-    size_t alloc = decompressed->alloc - 1;
-    // Stop one early because the last byte is always NULL.
-    for (; decompressed->len < alloc;) {
-        // The start of a string is classed like a space.
-        uint8_t last = decompressed->len ? (uint8_t)decompressed->buf[decompressed->len - 1] : ' ';
-        uint8_t cls = class_map[base_class(last)];
+    while (b.ptr < end) {
+        uint8_t cls = class_map[base_class(s.last)];
         const uint8_t *len_row = lengths + cls * LENGTHS_ROW;
 
         uint32_t bits = 0;
@@ -144,27 +173,48 @@ static void decompress_vstr(mp_rom_error_text_t compressed, vstr_t *decompressed
             searched_length += len_row[bit_length];
         }
         unsigned v = values[values_offset[cls] + searched_length + bits - max_code];
+        unsigned extra_bits = 0;
         if (v == SYMBOL_QSTR) {
-            qstr q = get_nbits(&b, translation_qstr_bits);
-            vstr_add_str(decompressed, qstr_str(q));
+            extra_bits = translation_qstr_bits;
+        } else if (rare_index_count > 0 && v == SYMBOL_RARE_INDEX) {
+            extra_bits = rare_index_bits;
+        } else if (rare_raw_count > 0 && v == SYMBOL_RARE_RAW) {
+            extra_bits = 16;
+        }
+        unsigned extra = get_nbits(&b, extra_bits);
+        if (b.ptr + (b.bit != 0x80) > end) {
+            // This symbol is the end-of-message padding.
+            break;
+        }
+        if (v == SYMBOL_QSTR) {
+            size_t l;
+            const byte *d = qstr_data(extra, &l);
+            while (l--) {
+                put_byte(&s, *d++);
+            }
         } else if (rare_index_count > 0 && v == SYMBOL_RARE_INDEX) {
             // A non-ASCII character outside the dense alphabet, by table index.
-            vstr_add_char(decompressed, rare_chars[get_nbits(&b, rare_index_bits)]);
+            put_char(&s, rare_chars[extra]);
         } else if (rare_raw_count > 0 && v == SYMBOL_RARE_RAW) {
             // A non-ASCII character used only once, as a raw code point.
-            vstr_add_char(decompressed, get_nbits(&b, 16));
+            put_char(&s, extra);
         } else {
-            put_utf8(decompressed, v);
+            put_symbol(&s, v);
         }
     }
+    if (out) {
+        out[s.len] = 0;
+    }
+    return s.len;
 }
 
+uint16_t decompress_length(mp_rom_error_text_t compressed) {
+    return decode(compressed, NULL) + 1;
+}
 
 char *decompress(mp_rom_error_text_t compressed, char *decompressed) {
-    vstr_t vstr;
-    vstr_init_fixed_buf(&vstr, decompress_length(compressed), decompressed);
-    decompress_vstr(compressed, &vstr);
-    return vstr_null_terminated_str(&vstr);
+    decode(compressed, decompressed);
+    return decompressed;
 }
 
 #if CIRCUITPY_TRANSLATE_OBJECT == 1

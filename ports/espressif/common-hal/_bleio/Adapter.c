@@ -290,7 +290,7 @@ static int _scan_event(struct ble_gap_event *event, void *scan_results_in) {
         shared_module_bleio_scanresults_append(scan_results,
             supervisor_ticks_ms64(),
             (disc->props & BLE_HCI_ADV_CONN_MASK) != 0,
-            (disc->props & BLE_HCI_ADV_SCAN_MASK) != 0,
+            (disc->props & BLE_HCI_ADV_SCAN_RSP_MASK) != 0,
             disc->rssi,
             disc->addr.val,
             disc->addr.type,
@@ -316,18 +316,21 @@ mp_obj_t common_hal_bleio_adapter_start_scan(bleio_adapter_obj_t *self, uint8_t 
     // size_t max_packet_size = extended ? BLE_HCI_MAX_EXT_ADV_DATA_LEN : BLE_HCI_MAX_ADV_DATA_LEN;
 
     uint8_t own_addr_type;
-    struct ble_gap_disc_params disc_params;
+    struct ble_gap_disc_params disc_params = {
+        .itvl = interval / 0.625,
+        .window = window / 0.625,
+        .filter_policy = 0,
+        .limited = 0,
+        .passive = !active,
+        .filter_duplicates = 0,
+        // Report all advertisements. When this is 1, NimBLE drops any advertisement
+        // whose Flags don't say it is discoverable.
+        .disable_observer_mode = 0,
+    };
 
     /* Figure out address to use while advertising (no privacy for now) */
     int privacy = 0;
     CHECK_NIMBLE_ERROR(ble_hs_id_infer_auto(privacy, &own_addr_type));
-
-    disc_params.filter_duplicates = 0;
-    disc_params.passive = !active;
-    disc_params.itvl = interval / 0.625;
-    disc_params.window = window / 0.625;
-    disc_params.filter_policy = 0;
-    disc_params.limited = 0;
 
     size_t duration_ms = timeout * 1000;
     if (duration_ms == 0) {
@@ -381,7 +384,7 @@ static int _mtu_reply(uint16_t conn_handle,
     return 0;
 }
 
-static void _new_connection(uint16_t conn_handle, bool user_owned) {
+static bleio_connection_internal_t *_new_connection(uint16_t conn_handle, bool user_owned) {
     // Set the tx_power for the connection higher than the advertisement.
     esp_ble_tx_power_set(conn_handle, ESP_PWR_LVL_N0);
 
@@ -397,28 +400,23 @@ static void _new_connection(uint16_t conn_handle, bool user_owned) {
 
     // Shouldn't happen, but just return if no connection available.
     if (!connection) {
-        return;
+        return NULL;
     }
 
     connection->conn_handle = conn_handle;
     connection->connection_obj = mp_const_none;
     connection->pair_status = PAIR_NOT_PAIRED;
     connection->indicate_outstanding = false;
-    connection->mtu = 0;
+    // The peer may have started the MTU exchange already: NimBLE answers it before this runs,
+    // and its BLE_GAP_EVENT_MTU went to the old callback, which drops it. Get the MTU now.
+    // A peripheral leaves the exchange to the central: an unrequested one collides with
+    // Chrome on Android's own requestMtu().
+    connection->mtu = ble_att_mtu(conn_handle);
     connection->user_owned = user_owned;
-
-    if (ble_gattc_exchange_mtu(conn_handle, _mtu_reply, connection) != 0) {
-        // _mtu_reply() won't be called, so do its work here.
-        // This is the usual case with a peer that starts the MTU exchange itself,
-        // such as Zephyr: NimBLE answers that before this runs, and then refuses
-        // to start a second exchange. The BLE_GAP_EVENT_MTU it sent went to
-        // _connect_event(), not to the connection's event callback, so get the MTU now.
-        connection->mtu = ble_att_mtu(conn_handle);
-        _connection_status = conn_handle;
-    }
 
     // Change the callback for the connection.
     ble_gap_set_event_cb(conn_handle, bleio_connection_event_cb, connection);
+    return connection;
 }
 
 static int _connect_event(struct ble_gap_event *event, void *self_in) {
@@ -430,9 +428,19 @@ static int _connect_event(struct ble_gap_event *event, void *self_in) {
     switch (event->type) {
         case BLE_GAP_EVENT_CONNECT:
             if (event->connect.status == 0) {
-                // This triggers an MTU exchange. Its reply will exit the loop waiting for a connection.
                 // Only user code connects in the central role.
-                _new_connection(event->connect.conn_handle, true);
+                // The MTU exchange's reply will exit the loop waiting for a connection.
+                bleio_connection_internal_t *connection =
+                    _new_connection(event->connect.conn_handle, true);
+                if (connection != NULL &&
+                    ble_gattc_exchange_mtu(event->connect.conn_handle,
+                        _mtu_reply, connection) != 0) {
+                    // _mtu_reply() won't be called, so end the wait here.
+                    // This is the usual case with a peer that starts the MTU exchange itself,
+                    // such as Zephyr: NimBLE refuses to start a second exchange.
+                    // _new_connection() already got the MTU.
+                    _connection_status = event->connect.conn_handle;
+                }
                 // Set connections objs back to NULL since we have a new
                 // connection and need a new tuple.
                 self->connection_objs = NULL;
@@ -680,10 +688,21 @@ uint32_t _common_hal_bleio_adapter_start_advertising(bleio_adapter_obj_t *self,
         .peer = peer,
         .filter_policy = BLE_HCI_CONN_FILT_NO_WL,
         .primary_phy = BLE_HCI_LE_PHY_1M,
-        .secondary_phy = BLE_HCI_LE_PHY_1M,
+        // An extended advertisement sends its data in a second part, on the
+        // secondary PHY. Use 2M there, because iOS doesn't receive the data on 1M.
+        // Legacy advertisements have no second part.
+        .secondary_phy = extended ? BLE_HCI_LE_PHY_2M : BLE_HCI_LE_PHY_1M,
         .tx_power = tx_power,
         .sid = 0,
     };
+
+    // Remove advertising set 0 so that the next configuration starts with no
+    // data. The ESP32-C6 controller rejects legacy parameters while the set
+    // still holds more than 31 bytes of data from an earlier advertisement.
+    rc = ble_gap_ext_adv_remove(0);
+    if (rc != NIMBLE_OK && rc != BLE_HS_EALREADY) {
+        return rc;
+    }
 
     // Configure must come before setting payloads.
     rc = ble_gap_ext_adv_configure(0,

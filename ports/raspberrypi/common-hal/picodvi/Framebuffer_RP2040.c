@@ -290,6 +290,8 @@ void common_hal_picodvi_framebuffer_construct(picodvi_framebuffer_obj_t *self,
     // doesn't want us to.
     while (queue_get_level(&self->dvi.q_colour_valid) == 2) {
     }
+
+    displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 static void _turn_off_dma(uint8_t channel) {
@@ -354,8 +356,6 @@ void common_hal_picodvi_framebuffer_deinit(picodvi_framebuffer_obj_t *self) {
 
     port_free(self->framebuffer);
     mark_deinit(self);
-
-    self->base.type = &mp_type_NoneType;
 }
 
 bool common_hal_picodvi_framebuffer_deinited(picodvi_framebuffer_obj_t *self) {

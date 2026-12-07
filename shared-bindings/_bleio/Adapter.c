@@ -40,7 +40,7 @@
 //|     Discovery of other devices happens during a scanning process that listens for small packets of
 //|     information, known as advertisements, that are broadcast unencrypted. The advertising packets
 //|     have two different uses. The first is to broadcast a small piece of data to anyone who cares and
-//|     and nothing more. These are known as beacons. The second class of advertisement is to promote
+//|     nothing more. These are known as beacons. The second class of advertisement is to promote
 //|     additional functionality available after the devices establish a connection. For example, a
 //|     BLE heart rate monitor would advertise that it provides the standard BLE Heart Rate Service.
 //|
@@ -98,7 +98,13 @@ static mp_obj_t bleio_adapter_make_new(const mp_obj_type_t *type, size_t n_args,
 }
 
 //|     enabled: bool
-//|     """State of the BLE adapter."""
+//|     """State of the BLE adapter.
+//|
+//|     Disabling and re-enabling the adapter resets all of its state: for example, the name
+//|     reverts to its default and `Service` objects created beforehand are no longer served.
+//|     To save power while idle, stop advertising and disconnect instead of disabling the
+//|     adapter. If you do disable it, set the name and re-create any services after enabling
+//|     it again."""
 static mp_obj_t bleio_adapter_get_enabled(mp_obj_t self) {
     return mp_obj_new_bool(common_hal_bleio_adapter_get_enabled(self));
 }
@@ -208,7 +214,11 @@ void bleio_adapter_reset_name(bleio_adapter_obj_t *self) {
 //|         connects to us.
 //|
 //|         .. warning:: If data is longer than 31 bytes, then this will automatically advertise as an
-//|            extended advertisement that older BLE 4.x clients won't be able to scan for.
+//|            extended advertisement. Clients without extended advertising support, such as BLE 4.x
+//|            ones, won't be able to scan for it.
+//|            An extended advertisement sends its data on the LE 2M PHY (the 2 Mbit/s radio mode).
+//|            iOS doesn't receive the data on the 1M PHY. A client that can scan for extended
+//|            advertisements but can't receive LE 2M won't see it.
 //|
 //|         .. note:: If you set ``anonymous=True``, then a timeout must be specified. If no timeout is
 //|            specified, then the maximum allowed timeout will be selected automatically.

@@ -31,6 +31,9 @@ CFLAGS += -ftree-vrp -DNDEBUG
 
 # TinyUSB defines
 CFLAGS += -DCFG_TUSB_MCU=OPT_MCU_MIMXRT10XX -DCFG_TUD_CDC_RX_BUFSIZE=640 -DCFG_TUD_CDC_TX_BUFSIZE=512
+# USB controller descriptors must not be cached. OCRAM is cached, DTCM never is.
+CFLAGS += -DCFG_TUD_UNCACHED_MEM_SECTION='__attribute__((section(".dtcm_bss.usbd")))'
+CFLAGS += -DCFG_TUH_UNCACHED_MEM_SECTION='__attribute__((section(".dtcm_bss.usbh")))'
 ifeq ($(CHIP_FAMILY),$(filter $(CHIP_FAMILY),MIMXRT1011 MIMXRT1015))
 CFLAGS += -DCFG_TUD_MIDI_RX_BUFSIZE=512 -DCFG_TUD_MIDI_TX_BUFSIZE=64 -DCFG_TUD_MSC_BUFSIZE=512
 else
@@ -101,6 +104,11 @@ BOOTLOADER_SIZE := 0x3000C000
 endif
 
 LDFLAGS += -mcpu=cortex-m7 -mfloat-abi=hard -mfpu=fpv5-sp-d16 -mthumb -mapcs
+
+# CircuitPython has smaller replacements for libgcc's routines that convert
+# to and from double. Fail the build if any libgcc double routines are
+# linked in. See tools/check_unwanted_libcalls.py.
+CHECK_DOUBLE_LIBCALLS ?= 1
 
 SRC_SDK := \
 	devices/$(CHIP_FAMILY)/drivers/fsl_clock.c \
@@ -190,6 +198,10 @@ $(BUILD)/firmware.elf: $(OBJ) $(LD_FILES)
 	$(STEPECHO) "LINK $@"
 	$(Q)$(CC) -o $@ $(LDFLAGS) $(filter-out %.ld, $^) -Wl,--print-memory-usage -Wl,--start-group $(LIBS) -Wl,--end-group
 	$(Q)$(PYTHON) $(TOP)/tools/build_memory_info.py $@.map $(BUILD) --elf $@
+ifeq ($(CHECK_DOUBLE_LIBCALLS),1)
+	$(STEPECHO) "CHECK double libcalls"
+	$(Q)$(PYTHON) $(TOP)/tools/check_unwanted_libcalls.py --double $@
+endif
 endif
 
 # -R excludes sections from the output files.

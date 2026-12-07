@@ -73,10 +73,10 @@ static void supervisor_background_tick(void *unused) {
     bleio_hci_background();
     #endif
 
-    #if CIRCUITPY_DISPLAYIO && !CIRCUITPY_DISPLAYIO_LVGL
-    // The LVGL compositor renders on an RTOS thread of its own; nothing to pump here.
+    #if CIRCUITPY_DISPLAYIO && (!CIRCUITPY_DISPLAYIO_LVGL || CIRCUITPY_EPAPERDISPLAY)
     displayio_background();
-    #elif CIRCUITPY_DISPLAYIO && CIRCUITPY_DISPLAYIO_LVGL && CIRCUITPY_VIDEOCORE
+    #endif
+    #if CIRCUITPY_DISPLAYIO && CIRCUITPY_DISPLAYIO_LVGL && CIRCUITPY_VIDEOCORE
     // Video frames land in interrupt context, so repaint them here, from a
     // normal background context, for the next LVGL render.
     displayio_lvgl_video_background();
@@ -147,7 +147,12 @@ uint32_t supervisor_ticks_ms32(void) {
 void mp_hal_delay_ms(mp_uint_t delay_ms) {
     uint64_t start_subtick = _get_raw_subticks();
     // Convert delay from ms to subticks
+    #ifdef SAMD21
+    // delay_ms * 4096 / 125 without a 64-bit division.
+    uint64_t delay_subticks = (uint64_t)(delay_ms / 125) * 4096 + (delay_ms % 125) * 4096 / 125;
+    #else
     uint64_t delay_subticks = (delay_ms * (uint64_t)32768) / 1000;
+    #endif
     uint64_t end_subtick = start_subtick + delay_subticks;
     int64_t remaining = delay_subticks;
 

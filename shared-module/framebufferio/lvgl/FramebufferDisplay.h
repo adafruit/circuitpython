@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include "shared-module/displayio/lifetime.h"
+
 #include "shared-module/framebufferio/__init__.h"
 #include "py/obj.h"
 #include "py/proto.h"
@@ -19,6 +21,7 @@
 
 typedef struct {
     mp_obj_base_t base;
+    displayio_display_link_t link;
     displayio_display_core_t core;
     mp_obj_t framebuffer;
     const struct _framebuffer_p_t *framebuffer_protocol;
@@ -30,9 +33,8 @@ typedef struct {
     uint16_t row_stride;
     bool auto_refresh;
     bool first_manual_refresh;
-    // The LVGL display renders either directly into the provided framebuffer or into
+    // The LVGL display in core renders either directly into the provided framebuffer or into
     // an aligned partial buffer that the flush callback copies into it.
-    lv_display_t *lv_display;
     lv_color_format_t lv_color_format;
     uint8_t *lv_buf;
     size_t lv_buf_size;
@@ -44,14 +46,20 @@ typedef struct {
     bool lv_paced;
 } framebufferio_framebufferdisplay_obj_t;
 
+typedef struct {
+    displayio_display_core_gc_heap_pointers_t core;
+    mp_obj_t framebuffer;
+} framebufferio_framebufferdisplay_gc_heap_pointers_t;
+
 void framebufferio_framebufferdisplay_background(framebufferio_framebufferdisplay_obj_t *self);
 void release_framebufferdisplay(framebufferio_framebufferdisplay_obj_t *self);
 void framebufferio_framebufferdisplay_reset(framebufferio_framebufferdisplay_obj_t *self);
 
-void framebufferio_framebufferdisplay_collect_ptrs(framebufferio_framebufferdisplay_obj_t *self);
+framebufferio_framebufferdisplay_gc_heap_pointers_t *framebufferio_framebufferdisplay_on_vm_start(framebufferio_framebufferdisplay_obj_t *self);
 
 mp_obj_t common_hal_framebufferio_framebufferdisplay_get_framebuffer(framebufferio_framebufferdisplay_obj_t *self);
 
+typedef bool (*framebuffer_get_allow_direct_render_fun)(mp_obj_t);
 typedef bool (*framebuffer_get_reverse_pixels_in_byte_fun)(mp_obj_t);
 typedef bool (*framebuffer_get_reverse_pixels_in_word_fun)(mp_obj_t);
 typedef bool (*framebuffer_set_brightness_fun)(mp_obj_t, mp_float_t);
@@ -71,7 +79,8 @@ typedef void (*framebuffer_swapbuffers_fun)(mp_obj_t, uint8_t *dirty_row_bitmask
 typedef void (*framebuffer_set_frame_callback_fun)(mp_obj_t, framebuffer_frame_callback_t, void *);
 
 typedef struct _framebuffer_p_t {
-    MP_PROTOCOL_HEAD // MP_QSTR_protocol_framebuffer
+    // Must remain first so lifetime.c can recover it after a framebuffer lookup.
+    displayio_protocol_t displayio;
 
     // Mandatory
     framebuffer_get_bufinfo_fun get_bufinfo;
@@ -90,6 +99,8 @@ typedef struct _framebuffer_p_t {
     framebuffer_get_reverse_pixels_in_byte_fun get_reverse_pixels_in_byte; // default: false
     framebuffer_get_reverse_pixels_in_word_fun get_reverse_pixels_in_word; // default: false
     framebuffer_get_row_stride_fun get_row_stride; // default: 0 (no extra row padding)
+    // True if a renderer may draw straight into the buffer while it is being displayed.
+    framebuffer_get_allow_direct_render_fun get_allow_direct_render; // default: false
 
     // Optional -- default is no brightness control
     framebuffer_get_brightness_fun get_brightness;

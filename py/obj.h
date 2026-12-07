@@ -611,6 +611,8 @@ typedef mp_obj_t (*mp_fun_kw_t)(size_t n, const mp_obj_t *, mp_map_t *);
 #define MP_TYPE_FLAG_SUBSCR_ALLOWS_STACK_SLICE (0x0400)
 // CIRCUITPY-CHANGE: check for valid types in json dumps
 #define MP_TYPE_FLAG_PRINT_JSON (0x0800)
+// CIRCUITPY-CHANGE: gc_run_finalisers_first() runs this type's finaliser early in VM shutdown.
+#define MP_TYPE_FLAG_FINALISER_FIRST (0x1000)
 
 typedef enum {
     PRINT_STR = 0,
@@ -1108,6 +1110,20 @@ mp_obj_t mp_obj_new_complex(mp_float_t real, mp_float_t imag);
 // CIRCUITPY-CHANGE: our own conversion routines that don't bring double routines
 extern mp_float_t uint64_to_float(uint64_t ui64);
 extern uint64_t float_to_uint64(float f);
+// CIRCUITPY-CHANGE: float<->double conversion without libgcc's double routines
+// Convert between mp_float_t and double. Neither function can fail.
+//
+// On single-precision builds, a plain C cast links in libgcc's software
+// double routines, about 1 kB. These do the conversion on the bits instead.
+// Pass float_to_double(f), not (double)f, to a %g format.
+#if MICROPY_FLOAT_IMPL == MICROPY_FLOAT_IMPL_FLOAT
+double float_to_double(mp_float_t f);
+mp_float_t double_to_float(double d);
+#else
+static inline double float_to_double(mp_float_t f) {
+    return f;
+}
+#endif
 #endif
 mp_obj_t mp_obj_new_exception(const mp_obj_type_t *exc_type);
 mp_obj_t mp_obj_new_exception_args(const mp_obj_type_t *exc_type, size_t n_args, const mp_obj_t *args);
@@ -1235,16 +1251,19 @@ static inline float mp_obj_get_float_to_f(mp_obj_t o) {
     return mp_obj_get_float(o);
 }
 
+// CIRCUITPY-CHANGE: convert by bit manipulation, not a cast, to keep libgcc's
+// double-precision routines out of single-precision builds
 static inline double mp_obj_get_float_to_d(mp_obj_t o) {
-    return (double)mp_obj_get_float(o);
+    return float_to_double(mp_obj_get_float(o));
 }
 
 static inline mp_obj_t mp_obj_new_float_from_f(float o) {
     return mp_obj_new_float(o);
 }
 
+// CIRCUITPY-CHANGE: narrow by bit manipulation, not a cast
 static inline mp_obj_t mp_obj_new_float_from_d(double o) {
-    return mp_obj_new_float((mp_float_t)o);
+    return mp_obj_new_float(double_to_float(o));
 }
 #elif MICROPY_FLOAT_IMPL == MICROPY_FLOAT_IMPL_DOUBLE
 static inline float mp_obj_get_float_to_f(mp_obj_t o) {

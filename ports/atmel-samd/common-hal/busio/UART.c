@@ -420,10 +420,37 @@ uint32_t common_hal_busio_uart_get_baudrate(busio_uart_obj_t *self) {
     return self->baudrate;
 }
 
+#ifdef SAMD21
+// Same as _usart_async_calculate_baud_rate() in USART_BAUDRATE_ASYNCH_ARITHMETIC mode,
+// without a 64-bit division. Returns 65536 - 65536 * samples * baud / clock_rate.
+//
+// Exact while clock_rate * samples fits in 32 bits.
+static uint16_t usart_arith_baud_reg(uint32_t baud, uint32_t clock_rate, uint8_t samples) {
+    // Only the fraction of samples * baud / clock_rate matters: the whole part,
+    // times 65536, is 0 mod 2^16.
+    uint32_t rem = (baud % clock_rate) * samples % clock_rate;
+    // frac = rem * 65536 / clock_rate, one bit at a time.
+    uint32_t frac = 0;
+    for (int i = 0; i < 16; i++) {
+        rem <<= 1;
+        frac <<= 1;
+        if (rem >= clock_rate) {
+            rem -= clock_rate;
+            frac |= 1;
+        }
+    }
+    return 65536 - frac;
+}
+#endif
+
 void common_hal_busio_uart_set_baudrate(busio_uart_obj_t *self, uint32_t baudrate) {
     // This assignment is only here because the usart_async routines take a *const argument.
     struct usart_async_descriptor *const usart_desc_p = (struct usart_async_descriptor *const)&self->usart_desc;
-    usart_async_set_baud_rate(usart_desc_p,
+    #ifdef SAMD21
+    // 16 samples: must correspond to USART_SAMPR in hpl_sercom_config.h.
+    uint16_t baud_reg = usart_arith_baud_reg(baudrate, PROTOTYPE_SERCOM_USART_ASYNC_CLOCK_FREQUENCY, 16);
+    #else
+    uint16_t baud_reg =
         // Samples and ARITHMETIC vs FRACTIONAL must correspond to USART_SAMPR in
         // hpl_sercom_config.h.
         _usart_async_calculate_baud_rate(baudrate,                        // e.g. 9600 baud
@@ -431,7 +458,9 @@ void common_hal_busio_uart_set_baudrate(busio_uart_obj_t *self, uint32_t baudrat
             16,                                                      // samples
             USART_BAUDRATE_ASYNCH_ARITHMETIC,
             0                                                     // fraction - not used for ARITHMETIC
-            ));
+            );
+    #endif
+    usart_async_set_baud_rate(usart_desc_p, baud_reg);
     self->baudrate = baudrate;
 }
 

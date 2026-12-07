@@ -33,7 +33,7 @@
 //|   frequency.capture_period = 15
 //|   time.sleep(0.1)
 //|
-//| This example will initialize the the device, set
+//| This example will initialize the device, set
 //| :py:data:`~frequencyio.FrequencyIn.capture_period`, and then sleep 0.1 seconds.
 //| CircuitPython will automatically turn off FrequencyIn capture when it resets all
 //| hardware after program completion. Use ``deinit()`` or a ``with`` statement

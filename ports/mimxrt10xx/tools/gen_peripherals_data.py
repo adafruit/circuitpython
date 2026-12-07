@@ -239,7 +239,7 @@ for device in devices:
                 elif "GPIO" in desc:
                     alt_name = desc.split()[-4]
                     # The 117x has a GPIO mux between GPIOn and CM7_GPIOn. For now,
-                    # we use the the slow, default GPIOn.
+                    # we use the slow, default GPIOn.
                     if alt_name.startswith("GPIO_MUX"):
                         alt_name = alt_name.replace("GPIO_MUX", "GPIO")
                     gpio_instance, gpio_number = alt_name.split("_")

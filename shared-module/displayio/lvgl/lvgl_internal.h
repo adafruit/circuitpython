@@ -19,6 +19,7 @@
 #include "shared-module/displayio/Bitmap.h"
 #include "shared-module/displayio/Palette.h"
 #include "shared-module/displayio/OnDiskBitmap.h"
+#include "shared-module/displayio/display_core.h"
 #include "shared-module/displayio/lvgl/ImageRoot.h"
 #include "shared-module/displayio/lvgl/Palette.h"
 
@@ -32,6 +33,20 @@ static inline int32_t displayio_lvgl_scale_coordinate(int32_t value, uint32_t sc
 
 static inline uint32_t displayio_lvgl_compose_scale(uint32_t parent, uint32_t own) {
     return (uint32_t)(((uint64_t)parent * own + (LV_SCALE_NONE / 2)) >> 8);
+}
+
+// LVGL has no RGB332, so 8-bit color displays render RGB565 and pack it in place to L8 strides.
+static inline void displayio_lvgl_pack_rgb332(uint8_t *buf, uint32_t width, uint32_t height) {
+    size_t src_stride = lv_draw_buf_width_to_stride(width, LV_COLOR_FORMAT_RGB565);
+    size_t dest_stride = lv_draw_buf_width_to_stride(width, LV_COLOR_FORMAT_L8);
+    for (uint32_t y = 0; y < height; y++) {
+        const uint8_t *src = buf + y * src_stride;
+        uint8_t *dest = buf + y * dest_stride;
+        for (uint32_t x = 0; x < width; x++) {
+            uint16_t c = src[2 * x] | (src[2 * x + 1] << 8);
+            dest[x] = ((c >> 8) & 0xe0) | ((c >> 6) & 0x1c) | ((c >> 3) & 0x03);
+        }
+    }
 }
 
 // Port hook: initialize LVGL itself and its tick source. Implemented by each port's
@@ -70,7 +85,7 @@ void displayio_lvgl_init(void);
 
 // Register displayio's per-display state: the screen background and the refresh hooks, including
 // the compose pass that brings every attached TileGrid's buffer up to date before each refresh
-// draws anything. Called once per LVGL display, after it is created (and made default).
+// draws anything. Called once per LVGL display after it is created.
 void displayio_lvgl_register_display(lv_display_t *display);
 
 // True when the displays the compositor drives still want automatic repaints
@@ -91,7 +106,7 @@ void displayio_lvgl_refresh_paced_displays(void);
 // render steps (TileGrid compose, display flush) run background tasks when it is set.
 extern bool displayio_lvgl_refresh_yield;
 
-// Attach/detach the compositor's root group. Implemented in lvgl/Group.c. NULL detach.
-void displayio_lvgl_set_root_group(displayio_group_t *group);
+// Attach/detach one display core's root group. Implemented in lvgl/Group.c. NULL detaches.
+void displayio_lvgl_set_root_group(displayio_display_core_t *core, displayio_group_t *group);
 
 #endif  // CIRCUITPY_DISPLAYIO_LVGL

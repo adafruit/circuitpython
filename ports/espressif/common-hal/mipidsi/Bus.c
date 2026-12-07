@@ -124,7 +124,7 @@ void common_hal_mipidsi_bus_deinit(mipidsi_bus_obj_t *self) {
     if (self->use_count > 0) {
         mp_raise_ValueError_varg(MP_ERROR_TEXT("%q in use"), MP_QSTR_Bus);
     }
-    if (common_hal_mipidsi_bus_deinited(self)) {
+    if (common_hal_mipidsi_bus_is_deinited(self)) {
         return;
     }
 
@@ -143,7 +143,7 @@ void common_hal_mipidsi_bus_deinit(mipidsi_bus_obj_t *self) {
     self->num_data_lanes = 0;
 }
 
-bool common_hal_mipidsi_bus_deinited(mipidsi_bus_obj_t *self) {
+bool common_hal_mipidsi_bus_is_deinited(mipidsi_bus_obj_t *self) {
     return self->bus_handle == NULL;
 }
 

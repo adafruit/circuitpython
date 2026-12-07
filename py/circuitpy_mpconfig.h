@@ -112,6 +112,9 @@ extern void common_hal_mcu_enable_interrupts(void);
 #define MICROPY_GC_SPLIT_HEAP_AUTO       (1)
 #define MP_PLAT_ALLOC_HEAP(size) port_malloc(size, false)
 #define MP_PLAT_FREE_HEAP(ptr) port_free(ptr)
+#define MICROPY_GC_INTERNAL_AREAS        (CIRCUITPY_INTERNAL_MEMORY)
+#define MP_PLAT_ALLOC_HEAP_INTERNAL(size) port_heap_grow_internal(size)
+#define MP_PLAT_PTR_IS_INTERNAL(ptr) port_heap_ptr_is_internal(ptr)
 #include "supervisor/port_heap.h"
 #define MICROPY_HELPER_LEXER_UNIX        (0)
 #define MICROPY_HELPER_REPL              (1)
@@ -435,17 +438,28 @@ typedef long mp_off_t;
 // So if any are not defined in *.mk, they'll throw an error here.
 
 #if CIRCUITPY_DISPLAYIO
-#ifndef CIRCUITPY_DISPLAY_LIMIT
-#define CIRCUITPY_DISPLAY_LIMIT (1)
+// Normally set from CIRCUITPY_PERSIST_USER_DISPLAY in the .mk files.
+#ifndef CIRCUITPY_PERSIST_USER_DISPLAY
+#define CIRCUITPY_PERSIST_USER_DISPLAY (1)
 #endif
+
+// True if the board creates a built-in display at startup, usually board.DISPLAY.
+// Normally set in circuitpy_mpconfig.mk by searching the board's pins.c for
+// MP_QSTR_DISPLAY, but a board can also set it by hand. Defaults to 1 for
+// builds that don't use the .mk files.
+#ifndef CIRCUITPY_BOARD_DISPLAY
+#define CIRCUITPY_BOARD_DISPLAY (1)
+#endif
+
+// True if a display can outlive the VM. The display can be a user display set as
+// supervisor.runtime.display and kept alive by its proxy, or a board display.
+#define CIRCUITPY_PERSIST_DISPLAY (CIRCUITPY_PERSIST_USER_DISPLAY || CIRCUITPY_BOARD_DISPLAY)
 
 // Normally set from CIRCUITPY_DISPLAY_AREA_BUFFER_SIZE in the .mk files.
 #ifndef CIRCUITPY_DISPLAY_AREA_BUFFER_SIZE
 #define CIRCUITPY_DISPLAY_AREA_BUFFER_SIZE (512)
 #endif
 
-#else
-#define CIRCUITPY_DISPLAY_LIMIT (0)
 #endif
 
 // This is not a top-level module; it's microcontroller.nvm.
@@ -659,6 +673,10 @@ void background_callback_run_all(void);
 // usb_host_bulk takes a usb.core.Device and uses TinyUSB host calls.
 #if CIRCUITPY_USB_HOST_BULK && !(CIRCUITPY_USB_HOST && CIRCUITPY_PYUSB)
 #error CIRCUITPY_USB_HOST_BULK requires CIRCUITPY_USB_HOST and CIRCUITPY_PYUSB
+#endif
+
+#if CIRCUITPY_PICOGAME3D && !CIRCUITPY_PICOGAME
+#error CIRCUITPY_PICOGAME3D requires CIRCUITPY_PICOGAME
 #endif
 
 // If the port requires certain USB endpoint numbers, define these in mpconfigport.h.

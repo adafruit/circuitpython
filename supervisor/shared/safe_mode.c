@@ -90,8 +90,8 @@ safe_mode_t wait_for_safe_mode_reset(void) {
     bool boot_in_safe_mode = false;
     while (diff < safe_mode_delay_msecs) {
         #if CIRCUITPY_STATUS_LED
-        // Blink on for 125, off for 125
-        bool led_on = boot_in_safe_mode || (diff % 250) < 125;
+        // Blink on for 125, off for 125. diff fits in 32 bits here.
+        bool led_on = boot_in_safe_mode || ((uint32_t)diff % 250) < 125;
         if (led_on) {
             new_status_color(SAFE_MODE);
         } else {

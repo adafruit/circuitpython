@@ -4,6 +4,7 @@
 //
 // SPDX-License-Identifier: MIT
 
+#include "shared-bindings/displayio/ColorConverter.h"
 #include "shared-bindings/displayio/Palette.h"
 
 #include "py/gc.h"
@@ -20,15 +21,16 @@
 
 // --- The shader registry -----------------------------------------------------
 //
-// Bitmaps keep their views in the Bitmap itself, but Palettes are shared and may be `const`,
-// so whoever draws with one registers in this port-memory registry keyed by the
-// shader object. A Palette change then walks the list and updates each mirror.
+// Bitmaps keep their views in the Bitmap itself, but Palettes and ColorConverters are shared
+// and Palettes may be `const`, so whoever draws with one registers in this port-memory
+// registry keyed by the shader object. A shader change then walks the list and updates each
+// mirror.
 
 typedef struct {
     void *shader; // displayio Palette or ColorConverter object.
     displayio_lvgl_mirror_user_t *users;
-    // LVGL's view of a Palette's colors, shared by every image drawing with it. NULL for
-    // ColorConverters and until an indexed image needs it.
+    // LVGL's view of the shader's colors, shared by every indexed image drawing with it. NULL
+    // until an indexed image needs it.
     lv_color32_t *colors;
     struct displayio_lvgl_mirror_entry *next; // as displayio_lvgl_mirror_entry_t
 } displayio_lvgl_mirror_entry_t;
@@ -104,15 +106,38 @@ void displayio_lvgl_shader_unregister_user(mp_obj_t pixel_shader, void *user) {
     }
 }
 
+// The colors a ColorConverter gives each value of a bitmap of 8 bits or fewer, as legacy
+// displayio would draw them. The transparent value is fully transparent.
+static void _colorconverter_fill(displayio_colorconverter_t *converter, lv_color32_t *colors,
+    uint32_t count) {
+    for (uint32_t value = 0; value < count; value++) {
+        if (value == converter->transparent_color) {
+            colors[value] = (lv_color32_t) {0};
+            continue;
+        }
+        uint32_t rgb888 = displayio_colorconverter_convert_pixel(converter->input_colorspace, value);
+        colors[value] = lv_color32_make((rgb888 >> 16) & 0xff, (rgb888 >> 8) & 0xff,
+            rgb888 & 0xff, LV_OPA_COVER);
+    }
+}
+
+static void _shader_fill(mp_obj_t pixel_shader, lv_color32_t *colors) {
+    uint32_t count = LV_COLOR_INDEXED_PALETTE_SIZE(LV_COLOR_FORMAT_I8);
+    if (mp_obj_is_type(pixel_shader, &displayio_palette_type)) {
+        displayio_lvgl_palette_fill(MP_OBJ_TO_PTR(pixel_shader), colors, count);
+    } else {
+        _colorconverter_fill(MP_OBJ_TO_PTR(pixel_shader), colors, count);
+    }
+}
+
 void displayio_lvgl_shader_notify(mp_obj_t pixel_shader) {
     displayio_lvgl_mirror_entry_t *entry = _mirror_entry(MP_OBJ_TO_PTR(pixel_shader));
     if (entry == NULL) {
         return;
     }
     displayio_lvgl_lock();
-    if (entry->colors != NULL && mp_obj_is_type(pixel_shader, &displayio_palette_type)) {
-        displayio_lvgl_palette_fill(MP_OBJ_TO_PTR(pixel_shader), entry->colors,
-            LV_COLOR_INDEXED_PALETTE_SIZE(LV_COLOR_FORMAT_I8));
+    if (entry->colors != NULL) {
+        _shader_fill(pixel_shader, entry->colors);
     }
     for (displayio_lvgl_mirror_user_t *user = entry->users; user != NULL; user = user->next) {
         switch (user->kind) {
@@ -164,18 +189,17 @@ void displayio_lvgl_palette_fill(displayio_palette_t *palette, lv_color32_t *col
 
 const lv_color32_t *displayio_lvgl_shader_palette(mp_obj_t pixel_shader) {
     displayio_lvgl_mirror_entry_t *entry = _mirror_entry(MP_OBJ_TO_PTR(pixel_shader));
-    if (entry == NULL || !mp_obj_is_type(pixel_shader, &displayio_palette_type)) {
+    if (entry == NULL) {
         return NULL;
     }
     if (entry->colors == NULL) {
         // 256 entries (the largest indexed palette) so the address stays stable when the
-        // same Palette is used with bitmaps of different depths.
+        // same shader is used with bitmaps of different depths.
         entry->colors = lv_malloc(LV_COLOR_INDEXED_PALETTE_SIZE(LV_COLOR_FORMAT_I8) * sizeof(lv_color32_t));
         if (entry->colors == NULL) {
             return NULL;
         }
-        displayio_lvgl_palette_fill(MP_OBJ_TO_PTR(pixel_shader), entry->colors,
-            LV_COLOR_INDEXED_PALETTE_SIZE(LV_COLOR_FORMAT_I8));
+        _shader_fill(pixel_shader, entry->colors);
     }
     return entry->colors;
 }

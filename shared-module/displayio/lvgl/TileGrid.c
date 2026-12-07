@@ -338,20 +338,14 @@ static lv_color_format_t _source_cf(mp_obj_t bitmap, mp_obj_t pixel_shader) {
     }
     if (mp_obj_is_type(bitmap, &displayio_bitmap_type)) {
         uint8_t bpp = ((displayio_bitmap_t *)MP_OBJ_TO_PTR(bitmap))->bits_per_value;
-        if (mp_obj_is_type(pixel_shader, &displayio_palette_type)) {
-            switch (bpp) {
-                case 1:
-                    return LV_COLOR_FORMAT_I1;
-                case 2:
-                    return LV_COLOR_FORMAT_I2;
-                case 4:
-                    return LV_COLOR_FORMAT_I4;
-                case 8:
-                    return LV_COLOR_FORMAT_I8;
-            }
-        } else if (mp_obj_is_type(pixel_shader, &displayio_colorconverter_type)) {
+        bool indexed = mp_obj_is_type(pixel_shader, &displayio_palette_type);
+        if (mp_obj_is_type(pixel_shader, &displayio_colorconverter_type)) {
             displayio_colorconverter_t *converter = MP_OBJ_TO_PTR(pixel_shader);
-            if (converter->transparent_color == NO_TRANSPARENT_COLOR) {
+            if (converter->input_colorspace == DISPLAYIO_COLORSPACE_L8) {
+                if (bpp == 8 && converter->transparent_color == NO_TRANSPARENT_COLOR) {
+                    return LV_COLOR_FORMAT_L8;
+                }
+            } else if (converter->transparent_color == NO_TRANSPARENT_COLOR) {
                 if (bpp == 16 && converter->input_colorspace == DISPLAYIO_COLORSPACE_RGB565) {
                     return LV_COLOR_FORMAT_RGB565;
                 }
@@ -361,9 +355,21 @@ static lv_color_format_t _source_cf(mp_obj_t bitmap, mp_obj_t pixel_shader) {
                 if (bpp == 32 && converter->input_colorspace == DISPLAYIO_COLORSPACE_RGB888) {
                     return LV_COLOR_FORMAT_XRGB8888;
                 }
-                if (bpp == 8 && converter->input_colorspace == DISPLAYIO_COLORSPACE_L8) {
-                    return LV_COLOR_FORMAT_L8;
-                }
+            }
+            // Other colorspaces on a bitmap of 8 bits or fewer draw through a table of the
+            // colors the converter gives each value (see displayio_lvgl_shader_palette()).
+            indexed = converter->input_colorspace != DISPLAYIO_COLORSPACE_L8;
+        }
+        if (indexed) {
+            switch (bpp) {
+                case 1:
+                    return LV_COLOR_FORMAT_I1;
+                case 2:
+                    return LV_COLOR_FORMAT_I2;
+                case 4:
+                    return LV_COLOR_FORMAT_I4;
+                case 8:
+                    return LV_COLOR_FORMAT_I8;
             }
         }
     }
@@ -391,8 +397,12 @@ static bool _source_has_alpha(displayio_tilegrid_t *self, lv_color_format_t cf) 
         }
         return _palette_has_transparency(odb->palette, 1u << odb->bits_per_pixel);
     }
-    if (!LV_COLOR_FORMAT_IS_INDEXED(cf) || !mp_obj_is_type(self->pixel_shader, &displayio_palette_type)) {
+    if (!LV_COLOR_FORMAT_IS_INDEXED(cf)) {
         return false;
+    }
+    if (mp_obj_is_type(self->pixel_shader, &displayio_colorconverter_type)) {
+        displayio_colorconverter_t *converter = MP_OBJ_TO_PTR(self->pixel_shader);
+        return converter->transparent_color < LV_COLOR_INDEXED_PALETTE_SIZE(cf);
     }
     return _palette_has_transparency(MP_OBJ_TO_PTR(self->pixel_shader),
         LV_COLOR_INDEXED_PALETTE_SIZE(cf));
@@ -448,8 +458,8 @@ static bool _bind_source(displayio_tilegrid_t *self) {
     dsc->header.stride = stride;
     if (LV_COLOR_FORMAT_IS_INDEXED(cf)) {
         // The indices are handed to LVGL in place and the palette is a separate, shared LVGL
-        // view of the displayio Palette (see displayio_lvgl_shader_palette()), so neither the
-        // bitmap nor the palette is copied into the TileGrid.
+        // view of the Palette or ColorConverter (see displayio_lvgl_shader_palette()), so
+        // neither the bitmap nor the palette is copied into the TileGrid.
         if (bitmap->data == NULL) {
             DISPLAYIO_TILEGRID_DEBUG("bind %p bitmap has no data", self);
             return false;

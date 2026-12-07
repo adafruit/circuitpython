@@ -6,11 +6,13 @@
 
 #include "shared-module/displayio/display_core.h"
 
-#include "py/gc.h"
 #include "py/runtime.h"
 #include "shared-bindings/microcontroller/Pin.h"
 #include "shared-bindings/time/__init__.h"
 #include "shared-module/displayio/__init__.h"
+#if CIRCUITPY_DISPLAYIO_LVGL
+#include "shared-module/displayio/lvgl/lvgl_internal.h"
+#endif
 #include "supervisor/shared/display.h"
 #include "supervisor/shared/tick.h"
 
@@ -32,7 +34,12 @@ void displayio_display_core_construct(displayio_display_core_t *self,
     self->colorspace.reverse_bytes_in_word = reverse_bytes_in_word;
     self->colorspace.dither = false;
     self->current_group = NULL;
+    self->vm = NULL;
     self->last_refresh = 0;
+    self->deinited = false;
+    #if CIRCUITPY_DISPLAYIO_LVGL
+    self->lv_display = NULL;
+    #endif
 
     supervisor_start_terminal(width, height);
 
@@ -40,11 +47,6 @@ void displayio_display_core_construct(displayio_display_core_t *self,
     self->height = height;
 
     displayio_display_core_set_rotation(self, rotation);
-
-    // If nothing has claimed the primary display yet, this display becomes it. A display created
-    // by user code (for example a USB video framebuffer) must be kept across the end of the VM so
-    // that the supervisor terminal and REPL have somewhere to draw.
-    common_hal_displayio_auto_primary_display();
 }
 
 void displayio_display_core_set_rotation(displayio_display_core_t *self,
@@ -118,7 +120,7 @@ MP_NOINLINE void displayio_display_core_set_rotation_and_update(displayio_displa
         self->height = tmp;
     }
     displayio_display_core_set_rotation(self, rotation);
-    if (display == &displays[0].display_base) {
+    if (displayio_is_primary_display(display)) {
         supervisor_stop_terminal();
         supervisor_start_terminal(self->width, self->height);
     }
@@ -128,17 +130,32 @@ MP_NOINLINE void displayio_display_core_set_rotation_and_update(displayio_displa
 }
 #endif
 
-bool displayio_display_core_set_root_group(displayio_display_core_t *self, displayio_group_t *root_group) {
+void displayio_display_core_on_vm_start(displayio_display_core_t *self, displayio_display_core_gc_heap_pointers_t *vm) {
+    vm->root_group = self->current_group;
+    self->vm = vm;
+}
 
-    if (root_group == NULL) {
-        // Show nothing on the display
-    }
+void displayio_display_core_on_vm_stop(displayio_display_core_t *self) {
+    self->vm = NULL;
+}
+
+bool displayio_display_core_set_root_group(displayio_display_core_t *self, displayio_group_t *root_group) {
     if (root_group == self->current_group) {
         return true;
     }
     if (root_group != NULL && root_group->in_group) {
         return false;
     }
+    if (root_group == &circuitpython_splash) {
+        circuitpython_splash.x = 0;
+        circuitpython_splash.y = 0;
+        supervisor_start_terminal(self->width, self->height);
+    }
+    #if CIRCUITPY_DISPLAYIO_LVGL
+    // Update the mirror before publishing the new core state so a rejected mirror leaves this
+    // core unchanged.
+    displayio_lvgl_set_root_group(self, root_group);
+    #endif
     if (self->current_group != NULL) {
         // Deactivate the outgoing tree recursively. This clears its transforms
         // and tells layers (such as a VideoBuffer) that they are no longer
@@ -158,6 +175,9 @@ bool displayio_display_core_set_root_group(displayio_display_core_t *self, displ
         root_group->in_group = true;
     }
     self->current_group = root_group;
+    if (self->vm != NULL) {
+        self->vm->root_group = root_group;
+    }
     #if !CIRCUITPY_DISPLAYIO_LVGL
     self->full_refresh = true;
     #endif
@@ -201,17 +221,15 @@ void displayio_display_core_finish_refresh(displayio_display_core_t *self) {
 
 #endif
 
-void release_display_core(displayio_display_core_t *self) {
-    if (self->current_group != NULL) {
-        // Deactivate the tree so layers stop acting on it (e.g. a VideoBuffer
-        // pauses its source).
-        #if !CIRCUITPY_DISPLAYIO_LVGL
-        displayio_group_update_transform(self->current_group, NULL);
-        #endif
-        self->current_group->in_group = false;
+void displayio_display_core_deinit(displayio_display_core_t *self) {
+    displayio_display_core_set_root_group(self, NULL);
+    #if CIRCUITPY_DISPLAYIO_LVGL
+    // The caller holds the LVGL lock. No objects refer to the display after this point.
+    if (self->lv_display != NULL) {
+        lv_display_delete(self->lv_display);
+        self->lv_display = NULL;
     }
-}
-
-void displayio_display_core_collect_ptrs(displayio_display_core_t *self) {
-    gc_collect_ptr(self->current_group);
+    #endif
+    displayio_display_core_on_vm_stop(self);
+    self->deinited = true;
 }

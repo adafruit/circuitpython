@@ -1170,24 +1170,31 @@ void bleio_adapter_gc_collect(bleio_adapter_obj_t *adapter) {
 }
 
 void bleio_adapter_reset(bleio_adapter_obj_t *adapter) {
-
-    if (!common_hal_bleio_adapter_get_enabled(adapter)) {
-        return;
-    }
-
-    // Adapter will be reset.
-    common_hal_bleio_adapter_set_enabled(adapter, false);
-
-    adapter->connection_objs = NULL;
-    for (size_t i = 0; i < BLEIO_TOTAL_CONNECTION_COUNT; i++) {
-        bleio_connection_internal_t *connection = &bleio_connections[i];
-        // Disconnect all connections with Python state cleanly. Keep any supervisor-only connections.
-        if (connection->connection_obj != mp_const_none &&
-            connection->conn_handle != BLE_CONN_HANDLE_INVALID) {
-            common_hal_bleio_connection_disconnect(connection);
+    if (common_hal_bleio_adapter_get_enabled(adapter)) {
+        // Disabling resets the controller and forgets the links it ends.
+        common_hal_bleio_adapter_set_enabled(adapter, false);
+        for (size_t i = 0; i < BLEIO_TOTAL_CONNECTION_COUNT; i++) {
+            bleio_connection_internal_t *connection = &bleio_connections[i];
+            // Disconnect all connections with Python state cleanly. Keep any supervisor-only connections.
+            if (connection->connection_obj != mp_const_none &&
+                connection->conn_handle != BLE_CONN_HANDLE_INVALID) {
+                common_hal_bleio_connection_disconnect(connection);
+            }
+            connection->connection_obj = mp_const_none;
         }
-        connection->connection_obj = mp_const_none;
     }
+
+    // These objects are on the heap of the program that is ending, also when enabling failed.
+    // bleio_adapter_gc_collect() would keep whatever the next program puts there.
+    adapter->scan_results = NULL;
+    adapter->connection_objs = NULL;
+    adapter->hci_uart = NULL;
+    adapter->rts_digitalinout = NULL;
+    adapter->cts_digitalinout = NULL;
+    adapter->device_name_characteristic = NULL;
+    adapter->appearance_characteristic = NULL;
+    adapter->service_changed_characteristic = NULL;
+    adapter->attributes = NULL;
 }
 
 void bleio_adapter_background(bleio_adapter_obj_t *adapter) {

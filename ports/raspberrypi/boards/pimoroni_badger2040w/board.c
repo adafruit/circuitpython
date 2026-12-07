@@ -245,6 +245,9 @@ const uint8_t refresh_sequence[] = {
     DRF, 0x00
 };
 
+static fourwire_fourwire_obj_t board_display_bus;
+epaperdisplay_epaperdisplay_obj_t board_display;
+
 void board_init(void) {
     // Drive the EN_3V3 pin high so the board stays awake on battery power
     enable_pin_obj.base.type = &digitalio_digitalinout_type;
@@ -255,7 +258,10 @@ void board_init(void) {
     busio_spi_obj_t *spi = common_hal_board_create_spi(0);
 
     // Set up the DisplayIO pin object
-    fourwire_fourwire_obj_t *bus = &allocate_display_bus()->fourwire_bus;
+    fourwire_fourwire_obj_t *bus = displayio_native_init(&board_display_bus, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
+    if (bus == NULL) {
+        return;
+    }
     bus->base.type = &fourwire_fourwire_type;
     common_hal_fourwire_fourwire_construct(bus,
         spi,
@@ -267,7 +273,10 @@ void board_init(void) {
         0); // Phase
 
     // Set up the DisplayIO epaper object
-    epaperdisplay_epaperdisplay_obj_t *display = &allocate_display()->epaper_display;
+    epaperdisplay_epaperdisplay_obj_t *display = displayio_native_init(&board_display, &epaperdisplay_epaperdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+    if (display == NULL) {
+        return;
+    }
     display->base.type = &epaperdisplay_epaperdisplay_type;
 
     epaperdisplay_construct_args_t args = EPAPERDISPLAY_CONSTRUCT_ARGS_DEFAULTS;
@@ -290,11 +299,12 @@ void board_init(void) {
     args.busy_pin = &pin_GPIO26;
     args.seconds_per_frame = 2.0;
     common_hal_epaperdisplay_epaperdisplay_construct(display, &args);
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 }
 
 void board_deinit(void) {
-    epaperdisplay_epaperdisplay_obj_t *display = &displays[0].epaper_display;
-    if (display->base.type == &epaperdisplay_epaperdisplay_type) {
+    epaperdisplay_epaperdisplay_obj_t *display = &board_display;
+    if (display != NULL && display->base.type == &epaperdisplay_epaperdisplay_type) {
         while (common_hal_epaperdisplay_epaperdisplay_get_busy(display)) {
             RUN_BACKGROUND_TASKS;
         }

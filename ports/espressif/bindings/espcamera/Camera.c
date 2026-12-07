@@ -56,7 +56,7 @@
 //|             property is set and will raise an exception in
 //|             that case.
 //|
-//|         :param data_pins: The 8 data data_pins used for image data transfer from the camera module, least significant bit first
+//|         :param data_pins: The 8 data pins used for image data transfer from the camera module, least significant bit first
 //|         :param pixel_clock_pin: The pixel clock output from the camera module
 //|         :param vsync_pin: The vertical sync pulse output from the camera module
 //|         :param href_pin: The horizontal reference output from the camera module
@@ -978,7 +978,9 @@ static MP_DEFINE_CONST_DICT(espcamera_camera_locals_dict, espcamera_camera_local
 MP_DEFINE_CONST_OBJ_TYPE(
     espcamera_camera_type,
     MP_QSTR_Camera,
-    MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS,
+    // Finalise early, so the camera releases its device on the I2C bus before the bus is
+    // deinited. ESP-IDF won't delete a bus that still has devices.
+    MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS | MP_TYPE_FLAG_FINALISER_FIRST,
     make_new, espcamera_camera_make_new,
     locals_dict, &espcamera_camera_locals_dict
     );

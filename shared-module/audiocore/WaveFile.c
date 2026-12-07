@@ -108,8 +108,10 @@ void common_hal_audioio_wavefile_construct(audioio_wavefile_obj_t *self,
         wavefile_read_exactly(file, &chunk_length, 4);
 
         if (!found_data_chunk) {
+            // RIFF chunks are padded to an even length, and the pad byte is not
+            // counted in chunk_length.
             mp_off_t current_position = wavefile_seek(file, 0, MP_SEEK_CUR);
-            wavefile_seek(file, current_position + chunk_length, MP_SEEK_SET);
+            wavefile_seek(file, current_position + chunk_length + (chunk_length & 1), MP_SEEK_SET);
         }
     }
 

@@ -33,7 +33,7 @@
 //|         channel_count: int = 1,
 //|     ) -> None:
 //|         """Create a pitch shift effect where the original sample play back is altered to change the
-//|            the perceived pitch by a factor of semi-tones (1/12th of an octave). This effect will cause
+//|            perceived pitch by a factor of semi-tones (1/12th of an octave). This effect will cause
 //|            a slight delay in the output depending on the size of the window and overlap buffers.
 //|
 //|            The mix parameter allows you to change how much of the unchanged sample passes through to

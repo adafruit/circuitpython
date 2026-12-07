@@ -12,7 +12,6 @@
 #define CIRCUITPY_BOARD_I2C_PIN     {{.scl = &pin_GPIO48, .sda = &pin_GPIO47}}
 
 // AMOLED Display (displayio + qspibus path) - initialized in board_init()
-#define CIRCUITPY_BOARD_DISPLAY      (1)
 #define CIRCUITPY_LCD_CS             (&pin_GPIO9)
 #define CIRCUITPY_LCD_CLK            (&pin_GPIO10)
 #define CIRCUITPY_LCD_D0             (&pin_GPIO11)

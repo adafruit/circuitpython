@@ -17,6 +17,7 @@
 #include "shared-bindings/picogame/Canvas.h"
 #include "shared-bindings/picogame/Framebuffer.h"
 #include "shared-bindings/busdisplay/BusDisplay.h"
+#include "shared-module/displayio/proxy.h"
 #if CIRCUITPY_PICOGAME_FAST_DISPLAY
 #include "shared-bindings/picogame/Display.h"
 #endif
@@ -61,8 +62,9 @@ static mp_obj_t scene_resolve_target(mp_obj_t disp, bool *fast, bool *fb_target)
         }
     }
     #endif
-    // Plain busdisplay: accept a subclass by casting to its native base; the portable
-    // renderer treats self->display as a busdisplay_busdisplay_obj_t directly.
+    // Plain busdisplay: accept a subclass by casting to its native base. That object is
+    // the proxy of a display that survives a soft reload; Scene stores it (so the display
+    // stays alive) and the renderer unwraps it before treating it as a busdisplay.
     mp_obj_t native = mp_obj_cast_to_native_base(disp, &busdisplay_busdisplay_type);
     // MP_OBJ_NULL for a non-BusDisplay: validate the ORIGINAL object (NULL's type is unreadable).
     if (native == MP_OBJ_NULL || !mp_obj_is_type(native, &busdisplay_busdisplay_type)) {
@@ -490,17 +492,18 @@ static mp_obj_t picogame_scene_refresh(mp_obj_t self_in) {
     }
     #endif
 
-    // Resolve the underlying busdisplay from either backend.
+    // Resolve the underlying busdisplay from either backend. self->display holds the
+    // native base object, which may be the proxy of a surviving display.
     busdisplay_busdisplay_obj_t *bd;
     #if CIRCUITPY_PICOGAME_FAST_DISPLAY
     picogame_display_obj_t *disp = NULL;
     if (self->fast) {
-        disp = MP_OBJ_TO_PTR(self->display);
-        bd = disp->display;
+        disp = (picogame_display_obj_t *)MP_OBJ_TO_PTR(self->display);
+        bd = picogame_display_native(disp);
     } else
     #endif
     {
-        bd = MP_OBJ_TO_PTR(self->display);
+        bd = displayio_proxy_native(self->display, &busdisplay_busdisplay_type);
     }
     int w = bd->core.width;
     int h = bd->core.height;

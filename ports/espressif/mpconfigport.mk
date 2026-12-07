@@ -407,10 +407,11 @@ CIRCUITPY_USB_DEVICE_HIGH_SPEED := $(USB_DEVICE_INSTANCE_NUM)
 CFLAGS += -DCIRCUITPY_USB_DEVICE_HIGH_SPEED=$(CIRCUITPY_USB_DEVICE_HIGH_SPEED)
 
 ifeq ($(USB_DEVICE_INSTANCE_NUM),1)
-USB_NUM_ENDPOINT_PAIRS = 16
+USB_NUM_ENDPOINT_PAIRS = 8
 USB_NUM_IN_ENDPOINTS = 8
 else
 USB_NUM_ENDPOINT_PAIRS = 7
+# Only 5 of the 7 endpoint "pairs" have IN endpoints.
 USB_NUM_IN_ENDPOINTS = 5
 endif
 
@@ -449,7 +450,6 @@ CIRCUITPY_ESPCAMERA = 0
 # P4 has MIPI-DSI
 CIRCUITPY_MIPIDSI = 1
 CIRCUITPY_DISPLAYIO_LVGL = 1
-CFLAGS += -DLV_CONF_INCLUDE_SIMPLE
 
 # P4 has MIPI-CSI
 CIRCUITPY_MIPICSI = 1
@@ -466,14 +466,19 @@ else ifeq ($(IDF_TARGET),esp32s31)
 # No DAC
 CIRCUITPY_AUDIOIO = 0
 
-# No wifi or BLE yet
+# No BLE yet
 CIRCUITPY_BLEIO_NATIVE = 0
-CIRCUITPY_WIFI = 0
-CIRCUITPY_SSL = 0
 
 CIRCUITPY_TUSB_MEM_ALIGN = 64
 CIRCUITPY_ALL_MEMORY_DMA_CAPABLE = 0
 CIRCUITPY_MAX3421E = 0
+
+# The S31's only USB controller is the high-speed one on the UTMI PHY. It is
+# rhport 0 and has 8 pairs of IN/OUT endpoints.
+CIRCUITPY_USB_DEVICE_HIGH_SPEED = 1
+CFLAGS += -DCIRCUITPY_USB_DEVICE_HIGH_SPEED=1
+USB_NUM_ENDPOINT_PAIRS = 8
+USB_NUM_IN_ENDPOINTS = 8
 
 # The IDF has no ADC calibration scheme for the S31 yet.
 CIRCUITPY_ANALOGBUFIO = 0
@@ -507,7 +512,6 @@ CIRCUITPY_ALARM_TOUCH = 0
 CIRCUITPY_TOUCHIO = 0
 CIRCUITPY_TOUCHIO_USE_NATIVE = 0
 CIRCUITPY_DISPLAYIO_LVGL = 1
-CFLAGS += -DLV_CONF_INCLUDE_SIMPLE
 
 #### esp32s2 ##########################################################
 else ifeq ($(IDF_TARGET),esp32s2)
@@ -530,6 +534,11 @@ CIRCUITPY_SDIOIO = 0
 
 CIRCUITPY_ESP_USB_SERIAL_JTAG ?= 0
 
+# One full-speed USB controller (TinyUSB rhport 0), shared by USB device and,
+# when CIRCUITPY_USB_HOST = 1, USB host. The role is picked at startup
+# (usb_host.Port in boot.py makes it a host, see supervisor/usb.h).
+CFLAGS += -DCIRCUITPY_USB_HOST_INSTANCE=0
+
 #### esp32s3 ##########################################################
 else ifeq ($(IDF_TARGET),esp32s3)
 
@@ -547,6 +556,11 @@ CIRCUITPY_AUDIOPWMIO ?= 1
 
 # PIE vector instructions for audiomixer.
 CIRCUITPY_AUDIOMIXER_USE_PORT_MIX ?= 1
+
+# One full-speed USB controller (TinyUSB rhport 0), shared by USB device and,
+# when CIRCUITPY_USB_HOST = 1, USB host. The role is picked at startup
+# (usb_host.Port in boot.py makes it a host, see supervisor/usb.h).
+CFLAGS += -DCIRCUITPY_USB_HOST_INSTANCE=0
 
 endif
 #### end chip-specific choices ########################################
@@ -597,6 +611,11 @@ CIRCUITPY_JPEGIO_FAST ?= $(CIRCUITPY_JPEGIO)
 endif
 endif
 
+# microcontroller.internal_memory, where the heap is in PSRAM
+ifneq ($(CIRCUITPY_ESP_PSRAM_SIZE),0)
+CIRCUITPY_INTERNAL_MEMORY ?= 1
+endif
+
 CIRCUITPY_BLE_FILE_SERVICE ?= $(CIRCUITPY_BLEIO_NATIVE)
 CIRCUITPY_BLE_SERIAL_SERVICE ?= $(CIRCUITPY_BLEIO_NATIVE)
 
@@ -639,3 +658,16 @@ CIRCUITPY_MESSAGE_COMPRESSION_LEVEL ?= 1
 
 # The CIRCUITPY partition is mapped into the data address space on first use
 CIRCUITPY_STORAGE_MAP_FILE ?= 1
+
+ifeq ($(CIRCUITPY_DISPLAYIO_LVGL),1)
+CFLAGS += -DLV_CONF_INCLUDE_SIMPLE
+# LVGL draw buffers come from the Python heap and need LV_DRAW_BUF_ALIGN (64).
+# The P4 and S31 already use 64-byte GC blocks.
+ifeq ($(filter esp32p4 esp32s31,$(IDF_TARGET)),)
+CFLAGS += -DMICROPY_BYTES_PER_GC_BLOCK=64
+endif
+# LVGL does not fit in the S3's 2 MB app partition at -O2.
+ifeq ($(IDF_TARGET),esp32s3)
+OPTIMIZATION_FLAGS ?= -Os
+endif
+endif

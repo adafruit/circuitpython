@@ -31,7 +31,7 @@ void render_stage(
     while (!displayio_display_bus_begin_transaction(&display->bus)) {
         RUN_BACKGROUND_TASKS;
     }
-    display->bus.send(display->bus.bus, DISPLAY_COMMAND,
+    display->bus.ops->send(display->bus.bus, DISPLAY_COMMAND,
         CHIP_SELECT_TOGGLE_EVERY_BYTE,
         &display->write_ram_command, 1);
     size_t index = 0;
@@ -58,7 +58,7 @@ void render_stage(
                     index += 1;
                     // The buffer is full, send it.
                     if (index >= buffer_size) {
-                        display->bus.send(display->bus.bus, DISPLAY_DATA,
+                        display->bus.ops->send(display->bus.bus, DISPLAY_DATA,
                             CHIP_SELECT_UNTOUCHED,
                             ((uint8_t *)buffer), buffer_size * 2);
                         index = 0;
@@ -69,7 +69,7 @@ void render_stage(
     }
     // Send the remaining data.
     if (index) {
-        display->bus.send(display->bus.bus, DISPLAY_DATA,
+        display->bus.ops->send(display->bus.bus, DISPLAY_DATA,
             CHIP_SELECT_UNTOUCHED,
             ((uint8_t *)buffer), index * 2);
     }

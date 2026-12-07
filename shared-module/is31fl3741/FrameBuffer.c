@@ -19,7 +19,12 @@
 #include "shared-bindings/busio/I2C.h"
 #include "supervisor/port.h"
 
+bool common_hal_is31fl3741_framebuffer_is_deinited(is31fl3741_framebuffer_obj_t *self) {
+    return self->deinited || self->framebuffer == NULL || common_hal_is31fl3741_IS31FL3741_deinited(self->is31fl3741);
+}
+
 void common_hal_is31fl3741_framebuffer_construct(is31fl3741_framebuffer_obj_t *self, int width, int height, mp_obj_t framebuffer, is31fl3741_IS31FL3741_obj_t *is31, mp_obj_t mapping) {
+    self->deinited = false;
     self->width = width;
     self->height = height;
 
@@ -46,6 +51,8 @@ void common_hal_is31fl3741_framebuffer_construct(is31fl3741_framebuffer_obj_t *s
     }
 
     common_hal_is31fl3741_framebuffer_reconstruct(self, framebuffer);
+
+    displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 void common_hal_is31fl3741_framebuffer_reconstruct(is31fl3741_framebuffer_obj_t *self, mp_obj_t framebuffer) {
@@ -92,6 +99,9 @@ void common_hal_is31fl3741_framebuffer_reconstruct(is31fl3741_framebuffer_obj_t 
 }
 
 void common_hal_is31fl3741_framebuffer_deinit(is31fl3741_framebuffer_obj_t *self) {
+    if (self->deinited) {
+        return;
+    }
     common_hal_is31fl3741_IS31FL3741_deinit(self->is31fl3741);
 
     if (self->mapping != NULL) {
@@ -108,6 +118,7 @@ void common_hal_is31fl3741_framebuffer_deinit(is31fl3741_framebuffer_obj_t *self
     // If a framebuffer was passed in to the constructor, NULL the reference
     // here so that it will become GC'able
     self->framebuffer = NULL;
+    self->deinited = true;
 }
 
 void common_hal_is31fl3741_framebuffer_set_paused(is31fl3741_framebuffer_obj_t *self, bool paused) {
@@ -198,4 +209,40 @@ void is31fl3741_framebuffer_collect_ptrs(is31fl3741_framebuffer_obj_t *self) {
     gc_collect_ptr(self->framebuffer);
     gc_collect_ptr(self->is31fl3741->i2c);
     gc_collect_ptr(self->is31fl3741);
+}
+
+is31fl3741_framebuffer_gc_heap_pointers_t *is31fl3741_framebuffer_on_vm_start(is31fl3741_framebuffer_obj_t *self) {
+    is31fl3741_framebuffer_gc_heap_pointers_t *vm = m_new_obj(is31fl3741_framebuffer_gc_heap_pointers_t);
+    if (self->is31fl3741 == &self->inline_is31fl3741) {
+        is31fl3741_IS31FL3741_obj_t *heap_is31 = mp_obj_malloc_with_finaliser(is31fl3741_IS31FL3741_obj_t, &is31fl3741_IS31FL3741_type);
+        busio_i2c_obj_t *heap_i2c = NULL;
+        if (self->is31fl3741->i2c == &self->is31fl3741->inline_i2c) {
+            heap_i2c = mp_obj_malloc_with_finaliser(busio_i2c_obj_t, &busio_i2c_type);
+        }
+        if (!common_hal_is31fl3741_IS31FL3741_move(self->is31fl3741, heap_is31)) {
+            common_hal_is31fl3741_framebuffer_deinit(self);
+            m_free(heap_is31);
+            if (heap_i2c != NULL) {
+                m_free(heap_i2c);
+            }
+            return NULL;
+        }
+        self->is31fl3741 = heap_is31;
+        if (heap_i2c != NULL) {
+            if (!common_hal_busio_i2c_move(&heap_is31->inline_i2c, heap_i2c)) {
+                common_hal_busio_i2c_deinit(&heap_is31->inline_i2c);
+                heap_is31->i2c = NULL;
+                self->is31fl3741 = &self->inline_is31fl3741;
+                m_free(heap_is31);
+                m_free(heap_i2c);
+                common_hal_is31fl3741_framebuffer_deinit(self);
+                return NULL;
+            }
+            heap_is31->i2c = heap_i2c;
+        }
+    }
+    vm->is31fl3741 = MP_OBJ_FROM_PTR(self->is31fl3741);
+    vm->i2c = MP_OBJ_FROM_PTR(self->is31fl3741->i2c);
+    vm->framebuffer = self->framebuffer;
+    return vm;
 }

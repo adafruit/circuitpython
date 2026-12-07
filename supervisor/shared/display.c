@@ -16,6 +16,15 @@
 #include "shared-bindings/displayio/Palette.h"
 #include "shared-bindings/displayio/TileGrid.h"
 
+#if CIRCUITPY_DISPLAYIO_LVGL
+#include "shared-module/displayio/lvgl/lvgl_internal.h"
+
+// The static splash bypasses Group's Python constructor, so set its LVGL scale here.
+#define SUPERVISOR_SPLASH_SCALE(scale) ((scale) * LV_SCALE_NONE)
+#else
+#define SUPERVISOR_SPLASH_SCALE(scale) (scale)
+#endif
+
 #if CIRCUITPY_RGBMATRIX
 #include "shared-module/displayio/__init__.h"
 #endif
@@ -199,7 +208,7 @@ void supervisor_start_terminal(uint16_t width_px, uint16_t height_px) {
         reset_tiles = true;
     }
 
-    circuitpython_splash.scale = scale;
+    circuitpython_splash.scale = SUPERVISOR_SPLASH_SCALE(scale);
     if (!reset_tiles) {
         return;
     }
@@ -331,6 +340,10 @@ void supervisor_start_terminal(uint16_t width_px, uint16_t height_px) {
 void supervisor_stop_terminal(void) {
     #if CIRCUITPY_TERMINALIO
     if (tilegrid_tiles != NULL) {
+        #if CIRCUITPY_DISPLAYIO_LVGL
+        // The splash can still be attached to a display being rendered.
+        displayio_lvgl_lock();
+        #endif
         port_free(tilegrid_tiles);
         tilegrid_tiles = NULL;
         tilegrid_tiles_size = 0;
@@ -338,6 +351,9 @@ void supervisor_stop_terminal(void) {
         supervisor_terminal_status_bar_text_grid.tiles = NULL;
         supervisor_terminal.scroll_area = NULL;
         supervisor_terminal.status_bar = NULL;
+        #if CIRCUITPY_DISPLAYIO_LVGL
+        displayio_lvgl_unlock();
+        #endif
     }
     #endif
 }
@@ -392,7 +408,7 @@ displayio_group_t circuitpython_splash = {
     .base = {.type = &displayio_group_type },
     .x = 0,
     .y = 0,
-    .scale = 2,
+    .scale = SUPERVISOR_SPLASH_SCALE(2),
     .members = &splash_children,
     .item_removed = false,
     .in_group = false,

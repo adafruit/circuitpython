@@ -112,8 +112,10 @@ void common_hal_async_spi_spi_deinit(async_spi_spi_obj_t *self) {
     circuitpy_async_lock_deinit(&self->lock);
     wait_done(self);
     free_fill(self);
-    // A fixed devicetree device (board.SPI()) stays usable.
+    // A fixed devicetree device (board.SPI()) stays usable, and unlocked: the same object is
+    // returned to the next program.
     if (!self->dynamic) {
+        circuitpy_async_lock_init(&self->lock);
         return;
     }
     (void)iobroker_release(self->spi_device);

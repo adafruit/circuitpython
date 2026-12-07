@@ -20,6 +20,12 @@
 // Cache write-back function (should be from rom/cache.h but it's not always available)
 extern int Cache_WriteBack_Addr(uint32_t addr, uint32_t size);
 
+mipidsi_display_gc_heap_pointers_t *mipidsi_display_on_vm_start(mipidsi_display_obj_t *self) {
+    mipidsi_display_gc_heap_pointers_t *vm = m_new_obj(mipidsi_display_gc_heap_pointers_t);
+    vm->bus = MP_OBJ_FROM_PTR(self->bus);
+    return vm;
+}
+
 // Delete the panel and IO handles that construct created. construct's error
 // paths use this rather than deinit(): deinit() does nothing until the DPI
 // panel exists, and it gives back a bus use that construct hasn't taken yet.
@@ -247,10 +253,12 @@ void common_hal_mipidsi_display_construct(mipidsi_display_obj_t *self,
         }
     }
     mipidsi_bus_increment_use_count(self->bus);
+
+    displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 void common_hal_mipidsi_display_deinit(mipidsi_display_obj_t *self) {
-    if (common_hal_mipidsi_display_deinited(self)) {
+    if (common_hal_mipidsi_display_is_deinited(self)) {
         return;
     }
 
@@ -274,7 +282,7 @@ void common_hal_mipidsi_display_deinit(mipidsi_display_obj_t *self) {
     self->framebuffer = NULL;
 }
 
-bool common_hal_mipidsi_display_deinited(mipidsi_display_obj_t *self) {
+bool common_hal_mipidsi_display_is_deinited(mipidsi_display_obj_t *self) {
     return self->dpi_panel_handle == NULL;
 }
 

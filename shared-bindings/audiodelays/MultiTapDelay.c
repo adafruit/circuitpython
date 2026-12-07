@@ -55,7 +55,7 @@
 //|         :param int bits_per_sample: The bits per sample of the effect.
 //|         :param bool samples_signed: Effect is signed (True) or unsigned (False).
 //|
-//|         Playing adding a multi-tap delay to a synth::
+//|         Adding a multi-tap delay to a synth::
 //|
 //|           import time
 //|           import board

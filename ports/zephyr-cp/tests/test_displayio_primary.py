@@ -1,12 +1,11 @@
 # SPDX-FileCopyrightText: 2026 Scott Shawcroft for Adafruit Industries
 # SPDX-License-Identifier: MIT
 
-"""A display created when no primary display is set becomes the primary display.
+"""Board and user code explicitly select the primary display.
 
-The supervisor keeps only the primary display across the end of a VM. If a
-display created by user code (a USB video framebuffer, for example) didn't
-default to primary, it was released when code.py finished and the terminal and
-REPL had nowhere to draw.
+board_init() selects the built-in display. User-created displays opt in by
+assigning supervisor.runtime.display. The supervisor keeps only the selected
+primary across the end of a VM in full lifetime mode.
 """
 
 import pytest
@@ -19,13 +18,17 @@ import supervisor
 import time
 import zephyr_display
 
-print('board primary:', supervisor.runtime.display is board.DISPLAY)
+print('board primary:', supervisor.runtime.display is not None)
 
 displayio.release_displays()
 print('released:', supervisor.runtime.display is None)
 
 display = zephyr_display.Display()
-print('new primary:', supervisor.runtime.display is display)
+print('unassigned:', supervisor.runtime.display is None)
+print('new root empty:', display.root_group is None)
+supervisor.runtime.display = display
+print('assigned:', supervisor.runtime.display is display)
+print('splash attached:', display.root_group is displayio.CIRCUITPYTHON_TERMINAL)
 print('done')
 
 while True:
@@ -35,12 +38,15 @@ while True:
 
 @pytest.mark.circuitpy_drive({"code.py": PRIMARY_CODE})
 @pytest.mark.duration(8)
-def test_display_defaults_to_primary(circuitpython):
-    """Releasing and re-creating the display leaves the new one primary."""
+def test_board_and_user_display_primary_selection(circuitpython):
+    """The board display is primary; a user display must be assigned."""
     circuitpython.wait_until_done()
 
     output = circuitpython.serial.all_output
     assert "board primary: True" in output
     assert "released: True" in output
-    assert "new primary: True" in output
+    assert "unassigned: True" in output
+    assert "new root empty: True" in output
+    assert "assigned: True" in output
+    assert "splash attached: True" in output
     assert "done" in output

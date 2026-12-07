@@ -120,8 +120,14 @@ CFLAGS += \
 	-mfloat-abi=soft \
 	-DSAMD21
 LIBS := libs/libgcc-14.2.0-Os-v6-m-nofp.a -lc
+# Fail the build if libgcc's 64-bit division is linked in.
+CHECK_DIV64_LIBCALLS ?= 1
 else
 LIBS := -lgcc -lc
+# CircuitPython has smaller replacements for libgcc's routines that convert
+# to and from double. Fail the build if any libgcc double routines are
+# linked in. See tools/check_unwanted_libcalls.py.
+CHECK_DOUBLE_LIBCALLS ?= 1
 endif
 ifeq ($(CHIP_FAMILY), samd51)
 CFLAGS += \
@@ -295,6 +301,11 @@ $(BUILD)/lib/tlsf/tlsf.o: CFLAGS += -Wno-cast-align
 
 $(BUILD)/lib/tinyusb/src/portable/microchip/samd/dcd_samd.o: CFLAGS += -Wno-missing-prototypes
 
+ifeq ($(CHIP_FAMILY), samd21)
+# Let GCC decide what to inline in TinyUSB, which saves flash.
+$(patsubst %.c,$(BUILD)/%.o,$(SRC_TINYUSB) lib/tinyusb/src/portable/microchip/samd/dcd_samd.c): CFLAGS += -DTU_ATTR_ALWAYS_INLINE=
+endif
+
 ifeq ($(CIRCUITPY_SAMD),1)
 SRC_C += bindings/samd/Clock.c bindings/samd/__init__.c
 endif
@@ -353,6 +364,14 @@ $(BUILD)/firmware.elf: $(OBJ) $(GENERATED_LD_FILE)
 	$(Q)echo $(OBJ) > $(BUILD)/firmware.objs
 	$(Q)$(CC) -o $@ $(LDFLAGS) @$(BUILD)/firmware.objs -Wl,--print-memory-usage -Wl,--start-group $(LIBS) -Wl,--end-group
 	$(Q)$(PYTHON) $(TOP)/tools/build_memory_info.py $@.map $(BUILD) --elf $@
+ifeq ($(CHECK_DOUBLE_LIBCALLS),1)
+	$(STEPECHO) "CHECK double libcalls"
+	$(Q)$(PYTHON) $(TOP)/tools/check_unwanted_libcalls.py --double $@
+endif
+ifeq ($(CHECK_DIV64_LIBCALLS),1)
+	$(STEPECHO) "CHECK 64-bit division libcalls"
+	$(Q)$(PYTHON) $(TOP)/tools/check_unwanted_libcalls.py --div64 $@
+endif
 endif
 
 $(BUILD)/firmware.bin: $(BUILD)/firmware.elf

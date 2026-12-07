@@ -54,10 +54,11 @@ static void config_periph_pin(const mcu_periph_obj_t *periph) {
 void common_hal_audiobusio_i2sout_construct(audiobusio_i2sout_obj_t *self,
     const mcu_pin_obj_t *bit_clock, const mcu_pin_obj_t *word_select,
     const mcu_pin_obj_t *data, const mcu_pin_obj_t *main_clock, bool left_justified,
-    bool external_clock) {
+    bool external_clock, mp_int_t slot_bits) {
     if (external_clock) {
         mp_raise_NotImplementedError_varg(MP_ERROR_TEXT("%q"), MP_QSTR_external_clock);
     }
+    mp_arg_validate_int(slot_bits, 16, MP_QSTR_slot_bits);
 
     int instance = -1;
     const mcu_periph_obj_t *bclk_periph = find_pin_function(mcu_i2s_tx_bclk_list, bit_clock, &instance, MP_QSTR_bit_clock);

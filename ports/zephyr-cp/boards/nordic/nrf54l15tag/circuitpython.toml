@@ -1,6 +1,27 @@
 CIRCUITPY_BUILD_EXTENSIONS = ["hex"]
-# The ru build ran out of flash. keypad_demux has no known users.
-DISABLED_MODULES = ["msgpack", "keypad_demux"]
+# The app and OTA slots share 1.5 MB of internal RRAM with CIRCUITPY.
+# ulab alone is about 94 KB.
+CIRCUITPY_ULAB = false
+# The ru build ran out of flash. This sensor tag has no SD socket, and
+# keypad_demux has no known users.
+# With only 10 free pins, keep displayio for I2C and SPI displays
+# (busdisplay, fourwire, i2cdisplaybus, terminalio, fontio) and drop the
+# rest of the display stack.
+DISABLED_MODULES = [
+    "bitmapfilter",
+    "bitmaptools",
+    "epaperdisplay",
+    "framebufferio",
+    "gifio",
+    "jpegio",
+    "keypad_demux",
+    "lvfontio",
+    "msgpack",
+    "sdcardio",
+    "sharpdisplay",
+    "tilepalettemapper",
+    "vectorio",
+]
 
 # QFN48 package pin numbers.
 [pins]

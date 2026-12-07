@@ -26,9 +26,6 @@
 static tlsf_t heap;
 #endif
 
-MP_WEAK void reset_port_early(void) {
-}
-
 MP_WEAK const char *port_board_id(void) {
     return CIRCUITPY_BOARD_ID;
 }
@@ -118,6 +115,16 @@ MP_WEAK size_t port_heap_get_largest_free_size(void) {
 }
 #endif
 
+#if CIRCUITPY_INTERNAL_MEMORY
+MP_WEAK bool port_heap_ptr_is_internal(const void *ptr) {
+    return true;
+}
+
+MP_WEAK void *port_heap_grow_internal(size_t size) {
+    return port_malloc(size, true);
+}
+#endif
+
 MP_WEAK bool port_boot_button_pressed(void) {
     #if defined(CIRCUITPY_BOOT_BUTTON)
     // Init/deinit the boot button every time in case it is used for LEDs.
@@ -145,6 +152,9 @@ MP_WEAK void port_gc_deinit(void) {
 // Allocates an object in the port heap, not the VM heap, and also sets type, for mp_obj_malloc{,_var} macros.
 MP_NOINLINE void *mp_obj_port_malloc_helper(size_t num_bytes, const mp_obj_type_t *type) {
     mp_obj_base_t *base = (mp_obj_base_t *)port_malloc_zero(num_bytes, false);
+    if (base == NULL) {
+        m_malloc_fail(num_bytes);
+    }
     base->type = type;
     return base;
 }
