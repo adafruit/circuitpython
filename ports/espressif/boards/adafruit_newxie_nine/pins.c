@@ -9,6 +9,8 @@
 
 #include "board.h"
 
+CIRCUITPY_BOARD_BUS_SINGLETON(spi2, spi, 1)
+
 static const mp_rom_obj_tuple_t displays_tuple = {
     {&mp_type_tuple},
     NEWXIE_DISPLAY_COUNT,
@@ -44,7 +46,7 @@ static const mp_rom_map_elem_t board_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_TFT_MOSI), MP_ROM_PTR(&pin_GPIO33) },
     { MP_ROM_QSTR(MP_QSTR_TFT_SCK2), MP_ROM_PTR(&pin_GPIO16) },
     { MP_ROM_QSTR(MP_QSTR_TFT_MOSI2), MP_ROM_PTR(&pin_GPIO17) },
-    { MP_ROM_QSTR(MP_QSTR_TFT_DC), MP_ROM_PTR(&pin_GPIO15) },
+    { MP_ROM_QSTR(MP_QSTR_TFT_DC), MP_ROM_PTR(&board_tft_dc) },
 
     { MP_ROM_QSTR(MP_QSTR_CS1), MP_ROM_PTR(&pin_GPIO41) },
     { MP_ROM_QSTR(MP_QSTR_TFT_CS1), MP_ROM_PTR(&pin_GPIO41) },
@@ -113,6 +115,7 @@ static const mp_rom_map_elem_t board_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_I2C), MP_ROM_PTR(&board_i2c_obj) },
     { MP_ROM_QSTR(MP_QSTR_STEMMA_I2C), MP_ROM_PTR(&board_i2c_obj) },
     { MP_ROM_QSTR(MP_QSTR_SPI), MP_ROM_PTR(&board_spi_obj) },
+    { MP_ROM_QSTR(MP_QSTR_SPI2), MP_ROM_PTR(&board_spi2_obj) },
     { MP_ROM_QSTR(MP_QSTR_UART), MP_ROM_PTR(&board_uart_obj) },
     { MP_ROM_QSTR(MP_QSTR_DISPLAY), MP_ROM_PTR(&board_displays[0]) },
     { MP_ROM_QSTR(MP_QSTR_DISPLAYS), MP_ROM_PTR(&displays_tuple) },
