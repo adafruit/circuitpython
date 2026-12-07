@@ -379,6 +379,12 @@ endif
 $(BUILD)/debugadapter.py: python/debugadapter.py
 	$(Q)cp $< $@
 
+# Linux: libraries in the process (SDL, a GPU driver) take libc's printf family, not the VM's
+# (shared/libc/printf.c), which knows only MicroPython's formats and asserts on the rest.
+ifneq ($(WINDOWS)$(MACOS),1)
+$(BUILD)/shared/libc/printf.o: CFLAGS += -fvisibility=hidden
+endif
+
 $(BUILD)/circuitpython$(EXE): $(OBJ)
 	$(STEPECHO) "LINK $@"
 	$(Q)echo $^ > $(BUILD)/firmware.objs
