@@ -144,10 +144,20 @@ MP_PROPERTY_GETSET(wifi_radio_hostname_obj,
     (mp_obj_t)&wifi_radio_set_hostname_obj);
 
 //|     mac_address: ReadableBuffer
-//|     """MAC address for the station. When the address is altered after interface is connected
-//|        the changes would only be reflected once the interface reconnects.
+//|     """MAC address for the station.
 //|
-//|     **Limitations:** Settable on Espressif.
+//|     Setting the address restarts the station interface.
+//|     On Espressif, a connected station is disconnected and does not reconnect.
+//|     Call `connect()` again to connect with the new address.
+//|
+//|     The station and the AP must have different addresses.
+//|
+//|     A changed address can last across soft reloads,
+//|     for example while the web workflow keeps Wi-Fi connected.
+//|     A hard reset restores the original address.
+//|
+//|     **Limitations:** Settable on Espressif,
+//|     and on Zephyr-based boards whose Wi-Fi driver supports it.
 //|     Not settable on Raspberry Pi RP2xxx CYW43 boards, such as Pico W and Pico 2 W.
 //|     """
 
@@ -237,10 +247,19 @@ MP_PROPERTY_GETSET(wifi_radio_power_management_obj,
     (mp_obj_t)&wifi_radio_set_power_management_obj);
 
 //|     mac_address_ap: ReadableBuffer
-//|     """MAC address for the AP. When the address is altered after interface is started
-//|        the changes would only be reflected once the interface restarts.
+//|     """MAC address for the AP.
 //|
-//|     **Limitations:** Settable on Espressif.
+//|     Setting the address restarts the AP interface.
+//|     If the AP is running, stations connected to it are disconnected.
+//|
+//|     The station and the AP must have different addresses.
+//|
+//|     A changed address can last across soft reloads,
+//|     for example while the web workflow keeps Wi-Fi connected.
+//|     A hard reset restores the original address.
+//|
+//|     **Limitations:** Settable on Espressif,
+//|     and on Zephyr-based boards whose Wi-Fi driver supports it.
 //|     Not settable on Raspberry Pi RP2xxx CYW43 boards, such as Pico W and Pico 2 W.
 //|     """
 //|
