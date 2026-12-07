@@ -1,16 +1,61 @@
 {
   "name": "cp-desktop-lab",
   "displayName": "CP Desktop Lab",
-  "description": "Run and debug CircuitPython-compatible code on your computer with CP Desktop Lab (Linux, Windows, macOS): breakpoints, stepping, variables, real pins through USB adapters or a Pico. Unofficial, not made by Adafruit.",
-  "version": "0.4.0",
+  "description": "Run and debug CircuitPython-compatible code on your computer with CP Desktop Lab (Linux, Windows, macOS): breakpoints, stepping, variables, real pins through USB adapters or a Raspberry Pi Pico. Downloads the program for you. Unofficial, not made by Adafruit.",
+  "version": "0.5.0",
   "publisher": "makerclass",
+  "icon": "images/icon.png",
+  "galleryBanner": {
+    "color": "#182838",
+    "theme": "dark"
+  },
+  "preview": true,
+  "pricing": "Free",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MakerClassCZ/cp-desktop-lab.git",
+    "directory": "ports/desktop/vscode"
+  },
+  "bugs": {
+    "url": "https://github.com/MakerClassCZ/cp-desktop-lab/issues"
+  },
+  "homepage": "https://github.com/MakerClassCZ/cp-desktop-lab/blob/desktop/ports/desktop/vscode/README.md",
+  "qna": "https://github.com/MakerClassCZ/cp-desktop-lab/issues",
   "license": "MIT",
   "engines": {
     "vscode": "^1.80.0"
   },
   "categories": [
-    "Debuggers"
+    "Debuggers",
+    "Education"
   ],
+  "keywords": [
+    "circuitpython-compatible",
+    "debugger",
+    "dap",
+    "microcontroller",
+    "embedded",
+    "simulator",
+    "emulator",
+    "displayio",
+    "ft232h",
+    "mcp2221",
+    "raspberry pi pico",
+    "gpio",
+    "i2c",
+    "spi",
+    "education"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "CP Desktop Lab runs the program named in launch.json and in the settings, so it needs a trusted workspace."
+    },
+    "virtualWorkspaces": false
+  },
   "activationEvents": [
     "onDebugResolve:cpdesktoplab",
     "onDebugDynamicConfigurations:cpdesktoplab",
@@ -37,14 +82,10 @@
         ],
         "configurationAttributes": {
           "launch": {
-            "required": [
-              "program"
-            ],
             "properties": {
               "program": {
                 "type": "string",
-                "description": "The circuitpython executable.",
-                "default": "circuitpython"
+                "description": "The circuitpython program (circuitpython.exe on Windows). Empty: the cpDesktopLab.program setting, else the program the extension downloaded, else circuitpython on the PATH; when none is found you are asked to download or locate it."
               },
               "drive": {
                 "type": "string",
@@ -115,7 +156,6 @@
             "type": "cpdesktoplab",
             "request": "launch",
             "name": "CP Desktop Lab: run code.py",
-            "program": "circuitpython",
             "drive": "${workspaceFolder}",
             "port": 5678,
             "board": "ask"
@@ -124,12 +164,11 @@
         "configurationSnippets": [
           {
             "label": "CP Desktop Lab: run code.py",
-            "description": "Run the CIRCUITPY folder in the host build of CircuitPython under the debugger",
+            "description": "Run the CIRCUITPY folder in CP Desktop Lab under the debugger",
             "body": {
               "type": "cpdesktoplab",
               "request": "launch",
               "name": "CP Desktop Lab: run code.py",
-              "program": "^\"\\${workspaceFolder}/circuitpython\"",
               "drive": "^\"\\${workspaceFolder}\"",
               "board": "ask",
               "port": 5678
@@ -182,7 +221,8 @@
         "cpDesktopLab.program": {
           "type": "string",
           "default": "",
-          "description": "The circuitpython executable, used to list the boards and see which adapters are plugged in. Empty: the program of the last launch."
+          "description": "The circuitpython program (circuitpython.exe on Windows) for launches without \"program\", and to list the boards. Empty: the program the extension downloaded, else circuitpython on the PATH.",
+          "scope": "machine-overridable"
         },
         "cpDesktopLab.reconnectAfterReload": {
           "type": "boolean",

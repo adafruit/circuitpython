@@ -1,11 +1,13 @@
 # The desktop port (ports/desktop) alone: the Linux, Windows and macOS programs, their tests, and on a
 # desktop-v* tag a GitHub release with the packages. The steps live in ports/desktop/tools/ci-*.sh.
+# The VS Code extension (ports/desktop/vscode) is tested and packaged on every run; a vscode-v* tag
+# publishes it to the Marketplace and Open VSX (ports/desktop/vscode/PUBLISHING.md).
 name: Desktop port
 
 on:
   push:
     branches: [desktop]
-    tags: ['desktop-v*']
+    tags: ['desktop-v*', 'vscode-v*']
   pull_request:
     branches: [desktop]
   workflow_dispatch:
@@ -19,6 +21,7 @@ concurrency:
 
 jobs:
   build:
+    if: ${{ !startsWith(github.ref, 'refs/tags/vscode-v') }}
     strategy:
       fail-fast: false
       matrix:
@@ -83,26 +86,14 @@ jobs:
           git fetch -q --no-recurse-submodules --shallow-since="2021-07-01" --tags https://github.com/adafruit/circuitpython HEAD
           git fetch -q --no-recurse-submodules --shallow-since="2021-07-01" origin $GITHUB_SHA
           git describe --tags --match "[0-9]*"
-      - uses: actions/setup-node@v7
-        if: matrix.target == 'windows'
-        with:
-          node-version: '20'
-      - name: VS Code extension
-        if: matrix.target == 'windows'
-        working-directory: ports/desktop/vscode
-        run: npx --yes @vscode/vsce@3.6.0 package --allow-missing-repository --skip-license
       - name: Build
         run: sh ports/desktop/tools/ci-build.sh ${{ matrix.target }} dist
-      - name: VS Code extension beside the packages
-        if: matrix.target == 'windows'
-        run: cp ports/desktop/vscode/*.vsix dist/
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.target }}-${{ runner.arch }}
           path: |
             dist/*.tar.gz
             dist/*.zip
-            dist/*.vsix
           if-no-files-found: error
       - name: The BLE library for the tests
         # adafruit_ble from its frozen submodule: ci-test.sh gives it to test_ble's BLERadio() program.
@@ -151,6 +142,7 @@ jobs:
 
   pico-bridge:
     # A Pico, Pico W, Pico 2 or Pico 2 W as the pins of --board pico (ports/desktop/tools/pico-bridge).
+    if: ${{ !startsWith(github.ref, 'refs/tags/vscode-v') }}
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v6
@@ -179,17 +171,67 @@ jobs:
           path: dist/*.uf2
           if-no-files-found: error
 
+  vscode:
+    # The extension's unit tests, and its .vsix with release.json naming the newest desktop-v* release
+    # (a desktop-v* tag's own .vsix is made by the release job, from that release's packages).
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: ports/desktop/vscode
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          show-progress: false
+          fetch-depth: 1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Tests
+        run: node --test test/*.test.js
+      - name: The tag is the extension's version
+        if: startsWith(github.ref, 'refs/tags/vscode-v')
+        run: |
+          want="vscode-v$(node -p "require('./package.json').version")"
+          [ "$GITHUB_REF_NAME" = "$want" ] || { echo "::error::tag $GITHUB_REF_NAME, package.json says $want"; exit 1; }
+      - name: Pin the program's release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/pin-release.js --latest || echo "::warning::kept the committed release.json"
+      - name: Package
+        run: |
+          npx --yes @vscode/vsce@4.1.1 package
+          unzip -l *.vsix
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vscode
+          path: ports/desktop/vscode/*.vsix
+          if-no-files-found: error
+
   release:
     if: startsWith(github.ref, 'refs/tags/desktop-v')
-    needs: [build, test-windows, pico-bridge]
+    needs: [build, test-windows, pico-bridge, vscode]
     runs-on: ubuntu-22.04
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v6
+        with:
+          show-progress: false
+          fetch-depth: 1
       - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: VS Code extension for this release
+        # The vscode job's .vsix names the previous release; this one downloads this tag's packages.
+        working-directory: ports/desktop/vscode
+        run: |
+          rm -f ../../../dist/*.vsix
+          node tools/pin-release.js "$GITHUB_REF_NAME" ../../../dist
+          npx --yes @vscode/vsce@4.1.1 package --out ../../../dist/
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -197,3 +239,33 @@ jobs:
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --prerelease \
             --title "CircuitPython desktop $GITHUB_REF_NAME" \
             --notes "Experimental, unofficial build of ports/desktop. Linux: libsdl2-2.0-0 must be installed (libsdl2-2.0-0:i386 for the i386 package). The -debug packages have the same programs with their symbols, for a crash's backtrace. pico-bridge-pico.uf2, -picow.uf2, -pico2.uf2 and -pico2w.uf2 make a Pico the pins of --board pico, and a Pico W or Pico 2 W also a Bluetooth controller (ports/desktop/tools/pico-bridge). macOS: see README.txt in the package (xattr)."
+
+  publish-vscode:
+    # On a vscode-vX.Y.Z tag: the vscode job's .vsix to the stores. Each store is skipped until it is
+    # set up: the variable VSCE_TRUSTED_PUBLISHING=true (Marketplace) and the secret OVSX_PAT (Open VSX).
+    if: startsWith(github.ref, 'refs/tags/vscode-v') && github.repository == 'MakerClassCZ/cp-desktop-lab'
+    needs: vscode
+    runs-on: ubuntu-22.04
+    environment: marketplace
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      MARKETPLACE: ${{ vars.VSCE_TRUSTED_PUBLISHING }}
+      OVSX_PAT: ${{ secrets.OVSX_PAT }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: vscode
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Visual Studio Marketplace
+        if: env.MARKETPLACE == 'true'
+        run: npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath *.vsix
+      - name: Open VSX
+        if: env.OVSX_PAT != ''
+        run: npx --yes ovsx@1.4.0 publish *.vsix -p "$OVSX_PAT"
+      - name: Nothing set up
+        if: env.MARKETPLACE != 'true' && env.OVSX_PAT == ''
+        run: echo "::warning::no store is set up; see ports/desktop/vscode/PUBLISHING.md"

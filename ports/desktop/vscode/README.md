@@ -3,7 +3,12 @@
 Debug `code.py` running in CP Desktop Lab, CircuitPython as a program for Linux, Windows and
 macOS: breakpoints, stepping, the call stack, local and global variables, and expressions, with
 the display in its window, on the virtual board or with real pins through an FT232H, an MCP2221A
-or a Raspberry Pi Pico. Unofficial: CP Desktop Lab is not made by Adafruit.
+or a Raspberry Pi Pico. Unofficial: CP Desktop Lab is not made by Adafruit and is not part of the
+CircuitPython project; it runs CircuitPython-compatible code.
+
+The boards: `virtual` (the window, the keyboard and game controllers), `ft232h`, `mcp2221`,
+`mcp2222`, `gpiochip` (a Raspberry Pi's own pins) and `pico` (a Raspberry Pi Pico with the bridge
+firmware).
 
 From 0.4.0 the extension is CP Desktop Lab: in `.vscode/launch.json` the type is `cpdesktoplab`
 (was `circuitpython`), and the settings and commands start with `cpDesktopLab.`.
@@ -14,14 +19,39 @@ VS Code to it.
 
 ## Install
 
-Install the `.vsix` from the Releases page of
-[cp-desktop-lab](https://github.com/MakerClassCZ/cp-desktop-lab/releases) (Extensions > `...` >
-Install from VSIX), or copy this folder to `~/.vscode/extensions/cp-desktop-lab` (on
-Windows `%USERPROFILE%\.vscode\extensions\`) and restart VS Code.
+Install **CP Desktop Lab** from the Extensions view (the Visual Studio Marketplace or Open VSX), or
+the `.vsix` from the [releases page](https://github.com/MakerClassCZ/cp-desktop-lab/releases)
+(Extensions > `...` > Install from VSIX).
+
+The extension needs the CP Desktop Lab program, `circuitpython` (`circuitpython.exe` on Windows).
+It looks for it in this order:
+
+1. `"program"` in the launch configuration;
+2. the `cpDesktopLab.program` setting;
+3. the program it downloaded itself;
+4. `circuitpython` on the PATH.
+
+When there is none, it offers to **Download** it: the release of
+[cp-desktop-lab](https://github.com/MakerClassCZ/cp-desktop-lab/releases) this version of the
+extension was made with, checked against the sha256 recorded in the extension, unpacked into the
+extension's own storage. **Locate…** picks a program you have (and saves it in your settings),
+**Open releases page** opens the downloads. Ready-made programs exist for Linux (x86_64, aarch64,
+i386), Windows x64 and macOS on Apple silicon; on other computers (Intel Macs, Windows on ARM,
+32-bit ARM Linux) build it from source as the
+[port's README](https://github.com/MakerClassCZ/cp-desktop-lab/blob/desktop/ports/desktop/README.md)
+says. On Linux the program needs SDL2 (`sudo apt install libsdl2-2.0-0`).
+
+The program, its terminal and the debug connection run on the computer with the files: under
+Remote-SSH or WSL the window opens there. The extension works only in a trusted workspace, since it
+runs the program a workspace names.
 
 ## Use
 
-Open the CIRCUITPY folder in VS Code and add to `.vscode/launch.json`:
+Open the CIRCUITPY folder (the one with `code.py`), set breakpoints in `code.py` or in `lib/*.py`
+and press F5. The program starts in a terminal, waits for the editor and then runs `code.py`
+under the debugger. Its console is the terminal.
+
+A launch configuration in `.vscode/launch.json` sets the rest (all optional):
 
 ```json
 {
@@ -34,9 +64,6 @@ Open the CIRCUITPY folder in VS Code and add to `.vscode/launch.json`:
   "port": 5678
 }
 ```
-
-Set breakpoints in `code.py` or in `lib/*.py` and press F5. The program starts in a terminal,
-waits for the editor and then runs `code.py` under the debugger. Its console is the terminal.
 
 **CircuitPython: Run this file** (the run button of a Python file's editor, or the file's menu in
 the explorer) runs that file of the drive in place of `code.py` (`--code`), with the rest of the
@@ -51,17 +78,16 @@ first. `"code": "games/snake.py"` in the configuration does the same for F5.
 |---|---|
 | `ask` (default) | the board chosen in the status bar; asked on the first launch |
 | `auto` | the one adapter that is plugged in; asked when none or several are |
-| `virtual`, `ft232h`, `mcp2221`, `mcp2222`, `gpiochip` | that board, always |
+| `virtual`, `ft232h`, `mcp2221`, `mcp2222`, `gpiochip`, `pico` | that board, always |
 
 The status bar shows the chosen board; clicking it, or **CP Desktop Lab: Select board** in the
 command palette, opens the list with each adapter marked as connected or not (the program's
-`--list-boards`; set `cpDesktopLab.program` to the program's path to see it before the first
-launch). The choice is kept per workspace. A `--board` in `args` wins over `board`. A program
+`--list-boards`). The choice is kept per workspace. A `--board` in `args` wins over `board`. A program
 that is already running keeps its board until its terminal is closed.
 
 `"args": ["--fast-time"]` runs the program in fast time: its sleeps return at once and move its
 clock on, for a game or an animation that would take its time (virtual board only; see the
-port's README).
+[port's README](https://github.com/MakerClassCZ/cp-desktop-lab/blob/desktop/ports/desktop/README.md)).
 
 ## The board panel and other boards' pin names
 
@@ -123,11 +149,16 @@ configuration with `"request": "attach"`.
 Python files compiled from source show their local variables; `.mpy` files keep no variable
 names, so for them only globals are visible.
 
+## Network use
+
+The extension collects no telemetry. It connects to GitHub to download the program (only when
+you choose Download) and to GitHub and PyPI to install libraries (only when you ask for one).
+
 ## Tests
 
-`node --test test/boards.test.js test/tail.test.js test/libinstall.test.js test/extension.test.js` runs
-the board logic, the file follower, the library installer (its PyPI part skips offline) and the extension
-against a fake `vscode` module.
+`node --test test/*.test.js` runs the board logic, the file follower, the library installer (its
+PyPI part skips offline), the program lookup and download, and the extension against a fake
+`vscode` module.
 
 `node test/e2e/run.js PATH_TO_CIRCUITPYTHON` runs it in a real VS Code with a fresh profile: a
 breakpoint, a variable, the reconnect after a saved file, none after Stop, Run this file. It uses the `code` on

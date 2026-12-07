@@ -1,0 +1,26 @@
+{
+  "repo": "MakerClassCZ/cp-desktop-lab",
+  "tag": "desktop-v0.9.16",
+  "assets": {
+    "circuitpython-linux-x86_64.tar.gz": {
+      "sha256": "8892c13c12f25d49478f62e15f6597898461f9a6448245a2a752deeb5f2c91c7",
+      "size": 1387412
+    },
+    "circuitpython-linux-aarch64.tar.gz": {
+      "sha256": "ffd7334769e7f742f2fca09e82ea241b4f4da47b7ed51953de709034d416ed61",
+      "size": 1380699
+    },
+    "circuitpython-linux-i386.tar.gz": {
+      "sha256": "81cdad6ce3e0b02bea1f4c44f9f1f4d103fc67783eea4bde5a721d4431690693",
+      "size": 1469570
+    },
+    "circuitpython-macos-arm64.tar.gz": {
+      "sha256": "3c85c05f2d111831f240a2f4f37bca5031554c1a4adf9dbaca9eec3243618c2d",
+      "size": 3042755
+    },
+    "circuitpython-windows-x64.zip": {
+      "sha256": "56243a835a824d87d07b4982384721604e6a06b1f6a43c74807355abc6175b8c",
+      "size": 2134144
+    }
+  }
+}

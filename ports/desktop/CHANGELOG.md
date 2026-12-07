@@ -105,6 +105,14 @@ trace. Nothing renamed below keeps its old name; a script that uses one needs th
   `PULSE_IN_*` and `PULSEOUT` -> `PULSE_OUT`, as their capability bits are named; `PB_` in
   `protocol.h`, bare in `bridge.py`.
 
+### The VS Code extension
+
+- 0.5.0, ready for the Visual Studio Marketplace and Open VSX: it finds the program (launch.json,
+  `cpDesktopLab.program`, its own download, PATH) and offers to download the release it was
+  packaged with, sha256-checked; `program` is optional and F5 works without a launch.json. The
+  Windows zip no longer holds the `.vsix`; it is a file of its own on the release
+  (`vscode/CHANGELOG.md`).
+
 ### Documentation
 
 - The product is CP Desktop Lab in README, AGENTS.md, GLOSSARY.md and the release READMEs.

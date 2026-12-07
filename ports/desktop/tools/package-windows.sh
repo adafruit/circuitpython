@@ -22,7 +22,6 @@ for NAME in circuitpython-windows-x64 circuitpython-windows-x64-debug; do
     cp -r "$HERE/examples" "$P/examples"
     cp "${LIBUSB_DLL:-/mnt/c/msys64/ucrt64/bin/libusb-1.0.dll}" "$P/libusb-1.0.dll"
     cp "$HERE/tools/libusb-LICENSE.txt" "$P/"
-    cp "$HERE"/vscode/*.vsix "$P/" 2>/dev/null || echo "no .vsix: run 'npx @vscode/vsce package --allow-missing-repository --skip-license' in vscode/"
     for d in "$@"; do mkdir -p "$P/demo" && cp -r "$d" "$P/demo/$(basename "$d")"; done
     cp "$HERE/tools/README-windows.txt" "$P/README.txt"
     (cd "$OUT" && rm -f "$NAME.zip" && zip -qr "$NAME.zip" "$NAME")

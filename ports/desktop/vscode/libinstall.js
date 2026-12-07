@@ -357,7 +357,7 @@ function importsOfDrive(drive) {
 
 module.exports = {
     packageName, findInBundle, importsOf, importsOfDrive, dependencies, pythonFilesOf, install, loadBundle,
-    allowedUrl, checkDigest, BUILT_IN,
+    allowedUrl, checkDigest, get, BUILT_IN,
 };
 
 if (require.main === module) {

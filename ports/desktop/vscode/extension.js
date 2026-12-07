@@ -10,6 +10,7 @@ const { execFile } = require('child_process');
 const boards = require('./boards');
 const { FileTail } = require('./tail');
 const libinstall = require('./libinstall');
+const program = require('./program');
 
 const BOARD_KEY = 'cpDesktopLab.board';
 
@@ -68,6 +69,8 @@ let busChannel = null;      // the "CircuitPython bus" panel
 let busTail = null;         // following the running program's --trace file
 let busDir = null;          // the directory that file is in
 let problems = null;        // the Problems panel's entries: an exception that ended code.py
+let storageDir = null;      // the extension's global storage: the downloaded program
+const release = program.loadRelease();  // the desktop release this extension downloads
 
 function isRunning() {
     return running !== null && running.exitStatus === undefined;
@@ -77,8 +80,64 @@ function settings() {
     return vscode.workspace.getConfiguration('cpDesktopLab');
 }
 
+// The downloaded program's place for this computer, or null.
+function managedProgram() {
+    return program.managedPath(storageDir, release, program.assetFor(process.platform, process.arch));
+}
+
+function findProgram(launch) {
+    return program.findProgram({ launch, setting: settings().get('program'), managed: managedProgram() });
+}
+
+// For --list-boards: the setting, else the last launch's program, else the download or PATH.
 function programPath() {
-    return settings().get('program') || lastProgram;
+    const found = program.findProgram({ setting: settings().get('program') || lastProgram, managed: managedProgram() });
+    return found ? found.program : null;
+}
+
+// No program found: download the pinned release, pick one, or open the releases page.
+async function askForProgram() {
+    const asset = program.assetFor(process.platform, process.arch);
+    const entry = asset && release && release.assets && release.assets[asset.name];
+    const canDownload = Boolean(entry && storageDir);
+    let message;
+    const buttons = [];
+    if (canDownload) {
+        message = 'CP Desktop Lab: the circuitpython program was not found. Download ' + release.tag + ' ('
+            + Math.max(1, Math.round(entry.size / 1e6)) + ' MB) from GitHub, or locate a program you have?';
+        buttons.push('Download');
+    } else if (asset) {
+        message = 'CP Desktop Lab: the circuitpython program was not found. Locate it, or get it from the releases page.';
+    } else {
+        message = program.unsupportedMessage(process.platform, process.arch);
+    }
+    buttons.push('Locate…', 'Open releases page');
+    const answer = await vscode.window.showWarningMessage(message, { modal: true }, ...buttons);
+    if (answer === 'Download') {
+        try {
+            return await vscode.window.withProgress(
+                { location: vscode.ProgressLocation.Notification, title: 'CP Desktop Lab: downloading ' + asset.name },
+                () => program.install(storageDir, release, asset));
+        } catch (e) {
+            vscode.window.showErrorMessage('CP Desktop Lab: ' + e.message);
+            return undefined;
+        }
+    }
+    if (answer === 'Locate…') {
+        const picked = await vscode.window.showOpenDialog({
+            canSelectMany: false, openLabel: 'Use this program',
+            filters: process.platform === 'win32' ? { Programs: ['exe'] } : undefined,
+        });
+        if (!picked || picked.length === 0) {
+            return undefined;
+        }
+        await settings().update('program', picked[0].fsPath, vscode.ConfigurationTarget.Global);
+        return picked[0].fsPath;
+    }
+    if (answer === 'Open releases page') {
+        vscode.env.openExternal(vscode.Uri.parse(program.RELEASES));
+    }
+    return undefined;
 }
 
 // `program --list-boards`: which boards there are and which adapters are plugged in.
@@ -153,9 +212,25 @@ async function resolveBoard(config) {
     return pickBoard();
 }
 
+const DEFAULT_LAUNCH = {
+    type: 'cpdesktoplab', request: 'launch', name: 'CP Desktop Lab: run code.py',
+    drive: '${workspaceFolder}', board: 'ask', port: 5678,
+};
+
+// Launches offered without a launch.json (the Run and Debug view's list).
+class DynamicProvider {
+    provideDebugConfigurations() {
+        return [Object.assign({}, DEFAULT_LAUNCH)];
+    }
+}
+
 // The board is resolved once VS Code has substituted ${workspaceFolder} in the program's path.
 class Provider {
+    // F5 without a launch.json: run code.py of the folder.
     resolveDebugConfiguration(folder, config) {
+        if (!config.type && !config.request && !config.name) {
+            return Object.assign({}, DEFAULT_LAUNCH);
+        }
         return config;
     }
 
@@ -167,9 +242,13 @@ class Provider {
         if (config.request !== 'launch') {
             return config;
         }
-        if (config.program) {
-            lastProgram = config.program;
+        const found = findProgram(config.program);
+        const exe = found ? found.program : await askForProgram();
+        if (!exe) {
+            return undefined;
         }
+        config = Object.assign({}, config, { program: exe });
+        lastProgram = exe;
         // A program already running is connected to when the launch is the one it was started
         // with; with other settings it is restarted, or connected to as it is, as the user says.
         if (isRunning()) {
@@ -260,7 +339,15 @@ class Factory {
                 runningConfig = config;
             }
             running.show(true);
-            await waitForPort(port, 30000);
+            const terminal = running;
+            try {
+                await waitForPort(port, 30000, () => terminal.exitStatus !== undefined);
+            } catch (e) {
+                if (e.message === 'cancelled') {
+                    throw new Error('CircuitPython ended before it opened port ' + port + ' (' + config.program + '); see its terminal');
+                }
+                throw e;
+            }
         }
         return new vscode.DebugAdapterServer(port, '127.0.0.1');
     }
@@ -316,7 +403,7 @@ function currentDrive() {
 function launchConfig(folder) {
     const configs = vscode.workspace.getConfiguration('launch', folder.uri).get('configurations') || [];
     const own = configs.find((c) => c.type === 'cpdesktoplab' && c.request === 'launch');
-    return Object.assign({ program: programPath() || 'circuitpython', drive: folder.uri.fsPath, board: 'ask', port: 5678 },
+    return Object.assign({ program: programPath() || undefined, drive: folder.uri.fsPath, board: 'ask', port: 5678 },
         own, { type: 'cpdesktoplab', request: 'launch' });
 }
 
@@ -482,6 +569,7 @@ async function reconnectLater(session) {
 
 function activate(context) {
     state = context.workspaceState;
+    storageDir = context.globalStorageUri ? context.globalStorageUri.fsPath : null;
     statusItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
     statusItem.command = 'cpDesktopLab.selectBoard';
     context.subscriptions.push(statusItem);
@@ -498,6 +586,8 @@ function activate(context) {
         vscode.commands.registerCommand('cpDesktopLab.installFromCode', installFromCode),
         vscode.commands.registerCommand('cpDesktopLab.runFile', runFile),
         vscode.debug.registerDebugConfigurationProvider('cpdesktoplab', new Provider()),
+        vscode.debug.registerDebugConfigurationProvider('cpdesktoplab', new DynamicProvider(),
+            vscode.DebugConfigurationProviderTriggerKind.Dynamic),
         vscode.debug.registerDebugAdapterDescriptorFactory('cpdesktoplab', new Factory()),
         vscode.debug.registerDebugAdapterTrackerFactory('cpdesktoplab', new TrackerFactory()),
         vscode.debug.onDidTerminateDebugSession((session) => {

@@ -36,7 +36,7 @@ controllers work through XInput.
 
 DEBUGGING IN VS CODE
 1. Install the extension: in VS Code, Extensions > "..." > Install from VSIX >
-   cp-desktop-lab-*.vsix.
+   cp-desktop-lab-*.vsix (from the release page).
 2. Open your project folder, the one with code.py (File > Open Folder), and add to
    .vscode\launch.json a configuration of type "cpdesktoplab" whose "program" is the path of
    circuitpython.exe (README of the extension: Extensions > CP Desktop Lab).

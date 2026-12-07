@@ -7,7 +7,7 @@
 # measuring programs for a 32-bit ARM Linux, circuitpython-measure-linux-armhf.tar.gz (needs
 # gcc-arm-linux-gnueabihf and libsdl2-dev:armhf, found through PKG_CONFIG_LIBDIR); windows:
 # OUT_DIR/circuitpython-windows-x64.zip, cross built with the toolchain bootstrap.sh fetches into
-# CP_TOOLCHAINS (default ~/cp-toolchains); a .vsix already packaged in vscode/ goes in too. macos:
+# CP_TOOLCHAINS (default ~/cp-toolchains). macos:
 # OUT_DIR/circuitpython-macos-ARCH.tar.gz (needs Xcode's command line tools, Homebrew's libusb and
 # the Python packages), with SDL's own SDL2.framework fetched into CP_TOOLCHAINS. Each package comes
 # twice: stripped, and as NAME-debug with the same program unstripped.

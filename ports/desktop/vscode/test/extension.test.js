@@ -17,7 +17,8 @@ function fakeVscode() {
             showQuickPick: async (items) => { fake.shownPicks.push(items); const want = fake.picks.shift(); return items.find((i) => i.label === want); },
             showErrorMessage: (m) => fake.errors.push(m),
             showInformationMessage: (m) => { (fake.infos = fake.infos || []).push(m); },
-            showWarningMessage: (m) => { (fake.warnings = fake.warnings || []).push(m); },
+            showWarningMessage: async (m, ...rest) => { (fake.warnings = fake.warnings || []).push(m); fake.buttons = rest; return (fake.answers || []).shift(); },
+            showOpenDialog: async () => fake.picked,
             showInputBox: async () => fake.input,
             withProgress: async (options, task) => task({ report() {} }),
             onDidCloseTerminal: (f) => {
@@ -40,21 +41,24 @@ function fakeVscode() {
                 return fake.problems;
             },
         },
-        Uri: { file: (p) => ({ fsPath: p }) },
+        Uri: { file: (p) => ({ fsPath: p }), parse: (u) => ({ url: u }) },
+        env: { openExternal: async (uri) => { fake.openedUrl = uri.url; return true; } },
+        ConfigurationTarget: { Global: 1 },
+        DebugConfigurationProviderTriggerKind: { Initial: 1, Dynamic: 2 },
         Position: function (line, character) { this.line = line; this.character = character; },
         Range: function (a, b, c, d) { this.start = { line: a, character: b }; this.end = { line: c, character: d }; },
         Selection: function (a, b, c, d) { this.start = { line: a, character: b }; this.end = { line: c, character: d }; },
         Diagnostic: function (range, message, severity) { this.range = range; this.message = message; this.severity = severity; },
         DiagnosticSeverity: { Error: 0 },
         workspace: {
-            getConfiguration: () => ({ get: (k, d) => (k === 'program' ? '' : d) }),
+            getConfiguration: () => ({ get: (k, d) => (k === 'program' ? '' : d), update: async (k, v, target) => { fake.updated = [k, v, target]; } }),
             workspaceFolders: [{ uri: { fsPath: '/w' } }],
             openTextDocument: async (uri) => ({ uri }),
         },
         commands: { registerCommand: (n, f) => { registered[n] = f; return {}; } },
         debug: {
             activeDebugSession: undefined,
-            registerDebugConfigurationProvider: (t, p) => { registered.provider = p; return {}; },
+            registerDebugConfigurationProvider: (t, p, kind) => { registered[kind === 2 ? 'dynamic' : 'provider'] = p; return {}; },
             registerDebugAdapterDescriptorFactory: (t, f) => { registered.factory = f; return {}; },
             registerDebugAdapterTrackerFactory: (t, f) => { registered.tracker = f; return {}; },
             onDidTerminateDebugSession: (f) => { registered.terminate = f; return {}; },
@@ -77,6 +81,9 @@ function load(fake) {
         }
         if (request === './libinstall' && fake.libinstall) {
             return fake.libinstall;
+        }
+        if (request === './program' && fake.programOverrides) {
+            return Object.assign({}, orig.call(this, request, ...rest), fake.programOverrides);
         }
         return orig.call(this, request, ...rest);
     };
@@ -394,4 +401,78 @@ test('Run this file: a running program is stopped first', async () => {
     assert.ok(fake.stopped, 'the session stopped');
     assert.ok(terminal.exitStatus, 'the old program ended');
     assert.strictEqual(fake.started[fake.started.length - 1].code, 'code.py');
+});
+
+// No program anywhere: the user is asked, and each answer does what it says.
+test('no program: Open releases page opens it and launches nothing', async () => {
+    const fake = fakeVscode();
+    fake.programOverrides = { findProgram: () => null };
+    load(fake);
+    fake.answers = ['Open releases page'];
+    const config = await resolve(fake, { type: 'cpdesktoplab', request: 'launch', board: 'virtual' });
+    assert.strictEqual(config, undefined);
+    assert.match(fake.warnings[0], /not found|no ready-made program/);
+    assert.strictEqual(fake.openedUrl, 'https://github.com/MakerClassCZ/cp-desktop-lab/releases');
+    assert.ok(fake.buttons[0].modal);
+});
+
+test('no program: Locate… saves the chosen file to the user settings and launches it', async () => {
+    const fake = fakeVscode();
+    fake.programOverrides = { findProgram: () => null };
+    load(fake);
+    fake.answers = ['Locate…'];
+    fake.picked = [{ fsPath: '/picked/circuitpython' }];
+    const config = await resolve(fake, { type: 'cpdesktoplab', request: 'launch', board: 'virtual' });
+    assert.strictEqual(config.program, '/picked/circuitpython');
+    assert.deepStrictEqual(fake.updated, ['program', '/picked/circuitpython', fake.ConfigurationTarget.Global]);
+});
+
+test('no program: Download installs the pinned release into global storage; a dismissed prompt launches nothing', async () => {
+    const fake = fakeVscode();
+    const calls = [];
+    fake.programOverrides = {
+        findProgram: () => null,
+        assetFor: () => ({ name: 'circuitpython-linux-x86_64.tar.gz', dir: 'circuitpython-linux-x86_64', exe: 'circuitpython' }),
+        install: async (storage, release, asset) => { calls.push([storage, release.tag, asset.name]); return '/g/cp'; },
+    };
+    fake.context.globalStorageUri = { fsPath: '/g' };
+    load(fake);
+    fake.answers = ['Download'];
+    const config = await resolve(fake, { type: 'cpdesktoplab', request: 'launch', board: 'virtual' });
+    assert.strictEqual(config.program, '/g/cp');
+    assert.match(fake.warnings[0], /Download desktop-v/);
+    assert.deepStrictEqual(fake.buttons.slice(1), ['Download', 'Locate…', 'Open releases page']);
+    assert.strictEqual(calls[0][0], '/g');
+    fake.answers = [undefined];
+    assert.strictEqual(await resolve(fake, { type: 'cpdesktoplab', request: 'launch', board: 'virtual' }), undefined);
+});
+
+test('no program on a computer without a build: no Download, a pointer to building it', async () => {
+    const fake = fakeVscode();
+    fake.programOverrides = { findProgram: () => null, assetFor: () => null };
+    fake.context.globalStorageUri = { fsPath: '/g' };
+    load(fake);
+    fake.answers = [undefined];
+    await resolve(fake, { type: 'cpdesktoplab', request: 'launch', board: 'virtual' });
+    assert.match(fake.warnings[0], /Build it from source/);
+    assert.deepStrictEqual(fake.buttons.slice(1), ['Locate…', 'Open releases page']);
+});
+
+test('F5 without launch.json runs code.py of the folder; the dynamic provider offers it too', async () => {
+    const fake = fakeVscode(); load(fake);
+    const first = fake.registered.provider.resolveDebugConfiguration(undefined, {});
+    assert.deepStrictEqual([first.type, first.request, first.drive, first.board], ['cpdesktoplab', 'launch', '${workspaceFolder}', 'ask']);
+    assert.strictEqual(first.program, undefined);
+    const offered = fake.registered.dynamic.provideDebugConfigurations();
+    assert.strictEqual(offered[0].type, 'cpdesktoplab');
+});
+
+test('a program that ends before it opens the port fails at once, not after 30 s', async () => {
+    const fake = fakeVscode(); load(fake);
+    const started = Date.now();
+    const pending = fake.registered.factory.createDebugAdapterDescriptor({ configuration: { request: 'launch', program: '/x/cp', board: 'virtual', port: 1, drive: '/w' } });
+    fake.terminal.exitStatus = { code: 127 };
+    await assert.rejects(pending, /ended before it opened port 1/);
+    assert.ok(Date.now() - started < 5000);
+    fake.registered.closeTerminal(fake.terminal);
 });

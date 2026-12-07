@@ -1,5 +1,7 @@
-# Left out of the .vsix: the tests, and what git ignores.
+# Left out of the .vsix: the tests, the build scripts, and what git ignores.
 test/**
+tools/**
+PUBLISHING.md
 node_modules/**
 *.vsix
 .gitignore
