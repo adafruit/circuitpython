@@ -3,8 +3,10 @@
 ## Unreleased
 
 - The debug port needs a token. A launch gives the program a random one in its environment
-  (`CIRCUITPY_DEBUG_TOKEN`) and presents it in the launch request, so F5 works as before. An
-  attach takes `"token"` (what `circuitpython --debug` printed) and asks for it when it is missing.
+  (`CIRCUITPY_DEBUG_TOKEN`), so F5 works as before. An attach takes `"token"` (what
+  `circuitpython --debug` printed) and asks for it when it is missing. The token never goes over
+  the connection: the extension sends a hash of it with the nonce the program gives, and sends
+  nothing to a program that gives none.
 - The extension talks to the debug port itself and refuses every request the port sends back
   (`runInTerminal` and the like): a program other than CircuitPython listening there cannot run
   anything through VS Code.

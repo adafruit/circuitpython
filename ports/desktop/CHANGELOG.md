@@ -149,7 +149,8 @@ trace. Nothing renamed below keeps its old name; a script that uses one needs th
   lists and objects, and step over a call.
 - The debug port needs a token: the program takes `CIRCUITPY_DEBUG_TOKEN` or makes one and
   prints it (`circuitpython: debug port 5678 token ...`), and the editor's `launch` or `attach`
-  request carries it as `"token"`. A connection must start with `initialize`, then `launch` or
+  request carries it as `"token"`, or as `"tokenProof"`, the hex SHA-256 of the
+  `circuitpythonNonce` from the `initialize` response and the token. A connection must start with `initialize`, then `launch` or
   `attach`; the `initialized` event comes after that request, no longer after `initialize`.
   Anything but a single `Content-Length` header (an HTTP POST from a web page), a body that is
   no JSON object or longer than 64 KiB, or a wrong token closes that connection, and the adapter

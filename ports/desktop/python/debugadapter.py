@@ -10,10 +10,16 @@
 # runs under sys.settrace: breakpoints, stepping, the call stack, variables and expressions.
 # ``circuitpython --debug PORT`` imports this file before code.py and calls start(); it waits for
 # the editor, takes its configuration and installs the trace function. A connection must start
-# with initialize, then launch or attach with the program's token in its arguments ("token");
-# anything else, and anything but DAP's framing, closes it.
+# with initialize, then launch or attach with the program's token in its arguments: "token", or
+# "tokenProof", the hex SHA-256 of the nonce in the initialize response and the token, which an
+# impostor on the port learns nothing from. Anything else, and anything but DAP's framing,
+# closes the connection.
 
+import binascii
+import errno
+import hashlib
 import json
+import os
 import sys
 import time
 
@@ -83,6 +89,12 @@ def _same(given, token):
     return diff == 0
 
 
+def _proof(nonce, token):
+    h = hashlib.new("sha256")
+    h.update((nonce + token).encode())
+    return binascii.hexlify(h.digest()).decode()
+
+
 def _short(value):
     try:
         text = repr(value)
@@ -98,6 +110,7 @@ class Adapter:
         self.port = port
         self.token = token
         self.stage = 0  # this connection: 0 wants initialize, 1 launch or attach, 2 admitted
+        self.nonce = ""
         self.drive = drive.replace("\\", "/").rstrip("/")
         self.pool = socketpool.SocketPool(hostnetwork.HostNetwork())
         self.sock = None
@@ -155,6 +168,7 @@ class Adapter:
             self.connected = True
             self.rx = bytearray()
             self.stage = 0
+            self.nonce = binascii.hexlify(os.urandom(16)).decode()
             # The editor's first request, or a probe that only checks the port is open.
             message = self.read_message(True, 5.0)
             if message is None:
@@ -183,7 +197,10 @@ class Adapter:
         self.sock.settimeout(timeout if block else 0)
         try:
             n = self.sock.recv_into(self.chunk)
-        except OSError:
+        except OSError as e:
+            # Nothing came in time; anything else (a reset, as Windows gives) ends the connection.
+            if e.errno not in (errno.EAGAIN, errno.ETIMEDOUT):
+                self.close()
             return False
         if n == 0:
             self.close()
@@ -280,8 +297,15 @@ class Adapter:
         elif self.stage == 1:
             if command not in ("launch", "attach"):
                 return False
-            if not _same(args.get("token"), self.token):
-                self.respond(request, error="the debug token is missing or wrong")
+            if not (
+                _same(args.get("token"), self.token)
+                or _same(args.get("tokenProof"), _proof(self.nonce, self.token))
+            ):
+                self.respond(
+                    request,
+                    error="the debug token is missing or wrong (another circuitpython --debug on port %d?)"
+                    % self.port,
+                )
                 return False
             self.stage = 2
         return True
@@ -315,6 +339,7 @@ class Adapter:
         self.respond(
             request,
             {
+                "circuitpythonNonce": self.nonce,
                 "supportsConfigurationDoneRequest": True,
                 "supportsEvaluateForHovers": True,
                 "supportsTerminateRequest": True,

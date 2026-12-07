@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const net = require('net');
-const { DapLink } = require('../link');
+const { DapLink, proof } = require('../link');
 
 function frame(message) {
     const body = Buffer.from(JSON.stringify(message));
@@ -48,16 +48,43 @@ async function until(test) {
     throw new Error('timed out');
 }
 
-test('a launch request carries the token; attach and others go as they are', async () => {
+test('launch and attach carry a proof of the token for the nonce of the adapter, never the token', async () => {
     const a = await adapter();
     const link = new DapLink(a.port, 'secret');
+    const seen = [];
+    link.onDidSendMessage((m) => seen.push(m));
+    const s = await a.connected;
     link.handleMessage({ seq: 1, type: 'request', command: 'initialize', arguments: { adapterID: 'x' } });
+    s.write(frame({ seq: 1, type: 'response', request_seq: 1, command: 'initialize', success: true, body: { circuitpythonNonce: 'n1' } }));
+    await until(() => seen.length === 1);
     link.handleMessage({ seq: 2, type: 'request', command: 'launch', arguments: { drive: '/w', token: 'other' } });
-    link.handleMessage({ seq: 3, type: 'request', command: 'attach', arguments: {} });
-    await until(() => a.got.length === 3);
+    link.handleMessage({ seq: 3, type: 'request', command: 'attach', arguments: { token: 'typed' } });
+    link.handleMessage({ seq: 4, type: 'request', command: 'threads' });
+    await until(() => a.got.length === 4);
     assert.deepStrictEqual(a.got[0].arguments, { adapterID: 'x' });
-    assert.deepStrictEqual(a.got[1].arguments, { drive: '/w', token: 'secret' });
-    assert.deepStrictEqual(a.got[2].arguments, {});
+    assert.deepStrictEqual(a.got[1].arguments, { drive: '/w', tokenProof: proof('n1', 'secret') });
+    assert.deepStrictEqual(a.got[2].arguments, { tokenProof: proof('n1', 'typed') });
+    assert.strictEqual(proof('n1', 'secret'), require('crypto').createHash('sha256').update('n1secret').digest('hex'));
+    assert.ok(!JSON.stringify(a.got).includes('secret'), 'the token never goes over the connection');
+    link.dispose();
+    a.server.close();
+});
+
+test('an adapter that gives no nonce gets no token: the launch fails here', async () => {
+    const a = await adapter();
+    const link = new DapLink(a.port, 'secret');
+    const seen = [];
+    link.onDidSendMessage((m) => seen.push(m));
+    const s = await a.connected;
+    link.handleMessage({ seq: 1, type: 'request', command: 'initialize', arguments: {} });
+    s.write(frame({ seq: 1, type: 'response', request_seq: 1, command: 'initialize', success: true, body: {} }));
+    await until(() => seen.length === 1);
+    link.handleMessage({ seq: 2, type: 'request', command: 'launch', arguments: {} });
+    await until(() => seen.length === 2);
+    assert.strictEqual(seen[1].success, false);
+    assert.match(seen[1].message, /not the debug adapter of CP Desktop Lab/);
+    await new Promise((r) => setTimeout(r, 100));
+    assert.strictEqual(a.got.length, 1, 'only initialize went out');
     link.dispose();
     a.server.close();
 });

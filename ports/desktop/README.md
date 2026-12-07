@@ -981,7 +981,10 @@ The debug port runs any code an editor sends it (a breakpoint condition is Pytho
 requests only from an editor that knows the program's token. Start the program with
 `CIRCUITPY_DEBUG_TOKEN` in its environment (the VS Code extension does this for its launches),
 or let it make one: it prints `circuitpython: debug port 5678 token 3f9a...` on stderr. The
-editor's `launch` or `attach` request carries the token in its arguments as `"token"`. A
+editor's `launch` or `attach` request carries the token in its arguments as `"token"`, or
+better as `"tokenProof"`: the hex SHA-256 of the `circuitpythonNonce` in the `initialize`
+response followed by the token, which tells a program listening on the port in its place
+nothing (the extension sends only this). A
 connection must start with `initialize`, then `launch` or `attach`; anything else, a wrong token,
 and anything but DAP's `Content-Length` framing (an HTTP request from a web page) close the
 connection, and the program keeps waiting for the editor.

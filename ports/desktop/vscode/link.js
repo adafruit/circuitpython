@@ -1,15 +1,24 @@
 // The connection to the program's debug adapter, as VS Code's inline debug adapter: it frames the
-// messages itself, so it can put the launch's token into the launch request and refuse every
+// messages itself, so it can prove the token in the launch or attach request and refuse every
 // request the adapter sends back (runInTerminal and the like). The adapter in CircuitPython sends
-// none; something else listening on the port might.
+// none; something else listening on the port might. The token itself never goes over the
+// connection: only its hash with the nonce the adapter gave in its initialize response.
+const crypto = require('crypto');
 const net = require('net');
 
 const HEADER = 'Content-Length: ';
 const MAX_BODY = 16 * 1024 * 1024;
 
+// What the adapter checks: the hex SHA-256 of the nonce and the token.
+function proof(nonce, token) {
+    return crypto.createHash('sha256').update(nonce + token, 'utf8').digest('hex');
+}
+
 class DapLink {
-    // token: put into the launch request's arguments; null leaves the request as it is (attach).
+    // token: the launch's; null takes the one in the request's arguments (attach).
     constructor(port, token, connect = net.connect) {
+        this.port = port;
+        this.nonce = null;
         this.listeners = [];
         this.buffer = Buffer.alloc(0);
         this.ended = false;
@@ -52,8 +61,21 @@ class DapLink {
             }
             return;
         }
-        if (message.type === 'request' && message.command === 'launch' && this.token) {
-            message = Object.assign({}, message, { arguments: Object.assign({}, message.arguments, { token: this.token }) });
+        if (message.type === 'request' && (message.command === 'launch' || message.command === 'attach')) {
+            const args = Object.assign({}, message.arguments);
+            const token = (message.command === 'launch' && this.token) || args.token;
+            delete args.token;
+            if (token) {
+                if (typeof this.nonce !== 'string' || this.nonce === '') {
+                    this.emit({
+                        seq: 0, type: 'response', request_seq: message.seq, command: message.command, success: false,
+                        message: 'what listens on port ' + this.port + ' is not the debug adapter of CP Desktop Lab (it gave no nonce)',
+                    });
+                    return;
+                }
+                args.tokenProof = proof(this.nonce, String(token));
+            }
+            message = Object.assign({}, message, { arguments: args });
         }
         this.write(message);
     }
@@ -102,6 +124,9 @@ class DapLink {
             });
             return;
         }
+        if (message.type === 'response' && message.command === 'initialize' && message.body) {
+            this.nonce = message.body.circuitpythonNonce;
+        }
         if (message.type === 'event' && message.event === 'terminated') {
             this.terminated = true;
         }
@@ -130,4 +155,4 @@ class DapLink {
     }
 }
 
-module.exports = { DapLink };
+module.exports = { DapLink, proof };

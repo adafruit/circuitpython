@@ -4,7 +4,7 @@
 # per session: conditions, hit counts, logpoints, breakpoint lines, objects, exception filters,
 # pause, disconnect and terminate. First what the adapter refuses: anything but DAP's framing
 # (a web page's POST), requests before initialize, a launch without the token.
-import json, os, re, shutil, socket, time
+import hashlib, json, os, re, shutil, socket, time
 from harness import HEADLESS, Run, T, check
 
 D = os.path.join(T, "DAPDRIVE")
@@ -281,6 +281,7 @@ BREAKPOINT = {
 c = Client()
 try:
     check("program waits for the editor", p.wait_for("waiting for the editor", 60), text()[-300:])
+    started = text().count("did not start")
     # What a web page's fetch(..., {method: "POST", mode: "no-cors"}) sends.
     body = request(1, "setBreakpoints", BREAKPOINT).split(b"\r\n\r\n", 1)[1]
     post = (
@@ -327,7 +328,27 @@ try:
     )
     closed, got = refused("missing token", request(1, "initialize"), request(2, "attach"))
     check("refused: an attach without a token", closed and b'"success": false' in got, got[-200:])
-    check("refused: the adapter still runs", "did not start" not in text(), text()[-300:])
+    # As the VS Code extension does: a proof of the token for this connection's nonce.
+    for name, other in (
+        ("a proof for this connection's nonce", False),
+        ("a proof for another nonce", True),
+    ):
+        pc = Client()
+        pc.connect(10)
+        r = pc.request("initialize", {"clientID": "test", "adapterID": "circuitpython"})
+        nonce = r["body"].get("circuitpythonNonce", "")
+        used = ("0" * 32 if other else nonce) + TOKEN
+        r = pc.request("launch", {"tokenProof": hashlib.sha256(used.encode()).hexdigest()})
+        check(
+            "launch with %s %s" % (name, "refused" if other else "admitted"),
+            len(nonce) == 32 and r["success"] != other,
+            (nonce, r),
+        )
+        pc.sock.close()
+    # A reload as the program starts may stop one adapter start (the watcher sees the new drive).
+    check(
+        "refused: the adapter still runs", text().count("did not start") == started, text()[-300:]
+    )
     check("refused: nothing injected ran", "INJECTED" not in text(), text()[-300:])
     check("connects", c.connect(20))
     r = c.request("initialize", {"clientID": "test", "adapterID": "circuitpython"})
