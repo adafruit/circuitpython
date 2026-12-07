@@ -2,6 +2,7 @@
 test/**
 tools/**
 PUBLISHING.md
+images/debugging.gif
 node_modules/**
 *.vsix
 .gitignore

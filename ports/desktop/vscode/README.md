@@ -7,6 +7,8 @@ display in its window, on the virtual board or with real pins through an FT232H,
 a Raspberry Pi Pico. Unofficial: CP Desktop Lab is not made by Adafruit and is not part of the
 CircuitPython project; it runs CircuitPython-compatible code.
 
+![A conditional breakpoint stops a bouncing-ball animation in the lab's window, with the variables in VS Code](https://raw.githubusercontent.com/MakerClassCZ/cp-desktop-lab/desktop/ports/desktop/vscode/images/debugging.gif)
+
 The boards: `virtual` (the window, the keyboard and game controllers), `ft232h`, `mcp2221`,
 `mcp2222`, `gpiochip` (a Raspberry Pi's own pins) and `pico` (a Raspberry Pi Pico with the bridge
 firmware).
