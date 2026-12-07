@@ -30,6 +30,10 @@
 #include <zephyr/net/dhcpv4.h>
 // dns_resolve_get_default() for radio.ipv4_dns.
 #include <zephyr/net/dns_resolve.h>
+#if defined(CONFIG_NET_L2_ETHERNET_MGMT)
+// Wi-Fi interfaces use Ethernet L2, whose management API sets the MAC address.
+#include <zephyr/net/ethernet_mgmt.h>
+#endif
 #include <zephyr/net/hostname.h>
 #if CIRCUITPY_WIFI_PING
 // net_icmp_* for radio.ping().
@@ -138,10 +142,39 @@ const char *wifi_get_hostname_raw(void) {
     return net_hostname_get();
 }
 
-// The MAC address can't be changed through Zephyr's Wi-Fi management API, so refuse instead of
-// validating the address and then ignoring it.
-MP_NORETURN static void ro_attribute(qstr attr) {
-    mp_raise_NotImplementedError_varg(MP_ERROR_TEXT("%q is read-only for this board"), attr);
+// Zephyr sets the MAC address through the Ethernet management API, which refuses (-EACCES) while
+// the interface is up. Take an up interface down for the change and bring it back up afterwards;
+// a station connection is dropped and not reconnected. Drivers that can't change the address
+// return -ENOTSUP.
+static void set_mac_address(struct net_if *iface, const uint8_t *mac) {
+    if ((mac[0] & 0b1) == 0b1) {
+        mp_raise_RuntimeError(MP_ERROR_TEXT("Invalid multicast MAC address"));
+    }
+    #if defined(CONFIG_NET_L2_ETHERNET_MGMT)
+    if (iface == NULL) {
+        raise_zephyr_error(-ENODEV);
+    }
+    struct ethernet_req_params params = { 0 };
+    memcpy(params.mac_address.addr, mac, MAC_ADDRESS_LENGTH);
+
+    bool was_up = net_if_is_admin_up(iface);
+    if (was_up) {
+        int res = net_if_down(iface);
+        if (res < 0 && res != -EALREADY) {
+            raise_zephyr_error(res);
+        }
+    }
+    int res = net_mgmt(NET_REQUEST_ETHERNET_SET_MAC_ADDRESS, iface, &params, sizeof(params));
+    if (was_up) {
+        int up_res = net_if_up(iface);
+        if (res == 0 && up_res < 0 && up_res != -EALREADY) {
+            res = up_res;
+        }
+    }
+    CHECK_ZEPHYR_RESULT(res);
+    #else
+    raise_zephyr_error(-ENOTSUP);
+    #endif
 }
 
 mp_obj_t common_hal_wifi_radio_get_mac_address(wifi_radio_obj_t *self) {
@@ -156,7 +189,7 @@ mp_obj_t common_hal_wifi_radio_get_mac_address(wifi_radio_obj_t *self) {
 }
 
 void common_hal_wifi_radio_set_mac_address(wifi_radio_obj_t *self, const uint8_t *mac) {
-    ro_attribute(MP_QSTR_mac_address);
+    set_mac_address(self->sta_netif, mac);
 }
 
 mp_float_t common_hal_wifi_radio_get_tx_power(wifi_radio_obj_t *self) {
@@ -235,7 +268,7 @@ mp_obj_t common_hal_wifi_radio_get_mac_address_ap(wifi_radio_obj_t *self) {
 }
 
 void common_hal_wifi_radio_set_mac_address_ap(wifi_radio_obj_t *self, const uint8_t *mac) {
-    ro_attribute(MP_QSTR_mac_address_ap);
+    set_mac_address(self->ap_netif, mac);
 }
 
 mp_obj_t common_hal_wifi_radio_start_scanning_networks(wifi_radio_obj_t *self, uint8_t start_channel, uint8_t stop_channel) {
