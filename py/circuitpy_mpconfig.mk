@@ -299,6 +299,17 @@ CFLAGS += -DCIRCUITPY_DISPLAYIO=$(CIRCUITPY_DISPLAYIO)
 CIRCUITPY_PERSIST_USER_DISPLAY ?= 1
 CFLAGS += -DCIRCUITPY_PERSIST_USER_DISPLAY=$(CIRCUITPY_PERSIST_USER_DISPLAY)
 
+# 1 if the board creates a built-in display in board_init(). By default, it is
+# detected by looking for MP_QSTR_DISPLAY in the board's pins.c.
+ifndef CIRCUITPY_BOARD_DISPLAY
+ifneq ($(wildcard boards/$(BOARD)/pins.c),)
+CIRCUITPY_BOARD_DISPLAY := $(if $(shell grep -lw MP_QSTR_DISPLAY boards/$(BOARD)/pins.c),1,0)
+else
+CIRCUITPY_BOARD_DISPLAY := 1
+endif
+endif
+CFLAGS += -DCIRCUITPY_BOARD_DISPLAY=$(CIRCUITPY_BOARD_DISPLAY)
+
 # Select the displayio compositing core implementation: 0 = legacy scanline core (default),
 # 1 = LVGL-based core (shared-module/displayio/lvgl). The LVGL variant requires LVGL be
 # available to the port at build time.

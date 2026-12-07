@@ -13,7 +13,6 @@
 #define CIRCUITPY_BOARD_I2C         (1)
 #define CIRCUITPY_BOARD_I2C_PIN     {{.scl = &pin_GPIO14, .sda = &pin_GPIO15}}
 
-#define CIRCUITPY_BOARD_DISPLAY      (1)
 #define CIRCUITPY_LCD_CS             (&pin_GPIO12)
 #define CIRCUITPY_LCD_CLK            (&pin_GPIO38)
 #define CIRCUITPY_LCD_D0             (&pin_GPIO4)
