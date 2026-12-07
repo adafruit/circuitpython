@@ -434,6 +434,18 @@ typedef long mp_off_t;
 #define CIRCUITPY_PERSIST_USER_DISPLAY (1)
 #endif
 
+// True if the board creates a built-in display at startup, usually board.DISPLAY.
+// Normally set in circuitpy_mpconfig.mk by searching the board's pins.c for
+// MP_QSTR_DISPLAY, but a board can also set it by hand. Defaults to 1 for
+// builds that don't use the .mk files.
+#ifndef CIRCUITPY_BOARD_DISPLAY
+#define CIRCUITPY_BOARD_DISPLAY (1)
+#endif
+
+// True if a display can outlive the VM. The display can be a user display set as
+// supervisor.runtime.display and kept alive by its proxy, or a board display.
+#define CIRCUITPY_PERSIST_DISPLAY (CIRCUITPY_PERSIST_USER_DISPLAY || CIRCUITPY_BOARD_DISPLAY)
+
 // Normally set from CIRCUITPY_DISPLAY_AREA_BUFFER_SIZE in the .mk files.
 #ifndef CIRCUITPY_DISPLAY_AREA_BUFFER_SIZE
 #define CIRCUITPY_DISPLAY_AREA_BUFFER_SIZE (512)

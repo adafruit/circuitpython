@@ -73,6 +73,15 @@ const displayio_protocol_t *displayio_get_protocol(mp_obj_t obj);
 // so bindings can use it to retrieve the Python proxy.
 void *displayio_native_init(void *native, const mp_obj_type_t *type,
     size_t size, mp_obj_t bus, bool board);
+#if !CIRCUITPY_PERSIST_DISPLAY
+// A board display must outlive the VM, so fail the build if a board creates
+// one while CIRCUITPY_BOARD_DISPLAY is 0.
+#define displayio_native_init(native, type, size, bus, board) ({ \
+        _Static_assert(!(board), \
+    "board display needs CIRCUITPY_BOARD_DISPLAY = 1"); \
+        displayio_native_init(native, type, size, bus, board); \
+    })
+#endif
 mp_obj_t displayio_register(mp_obj_t native);
 // At teardown release non-survivors and detach the surviving VM proxies.
 void displayio_on_vm_start(void);

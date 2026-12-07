@@ -291,6 +291,7 @@ static bool busdisplay_protocol_is_deinited(void *self) {
     return common_hal_busdisplay_busdisplay_is_deinited(self);
 }
 
+#if CIRCUITPY_PERSIST_DISPLAY
 static void *busdisplay_protocol_on_vm_start(void *self) {
     return busdisplay_busdisplay_on_vm_start(self);
 }
@@ -298,6 +299,7 @@ static void *busdisplay_protocol_on_vm_start(void *self) {
 static bool busdisplay_protocol_on_vm_stop(void *self) {
     return busdisplay_busdisplay_on_vm_stop(self);
 }
+#endif
 
 #if !CIRCUITPY_DISPLAYIO_LVGL
 static void busdisplay_protocol_background(void *self) {
@@ -320,8 +322,10 @@ const displayio_protocol_t busdisplay_busdisplay_protocol = {
     MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
     .deinit = busdisplay_protocol_deinit,
     .is_deinited = busdisplay_protocol_is_deinited,
+    #if CIRCUITPY_PERSIST_DISPLAY
     .on_vm_start = busdisplay_protocol_on_vm_start,
     .on_vm_stop = busdisplay_protocol_on_vm_stop,
+    #endif
     .get_root_group = busdisplay_protocol_get_root_group,
     .set_root_group = busdisplay_protocol_set_root_group,
     #if !CIRCUITPY_DISPLAYIO_LVGL

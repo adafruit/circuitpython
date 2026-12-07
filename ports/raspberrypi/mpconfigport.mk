@@ -102,6 +102,12 @@ CIRCUITPY_RP2_SHA256_HW ?= 0
 # Adds the driver to mbedtls's hash dispatch.
 MBEDTLS_DRIVER_PATCH = $(if $(filter 1,$(CIRCUITPY_RP2_SHA256_HW)),$(TOP)/lib/mbedtls_config/psa_dispatch.patch)
 
+# picodvi_autoconstruct() creates a board display that isn't in pins.c, so
+# detection there would miss it.
+ifeq ($(CIRCUITPY_PICODVI),1)
+CIRCUITPY_BOARD_DISPLAY ?= 1
+endif
+
 INTERNAL_LIBM = 1
 
 CIRCUITPY_BUILD_EXTENSIONS ?= uf2
