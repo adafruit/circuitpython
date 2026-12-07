@@ -72,8 +72,11 @@ int serial_host_list_usb(uint16_t vid, uint16_t pid, uint8_t iface, serial_host_
     int found = 0;
     io_object_t port;
     while (found < max && (port = IOIteratorNext(ports)) != 0) {
+        // iface is a CDC's control interface, as Linux and Windows name the port; macOS hangs the
+        // port under its data interface, the next one.
+        int n = _parent_number(port, CFSTR("bInterfaceNumber"));
         if (_parent_number(port, CFSTR(kUSBVendorID)) == vid && _parent_number(port, CFSTR(kUSBProductID)) == pid
-            && _parent_number(port, CFSTR("bInterfaceNumber")) == iface) {
+            && (n == iface || n == iface + 1)) {
             serial_host_usb_t *u = &out[found];
             CFTypeRef name = IORegistryEntryCreateCFProperty(port, CFSTR(kIOCalloutDeviceKey), NULL, 0);
             if (name != NULL) {
