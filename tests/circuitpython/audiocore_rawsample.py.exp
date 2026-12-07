@@ -1,0 +1,28 @@
+-1 True ValueError: channel_count must be 1-2
+-1 False ValueError: channel_count must be 1-2
+0 True ValueError: channel_count must be 1-2
+0 False ValueError: channel_count must be 1-2
+1 True 1
+1 False 1
+2 True 2
+2 False 2
+3 True ValueError: channel_count must be 1-2
+3 False ValueError: channel_count must be 1-2
+256 True ValueError: channel_count must be 1-2
+256 False ValueError: channel_count must be 1-2
+b 3 1 True ok
+b 3 1 False ValueError: Length of buffer must be an even multiple of channel_count * type_size
+b 4 1 True ok
+b 4 1 False ok
+b 6 2 True ok
+b 6 2 False ValueError: Length of buffer must be an even multiple of channel_count * type_size
+b 8 2 True ok
+b 8 2 False ok
+h 3 1 True ok
+h 3 1 False ValueError: Length of buffer must be an even multiple of channel_count * type_size
+h 4 1 True ok
+h 4 1 False ok
+h 6 2 True ok
+h 6 2 False ValueError: Length of buffer must be an even multiple of channel_count * type_size
+h 8 2 True ok
+h 8 2 False ok
