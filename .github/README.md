@@ -24,7 +24,7 @@ rest of the tree is CircuitPython as it is upstream.
 - **CIRCUITPY is a folder:** save a file and `code.py` reloads, as on a board. The web workflow
   serves it too.
 - **The computer's network** as `socketpool`, `wifi` and `ssl`; a serial port as `busio.UART`.
-- **Debugging:** a VS Code extension with breakpoints and stepping, `--trace-bus` for the I2C and
+- **Debugging:** a VS Code extension with breakpoints and stepping, `--trace` for the I2C and
   SPI traffic, a control API and an MCP server for AI assistants.
 - **Measuring libraries:** how much RAM an import takes on a board, without the board, and which
   functions take it: [the guide](../ports/desktop/README.md#measuring-the-ram-of-a-library).
@@ -66,11 +66,11 @@ virtual: BME280 attached at I2C 0x77 (automatic)
 Its values are sliders on the board panel, and attributes in the REPL:
 
 ```python
->>> import board
->>> board.attached["BME280"].temp = 30
+>>> import lab
+>>> lab.attached["BME280"].temperature = 30
 ```
 
-`board.parts` lists every part that can be plugged in; `board.attach` and `board.detach` plug
+`lab.parts` lists every part that can be plugged in; `lab.attach` and `lab.detach` plug
 them in and out from `code.py` or the REPL
 ([README](../ports/desktop/README.md#plugging-parts-in-from-python)).
 

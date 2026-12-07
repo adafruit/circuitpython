@@ -33,7 +33,7 @@ typedef struct {
     const char *code;           // --code: the file on the drive run in place of code.py, or NULL
     const char *gpiochip;       // --gpiochip: the GPIO chip of --board gpiochip
     int i2c_bus;                // --i2c-bus: its /dev/i2c-N
-    const char *spidev;         // --spi: its spidev device
+    const char *spidev;         // --spidev: its spidev device
     const char *board_files[8]; // --board-file, read in order: pin names, NeoPixel layouts, parts
     int board_file_count;
     const char *neopixel[8];    // --neopixel NAME=LAYOUT, as given

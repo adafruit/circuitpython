@@ -12,6 +12,7 @@
 #include <errno.h>
 #include <limits.h>
 #include <stdarg.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <sys/stat.h>
 #include <stdlib.h>
@@ -182,19 +183,20 @@ NORETURN __attribute__((format(printf, 1, 2))) static void bad_option(const char
     exit(2);
 }
 
-// A size: a number in unit bytes, or with K, M or G; 0 when it is not one or over max.
-static size_t parse_size(const char *option, const char *s, size_t unit, size_t max) {
+// A size: a number in unit bytes, or with K, M or G; up to 4 GB (and what size_t holds).
+static size_t parse_size(const char *option, const char *s, unsigned long long unit) {
+    const unsigned long long max = 4096ull * MIB < SIZE_MAX ? 4096ull * MIB : SIZE_MAX;
     char *end;
     unsigned long long v = strtoull(s, &end, 10);
-    size_t scale = unit;
+    unsigned long long scale = unit;
     if (end != s && (*end == 'K' || *end == 'k')) {
         scale = 1024, end++;
     } else if (end != s && (*end == 'M' || *end == 'm')) {
         scale = MIB, end++;
     } else if (end != s && (*end == 'G' || *end == 'g')) {
-        scale = 1024 * MIB, end++;
+        scale = 1024ull * MIB, end++;
     }
-    if (end == s || *end != '\0' || v == 0 || v > max / scale || v * scale > max) {
+    if (end == s || *end != '\0' || v == 0 || v > max / scale) {
         bad_option("%s takes a size such as 16 (in its unit), 512K or 64M, not %s", option, s);
     }
     return (size_t)(v * scale);
@@ -302,10 +304,10 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[i], "--nvm") == 0 && i + 1 < argc) {
             desktop_options.nvm_path = argv[++i];
         } else if (strcmp(argv[i], "--drive-size") == 0 && i + 1 < argc) {
-            desktop_options.drive_size = parse_size(argv[i], argv[i + 1], MIB, (size_t)4096 * MIB);
+            desktop_options.drive_size = parse_size(argv[i], argv[i + 1], MIB);
             i++;
         } else if (strcmp(argv[i], "--ram") == 0 && i + 1 < argc) {
-            desktop_options.ram_size = parse_size(argv[i], argv[i + 1], MIB, (size_t)4096 * MIB);
+            desktop_options.ram_size = parse_size(argv[i], argv[i + 1], MIB);
             i++;
         } else if (strcmp(argv[i], "--debug") == 0) {
             desktop_options.debug_port = optional_port(argc, argv, &i, DEBUG_PORT);
@@ -314,7 +316,7 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[i], "--api-host") == 0 && i + 1 < argc) {
             desktop_options.api_host = argv[++i];
         } else if (strcmp(argv[i], "--heap") == 0 && i + 1 < argc) {
-            desktop_options.heap_limit = parse_size(argv[i], argv[i + 1], 1024, (size_t)4096 * MIB);
+            desktop_options.heap_limit = parse_size(argv[i], argv[i + 1], 1024);
             i++;
         } else if (strcmp(argv[i], "--profile") == 0 && i + 1 < argc) {
             const char *name = argv[++i];
