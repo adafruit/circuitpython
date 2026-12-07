@@ -882,6 +882,9 @@ async def build_circuitpython():  # noqa: C901
     circuitpython_flags.append(
         f"-DCIRCUITPY_WIFI_PING={1 if mpconfigboard.get('CIRCUITPY_WIFI_PING', True) else 0}"
     )
+    # Make radio.mac_address and radio.mac_address_ap settable. Boards whose Wi-Fi driver
+    # can't change the MAC address raise an error from the setter.
+    circuitpython_flags.append("-DCIRCUITPY_WIFI_RADIO_SETTABLE_MAC_ADDRESS=1")
 
     # The busio and async_spi modules both name common-hal/async_spi/SPI.c.
     hal_source = list(dict.fromkeys(hal_source))
