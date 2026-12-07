@@ -275,6 +275,12 @@ static mp_import_stat_t mp_vfs_posix_import_stat(void *self_in, const char *path
 
 static mp_obj_t vfs_posix_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *args) {
     mp_arg_check_num(n_args, n_kw, 0, 1, false);
+    // CIRCUITPY-CHANGE: a new one (type(storage.getmount("/"))()) would reach the whole host.
+    #if defined(CIRCUITPY_FILESYSTEM_POSIX) && CIRCUITPY_FILESYSTEM_POSIX
+    if (supervisor_filesystem_posix_confined()) {
+        mp_raise_OSError(MP_EPERM);
+    }
+    #endif
 
     mp_obj_vfs_posix_t *vfs = mp_obj_malloc(mp_obj_vfs_posix_t, type);
     // CIRCUITPY-CHANGE

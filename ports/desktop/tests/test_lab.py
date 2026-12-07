@@ -182,7 +182,7 @@ finally:
 OUTSIDE = os.path.join(T, "outside_" + str(os.getpid()))
 os.makedirs(OUTSIDE, exist_ok=True)
 open(os.path.join(OUTSIDE, "secret.txt"), "w").write("host secret")
-ESCAPES = """import lab, os
+ESCAPES = """import lab, os, storage
 def tried(what, f):
     try:
         print(what, "allowed", f())
@@ -196,6 +196,8 @@ tried("open lib/../..", lambda: open("lib/../../{o}/secret.txt").read())
 tried("chdir ..", lambda: (os.chdir(".."), "code.py" in os.listdir("."), os.chdir("/"))[1])
 tried("open link", lambda: open("/link/secret.txt").read())
 tried("listdir link", lambda: os.listdir("/link"))
+tried("new VfsPosix", lambda: type(storage.getmount("/"))().open({secret!r}, "r").read())
+tried("open a descriptor", lambda: open(1, "w"))
 tried("open own", lambda: open("/lib/own.txt").read())
 os.chdir("/lib")
 tried("open own relative", lambda: open("own.txt").read())
@@ -214,7 +216,12 @@ print("escapes done")
 o = os.path.basename(OUTSIDE)
 shot_abs = os.path.join(OUTSIDE, "shot_abs.png")
 dump_abs = os.path.join(OUTSIDE, "dump_abs.ppm")
-code = ESCAPES.replace("{o}", o).replace("{shot!r}", repr(shot_abs)).replace("{dump}", dump_abs)
+code = (
+    ESCAPES.replace("{o}", o)
+    .replace("{secret!r}", repr(os.path.join(OUTSIDE, "secret.txt")))
+    .replace("{shot!r}", repr(shot_abs))
+    .replace("{dump}", dump_abs)
+)
 files = {"lib/own.txt": "own file"}
 d = fresh_drive(code, files)
 try:
@@ -232,7 +239,14 @@ except OSError:
 cpapi_board = cpapi.Board.launch(BIN, d, board_file=board_file('[i2c]\nOLED = "ssd1306 128x64"\n'))
 with cpapi_board as b:
     out = b.wait("escapes done", timeout=15)
-for what in ("open /..", "open ..", "stat /..", "open lib/../.."):
+for what in (
+    "open /..",
+    "open ..",
+    "stat /..",
+    "open lib/../..",
+    "new VfsPosix",
+    "open a descriptor",
+):
     check("the drive's edge: %s refused" % what, what + " refused" in out, out[-600:])
 # The VFS keeps "/.." at the top, as on a board.
 for what in ("listdir /..", "chdir .."):

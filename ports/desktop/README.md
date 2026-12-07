@@ -962,9 +962,9 @@ serial console and the file editor at `http://127.0.0.1:8080` when
 `CIRCUITPY_WEB_API_PORT = 8080` is set too (port 80 needs root). It listens on 127.0.0.1 only,
 so a browser on this computer reaches it and nothing else does. `--web-host 0.0.0.0` (or one
 address of the computer) puts it on the network, as a board on Wi-Fi is. Then the password gives
-whatever `code.py` can do, and that is your whole user account: anyone who has it saves a
-`code.py` that runs at once with your files and your network. The password crosses the network
-in clear text (HTTP Basic), so use this only on a network you trust.
+whatever `code.py` can do: anyone who has it saves a `code.py` that runs at once, with the drive's
+files and the network as this computer, and with `--host-files` with all your files. The password
+crosses the network in clear text (HTTP Basic), so use this only on a network you trust.
 
 ## Debugging
 

@@ -28,6 +28,10 @@
 #include "py/mpthread.h"
 #include "py/runtime.h"
 #include "py/stream.h"
+// CIRCUITPY-CHANGE
+#if defined(CIRCUITPY_FILESYSTEM_POSIX) && CIRCUITPY_FILESYSTEM_POSIX
+#include "supervisor/filesystem.h"
+#endif
 #include "extmod/vfs_posix.h"
 
 #if MICROPY_VFS_POSIX
@@ -119,6 +123,12 @@ mp_obj_t mp_vfs_posix_file_open(const mp_obj_type_t *type, mp_obj_t file_in, mp_
     mp_obj_t fid = file_in;
 
     if (mp_obj_is_small_int(fid)) {
+        // CIRCUITPY-CHANGE: a number is any of the process's descriptors, not a file of the drive.
+        #if defined(CIRCUITPY_FILESYSTEM_POSIX) && CIRCUITPY_FILESYSTEM_POSIX
+        if (supervisor_filesystem_posix_confined()) {
+            mp_raise_OSError(MP_EBADF);
+        }
+        #endif
         o->fd = MP_OBJ_SMALL_INT_VALUE(fid);
         return MP_OBJ_FROM_PTR(o);
     }

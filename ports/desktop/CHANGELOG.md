@@ -54,7 +54,8 @@ trace. Nothing renamed below keeps its old name; a script that uses one needs th
   reached the computer's files. `lab.screenshot(path)` takes a relative path without `..`
   ending in `.png` or `.bmp`, in the directory the lab started in (it took any path, and any
   other ending as a BMP); `lab.panel("dump NAME PATH")` the same with `.ppm`, also there (it
-  wrote relative to the drive's working directory). `ValueError` otherwise. New
+  wrote relative to the drive's working directory). `ValueError` otherwise. A new `VfsPosix`
+  (`type(storage.getmount("/"))()`) raises `OSError` (EPERM), `open()` of a number EBADF. New
   `--host-files`: everything as before. The control API, a playbook and the key script still
   dump to any path.
 - `lab.parts.Button(pin, pressed="low")` -> `Button(pin, active="low")`; the key that presses it
