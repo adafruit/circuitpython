@@ -18,6 +18,7 @@
 #include "shared-bindings/socketpool/SocketPool.h"
 #include "shared-module/displayio/__init__.h"
 #include "supervisor/port.h"
+#include "supervisor/shared/web_workflow/web_workflow.h"
 #include "supervisor/shared/tick.h"
 #include "supervisor/shared/web_workflow/websocket.h"
 #include "supervisor/workflow.h"
@@ -248,7 +249,8 @@ void display_stream_listen(socketpool_socketpool_obj_t *pool) {
         return;
     }
     common_hal_socketpool_socket_settimeout(&vnc_listening, 0);
-    if (common_hal_socketpool_socket_bind(&vnc_listening, "", 0, vnc_port) != 0 ||
+    const char *host = supervisor_web_workflow_host();
+    if (common_hal_socketpool_socket_bind(&vnc_listening, host, strlen(host), vnc_port) != 0 ||
         !common_hal_socketpool_socket_listen(&vnc_listening, 1)) {
         common_hal_socketpool_socket_close(&vnc_listening);
     }

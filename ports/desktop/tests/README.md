@@ -22,7 +22,8 @@ Each script takes the program and works in its own directory, so run them from a
 
 - `test_folder.py`: the directory drive (defaults, auto-reload on host edits, read-only Python
   and `storage.remount`, `os` functions and their errors, imports, `storage.map_file`,
-  settings.toml, the web workflow, reset).
+  settings.toml, the web workflow on 127.0.0.1 only and on the network with `--web-host 0.0.0.0`
+  (skipped without a network address), reset).
 - `test_image.py`: the FAT image drive (`DEMO_IMAGE=path.img` also boots an existing image).
 - `test_nvm.py`: `microcontroller.nvm` in `CIRCUITPY.nvm` beside the drive or `--nvm PATH`:
   0xFF when new, kept for the next process, not on the drive.

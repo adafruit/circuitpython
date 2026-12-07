@@ -25,6 +25,7 @@
 #endif
 
 #include "py/runtime.h"
+#include "supervisor/shared/web_workflow/web_workflow.h"
 
 #include "audio_capture.h"
 #include "playbook.h"
@@ -98,6 +99,8 @@ static void usage(const char *prog) {
         "  --debug [PORT]    wait for a debugger (VS Code) on 127.0.0.1:PORT before code.py (default 5678)\n"
         "  --api [PORT]      the control API on 127.0.0.1:PORT (default 8765, 0 = any free port)\n"
         "  --api-host ADDR   listen on ADDR instead; needs CIRCUITPY_API_TOKEN\n"
+        "  --web-host ADDR   the web workflow listens on ADDR (default 127.0.0.1; 0.0.0.0 = every\n"
+        "                    interface: its password then gives the network your account)\n"
         "  --fast-time       sleeps return at once and move the program's clock on (virtual board)\n"
         "  --audio-capture   record what the audio outputs play, for the API's /api/audio\n"
         "  --playbook FILE   play FILE's panel lines, waits and checks at each code.py run\n"
@@ -202,11 +205,23 @@ static size_t parse_size(const char *option, const char *s, unsigned long long u
     return (size_t)(v * scale);
 }
 
+// A dotted IPv4 address, four numbers up to 255.
+static bool ipv4_address(const char *s) {
+    unsigned a, b, c, d;
+    char end;
+    return sscanf(s, "%3u.%3u.%3u.%3u%c", &a, &b, &c, &d, &end) == 4 && a < 256 && b < 256 && c < 256 && d < 256;
+}
+
+// The web workflow's listeners: only this computer unless --web-host says otherwise.
+const char *supervisor_web_workflow_host(void) {
+    return desktop_options.web_host != NULL ? desktop_options.web_host : "127.0.0.1";
+}
+
 // The options that take a value, for a message when it is missing.
 static const char *const _valued[] = {
     "--board", "--board-file", "--neopixel", "--trace", "--uart", "--ble", "--ble-log", "--ble-bonds",
     "--ble-workflow", "--mdns", "--code", "--gpiochip", "--i2c-bus", "--spidev", "--drive", "--drive-size",
-    "--nvm", "--ram", "--heap", "--profile", "--sockets", "--api-host", "--record", "--record-display",
+    "--nvm", "--ram", "--heap", "--profile", "--sockets", "--api-host", "--web-host", "--record", "--record-display",
     "--record-fps", "--record-scale", "--ffmpeg", "--playbook",
 };
 
@@ -315,6 +330,11 @@ int main(int argc, char **argv) {
             desktop_options.api_port = optional_port(argc, argv, &i, API_PORT);
         } else if (strcmp(argv[i], "--api-host") == 0 && i + 1 < argc) {
             desktop_options.api_host = argv[++i];
+        } else if (strcmp(argv[i], "--web-host") == 0 && i + 1 < argc) {
+            desktop_options.web_host = argv[++i];
+            if (!ipv4_address(desktop_options.web_host)) {
+                bad_option("--web-host takes an IPv4 address such as 0.0.0.0, not %s", desktop_options.web_host);
+            }
         } else if (strcmp(argv[i], "--heap") == 0 && i + 1 < argc) {
             desktop_options.heap_limit = parse_size(argv[i], argv[i + 1], 1024);
             i++;

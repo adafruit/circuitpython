@@ -379,6 +379,10 @@ static bool _get_api_password(void) {
 }
 #endif
 
+MP_WEAK const char *supervisor_web_workflow_host(void) {
+    return "";
+}
+
 #if CIRCUITPY_WEB_WORKFLOW && CIRCUITPY_SETTINGS_TOML && (CIRCUITPY_WIFI || CIRCUITPY_HOSTNETWORK || CIRCUITPY_MII || CIRCUITPY_AIRLIFT)
 static bool _open_listening(void) {
     #if CIRCUITPY_SOCKETPOOL_IPV6
@@ -402,7 +406,8 @@ static bool _open_listening(void) {
         return false;
     }
     common_hal_socketpool_socket_settimeout(&listening, 0);
-    if (common_hal_socketpool_socket_bind(&listening, "", 0, web_api_port) != 0) {
+    const char *host = supervisor_web_workflow_host();
+    if (common_hal_socketpool_socket_bind(&listening, host, strlen(host), web_api_port) != 0) {
         common_hal_socketpool_socket_close(&listening);
         return false;
     }

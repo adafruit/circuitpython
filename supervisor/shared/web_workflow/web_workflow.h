@@ -24,6 +24,9 @@ void supervisor_web_workflow_status(void);
 bool supervisor_start_web_workflow(void);
 void supervisor_stop_web_workflow(void);
 
+// The address the workflow's listeners bind: "" (every interface) unless the port says otherwise.
+const char *supervisor_web_workflow_host(void);
+
 // Share the MDNS object with user code.
 mdns_server_obj_t *supervisor_web_workflow_mdns(mp_obj_t network_interface);
 

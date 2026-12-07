@@ -40,6 +40,7 @@ typedef struct {
     int neopixel_count;
     int api_port;               // --api: the control API's port, 0 = any free one, -1 = off
     const char *api_host;       // --api-host: the address it listens on, NULL = 127.0.0.1
+    const char *web_host;       // --web-host: the web workflow's address, NULL = 127.0.0.1
     bool fast_time;             // --fast-time: sleeps return at once and move the program's clock on
     bool audio_capture;         // --audio-capture: record what the audio outputs play from the start
     const char *record;         // --record: the video file, or NULL

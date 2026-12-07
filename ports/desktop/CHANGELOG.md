@@ -98,6 +98,9 @@ trace. Nothing renamed below keeps its old name; a script that uses one needs th
 ### The command line and the environment
 
 - `--spi PATH` -> `--spidev PATH` (the gpiochip board's spidev device).
+- The web workflow (`CIRCUITPY_WEB_API_PASSWORD`) and its display stream listen on 127.0.0.1;
+  they listened on every interface. `--web-host ADDR` (`0.0.0.0` for every interface) puts them
+  on the network again. A browser on the same computer works as before.
 - Every option also takes `--opt=value`. Sizes take `K`, `M` or `G` (`--heap 512K`, `--ram 64M`,
   `--drive-size 32M`); a bare number keeps the option's unit (MB for `--ram` and
   `--drive-size`, KB for `--heap`).

@@ -1,4 +1,4 @@
-import base64, json, os, shutil, time, urllib.error, urllib.request
+import base64, json, os, shutil, socket, time, urllib.error, urllib.request
 from harness import Run, T, check
 
 D = os.path.join(T, "CIRCUITPY")
@@ -180,7 +180,49 @@ try:
     os.remove(outside)
 except Exception as e:
     check("web workflow", False, repr(e))
+
+
+def lan_address():
+    # The computer's address on its network (no packet is sent), None without one.
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("10.255.255.255", 1))
+        address = s.getsockname()[0]
+    except OSError:
+        address = None
+    s.close()
+    return None if address is None or address.startswith("127.") else address
+
+
+def reaches(address):
+    try:
+        socket.create_connection((address, 8080), timeout=2).close()
+        return True
+    except OSError:
+        return False
+
+
+LAN = lan_address()
+if LAN is None:
+    print("SKIP the web workflow on the network: the computer has no network address")
+else:
+    check("web workflow: only this computer by default", not reaches(LAN), LAN)
 r.stop()
+if LAN is not None:
+    r = Run(["--drive", "CIRCUITPY", "--web-host", "0.0.0.0"])
+    check(
+        "--web-host 0.0.0.0: settings.toml read",
+        r.wait_for("greeting from settings.toml"),
+        r.text(),
+    )
+    ok = False
+    for _ in range(30):
+        ok = reaches(LAN)
+        if ok:
+            break
+        time.sleep(0.2)
+    check("--web-host 0.0.0.0: the network reaches the web workflow", ok, (LAN, r.text()[-300:]))
+    r.stop()
 
 # 10: reset keeps the drive with a relative path
 open(os.path.join(D, "settings.toml"), "w").write("")

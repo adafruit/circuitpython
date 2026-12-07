@@ -50,7 +50,8 @@ and `supervisor/shared/filesystem.c` (the host-directory variant beside FAT and 
 `supervisor/shared/port.c` (TLSF defaults only with TLSF, `port_before_user_code`), `main.c`
 (the hook), `shared-module/storage/__init__.c` (`map_file` by mmap or MapViewOfFile),
 `shared-module/terminalio/Terminal.c` (no nested function), `supervisor/shared/web_workflow/web_workflow.c`
-(no `strchrnul`; `mdns.Server(wifi.radio)` is the workflow's on a host network too), `extmod/vfs_posix*.c/.h` (public struct with a blockdev prefix, static init,
+(no `strchrnul`; `mdns.Server(wifi.radio)` is the workflow's on a host network too; the
+listeners, `display_stream.c`'s too, bind `supervisor_web_workflow_host()`, weak, "" on boards), `extmod/vfs_posix*.c/.h` (public struct with a blockdev prefix, static init,
 file descriptor accessor, no VfsPosix stdio), `py/emitbc.c`, `py/emitglue.h`, `py/profile.c`,
 `py/objcell.c` (local names for `f_locals`; `f_catches` for the debugger's uncaught exceptions),
 `py/vm.c` (settrace only: each traced instruction saves `exc_sp_idx`; a jump back retraces its
