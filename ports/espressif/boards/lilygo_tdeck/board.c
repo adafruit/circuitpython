@@ -40,7 +40,7 @@ void board_init(void) {
     bus->base.type = &fourwire_fourwire_type;
     common_hal_fourwire_fourwire_construct(
         bus,
-        spi,
+        MP_OBJ_FROM_PTR(spi),
         MP_OBJ_FROM_PTR(&pin_GPIO11), // TFT_DC Command or data
         MP_OBJ_FROM_PTR(&pin_GPIO12), // TFT_CS Chip select
         mp_const_none, // TFT_RST Reset

@@ -7,6 +7,7 @@
 #include "shared-bindings/fourwire/FourWire.h"
 
 #include "py/gc.h"
+#include <string.h>
 #include "shared-bindings/busio/SPI.h"
 #include "shared-bindings/digitalio/DigitalInOut.h"
 #include "shared-bindings/digitalio/DigitalInOutProtocol.h"
@@ -14,14 +15,234 @@
 #include "shared-bindings/microcontroller/__init__.h"
 #include "shared-bindings/time/__init__.h"
 #include "supervisor/port.h"
+#include "supervisor/port_heap.h"
+
+// Access every bus and chip select uniformly. Multi mode stores the mp_obj_t arrays
+// in gc_heap_pointers so that the GC traces the actual objects, including DigitalInOuts
+// constructed internally from pins.
+static size_t bus_count(fourwire_fourwire_obj_t *self) {
+    #if CIRCUITPY_FOURWIRE_MULTI
+    return self->bus_count;
+    #else
+    (void)self;
+    return 1;
+    #endif
+}
+
+static busio_spi_obj_t *bus_at(fourwire_fourwire_obj_t *self, size_t index) {
+    #if CIRCUITPY_FOURWIRE_MULTI
+    return MP_OBJ_TO_PTR(self->gc_pointers->buses[index]);
+    #else
+    (void)index;
+    return self->bus;
+    #endif
+}
+
+static size_t chip_select_count(fourwire_fourwire_obj_t *self) {
+    return self->chip_select_count;
+}
+
+static mp_obj_t *chip_select_array(fourwire_fourwire_obj_t *self) {
+    #if CIRCUITPY_FOURWIRE_MULTI
+    return self->gc_pointers->chip_selects;
+    #else
+    return &self->chip_select;
+    #endif
+}
+
+static bool *own_chip_select_array(fourwire_fourwire_obj_t *self) {
+    #if CIRCUITPY_FOURWIRE_MULTI
+    return self->gc_pointers->own_chip_selects;
+    #else
+    return &self->own_chip_select;
+    #endif
+}
+
+// The chip select at index, or None.
+static mp_obj_t chip_select_at(fourwire_fourwire_obj_t *self, size_t index) {
+    return chip_select_array(self)[index];
+}
+
+static bool has_extra_buses(fourwire_fourwire_obj_t *self) {
+    return bus_count(self) > 1;
+}
+
+static bool has_chip_select(fourwire_fourwire_obj_t *self) {
+    for (size_t i = 0; i < chip_select_count(self); i++) {
+        if (chip_select_at(self, i) != mp_const_none) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Lock every bus, or none of them: a busy bus releases the ones locked before it.
+static bool lock_buses(fourwire_fourwire_obj_t *self) {
+    for (size_t i = 0; i < bus_count(self); i++) {
+        if (!common_hal_busio_spi_try_lock(bus_at(self, i))) {
+            while (i > 0) {
+                common_hal_busio_spi_unlock(bus_at(self, --i));
+            }
+            return false;
+        }
+    }
+    return true;
+}
+
+static void unlock_buses(fourwire_fourwire_obj_t *self) {
+    for (size_t i = 0; i < bus_count(self); i++) {
+        common_hal_busio_spi_unlock(bus_at(self, i));
+    }
+}
+
+// Set every chip select together. Returns the first error, after trying them all, so that
+// none is left asserted when an IO expander fails.
+static mp_negative_errno_t set_chip_selects(fourwire_fourwire_obj_t *self, bool value) {
+    mp_negative_errno_t error = 0;
+    for (size_t i = 0; i < chip_select_count(self); i++) {
+        mp_obj_t chip_select = chip_select_at(self, i);
+        if (chip_select != mp_const_none) {
+            mp_negative_errno_t result = digitalinout_protocol_set_value(chip_select, value);
+            if (result != 0) {
+                error = result;
+            }
+        }
+    }
+    return error;
+}
+
+// Send data on every bus. Asynchronous transfers are started on all of the buses before
+// any of them is waited for, so they transmit at the same time.
+static void write_buses(fourwire_fourwire_obj_t *self, const uint8_t *data, uint32_t data_length) {
+    #if CIRCUITPY_BUSIO_SPI_ASYNC
+    if (has_extra_buses(self)) {
+        for (size_t i = 0; i < bus_count(self); i++) {
+            common_hal_busio_spi_write_start(bus_at(self, i), data, data_length, &self->sent);
+        }
+        for (size_t i = 0; i < bus_count(self); i++) {
+            common_hal_busio_spi_end(bus_at(self, i));
+        }
+        return;
+    }
+    #endif
+    for (size_t i = 0; i < bus_count(self); i++) {
+        common_hal_busio_spi_write(bus_at(self, i), data, data_length);
+    }
+}
+
+#if CIRCUITPY_FOURWIRE_MULTI
+static fourwire_fourwire_gc_heap_pointers_t *allocate_gc_pointers(size_t n_buses,
+    size_t n_chip_selects, bool vm_heap) {
+    fourwire_fourwire_gc_heap_pointers_t *volatile gc_pointers;
+    if (vm_heap) {
+        gc_pointers = m_new_obj(fourwire_fourwire_gc_heap_pointers_t);
+        gc_pointers->buses = NULL;
+        gc_pointers->chip_selects = NULL;
+        gc_pointers->own_chip_selects = NULL;
+        gc_pointers->command = MP_OBJ_NULL;
+        gc_pointers->reset = MP_OBJ_NULL;
+        gc_pointers->buses = m_new(mp_obj_t, n_buses);
+        gc_pointers->chip_selects = m_new(mp_obj_t, n_chip_selects);
+        gc_pointers->own_chip_selects = m_new(bool, n_chip_selects);
+    } else {
+        gc_pointers = port_malloc_zero(sizeof(*gc_pointers), false);
+        if (gc_pointers != NULL) {
+            gc_pointers->buses = port_malloc_zero(n_buses * sizeof(mp_obj_t), false);
+            gc_pointers->chip_selects = port_malloc_zero(n_chip_selects * sizeof(mp_obj_t), false);
+            gc_pointers->own_chip_selects = port_malloc_zero(n_chip_selects * sizeof(bool), false);
+            if (gc_pointers->buses == NULL || gc_pointers->chip_selects == NULL || gc_pointers->own_chip_selects == NULL) {
+                port_free(gc_pointers->buses);
+                port_free(gc_pointers->chip_selects);
+                port_free(gc_pointers->own_chip_selects);
+                port_free(gc_pointers);
+                gc_pointers = NULL;
+            }
+        }
+    }
+    return gc_pointers;
+}
+
+static void copy_gc_pointers(fourwire_fourwire_obj_t *self,
+    fourwire_fourwire_gc_heap_pointers_t *dest,
+    const fourwire_fourwire_gc_heap_pointers_t *src) {
+    memcpy(dest->buses, src->buses, self->bus_count * sizeof(mp_obj_t));
+    memcpy(dest->chip_selects, src->chip_selects, self->chip_select_count * sizeof(mp_obj_t));
+    memcpy(dest->own_chip_selects, src->own_chip_selects, self->chip_select_count * sizeof(bool));
+    dest->command = src->command;
+    dest->reset = src->reset;
+}
+
+static void free_port_gc_pointers(fourwire_fourwire_gc_heap_pointers_t *gc_pointers) {
+    if (gc_pointers == NULL || gc_ptr_on_heap(gc_pointers)) {
+        return;
+    }
+    port_free(gc_pointers->buses);
+    port_free(gc_pointers->chip_selects);
+    port_free(gc_pointers->own_chip_selects);
+    port_free(gc_pointers);
+}
+#endif
 
 void common_hal_fourwire_fourwire_construct(fourwire_fourwire_obj_t *self,
-    busio_spi_obj_t *spi, mp_obj_t command,
+    mp_obj_t spi, mp_obj_t command,
     mp_obj_t chip_select, mp_obj_t reset, uint32_t baudrate,
     uint8_t polarity, uint8_t phase) {
 
     self->deinited = false;
-    self->bus = spi;
+    mp_obj_t single_chip_select = chip_select;
+    mp_obj_t *chip_selects = &single_chip_select;
+    #if CIRCUITPY_FOURWIRE_MULTI
+    self->bus_count = 0;
+    self->chip_select_count = 0;
+    self->gc_pointers = NULL;
+
+    mp_obj_t single_bus = spi;
+    mp_obj_t *buses = &single_bus;
+    size_t n_buses = 1;
+    size_t n_chip_selects = 1;
+    if (mp_obj_is_type(spi, &mp_type_tuple) || mp_obj_is_type(spi, &mp_type_list)) {
+        mp_obj_get_array(spi, &n_buses, &buses);
+        if (n_buses == 0) {
+            mp_raise_ValueError_varg(MP_ERROR_TEXT("%q must not be empty"), MP_QSTR_spi_bus);
+        }
+    }
+    if (chip_select != mp_const_none &&
+        (mp_obj_is_type(chip_select, &mp_type_tuple) || mp_obj_is_type(chip_select, &mp_type_list))) {
+        mp_obj_get_array(chip_select, &n_chip_selects, &chip_selects);
+        if (n_chip_selects == 0) {
+            chip_selects = &single_chip_select;
+            single_chip_select = mp_const_none;
+            n_chip_selects = 1;
+        }
+    }
+
+    for (size_t i = 0; i < n_buses; i++) {
+        validate_obj_is_spi_bus(buses[i], MP_QSTR_spi_bus);
+    }
+
+    // A board constructs its static object before the VM heap exists. In that case use
+    // temporary port-heap storage; on_vm_start moves the arrays to the VM heap.
+    fourwire_fourwire_gc_heap_pointers_t *volatile gc_pointers =
+        allocate_gc_pointers(n_buses, n_chip_selects, gc_alloc_possible());
+    if (gc_pointers == NULL) {
+        mp_raise_msg(&mp_type_MemoryError, NULL);
+    }
+    self->gc_pointers = gc_pointers;
+    for (size_t i = 0; i < n_buses; i++) {
+        gc_pointers->buses[i] = buses[i];
+    }
+    for (size_t i = 0; i < n_chip_selects; i++) {
+        gc_pointers->chip_selects[i] = mp_const_none;
+        gc_pointers->own_chip_selects[i] = false;
+    }
+    self->bus_count = n_buses;
+    self->chip_select_count = n_chip_selects;
+    #else
+    self->bus = validate_obj_is_spi_bus(spi, MP_QSTR_spi_bus);
+    self->chip_select_count = 1;
+    self->chip_select = mp_const_none;
+    self->own_chip_select = false;
+    #endif
 
     self->frequency = baudrate;
     self->polarity = polarity;
@@ -41,9 +262,14 @@ void common_hal_fourwire_fourwire_construct(fourwire_fourwire_obj_t *self,
         common_hal_fourwire_fourwire_reset(self);
     }
 
-    self->chip_select = digitalinout_protocol_from_pin(chip_select, MP_QSTR_chip_select, true, use_port_allocation, &self->own_chip_select);
-    if (self->chip_select != mp_const_none) {
-        digitalinout_protocol_switch_to_output(self->chip_select, true, DRIVE_MODE_PUSH_PULL);
+    mp_obj_t *converted_chip_selects = chip_select_array(self);
+    bool *own_chip_selects = own_chip_select_array(self);
+    for (size_t i = 0; i < self->chip_select_count; i++) {
+        converted_chip_selects[i] = digitalinout_protocol_from_pin(chip_selects[i], MP_QSTR_chip_select,
+            true, use_port_allocation, &own_chip_selects[i]);
+        if (converted_chip_selects[i] != mp_const_none) {
+            digitalinout_protocol_switch_to_output(converted_chip_selects[i], true, DRIVE_MODE_PUSH_PULL);
+        }
     }
 
     displayio_register(MP_OBJ_FROM_PTR(self));
@@ -57,26 +283,52 @@ void common_hal_fourwire_fourwire_deinit(fourwire_fourwire_obj_t *self) {
     if (common_hal_fourwire_fourwire_is_deinited(self)) {
         return;
     }
+    #if CIRCUITPY_FOURWIRE_MULTI
+    if (self->bus_count > 0 && bus_at(self, 0) == &self->inline_bus) {
+        common_hal_busio_spi_deinit(bus_at(self, 0));
+    }
+    #else
     if (self->bus == &self->inline_bus) {
         common_hal_busio_spi_deinit(self->bus);
     }
+    #endif
 
-    // Only deinit and free the pins if we own them
+    // Only deinit and free the pins if we own them.
     if (self->command != mp_const_none && self->own_command) {
         digitalinout_protocol_deinit(self->command);
         circuitpy_free_obj(self->command);
     }
-    if (self->chip_select != mp_const_none && self->own_chip_select) {
-        digitalinout_protocol_deinit(self->chip_select);
-        circuitpy_free_obj(self->chip_select);
+    mp_obj_t *chip_selects = self->chip_select_count > 0 ? chip_select_array(self) : NULL;
+    bool *own_chip_selects = self->chip_select_count > 0 ? own_chip_select_array(self) : NULL;
+    for (size_t i = 0; i < self->chip_select_count; i++) {
+        if (chip_selects[i] != mp_const_none && own_chip_selects[i]) {
+            digitalinout_protocol_deinit(chip_selects[i]);
+            circuitpy_free_obj(chip_selects[i]);
+        }
+        chip_selects[i] = mp_const_none;
+        own_chip_selects[i] = false;
     }
+    #if CIRCUITPY_FOURWIRE_MULTI
+    for (size_t i = 0; i < self->bus_count; i++) {
+        self->gc_pointers->buses[i] = mp_const_none;
+    }
+    #endif
     if (self->reset != mp_const_none && self->own_reset) {
         digitalinout_protocol_deinit(self->reset);
         circuitpy_free_obj(self->reset);
     }
     self->command = mp_const_none;
-    self->chip_select = mp_const_none;
     self->reset = mp_const_none;
+    #if CIRCUITPY_FOURWIRE_MULTI
+    self->bus_count = 0;
+    self->chip_select_count = 0;
+    if (self->gc_pointers != NULL) {
+        self->gc_pointers->command = mp_const_none;
+        self->gc_pointers->reset = mp_const_none;
+        free_port_gc_pointers(self->gc_pointers);
+    }
+    self->gc_pointers = NULL;
+    #endif
     self->deinited = true;
 }
 
@@ -97,15 +349,69 @@ static bool fourwire_can_move(void *self_in) {
     fourwire_fourwire_obj_t *self = self_in;
     // Protocol objects borrowed from the VM cannot be used between runs.
     if (gc_ptr_on_heap(MP_OBJ_TO_PTR(self->command)) ||
-        gc_ptr_on_heap(MP_OBJ_TO_PTR(self->chip_select)) ||
         gc_ptr_on_heap(MP_OBJ_TO_PTR(self->reset))) {
         return false;
     }
+    #if CIRCUITPY_FOURWIRE_MULTI
+    for (size_t i = 0; i < self->bus_count; i++) {
+        busio_spi_obj_t *bus = bus_at(self, i);
+        if (gc_ptr_on_heap(bus) && (i > 0 || !common_hal_busio_spi_is_moveable(bus))) {
+            return false;
+        }
+    }
+    #endif
+    for (size_t i = 0; i < self->chip_select_count; i++) {
+        mp_obj_t chip_select = chip_select_at(self, i);
+        if (chip_select != mp_const_none && gc_ptr_on_heap(MP_OBJ_TO_PTR(chip_select))) {
+            return false;
+        }
+    }
+    #if CIRCUITPY_FOURWIRE_MULTI
+    return true;
+    #else
     return !gc_ptr_on_heap(self->bus) || common_hal_busio_spi_is_moveable(self->bus);
+    #endif
 }
 
 static bool fourwire_protocol_on_vm_stop(void *self_in) {
     fourwire_fourwire_obj_t *self = self_in;
+    #if CIRCUITPY_FOURWIRE_MULTI
+    busio_spi_obj_t *first_bus = bus_at(self, 0);
+    if (!fourwire_can_move(self)) {
+        if (gc_ptr_on_heap(first_bus)) {
+            common_hal_busio_spi_deinit(first_bus);
+        }
+        return false;
+    }
+
+    // Keep the converted chip-select objects and non-heap buses available for the next
+    // VM without leaving pointers into the old VM heap in this native object.
+    fourwire_fourwire_gc_heap_pointers_t *persistent = NULL;
+    if (gc_ptr_on_heap(self->gc_pointers)) {
+        persistent = allocate_gc_pointers(self->bus_count, self->chip_select_count, false);
+        if (persistent == NULL) {
+            if (gc_ptr_on_heap(first_bus)) {
+                common_hal_busio_spi_deinit(first_bus);
+            }
+            return false;
+        }
+    }
+    if (gc_ptr_on_heap(first_bus)) {
+        if (!common_hal_busio_spi_move(first_bus, &self->inline_bus)) {
+            if (persistent != NULL) {
+                free_port_gc_pointers(persistent);
+            }
+            common_hal_busio_spi_deinit(first_bus);
+            return false;
+        }
+        self->gc_pointers->buses[0] = MP_OBJ_FROM_PTR(&self->inline_bus);
+    }
+    if (persistent != NULL) {
+        copy_gc_pointers(self, persistent, self->gc_pointers);
+        self->gc_pointers = persistent;
+    }
+    return true;
+    #else
     if (!fourwire_can_move(self)) {
         if (gc_ptr_on_heap(self->bus)) {
             common_hal_busio_spi_deinit(self->bus);
@@ -120,6 +426,7 @@ static bool fourwire_protocol_on_vm_stop(void *self_in) {
         self->bus = &self->inline_bus;
     }
     return true;
+    #endif
 }
 #endif
 
@@ -151,26 +458,25 @@ bool common_hal_fourwire_fourwire_reset(mp_obj_t obj) {
 
 bool common_hal_fourwire_fourwire_bus_free(mp_obj_t obj) {
     fourwire_fourwire_obj_t *self = MP_OBJ_TO_PTR(obj);
-    if (!common_hal_busio_spi_try_lock(self->bus)) {
+    if (!lock_buses(self)) {
         return false;
     }
-    common_hal_busio_spi_unlock(self->bus);
+    unlock_buses(self);
     return true;
 }
 
 bool common_hal_fourwire_fourwire_begin_transaction(mp_obj_t obj) {
     fourwire_fourwire_obj_t *self = MP_OBJ_TO_PTR(obj);
-    if (!common_hal_busio_spi_try_lock(self->bus)) {
+    if (!lock_buses(self)) {
         return false;
     }
-    common_hal_busio_spi_configure(self->bus, self->frequency, self->polarity,
-        self->phase, 8);
-    if (self->chip_select != mp_const_none) {
-        // IO Expander CS can fail due to an I2C lock.
-        if (digitalinout_protocol_set_value(self->chip_select, false) != 0) {
-            common_hal_busio_spi_unlock(self->bus);
-            return false;
-        }
+    for (size_t i = 0; i < bus_count(self); i++) {
+        common_hal_busio_spi_configure(bus_at(self, i), self->frequency, self->polarity, self->phase, 8);
+    }
+    // IO Expander CS can fail due to an I2C lock.
+    if (set_chip_selects(self, false) != 0) {
+        unlock_buses(self);
+        return false;
     }
     return true;
 }
@@ -198,13 +504,13 @@ void common_hal_fourwire_fourwire_send(mp_obj_t obj, display_byte_type_t data_ty
                 // send the previous byte and the dc bit
                 // we will send the current byte later
                 buffer = (buffer << 1) | dc;
-                common_hal_busio_spi_write(self->bus, &buffer, 1);
+                write_buses(self, &buffer, 1);
                 // send the current byte, because previous byte already filled all bits
-                common_hal_busio_spi_write(self->bus, &data[i], 1);
+                write_buses(self, &data[i], 1);
             } else {
                 // send remaining bits from previous byte, dc and beginning of current byte
                 buffer = (buffer << (9 - bits)) | (dc << (8 - bits)) | (data[i] >> bits);
-                common_hal_busio_spi_write(self->bus, &buffer, 1);
+                write_buses(self, &buffer, 1);
             }
             // save the current byte
             buffer = data[i];
@@ -212,12 +518,12 @@ void common_hal_fourwire_fourwire_send(mp_obj_t obj, display_byte_type_t data_ty
         // send any remaining bits
         if (bits > 0) {
             buffer = buffer << (8 - bits);
-            common_hal_busio_spi_write(self->bus, &buffer, 1);
-            if (self->chip_select != mp_const_none) {
+            write_buses(self, &buffer, 1);
+            if (has_chip_select(self)) {
                 // toggle CS to discard superfluous bits
-                digitalinout_protocol_set_value(self->chip_select, true);
+                set_chip_selects(self, true);
                 common_hal_mcu_delay_us(1);
-                digitalinout_protocol_set_value(self->chip_select, false);
+                set_chip_selects(self, false);
             }
         }
     } else {
@@ -226,15 +532,15 @@ void common_hal_fourwire_fourwire_send(mp_obj_t obj, display_byte_type_t data_ty
             // Toggle chip select after each command byte in case the display driver
             // IC latches commands based on it.
             for (size_t i = 0; i < data_length; i++) {
-                common_hal_busio_spi_write(self->bus, &data[i], 1);
-                if (self->chip_select != mp_const_none) {
-                    digitalinout_protocol_set_value(self->chip_select, true);
+                write_buses(self, &data[i], 1);
+                if (has_chip_select(self)) {
+                    set_chip_selects(self, true);
                     common_hal_mcu_delay_us(1);
-                    digitalinout_protocol_set_value(self->chip_select, false);
+                    set_chip_selects(self, false);
                 }
             }
         } else {
-            common_hal_busio_spi_write(self->bus, data, data_length);
+            write_buses(self, data, data_length);
         }
     }
 }
@@ -253,25 +559,49 @@ void common_hal_fourwire_fourwire_send_async(mp_obj_t obj, display_byte_type_t d
         return;
     }
     digitalinout_protocol_set_value(self->command, data_type == DISPLAY_DATA);
-    common_hal_busio_spi_write_start(self->bus, data, data_length, &self->sent);
+    // sent is set by the last bus to finish; flush() waits for every bus.
+    for (size_t i = 0; i < bus_count(self); i++) {
+        common_hal_busio_spi_write_start(bus_at(self, i), data, data_length, &self->sent);
+    }
 }
 
 void common_hal_fourwire_fourwire_flush(mp_obj_t obj) {
     fourwire_fourwire_obj_t *self = MP_OBJ_TO_PTR(obj);
-    common_hal_busio_spi_end(self->bus);
+    for (size_t i = 0; i < bus_count(self); i++) {
+        common_hal_busio_spi_end(bus_at(self, i));
+    }
 }
 #endif
 
 void common_hal_fourwire_fourwire_end_transaction(mp_obj_t obj) {
     fourwire_fourwire_obj_t *self = MP_OBJ_TO_PTR(obj);
-    if (self->chip_select != mp_const_none) {
-        digitalinout_protocol_set_value(self->chip_select, true);
-    }
-    common_hal_busio_spi_unlock(self->bus);
+    set_chip_selects(self, true);
+    unlock_buses(self);
 }
 
 #if CIRCUITPY_PERSIST_USER_DISPLAY
 fourwire_fourwire_gc_heap_pointers_t *fourwire_fourwire_on_vm_start(fourwire_fourwire_obj_t *self) {
+    #if CIRCUITPY_FOURWIRE_MULTI
+    fourwire_fourwire_gc_heap_pointers_t *volatile vm = self->gc_pointers;
+    if (!gc_ptr_on_heap(vm)) {
+        fourwire_fourwire_gc_heap_pointers_t *persistent = vm;
+        vm = allocate_gc_pointers(self->bus_count, self->chip_select_count, true);
+        copy_gc_pointers(self, vm, persistent);
+        self->gc_pointers = vm;
+        free_port_gc_pointers(persistent);
+    }
+    busio_spi_obj_t *first_bus = bus_at(self, 0);
+    if (first_bus == &self->inline_bus) {
+        assert(first_bus->base.type == &busio_spi_type);
+        busio_spi_obj_t *heap_bus = mp_obj_malloc_with_finaliser(busio_spi_obj_t, &busio_spi_type);
+        if (!common_hal_busio_spi_move(first_bus, heap_bus)) {
+            m_free(heap_bus);
+            common_hal_fourwire_fourwire_deinit(self);
+            return NULL;
+        }
+        self->gc_pointers->buses[0] = MP_OBJ_FROM_PTR(heap_bus);
+    }
+    #else
     if (self->bus == &self->inline_bus) {
         assert(self->bus->base.type == &busio_spi_type);
         busio_spi_obj_t *heap_bus = mp_obj_malloc_with_finaliser(busio_spi_obj_t, &busio_spi_type);
@@ -284,8 +614,9 @@ fourwire_fourwire_gc_heap_pointers_t *fourwire_fourwire_on_vm_start(fourwire_fou
     }
     fourwire_fourwire_gc_heap_pointers_t *vm = m_new_obj(fourwire_fourwire_gc_heap_pointers_t);
     vm->bus = MP_OBJ_FROM_PTR(self->bus);
-    vm->command = self->command;
     vm->chip_select = self->chip_select;
+    #endif
+    vm->command = self->command;
     vm->reset = self->reset;
     return vm;
 }

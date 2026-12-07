@@ -61,7 +61,7 @@ void board_init(void) {
     bus->base.type = &fourwire_fourwire_type;
     busio_spi_obj_t *internal_spi = &supervisor_flash_spi_bus;
     common_hal_fourwire_fourwire_construct(bus,
-        internal_spi,
+        MP_OBJ_FROM_PTR(internal_spi),
         MP_OBJ_FROM_PTR(&pin_PA08), // Command or data
         MP_OBJ_FROM_PTR(&pin_PB12), // Chip select
         MP_OBJ_FROM_PTR(&pin_PB10), // Reset
