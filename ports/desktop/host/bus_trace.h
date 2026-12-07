@@ -10,7 +10,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// --trace-bus PATH: every busio transfer as one line, seconds since start first. "-" = stderr.
+// --trace PATH: the trace, one line each, seconds since start first. "-" = stderr.
 bool bus_trace_open(const char *path);
 bool bus_trace_on(void);
 // The lines kept for readers (the control API's /api/trace, lab.trace): from the first call on,

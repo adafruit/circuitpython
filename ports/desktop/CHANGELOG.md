@@ -104,3 +104,10 @@ trace. Nothing renamed below keeps its old name; a script that uses one needs th
   `ONEWIRE_*` (with `OW_INTERNAL_PULLUP` -> `ONEWIRE_INTERNAL_PULLUP`), `PULSEIN_*` ->
   `PULSE_IN_*` and `PULSEOUT` -> `PULSE_OUT`, as their capability bits are named; `PB_` in
   `protocol.h`, bare in `bridge.py`.
+
+### Documentation
+
+- The product is CP Desktop Lab in README, AGENTS.md, GLOSSARY.md and the release READMEs.
+- README documents what was missing: every `--board`, `--list-usb`, `--ble on`/`virtual`,
+  `CIRCUITPY_PICO_BRIDGE`, `max=` on the streams, the launch options of the command line, `cpapi`
+  and MCP side by side, and which parts come only from a board file.

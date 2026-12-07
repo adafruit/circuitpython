@@ -1,4 +1,4 @@
-# The desktop port for agents: reproducing and checking bugs in the core
+# CP Desktop Lab for agents: reproducing and checking bugs in the core
 
 CircuitPython's shared code (`shared-module/`, `shared-bindings/`, `py/`, `supervisor/`) runs
 here as a program on Linux, Windows or macOS, with a virtual board, displays, buses and parts.
@@ -125,7 +125,7 @@ headless.
   `atos -o circuitpython` on macOS) and the program's addresses; give them to that command with
   the unstripped program (a `-debug` package or the build's) for functions and lines. Lines
   marked `outside the program` are libc's or a DLL's.
-- Say where each result came from ("desktop lab", the board) and what was not tested.
+- Say where each result came from ("CP Desktop Lab", the board) and what was not tested.
 
 ## What it does not show
 

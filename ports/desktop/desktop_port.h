@@ -23,7 +23,7 @@ typedef struct {
     int debug_port;             // --debug: the debug adapter's TCP port, 0 = none
     const char *exe_dir;        // the program's own directory, where debugadapter.py lives
     const char *board_name;     // --board: "virtual" (default), "ft232h", "mcp2221", "mcp2222" or "gpiochip"
-    const char *trace_bus;      // --trace-bus: the file busio transfers are written to, or NULL
+    const char *trace_bus;      // --trace: the file the trace is written to, or NULL
     const char *uart_path;      // --uart: the host serial port behind board.TX and board.RX, or NULL
     const char *ble;            // --ble: a serial port with a Bluetooth controller, "off", or NULL (virtual)
     const char *ble_log;        // --ble-log: the btsnoop file of the HCI, or NULL

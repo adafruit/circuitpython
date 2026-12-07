@@ -1,4 +1,4 @@
-# Desktop port
+# CP Desktop Lab
 
 CircuitPython as a program on a computer: a virtual board with its panel, or real pins through a
 USB adapter, driven by a person, a test or an agent.

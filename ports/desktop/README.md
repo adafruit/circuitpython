@@ -1,6 +1,6 @@
-# CircuitPython for Linux, Windows and macOS
+# CP Desktop Lab
 
-CircuitPython as a program: the supervisor, the VM and the CIRCUITPY drive run in one process,
+CircuitPython for Linux, Windows and macOS, as a program: the supervisor, the VM and the CIRCUITPY drive run in one process,
 the terminal is the serial console, and SDL2 provides the display, the buttons and the sound. It
 is meant for Linux handhelds (Miyoo, Anbernic and the like) and as a fast way to run
 CircuitPython code on a desktop, Linux, Windows or macOS. This port is experimental.
