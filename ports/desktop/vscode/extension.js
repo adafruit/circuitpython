@@ -2,6 +2,7 @@
 // CircuitPython (python/debugadapter.py); this starts the program in a terminal, points VS Code
 // at the adapter's port, lets the user pick the board, and reconnects after the program reloads.
 const vscode = require('vscode');
+const crypto = require('crypto');
 const fs = require('fs');
 const net = require('net');
 const os = require('os');
@@ -10,6 +11,7 @@ const { execFile } = require('child_process');
 const boards = require('./boards');
 const { FileTail } = require('./tail');
 const libinstall = require('./libinstall');
+const { DapLink } = require('./link');
 const program = require('./program');
 
 const BOARD_KEY = 'cpDesktopLab.board';
@@ -62,6 +64,7 @@ function waitForPortClosed(port, timeoutMs) {
 // for the editor again, so the next F5 connects to it instead of starting a second one.
 let running = null;
 let runningConfig = null;
+let runningToken = null;    // the debug token the running program was given (CIRCUITPY_DEBUG_TOKEN)
 let state = null;           // the workspace's memory: the chosen board
 let statusItem = null;
 let lastProgram = null;     // the program of the last launch, for --list-boards
@@ -239,6 +242,13 @@ class Provider {
             vscode.window.showErrorMessage('CircuitPython: "port" must be a number from 1 to 65535');
             return undefined;
         }
+        if (config.request === 'attach' && !config.token) {
+            const token = await vscode.window.showInputBox({
+                prompt: 'The token circuitpython --debug printed ("debug port N token ...")', password: true,
+                ignoreFocusOut: true,
+            });
+            return token ? Object.assign({}, config, { token: token.trim() }) : undefined;
+        }
         if (config.request !== 'launch') {
             return config;
         }
@@ -330,16 +340,20 @@ class Factory {
                     tracePath = followTrace();
                 }
                 // The program is the terminal's shell, so its console is the terminal and no
-                // quoting of paths is needed on any system.
+                // quoting of paths is needed on any system. The token goes in the environment,
+                // not the command line, which other users of the computer can read.
+                runningToken = crypto.randomBytes(16).toString('hex');
                 running = vscode.window.createTerminal({
                     name: 'CircuitPython' + (config.board && config.board !== 'virtual' ? ' (' + config.board + ')' : ''),
                     shellPath: config.program,
                     shellArgs: boards.buildArgs(config, config.board, drive, port, tracePath),
+                    env: { CIRCUITPY_DEBUG_TOKEN: runningToken },
                 });
                 runningConfig = config;
             }
             running.show(true);
             const terminal = running;
+            const token = runningToken;
             try {
                 await waitForPort(port, 30000, () => terminal.exitStatus !== undefined);
             } catch (e) {
@@ -348,8 +362,12 @@ class Factory {
                 }
                 throw e;
             }
+            if (running !== terminal) {
+                throw new Error('CircuitPython was restarted while the editor connected; start debugging again');
+            }
+            return new vscode.DebugAdapterInlineImplementation(new DapLink(port, token));
         }
-        return new vscode.DebugAdapterServer(port, '127.0.0.1');
+        return new vscode.DebugAdapterInlineImplementation(new DapLink(port, null));
     }
 }
 
@@ -597,6 +615,7 @@ function activate(context) {
             if (terminal === running) {
                 running = null;
                 runningConfig = null;
+                runningToken = null;
                 stopTrace();
             }
         }));

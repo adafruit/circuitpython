@@ -148,7 +148,13 @@ file and watching it stop at the breakpoint needs no F5. Stop in the editor neve
 `cpDesktopLab.reconnectAfterReload` turns this off.
 
 To attach to a program you started yourself with `circuitpython --debug 5678`, use a
-configuration with `"request": "attach"`.
+configuration with `"request": "attach"`. The program prints a line
+`circuitpython: debug port 5678 token 3f9a...`; the extension asks for that token when you attach
+(or put it in the configuration as `"token"`, or start the program with your own
+`CIRCUITPY_DEBUG_TOKEN`). The debug port takes requests only from an editor that presents the
+token, so no web page and no other user of the computer can drive it. A launch needs none of
+this: the extension gives the program it starts a token of its own. The extension also refuses
+every request the debug port sends back (such as `runInTerminal`).
 
 Python files compiled from source show their local variables; `.mpy` files keep no variable
 names, so for them only globals are visible.

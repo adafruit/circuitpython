@@ -136,6 +136,14 @@ trace. Nothing renamed below keeps its old name; a script that uses one needs th
   test at the top (`py/compile.c`); the program runs them as before without the debugger.
 - `test_dap.py` covers pause, disconnect, terminate, a breakpoint in `lib/`, expanding dicts,
   lists and objects, and step over a call.
+- The debug port needs a token: the program takes `CIRCUITPY_DEBUG_TOKEN` or makes one and
+  prints it (`circuitpython: debug port 5678 token ...`), and the editor's `launch` or `attach`
+  request carries it as `"token"`. A connection must start with `initialize`, then `launch` or
+  `attach`; the `initialized` event comes after that request, no longer after `initialize`.
+  Anything but a single `Content-Length` header (an HTTP POST from a web page), a body that is
+  no JSON object or longer than 64 KiB, or a wrong token closes that connection, and the adapter
+  keeps waiting. The VS Code extension does this by itself for F5; attaching by hand takes the
+  printed token (the extension asks for it).
 
 ### The VS Code extension
 

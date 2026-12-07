@@ -147,6 +147,10 @@
                 "type": "number",
                 "description": "The port the program was started with (--debug PORT).",
                 "default": 5678
+              },
+              "token": {
+                "type": "string",
+                "description": "The token the program printed (\"debug port N token ...\"), or the CIRCUITPY_DEBUG_TOKEN it was started with. Empty: asked for at each attach."
               }
             }
           }

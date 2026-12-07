@@ -2,9 +2,10 @@
 # breakpoints (one on the first line of code.py), stack, scopes, locals, evaluate, step into a
 # library file, step out, step over, continue, and the end of the program. Then one saved code.py
 # per session: conditions, hit counts, logpoints, breakpoint lines, objects, exception filters,
-# pause, disconnect and terminate.
-import json, os, shutil, socket, time
-from harness import Run, T, check
+# pause, disconnect and terminate. First what the adapter refuses: anything but DAP's framing
+# (a web page's POST), requests before initialize, a launch without the token.
+import json, os, re, shutil, socket, time
+from harness import HEADLESS, Run, T, check
 
 D = os.path.join(T, "DAPDRIVE")
 PORT = 5699
@@ -27,7 +28,8 @@ open(os.path.join(D, "lib", "helper.py"), "w").write("""def double(v):
     return w
 """)
 
-p = Run(["--drive", D, "--debug", str(PORT)])
+TOKEN = "test-token-0123456789"
+p = Run(["--drive", D, "--debug", str(PORT)], env=dict(HEADLESS, CIRCUITPY_DEBUG_TOKEN=TOKEN))
 text = p.text
 
 UNCAUGHT = """def caught():
@@ -206,6 +208,7 @@ def session(name, code, breakpoints=None, filters=()):
     c = Client()
     c.connect(10)
     c.request("initialize", {"clientID": "test", "adapterID": "circuitpython"})
+    c.request("launch", {"token": TOKEN})
     c.wait_event("initialized")
     c.set_breakpoints = {}
     for rel, bps in (breakpoints or {}).items():
@@ -237,12 +240,101 @@ def stops(c):
     return [m for m in c.events if m.get("event") == "stopped"]
 
 
+def framed(message):
+    body = json.dumps(message).encode()
+    return b"Content-Length: %d\r\n\r\n" % len(body) + body
+
+
+def request(seq, command, arguments=None):
+    return framed(
+        {"seq": seq, "type": "request", "command": command, "arguments": arguments or {}}
+    )
+
+
+def refused(name, *chunks):
+    """Sends chunks on a connection of their own: the replies, and whether the adapter hung up
+    within 5 s."""
+    s = socket.create_connection(("127.0.0.1", PORT), timeout=5)
+    got = b""
+    closed = False
+    try:
+        for chunk in chunks:
+            s.sendall(chunk)
+        while True:
+            data = s.recv(4096)
+            if not data:
+                closed = True
+                break
+            got += data
+    except ConnectionError:
+        closed = True
+    except OSError:
+        pass
+    s.close()
+    return closed, got
+
+
+BREAKPOINT = {
+    "source": {"path": os.path.join(D, "code.py")},
+    "breakpoints": [{"line": 1, "condition": "print('INJECTED') or False"}],
+}
 c = Client()
 try:
     check("program waits for the editor", p.wait_for("waiting for the editor", 60), text()[-300:])
+    # What a web page's fetch(..., {method: "POST", mode: "no-cors"}) sends.
+    body = request(1, "setBreakpoints", BREAKPOINT).split(b"\r\n\r\n", 1)[1]
+    post = (
+        b"POST / HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nOrigin: https://evil.example\r\n"
+        b"Content-Type: text/plain;charset=UTF-8\r\nContent-Length: %d\r\n\r\n" % (PORT, len(body))
+    ) + body
+    for what, chunks in (
+        ("an HTTP request", (post,)),
+        ("a header line besides Content-Length", (b"Origin: x\r\n" + request(1, "initialize"),)),
+        ("setBreakpoints before initialize", (request(1, "setBreakpoints", BREAKPOINT),)),
+        ("a negative length", (b"Content-Length: -5\r\n\r\n{}",)),
+        ("a body that is no JSON", (b"Content-Length: 5\r\n\r\nhello",)),
+        ("a JSON list", (framed([1, 2]),)),
+        ("a command that is no string", (framed({"seq": 1, "type": "request", "command": 5}),)),
+        ("a header that never ends", (b"Content-Length: " + b"1" * 100000,)),
+        ("a body too long", (b"Content-Length: 99999999\r\n\r\n",)),
+    ):
+        closed, got = refused(what, *chunks)
+        check(
+            "refused: %s (no answer, hung up)" % what, closed and got == b"", (closed, got[:200])
+        )
+    closed, got = refused(
+        "launch",
+        request(1, "initialize"),
+        request(2, "launch", {"token": "wrong"}),
+        request(3, "setBreakpoints", BREAKPOINT),
+    )
+    answers = [json.loads(m) for m in re.split(rb"Content-Length: \d+\r\n\r\n", got) if m]
+    check(
+        "refused: a wrong token, answered as an error, then hung up",
+        closed
+        and [(a.get("command"), a.get("success")) for a in answers if a["type"] == "response"]
+        == [("initialize", True), ("launch", False)]
+        and not any(a.get("event") == "initialized" for a in answers),
+        (closed, answers),
+    )
+    closed, got = refused(
+        "before launch", request(1, "initialize"), request(2, "setBreakpoints", BREAKPOINT)
+    )
+    check(
+        "refused: setBreakpoints before launch (initialize answered, then hung up)",
+        closed and b'"initialize"' in got and b"setBreakpoints" not in got,
+        (closed, got[-200:]),
+    )
+    closed, got = refused("missing token", request(1, "initialize"), request(2, "attach"))
+    check("refused: an attach without a token", closed and b'"success": false' in got, got[-200:])
+    check("refused: the adapter still runs", "did not start" not in text(), text()[-300:])
+    check("refused: nothing injected ran", "INJECTED" not in text(), text()[-300:])
     check("connects", c.connect(20))
     r = c.request("initialize", {"clientID": "test", "adapterID": "circuitpython"})
     check("initialize", r["success"] and r["body"].get("supportsConfigurationDoneRequest"))
+    check("no initialized event before the launch", not c.events, c.events)
+    r = c.request("launch", {"token": TOKEN})
+    check("launch with the token", r["success"], r)
     check("initialized event", c.wait_event("initialized") is not None)
     r = c.request(
         "setBreakpoints",
@@ -378,6 +470,7 @@ try:
         c3.sock.settimeout(20)
         r = c3.request("initialize", {"clientID": "test", "adapterID": "circuitpython"})
         check("a saved file: the editor connects after the probes", r["success"], r)
+        c3.request("launch", {"token": TOKEN})
         c3.request("setExceptionBreakpoints", {"filters": []})
         c3.request("configurationDone")
         e = c3.wait_event("circuitpython.uncaught", 20)
@@ -607,6 +700,27 @@ try:
     check("terminate: the loop did not end", "loop ended terminate" not in text())
 except Exception as ex:
     check("protocol run (%r)" % ex, False)
+finally:
+    p.stop()
+
+# Started by hand: the program makes a token and prints it once.
+open(os.path.join(D, "code.py"), "w").write('print("by hand")\n')
+p = Run(["--drive", D, "--debug", str(PORT)])
+text = p.text
+try:
+    check("by hand: waits for the editor", p.wait_for("waiting for the editor", 60), text()[-300:])
+    m = re.search(r"debug port %d token ([0-9a-f]{32})" % PORT, text())
+    check("by hand: the token is printed", m is not None, text()[-300:])
+    c = Client()
+    c.connect(10)
+    c.request("initialize", {"clientID": "test", "adapterID": "circuitpython"})
+    r = c.request("attach", {"token": m.group(1) if m else ""})
+    check("by hand: attach with the printed token", r["success"], r)
+    c.request("configurationDone")
+    check("by hand: the program runs", p.wait_for("by hand", 20), text()[-300:])
+    c.sock.close()
+except Exception as ex:
+    check("by hand (%r)" % ex, False)
 finally:
     p.stop()
 print("--- tail ---")

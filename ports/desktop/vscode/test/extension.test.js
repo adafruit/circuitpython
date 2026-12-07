@@ -66,7 +66,7 @@ function fakeVscode() {
         },
         StatusBarAlignment: { Left: 1 },
         ProgressLocation: { Notification: 15 },
-        DebugAdapterServer: function (port, host) { this.port = port; this.host = host; },
+        DebugAdapterInlineImplementation: function (link) { this.link = link; },
         registered,
         context: { subscriptions: [], workspaceState: { get: (k) => store.get(k), update: async (k, v) => store.set(k, v) } },
     };
@@ -152,7 +152,41 @@ test('the terminal gets --board and the board in its name', async () => {
     server.close();
     assert.deepStrictEqual(fake.terminal.shellArgs, ['--drive', '/w', '--debug', String(port), '--board', 'ft232h']);
     assert.strictEqual(fake.terminal.name, 'CircuitPython (ft232h)');
-    assert.strictEqual(descriptor.port, port);
+    descriptor.link.dispose();
+});
+
+test('the program gets a token of its own in the environment, the launch request carries it', async () => {
+    const fake = fakeVscode(); load(fake);
+    const net = require('net');
+    const server = net.createServer((s) => s.destroy()).listen(0, '127.0.0.1');
+    await new Promise((r) => server.once('listening', r));
+    const port = server.address().port;
+    const config = { request: 'launch', program: '/x/cp', board: 'virtual', port, drive: '/w' };
+    const descriptor = await fake.registered.factory.createDebugAdapterDescriptor({ configuration: config });
+    const token = fake.terminal.env.CIRCUITPY_DEBUG_TOKEN;
+    assert.match(token, /^[0-9a-f]{32}$/);
+    assert.ok(!fake.terminal.shellArgs.join(' ').includes(token), 'not on the command line');
+    assert.strictEqual(descriptor.link.token, token);
+    // The program still runs: the next session (a reconnect) presents the same token.
+    const again = await fake.registered.factory.createDebugAdapterDescriptor({ configuration: config });
+    assert.strictEqual(again.link.token, token);
+    const attach = await fake.registered.factory.createDebugAdapterDescriptor({ configuration: { request: 'attach', port } });
+    assert.strictEqual(attach.link.token, null);
+    for (const d of [descriptor, again, attach]) {
+        d.link.dispose();
+    }
+    server.close();
+});
+
+test('attach without a token asks for the one the program printed', async () => {
+    const fake = fakeVscode(); load(fake);
+    fake.input = ' abc123 ';
+    const config = await resolve(fake, { type: 'cpdesktoplab', request: 'attach', port: 5678 });
+    assert.strictEqual(config.token, 'abc123');
+    fake.input = undefined;
+    assert.strictEqual(await resolve(fake, { type: 'cpdesktoplab', request: 'attach', port: 5678 }), undefined);
+    const given = await resolve(fake, { type: 'cpdesktoplab', request: 'attach', port: 5678, token: 'x' });
+    assert.strictEqual(given.token, 'x');
 });
 
 test('reconnect: after the program ended yes, after Stop no', async () => {

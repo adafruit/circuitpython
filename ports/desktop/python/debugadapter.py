@@ -9,7 +9,9 @@
 # An editor speaking the Debug Adapter Protocol (VS Code) connects over TCP, and the program
 # runs under sys.settrace: breakpoints, stepping, the call stack, variables and expressions.
 # ``circuitpython --debug PORT`` imports this file before code.py and calls start(); it waits for
-# the editor, takes its configuration and installs the trace function.
+# the editor, takes its configuration and installs the trace function. A connection must start
+# with initialize, then launch or attach with the program's token in its arguments ("token");
+# anything else, and anything but DAP's framing, closes it.
 
 import json
 import sys
@@ -30,6 +32,9 @@ _POLL_NS = 50000000  # how often the running program looks for editor requests
 _REPR_MAX = 200
 _PRIMITIVE = (int, float, str, bool, bytes, type(None))
 _THREAD = {"id": 1, "name": "main"}
+_HEADER = b"content-length:"
+_HEAD_MAX = 40  # "Content-Length: N" and its blank line
+_BODY_MAX = 65536
 
 
 def _basename(path):
@@ -68,6 +73,16 @@ def _code_lines(code, lines):
     return lines
 
 
+def _same(given, token):
+    # Compared without stopping at the first difference.
+    if not isinstance(given, str) or len(given) != len(token):
+        return False
+    diff = 0
+    for a, b in zip(given, token):
+        diff |= ord(a) ^ ord(b)
+    return diff == 0
+
+
 def _short(value):
     try:
         text = repr(value)
@@ -79,8 +94,10 @@ def _short(value):
 
 
 class Adapter:
-    def __init__(self, port, drive):
+    def __init__(self, port, drive, token):
         self.port = port
+        self.token = token
+        self.stage = 0  # this connection: 0 wants initialize, 1 launch or attach, 2 admitted
         self.drive = drive.replace("\\", "/").rstrip("/")
         self.pool = socketpool.SocketPool(hostnetwork.HostNetwork())
         self.sock = None
@@ -137,6 +154,7 @@ class Adapter:
             self.sock = sock
             self.connected = True
             self.rx = bytearray()
+            self.stage = 0
             # The editor's first request, or a probe that only checks the port is open.
             message = self.read_message(True, 5.0)
             if message is None:
@@ -174,24 +192,46 @@ class Adapter:
         return True
 
     def _take_message(self):
+        # The next message, None until it is all here; ValueError for anything but a single
+        # Content-Length header and a JSON object.
         head = self.rx.find(b"\r\n\r\n")
         if head < 0:
+            start = bytes(self.rx[: len(_HEADER)]).lower()
+            if not _HEADER.startswith(start) or len(self.rx) > _HEAD_MAX:
+                raise ValueError("not a DAP header")
             return None
-        length = 0
-        for line in bytes(self.rx[:head]).decode().split("\r\n"):
-            if line.lower().startswith("content-length:"):
-                length = int(line.split(":", 1)[1].strip())
+        line = bytes(self.rx[:head])
+        digits = line[len(_HEADER) :].strip()
+        if (
+            head > _HEAD_MAX
+            or line[: len(_HEADER)].lower() != _HEADER
+            or not digits
+            or any(c < 48 or c > 57 for c in digits)
+        ):
+            raise ValueError("not a DAP header")
+        length = int(digits)
+        if length > _BODY_MAX:
+            raise ValueError("message too long")
         start = head + 4
         if len(self.rx) < start + length:
             return None
         body = bytes(self.rx[start : start + length])
         self.rx = self.rx[start + length :]
-        return json.loads(body)
+        message = json.loads(body)
+        if not isinstance(message, dict):
+            raise ValueError("not a JSON object")
+        return message
 
     def read_message(self, block, timeout=0.2):
-        # The next request, or None when none arrived within the wait.
+        # The next message, or None when none arrived within the wait or the connection broke
+        # the protocol (then it is closed).
         while True:
-            message = self._take_message()
+            try:
+                message = self._take_message()
+            except Exception as e:
+                print("debug adapter: closed a connection: %s" % e)
+                self.close()
+                return None
             if message is not None:
                 return message
             if not self._fill(block, timeout):
@@ -231,11 +271,37 @@ class Adapter:
 
     # -- requests ------------------------------------------------------------
 
+    def admit(self, request, command, args):
+        # Whether a request may be handled before the connection is admitted.
+        if self.stage == 0:
+            if command != "initialize":
+                return False
+            self.stage = 1
+        elif self.stage == 1:
+            if command not in ("launch", "attach"):
+                return False
+            if not _same(args.get("token"), self.token):
+                self.respond(request, error="the debug token is missing or wrong")
+                return False
+            self.stage = 2
+        return True
+
     def handle(self, request):
-        if request.get("type") != "request":
-            return
         command = request.get("command")
-        args = request.get("arguments") or {}
+        ok = (
+            request.get("type") == "request"
+            and isinstance(command, str)
+            and isinstance(request.get("seq"), int)
+        )
+        args = request.get("arguments") if ok else None
+        if not isinstance(args, dict):
+            args = {}
+        if self.stage < 2 and not (ok and self.admit(request, command, args)):
+            print("debug adapter: closed a connection that did not present the token")
+            self.close()
+            return
+        if not ok:
+            return
         handler = getattr(self, "on_" + command, None)
         if handler is None:
             self.respond(request)
@@ -270,7 +336,14 @@ class Adapter:
                 ],
             },
         )
+
+    def on_launch(self, request, args):
+        # Admitted (see admit): the editor may configure now.
+        self.respond(request)
         self.event("initialized")
+
+    def on_attach(self, request, args):
+        self.on_launch(request, args)
 
     def code_lines(self, rel):
         # The lines of rel that have code, or None when it cannot be compiled here.
@@ -698,8 +771,8 @@ class Adapter:
             self.close()
 
 
-def start(port, drive):
-    adapter = Adapter(port, drive)
+def start(port, drive, token):
+    adapter = Adapter(port, drive, token)
     adapter.wait_for_client()
     atexit.register(adapter.finish)
     sys.settrace(adapter.trace)
