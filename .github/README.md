@@ -4,19 +4,19 @@
 Windows and macOS: the supervisor, the VM and the CIRCUITPY drive run on your computer, the
 terminal is the serial console, and a window is the display. Code written for a board runs as it
 is, with the same libraries, without a board, or with real pins through a USB adapter or a
-Raspberry Pi's header.
+Raspberry Pi's header, and an AI assistant can run and check the code it writes.
 
 **Unofficial.** This is a fork of [adafruit/circuitpython](https://github.com/adafruit/circuitpython)
-with one port added, [`ports/desktop`](../ports/desktop), and the changes to the shared code that
-it needs. It is not made or supported by Adafruit.
+with one port added, [`ports/desktop`](../ports/desktop). It is not made or supported by Adafruit.
 
 ![Four displays: the window, an ST7789 on SPI, an SSD1306 on I2C and a HUB75 matrix](../ports/desktop/docs/images/displays.gif)
 
 ## Get it
 
 Download the package for your system from the
-[Releases](https://github.com/MakerClassCZ/cp-desktop-lab/releases) page (Windows x64, macOS on
-Apple silicon, Linux x86_64, aarch64 and i386), unpack it and start the program from a terminal:
+[Releases](https://github.com/MakerClassCZ/cp-desktop-lab/releases) page: Windows x64, macOS on
+Apple silicon, or Linux on x86_64, aarch64 or i386. A Raspberry Pi with 64-bit Raspberry Pi OS
+takes the aarch64 one. Unpack it and start the program from a terminal:
 
 ```
 circuitpython.exe                     # Windows; ./circuitpython on Linux and macOS
@@ -29,8 +29,22 @@ circuitpython.exe                     # Windows; ./circuitpython on Linux and ma
 on Debian and Ubuntu). The macOS program is not signed by Apple: after unpacking,
 `xattr -dr com.apple.quarantine circuitpython-macos-arm64` once.
 [Getting started](../ports/desktop/docs/getting-started.md) walks through the first program, the
-first sensor and the libraries. The VS Code extension is the `.vsix` file on the same page, for
-all three systems alike: in VS Code, Extensions > `...` > Install from VSIX.
+first sensor and the libraries. The VS Code extension is the `.vsix` file on the same page: in
+VS Code, Extensions > `...` > Install from VSIX.
+
+## On a Raspberry Pi
+
+CircuitPython 11 has no port for the Raspberry Pi's own processor any more (`broadcom`), so it
+no longer runs on a Raspberry Pi in place of Linux. The lab runs there as a program instead: the
+`circuitpython-linux-aarch64` package on 64-bit Raspberry Pi OS, with `--board gpiochip` for the
+header's GPIO, I2C and SPI:
+
+```
+./circuitpython --board gpiochip --drive path/to/project
+```
+
+[Real pins on a Raspberry Pi](../ports/desktop/docs/real-pins.md#real-pins-on-a-raspberry-pi---board-gpiochip)
+has the details.
 
 ## Try the parts before you buy them
 
@@ -52,6 +66,42 @@ them as the real ones, so an idea can be tried before the hardware is ordered:
 a board file or `code.py` plugs them in.
 
 ![The board panel: a slider as a potentiometer, an encoder, a servo and a NeoPixel strip](../ports/desktop/docs/images/panel.gif)
+
+## Let an AI assistant test its own code
+
+An assistant that writes CircuitPython code usually cannot run it: it guesses, and you find the
+mistakes on the board. Through the lab's MCP server it does the whole loop itself: it writes the
+code, runs it, sees what it did (the console, the display, the sound, the bus traffic), fixes
+it and runs it again, before the code reaches a board.
+
+- **It runs what it writes** and reads the console, the exceptions and the REPL.
+- **It sees the display:** a screen comes back as an image, so it checks a layout or a game by
+  looking at it, and the board's state comes as numbers: NeoPixel colours, LEDs, servo angles.
+- **It moves the world:** it presses buttons, turns encoders and sets a sensor's temperature or
+  CO2 on the board panel, so it tests the cases a desk never shows.
+- **It breaks things on purpose:** faults make an I2C sensor stop answering, Wi-Fi drop, a server
+  refuse or an SD card fail, so the error handling gets tested too.
+- **It checks what a board would:** a board's memory limit, pins left claimed, the heap by type,
+  every I2C and SPI transfer, the sound played.
+- **It works on real hardware too:** the same tools with an FT232H, an MCP2221A, a Pico or a
+  Raspberry Pi's header.
+
+`cp_mcp.py` in the package is the MCP server, for any assistant that speaks MCP; it needs only
+Python 3. Claude Code:
+
+```
+claude mcp add circuitpython -- python3 /path/to/package/cp_mcp.py
+```
+
+Claude Desktop, in `claude_desktop_config.json`, with the project folder as `--root`:
+
+```json
+{"mcpServers": {"circuitpython": {"command": "python3",
+  "args": ["/path/to/package/cp_mcp.py", "--root", "/path/to/project"]}}}
+```
+
+The code goes in a `CIRCUITPY` folder inside the project. More:
+[AI assistants](../ports/desktop/docs/ai-assistants.md).
 
 ## Learning CircuitPython
 
@@ -118,33 +168,6 @@ Test without hardware, and measure what a change costs:
 - **Screenshots and videos:** F12 saves a screenshot, and `--record game.mp4` records a video
   with its sound (with ffmpeg installed)
   ([Recording a video](../ports/desktop/docs/running.md#recording-a-video)).
-
-## Use it with an AI assistant
-
-`cp_mcp.py` in the package is an MCP server (Python 3, standard library only). Through it an
-assistant starts the program on a project folder, runs code in the REPL, reads the console, moves
-the board panel's parts, looks at the displays as images and reads and writes the files, so it
-can try the code it writes before it reaches a board.
-
-Claude Code:
-
-```
-claude mcp add circuitpython -- python3 /path/to/package/cp_mcp.py
-```
-
-Claude Desktop, in `claude_desktop_config.json` (on Windows `python` and `C:\\...` paths); it
-starts servers outside any project, so `--root` names the project folder:
-
-```json
-{"mcpServers": {"circuitpython": {"command": "python3",
-  "args": ["/path/to/package/cp_mcp.py", "--root", "/path/to/project"]}}}
-```
-
-The server finds the program beside it; `--program PATH` names another. The assistant reaches
-only files inside the root (default the folder the server starts in: the project, for Claude
-Code) and cannot choose the program. The drive is a folder inside the root, `CIRCUITPY` unless
-the assistant names another, not the root itself. More:
-[AI assistants](../ports/desktop/docs/ai-assistants.md).
 
 ## All the documentation
 
