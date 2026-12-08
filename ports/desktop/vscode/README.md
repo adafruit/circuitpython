@@ -22,8 +22,9 @@ VS Code to it.
 
 ## Install
 
-Install the `.vsix` of **CP Desktop Lab** from the [releases page](https://github.com/MakerClassCZ/cp-desktop-lab/releases)
-(Extensions > `...` > Install from VSIX).
+Install **CP Desktop Lab** from the Extensions view (the Visual Studio Marketplace), or the `.vsix`
+from the [releases page](https://github.com/MakerClassCZ/cp-desktop-lab/releases) (Extensions >
+`...` > Install from VSIX).
 
 The extension needs the CP Desktop Lab program, `circuitpython` (`circuitpython.exe` on Windows).
 It looks for it in this order:

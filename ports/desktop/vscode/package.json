@@ -2,7 +2,7 @@
   "name": "cp-desktop-lab",
   "displayName": "CP Desktop Lab",
   "description": "Run and debug CircuitPython-compatible code on your computer with CP Desktop Lab (Linux, Windows, macOS): breakpoints, stepping, variables, real pins through USB adapters or a Raspberry Pi Pico. Downloads the program for you. Unofficial, not made by Adafruit.",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "publisher": "makerclass",
   "icon": "images/icon.png",
   "galleryBanner": {

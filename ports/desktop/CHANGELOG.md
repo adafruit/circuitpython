@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (1.0)
+## 1.0.0
 
 Built on CircuitPython 11.0.0. 1.0 freezes the lab's interfaces: the command line, the board
 file, the panel's language, the `lab` module, the control API, `cpapi`, the MCP server and the
@@ -181,7 +181,19 @@ Two changes of CircuitPython 11 that a program notices:
 
 ### Documentation
 
+- README is an index; the manual is pages in `docs/` (running, the board panel, real pins,
+  Bluetooth, debugging, automation, AI assistants, measuring RAM, building), with a new
+  Getting started. The packages carry `docs/`, and the Linux packages a README.txt.
 - The product is CP Desktop Lab in README, AGENTS.md, GLOSSARY.md and the release READMEs.
 - README documents what was missing: every `--board`, `--list-usb`, `--ble on`/`virtual`,
   `CIRCUITPY_PICO_BRIDGE`, `max=` on the streams, the launch options of the command line, `cpapi`
   and MCP side by side, and which parts come only from a board file.
+
+### Fixed
+
+- Windows: printing an enum value (`supervisor.RunReason.STARTUP`, `busio.UART.Parity.EVEN`)
+  could crash the program: `%q` read a 32-bit argument as 64 bits (`py/mpprint.c`).
+- A reload while a socket waited in `accept()`, as when a file is saved while the debug adapter
+  waits for the editor, crashed the program instead of running the new `code.py`.
+- The board panel: long part names covered the sliders, and a slider set more decimals than the
+  panel showed (27.50 shown, 27.498 read); it sets the value it shows.
