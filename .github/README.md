@@ -1,63 +1,62 @@
-# cp-desktop-lab
+# CP Desktop Lab
 
-**Unofficial.** CircuitPython as a program for Linux, Windows and macOS: the supervisor, the VM and the
-CIRCUITPY drive run on your computer, the terminal is the serial console, and a window is the
-display. Code written for a board runs as it is, with the same libraries, without a board, or with
-real pins through a USB adapter or a Raspberry Pi's header.
+**A Swiss Army knife for CircuitPython developers.** CircuitPython as a program for Linux,
+Windows and macOS: the supervisor, the VM and the CIRCUITPY drive run on your computer, the
+terminal is the serial console, and a window is the display. Code written for a board runs as it
+is, with the same libraries, without a board, or with real pins through a USB adapter or a
+Raspberry Pi's header.
 
-This is a fork of [adafruit/circuitpython](https://github.com/adafruit/circuitpython) with one
-port added, [`ports/desktop`](../ports/desktop), and the changes to the shared code that it
-needs. It is not made or supported by Adafruit.
+**Unofficial.** This is a fork of [adafruit/circuitpython](https://github.com/adafruit/circuitpython)
+with one port added, [`ports/desktop`](../ports/desktop), and the changes to the shared code that
+it needs. It is not made or supported by Adafruit.
 
 ![Four displays: the window, an ST7789 on SPI, an SSD1306 on I2C and a HUB75 matrix](../ports/desktop/docs/images/displays.gif)
 
-## What it does
+## Get it
 
-- **The virtual board:** the window as the display (`displayio`, `terminalio`, `picogame`), the
-  keyboard and game controllers as buttons, sound. A board panel shows NeoPixels, buttons,
-  switches, sliders and LEDs; virtual I2C sensors (BME280, LIS3DH, SHT31D…) and SPI and I2C
-  displays (ST7789, ILI9341, SSD1306…) come from a board file.
-- **A MIDI keyboard** on the panel, played with the mouse or the computer's keys, and CC sliders:
-  `usb_midi` reads them, so a `synthio` synth with `adafruit_midi` runs as on a board.
-- **Real pins:** an FT232H, an MCP2221A or a Raspberry Pi Pico on USB (`--board pico`), or a
-  Raspberry Pi's own GPIO, I2C and SPI (`--board gpiochip`).
-- **CIRCUITPY is a folder:** save a file and `code.py` reloads, as on a board. The web workflow
-  serves it too.
-- **The computer's network** as `socketpool`, `wifi` and `ssl`; a serial port as `busio.UART`.
-- **Debugging:** a VS Code extension with breakpoints and stepping, `--trace` for the I2C and
-  SPI traffic, a control API and an MCP server for AI assistants.
-- **Measuring libraries:** how much RAM an import takes on a board, without the board, and which
-  functions take it: [the guide](../ports/desktop/README.md#measuring-the-ram-of-a-library).
+Download the package for your system from the
+[Releases](https://github.com/MakerClassCZ/cp-desktop-lab/releases) page (Windows x64, macOS on
+Apple silicon, Linux x86_64, aarch64 and i386), unpack it and start the program from a terminal:
+
+```
+circuitpython.exe                     # Windows; ./circuitpython on Linux and macOS
+./circuitpython --drive path/to/project
+./circuitpython --board-file boards/files/pybadge.toml   # a PyBadge's pin names, buttons and NeoPixels
+./circuitpython --board ft232h        # real pins through an FT232H
+```
+
+`./CIRCUITPY` is created on the first start. On Linux, SDL2 must be installed (`libsdl2-2.0-0`
+on Debian and Ubuntu). The macOS program is not signed by Apple: after unpacking,
+`xattr -dr com.apple.quarantine circuitpython-macos-arm64` once.
+[Getting started](../ports/desktop/docs/getting-started.md) walks through the first program, the
+first sensor and the libraries. The VS Code extension is the `.vsix` file on the same page, for
+all three systems alike: in VS Code, Extensions > `...` > Install from VSIX.
+
+## Try the parts before you buy them
+
+The virtual board has the parts a project is built from, and the libraries of the bundle drive
+them as the real ones, so an idea can be tried before the hardware is ordered:
+
+- **25 I2C sensor and driver models**: BME280, BMP280, SHT31D, SHT4x, AHT20, SCD40 and SCD41
+  (CO2), MCP9808, LIS3DH, LSM6DS33, LIS3MDL, APDS9960, the DS3231 clock, the LC709203F and
+  MAX17048 fuel gauges, PCA9685 servos, the seesaw encoder and soil sensor, HT16K33 and
+  IS31FL3741 LED drivers, DRV2605 haptics, touch controllers and the Crickit. A driver that looks
+  for one gets it plugged in, and its values are sliders on the board panel.
+- **Displays**: ST7789, ILI9341, HX8357, GC9A01 and ST7735 TFTs on SPI, SSD1306 OLEDs on I2C,
+  e-paper, touchscreens.
+- **Parts on pins**: buttons, switches, potentiometers, LEDs and lamps, NeoPixels, servos, rotary
+  encoders, an IR receiver, a microphone and a speaker, a DS18B20 thermometer, an SD card, an
+  AirLift.
+
+[The board panel and virtual parts](../ports/desktop/docs/board-panel.md) lists them all and how
+a board file or `code.py` plugs them in.
 
 ![The board panel: a slider as a potentiometer, an encoder, a servo and a NeoPixel strip](../ports/desktop/docs/images/panel.gif)
 
-## Get it
+## Learning CircuitPython
 
-Builds for Linux (x86_64, aarch64, i386), Windows and macOS (Apple silicon) are on the
-[Releases](https://github.com/MakerClassCZ/cp-desktop-lab/releases) page. On Linux, SDL2 must be
-installed (`libsdl2-2.0-0` on Debian and Ubuntu). The macOS program is not signed by Apple: after
-unpacking, `xattr -dr com.apple.quarantine circuitpython-macos-arm64` once.
-
-The `circuitpython-measure` packages (Windows, Linux) are the tool that measures libraries.
-
-```
-./circuitpython                       # ./CIRCUITPY is created on the first start
-./circuitpython --drive path/to/project
-./circuitpython --board ft232h        # real pins through an FT232H
-./circuitpython --board-file boards/files/pybadge.toml   # a PyBadge's pin names, buttons and NeoPixels
-```
-
-`boards/files/` in the package has board files of real boards (Feather, CLUE, PyBadge, PyGamer,
-MagTag, MatrixPortal, Circuit Playground, Pico and others), so code written for one finds its pin
-names; `examples/panel` shows every part of the board panel.
-
-The VS Code extension is the `.vsix` file on the same page, for all three systems alike: in
-VS Code, Extensions > `...` > Install from VSIX.
-
-## A sensor in a minute
-
-Learning Guide code for a BME280 runs as it is: the driver looks for the sensor, and the virtual
-board plugs one in and says so:
+Start without a board. Learning Guide code for a BME280 runs as it is: the driver looks for the
+sensor, and the virtual board plugs one in and says so:
 
 ```
 virtual: BME280 attached at I2C 0x77 (automatic)
@@ -70,9 +69,55 @@ Its values are sliders on the board panel, and attributes in the REPL:
 >>> lab.attached["BME280"].temperature = 30
 ```
 
-`lab.parts` lists every part that can be plugged in; `lab.attach` and `lab.detach` plug
-them in and out from `code.py` or the REPL
-([README](../ports/desktop/README.md#plugging-parts-in-from-python)).
+`examples/bme280` in the package is that example with its libraries. `lab.parts` lists every part
+that can be plugged in; `lab.attach` and `lab.detach` plug them in and out from `code.py` or the
+REPL ([Plugging parts in from Python](../ports/desktop/docs/board-panel.md#plugging-parts-in-from-python)).
+In VS Code the extension steps through the code line by line and shows the variables. A computer
+runs Python much faster than a board and has more memory:
+[Running the lab](../ports/desktop/docs/running.md#run) says what that changes.
+
+## Makers with a board
+
+Try code faster than copying it to the board, and debug it with breakpoints:
+
+- **Board files** in `boards/files/` (Feather, CLUE, PyBadge, PyGamer, MagTag, MatrixPortal,
+  Circuit Playground, Pico and others) give code written for a board its pin names, buttons and
+  NeoPixels.
+- **Real pins:** an FT232H, an MCP2221A or a Raspberry Pi Pico on USB (`--board pico`), or a
+  Raspberry Pi's own GPIO, I2C and SPI (`--board gpiochip`):
+  [Real pins](../ports/desktop/docs/real-pins.md).
+- **`--trace`** shows every I2C and SPI transfer, real or virtual.
+- **A serial port** as `busio.UART`, **the computer's network** as `socketpool`, `wifi` and `ssl`,
+  **Bluetooth LE** with a virtual controller or a Pico W as a real one
+  ([Bluetooth LE](../ports/desktop/docs/bluetooth.md)).
+- **Debugging in VS Code:** breakpoints, stepping, variables
+  ([Debugging](../ports/desktop/docs/debugging.md)).
+
+## Library authors and CircuitPython contributors
+
+Test without hardware, and measure what a change costs:
+
+- **`cpapi.py run`** runs a script headless and returns its outcome as an exit status, for a test
+  or CI; the control API, the `lab` module, faults and playbooks script the virtual parts
+  ([Controlling the program](../ports/desktop/docs/automation.md)).
+- **Comparing two builds:** `cpapi.py ab` runs the same code on the current program and on one
+  with a fix, for an issue or a PR
+  ([Comparing two builds](../ports/desktop/docs/debugging.md#comparing-two-builds)).
+- **Measuring libraries:** how much RAM an import takes on a board, without the board, and which
+  functions take it ([Measuring the RAM of a library](../ports/desktop/docs/measuring-ram.md)).
+  The `circuitpython-measure` packages (Windows, Linux) are that tool alone.
+- **Building from source:** [Building the lab](../ports/desktop/docs/building.md).
+
+## Games and sound
+
+- **Games:** `displayio` and `picogame` in the window, the keyboard and game controllers as the
+  buttons, sound; `examples/picogame` and `examples/gamepad` in the package.
+- **Synths:** a MIDI keyboard on the board panel, played with the mouse or the computer's keys,
+  and CC sliders: `usb_midi` reads them, so a `synthio` synth with `adafruit_midi` runs as on a
+  board (`examples/synth`).
+- **Screenshots and videos:** F12 saves a screenshot, and `--record game.mp4` records a video
+  with its sound (with ffmpeg installed)
+  ([Recording a video](../ports/desktop/docs/running.md#recording-a-video)).
 
 ## Use it with an AI assistant
 
@@ -97,9 +142,14 @@ starts servers outside any project, so `--root` names the project folder:
 
 The server finds the program beside it; `--program PATH` names another. The assistant reaches
 only files inside the root (default the folder the server starts in: the project, for Claude
-Code) and cannot choose the program.
+Code) and cannot choose the program. The drive is a folder inside the root, `CIRCUITPY` unless
+the assistant names another, not the root itself. More:
+[AI assistants](../ports/desktop/docs/ai-assistants.md).
 
-How to build it, every option and what is missing: [`ports/desktop/README.md`](../ports/desktop/README.md).
+## All the documentation
+
+[`ports/desktop/README.md`](../ports/desktop/README.md) lists every page: the options, the board
+panel, real pins, Bluetooth, debugging, the control API, measuring, building, and what is missing.
 
 ## Status
 
