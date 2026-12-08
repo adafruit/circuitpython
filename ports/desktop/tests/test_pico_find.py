@@ -22,9 +22,11 @@ if lines:
         serial,
     )
 r = subprocess.run([BIN, "--list-usb", "CAFE:4005:2"], capture_output=True, text=True, timeout=20)
+# Interface 2 is the Bluetooth controller of a Pico W or Pico 2 W: none, or the same bridge's.
+ble = [l.split() for l in r.stdout.splitlines() if l.strip()]
 check(
-    "no interface 2 on a board without Bluetooth",
-    r.returncode == 0 and r.stdout.strip() == "",
+    "interface 2 only on the bridge itself (a W board's Bluetooth)",
+    r.returncode == 0 and (ble == [] or (len(ble) == 1 and lines and ble[0][1] == lines[0][1])),
     r.stdout,
 )
 r = subprocess.run([BIN, "--list-usb", "nonsense"], capture_output=True, text=True, timeout=20)
