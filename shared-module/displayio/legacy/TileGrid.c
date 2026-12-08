@@ -447,8 +447,7 @@ static bool _fill_row_fast(displayio_tilegrid_t *self, const void *tiles,
         (converter->input_colorspace == DISPLAYIO_COLORSPACE_RGB565_SWAPPED) != colorspace->reverse_bytes_in_word;
     while (count > 0) {
         uint16_t tile_location = row_tile_location + x_tile_index;
-        // uint8_t like displayio_input_pixel_t.tile, which the per-pixel loop goes through.
-        uint8_t tile = (self->tiles_in_bitmap > 255) ?
+        uint16_t tile = (self->tiles_in_bitmap > 255) ?
             ((const uint16_t *)tiles)[tile_location] : ((const uint8_t *)tiles)[tile_location];
         int16_t bx = (tile % self->bitmap_width_in_tiles) * tile_width + x_in_tile;
         int16_t by = (tile / self->bitmap_width_in_tiles) * self->tile_height + y_in_tile;
