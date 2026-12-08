@@ -20,3 +20,4 @@ extern const mp_obj_property_getter_t audiosample_channel_count_obj;
 void audiosample_check_for_deinit(const audiosample_base_t *self);
 bool audiosample_deinited(const audiosample_base_t *self);
 void audiosample_mark_deinit(audiosample_base_t *self);
+mp_int_t audiosample_validate_buffer_size(mp_int_t buffer_size, mp_int_t channel_count, mp_int_t bits_per_sample);
