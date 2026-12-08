@@ -31,7 +31,7 @@ pack() {
     cp "$HERE/python/debugadapter.py" "$HERE/tools/cp_mcp.py" "$HERE/tools/cpapi.py" "$HERE/README.md" "$HERE/AGENTS.md" "$OUT/$NAME/"
     mkdir -p "$OUT/$NAME/boards" && cp -R "$HERE/boards/files" "$OUT/$NAME/boards/files"
     cp -R "$HERE/examples" "$OUT/$NAME/examples"
-    cp -R "$HERE/docs" "$OUT/$NAME/docs" && rm -rf "$OUT/$NAME/docs/superpowers"
+    cp -R "$HERE/docs" "$OUT/$NAME/docs" && rm -rf "$OUT/$NAME/docs/superpowers" "$OUT/$NAME/docs/adr"
     for f in "$@"; do
         case "$f" in
         */README-*.txt) cp "$f" "$OUT/$NAME/README.txt" ;;

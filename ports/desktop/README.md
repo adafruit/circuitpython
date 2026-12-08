@@ -3,7 +3,7 @@
 CircuitPython for Linux, Windows and macOS, as a program: the supervisor, the VM and the CIRCUITPY drive run in one process,
 the terminal is the serial console, and SDL2 provides the display, the buttons and the sound. A
 fast way to run CircuitPython code on a desktop, with or without a board. This port is
-experimental, built on CircuitPython 11.0.0.
+experimental, built on CircuitPython 11.0.0, and unofficial: not made or supported by Adafruit.
 
 The manual is in pages under [`docs/`](docs/). Each lists the sections it took from this file,
 so an old link to a section here finds it below.
@@ -37,7 +37,7 @@ so an old link to a section here finds it below.
   - <a id="real-pins-with-a-pico---board-pico"></a>[Real pins with a Pico: --board pico](docs/real-pins.md#real-pins-with-a-pico---board-pico)
   - <a id="a-serial-port-as-busiouart"></a>[A serial port as busio.UART](docs/real-pins.md#a-serial-port-as-busiouart)
   - <a id="the-trace"></a>[The trace](docs/real-pins.md#the-trace)
-- **[Bluetooth LE](docs/bluetooth.md)**: The computer's Bluetooth adapter, pairing, the BLE workflow.
+- **[Bluetooth LE](docs/bluetooth.md)**: The virtual controller or a Pico W as a real one, pairing, the BLE workflow.
   - <a id="bluetooth-le"></a>[Bluetooth LE](docs/bluetooth.md#bluetooth-le)
   - <a id="the-phone-and-the-devices-around-the-program"></a>[The phone, and the devices around the program](docs/bluetooth.md#the-phone-and-the-devices-around-the-program)
   - <a id="pairing-and-bonds"></a>[Pairing and bonds](docs/bluetooth.md#pairing-and-bonds)
@@ -68,7 +68,5 @@ so an old link to a section here finds it below.
 - Bluetooth LE: pairing as a central, numeric comparison and passkeys, long writes.
 - `touchio`, `rgbmatrix`, `picodvi` and the SD card on the virtual board only (`pwmio`, `pulseio`
   and `countio` on it and a Pico); `usb` (USB host) and `espcamera` not at all; `alarm` without touch alarms.
-- Builds and packages for handhelds: the port needs a cross compiler with the device's SDL2
-  (PortMaster for Anbernic and others, the OnionOS toolchain for the Miyoo Mini).
 
 To build the program from source: [Building the lab](docs/building.md).

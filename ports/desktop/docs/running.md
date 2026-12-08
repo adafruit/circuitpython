@@ -113,7 +113,7 @@ follow a game controller, which is how SDL reports a handheld's own buttons, or 
 | X, Y | A, S | L, R | Q, W |
 | MENU | Esc | | |
 
-A `[gamepad]` section in a board file (below) puts a button on a pin and shows the gamepad on
+A `[gamepad]` section in a [board file](board-panel.md) puts a button on a pin and shows the gamepad on
 the board panel as the PicoPad's face, the D-pad, SELECT and START, Y X over B A, to click, each
 with its key. `keys=` gives a button keys of its own, by their SDL names, in place of its
 defaults (a key named leaves the button it had). A button the section does not name is not

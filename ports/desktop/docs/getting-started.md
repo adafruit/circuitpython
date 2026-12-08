@@ -28,9 +28,9 @@ circuitpython.exe          (Windows)
 ./circuitpython            (Linux, macOS)
 ```
 
-On the first start it makes the folder `CIRCUITPY` beside it, with what a new board has:
-`code.py`, `settings.toml` and an empty `lib/`. The terminal is the serial console, and a window
-opens as the display. Open `CIRCUITPY/code.py` in any editor, change it and save: the program
+On the first start it makes the folder `CIRCUITPY` in the folder you start it from, with what
+a new board has: `code.py`, `settings.toml` and an empty `lib/`. The terminal is the serial
+console, and a window opens as the display. Open `CIRCUITPY/code.py` in any editor, change it and save: the program
 reloads it, as a board does when its drive is saved to. Ctrl-C stops `code.py`, any key then
 opens the REPL, Ctrl-D runs `code.py` again, and Ctrl-\ or closing the window quits.
 
@@ -55,8 +55,8 @@ Move a slider and the printed values follow. The same files run on a board with 
 ## Libraries
 
 As on a board, libraries go into `CIRCUITPY/lib`: copy them from the `lib` folder of the
-[library bundle](https://circuitpython.org/libraries). In VS Code, **CircuitPython: Install
-library…** does it for you, and **CircuitPython: Install libraries used by code.py** installs
+[library bundle](https://circuitpython.org/libraries). In VS Code, **CP Desktop Lab: Install
+library…** does it for you, and **CP Desktop Lab: Install libraries used by code.py** installs
 everything `code.py` imports.
 
 ## VS Code
@@ -64,7 +64,7 @@ everything `code.py` imports.
 The extension starts the program, stops at breakpoints and shows the variables. Install
 `cp-desktop-lab-*.vsix` from the Releases page (in VS Code: Extensions > `...` > Install from
 VSIX), open the folder with `code.py` and press F5; the extension offers to download the program
-when it finds none. [The extension's README](../vscode/README.md) has the rest.
+when it finds none. [The extension's README](https://github.com/MakerClassCZ/cp-desktop-lab/blob/desktop/ports/desktop/vscode/README.md) has the rest.
 
 ## Next
 

@@ -67,7 +67,7 @@ A launch configuration in `.vscode/launch.json` sets the rest (all optional):
 }
 ```
 
-**CircuitPython: Run this file** (the run button of a Python file's editor, or the file's menu in
+**CP Desktop Lab: Run this file** (the run button of a Python file's editor, or the file's menu in
 the explorer) runs that file of the drive in place of `code.py` (`--code`), with the rest of the
 launch configuration above, or the defaults without one. A program already running is stopped
 first. `"code": "games/snake.py"` in the configuration does the same for F5.
@@ -111,16 +111,16 @@ in the **CircuitPython bus** output panel, one line each:
     2.010 I2C 0x55 probe -> NACK
 ```
 
-The panel opens by itself at the first line, without taking the focus; **CircuitPython: Show
+The panel opens by itself at the first line, without taking the focus; **CP Desktop Lab: Show
 bus trace** brings it back, and the panel's filter box narrows it to an address or a bus.
 `"traceBus": false` in the launch configuration turns it off, `true` turns it on for the virtual
 board too. It is the program's `--trace FILE`, which works without the editor as well.
 
 ## Libraries
 
-**CircuitPython: Install library…** asks for a name (`bme280`, `adafruit_bme280` or
+**CP Desktop Lab: Install library…** asks for a name (`bme280`, `adafruit_bme280` or
 `adafruit-circuitpython-bme280`) and puts that library and the libraries it needs into `lib/` on
-the drive, from PyPI. **CircuitPython: Install libraries used by code.py** does the same for every
+the drive, from PyPI. **CP Desktop Lab: Install libraries used by code.py** does the same for every
 library `code.py` imports and names the ones PyPI does not have. They are installed as `.py`
 source: the program runs it as well as `.mpy`, and the debugger shows local variables only for
 source. Blinka and the packages only a computer needs are left out.

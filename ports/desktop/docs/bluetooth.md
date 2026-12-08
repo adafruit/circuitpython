@@ -16,7 +16,7 @@ first use and stays across reloads. Its controller:
 
 A Pico W or Pico 2 W with the Pico bridge (`pico-bridge-picow.uf2`, `pico-bridge-pico2w.uf2`;
 with `--board pico` it needs no `--ble`) or an nRF52840 board with Zephyr's `hci_uart` makes a
-controller for `--ble PORT`; [tools/hci-bridge](../tools/hci-bridge/README.md) also lists
+controller for `--ble PORT`; [tools/hci-bridge](https://github.com/MakerClassCZ/cp-desktop-lab/blob/desktop/ports/desktop/tools/hci-bridge/README.md) also lists
 what to try by hand with real phones and browsers. A board file of a board without Bluetooth says
 `[board] ble = "off"`; `--ble` wins over it. AirLift code that builds its own
 `_bleio.Adapter(uart=...)` over `--uart` runs with `--ble off` (there is one adapter).

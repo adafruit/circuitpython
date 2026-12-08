@@ -243,7 +243,7 @@ jobs:
           | --- | --- |
           | Windows x64 | `circuitpython-windows-x64.zip` |
           | macOS, Apple silicon | `circuitpython-macos-arm64.tar.gz` (see README.txt in it: xattr) |
-          | Linux x86_64, aarch64, i386 | `circuitpython-linux-ARCH.tar.gz` (needs `libsdl2-2.0-0`) |
+          | Linux x86_64, aarch64, i386 | `circuitpython-linux-ARCH.tar.gz` (needs `libsdl2-2.0-0`, for i386 `libsdl2-2.0-0:i386`) |
           | VS Code | `cp-desktop-lab-*.vsix` (Extensions > ... > Install from VSIX) |
           | A Pico as `--board pico` | `pico-bridge-pico.uf2`, `-picow`, `-pico2`, `-pico2w` (a Pico W or Pico 2 W is also a Bluetooth controller) |
           | Measuring the RAM of a library | `circuitpython-measure-*` |
