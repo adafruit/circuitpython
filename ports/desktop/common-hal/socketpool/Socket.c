@@ -305,9 +305,8 @@ int socketpool_socket_accept(socketpool_socket_obj_t *self, mp_obj_t *peer_out, 
 }
 
 socketpool_socket_obj_t *common_hal_socketpool_socket_accept(socketpool_socket_obj_t *self, mp_obj_t *peer_out) {
-    // Set the socket type only after the socketpool_socket_accept succeeds, so that the
-    // finaliser is not called on a bad socket.
-    socketpool_socket_obj_t *sock = mp_obj_malloc_with_finaliser(socketpool_socket_obj_t, NULL);
+    // The object only after a connection came: an accept that raises (an error, a reload) leaves
+    // no finalisable object without a type, which the gc asserts on.
     int newsoc = socketpool_socket_accept(self, peer_out, NULL);
 
     if (newsoc > 0) {
@@ -315,8 +314,15 @@ socketpool_socket_obj_t *common_hal_socketpool_socket_accept(socketpool_socket_o
             host_sock_close(newsoc);
             _out_of_sockets();
         }
-        // Create the socket
-        sock->base.type = &socketpool_socket_type;
+        socketpool_socket_obj_t *sock;
+        nlr_buf_t nlr;
+        if (nlr_push(&nlr) == 0) {
+            sock = mp_obj_malloc_with_finaliser(socketpool_socket_obj_t, &socketpool_socket_type);
+            nlr_pop();
+        } else {
+            host_sock_close(newsoc);
+            nlr_jump(nlr.ret_val);
+        }
         sock->num = newsoc;
         sock->pool = self->pool;
         sock->connected = true;
