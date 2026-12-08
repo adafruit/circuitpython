@@ -63,10 +63,6 @@ static mp_obj_t chip_select_at(fourwire_fourwire_obj_t *self, size_t index) {
     return chip_select_array(self)[index];
 }
 
-static bool has_extra_buses(fourwire_fourwire_obj_t *self) {
-    return bus_count(self) > 1;
-}
-
 static bool has_chip_select(fourwire_fourwire_obj_t *self) {
     for (size_t i = 0; i < chip_select_count(self); i++) {
         if (chip_select_at(self, i) != mp_const_none) {
@@ -115,7 +111,7 @@ static mp_negative_errno_t set_chip_selects(fourwire_fourwire_obj_t *self, bool 
 // any of them is waited for, so they transmit at the same time.
 static void write_buses(fourwire_fourwire_obj_t *self, const uint8_t *data, uint32_t data_length) {
     #if CIRCUITPY_BUSIO_SPI_ASYNC
-    if (has_extra_buses(self)) {
+    if (bus_count(self) > 1) {
         for (size_t i = 0; i < bus_count(self); i++) {
             common_hal_busio_spi_write_start(bus_at(self, i), data, data_length, &self->sent);
         }
@@ -162,6 +158,7 @@ static fourwire_fourwire_gc_heap_pointers_t *allocate_gc_pointers(size_t n_buses
     return gc_pointers;
 }
 
+#if CIRCUITPY_PERSIST_USER_DISPLAY
 static void copy_gc_pointers(fourwire_fourwire_obj_t *self,
     fourwire_fourwire_gc_heap_pointers_t *dest,
     const fourwire_fourwire_gc_heap_pointers_t *src) {
@@ -171,6 +168,7 @@ static void copy_gc_pointers(fourwire_fourwire_obj_t *self,
     dest->command = src->command;
     dest->reset = src->reset;
 }
+#endif
 
 static void free_port_gc_pointers(fourwire_fourwire_gc_heap_pointers_t *gc_pointers) {
     if (gc_pointers == NULL || gc_ptr_on_heap(gc_pointers)) {
