@@ -69,6 +69,7 @@ static const board_part_kind_t _kind_NeoPixel = {
     .keyword = MP_QSTR_layout, .initial = "10",
 };
 #if CIRCUITPY_VIRTUAL_DEVICES
+I2C_KIND(ADXL375, "adxl375");
 I2C_KIND(APDS9960, "apds9960");
 I2C_KIND(BME280, "bme280");
 I2C_KIND(BMP280, "bmp280");
@@ -134,6 +135,7 @@ static const mp_rom_map_elem_t _parts_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_MAX17048), MP_ROM_PTR(&_kind_MAX17048) },
     { MP_ROM_QSTR(MP_QSTR_DRV2605), MP_ROM_PTR(&_kind_DRV2605) },
     { MP_ROM_QSTR(MP_QSTR_PCA9685), MP_ROM_PTR(&_kind_PCA9685) },
+    { MP_ROM_QSTR(MP_QSTR_ADXL375), MP_ROM_PTR(&_kind_ADXL375) },
     #endif
 };
 static MP_DEFINE_CONST_DICT(_parts_globals, _parts_globals_table);

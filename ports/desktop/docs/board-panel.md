@@ -166,6 +166,7 @@ value is a slider on the board panel (`ACCEL.x`, `ENV.temperature` ...), set by 
 | `tsc2007` | 0x48 | x, y (0-4095), pressure (0 untouched, over 100 touched); a touch on its display sets them (below) |
 | `ft6206` | 0x38 | x, y (pixels), touched: a FocalTouch capacitive controller (`adafruit_focaltouch`), one point |
 | `cst816` | 0x15 | x, y (pixels), touched: a CST816T capacitive controller (`adafruit_cst8xx`), one point |
+| `adxl375` | 0x53 | x, y, z in g (lying still: z = 1): the +/-200 g ADXL375 (`adafruit_adxl37x`), 49 mg a count, the offset registers added, a sample always ready; its chip id is the ADXL345's, so an `adafruit_adxl34x` program at 0x53 gets it too |
 | `crickit` | 0x49 | touch1-touch4 (raw, 300 untouched); a seesaw with the Crickit's pins: servos, motors and drives (PWM) and its NeoPixels go to the trace (`I2CDEV CRICKIT SERVO1 4915/65535 at 50 Hz: 1.50 ms high`), signals read their pull |
 
 ```
