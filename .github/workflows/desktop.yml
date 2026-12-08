@@ -238,7 +238,7 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --prerelease \
             --title "CircuitPython desktop $GITHUB_REF_NAME" \
-            --notes "Unofficial build of ports/desktop, on CircuitPython 11.0.0. Linux: libsdl2-2.0-0 must be installed (libsdl2-2.0-0:i386 for the i386 package). The -debug packages have the same programs with their symbols, for a crash's backtrace. pico-bridge-pico.uf2, -picow.uf2, -pico2.uf2 and -pico2w.uf2 make a Pico the pins of --board pico, and a Pico W or Pico 2 W also a Bluetooth controller (ports/desktop/tools/pico-bridge). macOS: see README.txt in the package (xattr)."
+            --notes "Experimental, unofficial build of ports/desktop, on CircuitPython 11.0.0. Linux: libsdl2-2.0-0 must be installed (libsdl2-2.0-0:i386 for the i386 package). The -debug packages have the same programs with their symbols, for a crash's backtrace. pico-bridge-pico.uf2, -picow.uf2, -pico2.uf2 and -pico2w.uf2 make a Pico the pins of --board pico, and a Pico W or Pico 2 W also a Bluetooth controller (ports/desktop/tools/pico-bridge). macOS: see README.txt in the package (xattr)."
 
   publish-vscode:
     # On a vscode-vX.Y.Z tag: the vscode job's .vsix to the stores. Each store is skipped until it is

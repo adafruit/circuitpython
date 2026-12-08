@@ -1,4 +1,4 @@
-How much RAM importing a library takes on a CircuitPython board: an unofficial tool
+How much RAM importing a library takes on a CircuitPython board: an experimental, unofficial tool
 
 You need Python 3.9 or newer; on Linux also libsdl2-2.0-0:i386 (the armhf package, for a Raspberry
 Pi: libsdl2-2.0-0:armhf; on a 64-bit Raspberry Pi OS first sudo dpkg --add-architecture armhf, then

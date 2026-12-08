@@ -1,4 +1,4 @@
-CP Desktop Lab for macOS: CircuitPython as a program, an unofficial build of
+CP Desktop Lab for macOS: CircuitPython as a program, an experimental, unofficial build of
 ports/desktop
 
 The program is not signed by Apple. Once, after unpacking, clear the download mark in Terminal,

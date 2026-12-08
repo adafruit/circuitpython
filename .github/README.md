@@ -103,5 +103,5 @@ How to build it, every option and what is missing: [`ports/desktop/README.md`](.
 
 ## Status
 
-Built on CircuitPython 11.0.0. Problems and ideas go to this repository's issues, not to
-Adafruit's.
+An experimental fork, built on CircuitPython 11.0.0. Problems and ideas go to this repository's
+issues, not to Adafruit's.

@@ -1,4 +1,4 @@
-CP Desktop Lab for Windows: CircuitPython as a program, an unofficial build of
+CP Desktop Lab for Windows: CircuitPython as a program, an experimental, unofficial build of
 ports/desktop
 
 Run it from a terminal (Windows Terminal, cmd or PowerShell):
