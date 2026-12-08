@@ -15,8 +15,8 @@ the details of everything below.
   are that folder.
 - From source, to test a change in the shared code: `make -C ports/desktop` (Linux, macOS),
   the Windows cross build in README.md. `make CC="gcc -m32" BUILD=build-linux-i386` for 32-bit.
-- The port follows adafruit/circuitpython `main` with a delay. A fix meant for a PR goes on a
-  branch from upstream `main`; check it there on hardware too.
+- The port is built on CircuitPython 11.0.0. A fix meant for a PR goes on a branch from
+  upstream `main`; check it there on hardware too.
 
 ## One run from the command line
 

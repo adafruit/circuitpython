@@ -6,8 +6,8 @@ display. Code written for a board runs as it is, with the same libraries, withou
 real pins through a USB adapter or a Raspberry Pi's header.
 
 This is a fork of [adafruit/circuitpython](https://github.com/adafruit/circuitpython) with one
-port added, [`ports/desktop`](../ports/desktop). It is not made or supported by Adafruit; the
-rest of the tree is CircuitPython as it is upstream.
+port added, [`ports/desktop`](../ports/desktop), and the changes to the shared code that it
+needs. It is not made or supported by Adafruit.
 
 ![Four displays: the window, an ST7789 on SPI, an SSD1306 on I2C and a HUB75 matrix](../ports/desktop/docs/images/displays.gif)
 
@@ -19,8 +19,8 @@ rest of the tree is CircuitPython as it is upstream.
   displays (ST7789, ILI9341, SSD1306…) come from a board file.
 - **A MIDI keyboard** on the panel, played with the mouse or the computer's keys, and CC sliders:
   `usb_midi` reads them, so a `synthio` synth with `adafruit_midi` runs as on a board.
-- **Real pins:** an FT232H or an MCP2221A on USB, or a Raspberry Pi's own GPIO, I2C and SPI
-  (`--board gpiochip`).
+- **Real pins:** an FT232H, an MCP2221A or a Raspberry Pi Pico on USB (`--board pico`), or a
+  Raspberry Pi's own GPIO, I2C and SPI (`--board gpiochip`).
 - **CIRCUITPY is a folder:** save a file and `code.py` reloads, as on a board. The web workflow
   serves it too.
 - **The computer's network** as `socketpool`, `wifi` and `ssl`; a serial port as `busio.UART`.
@@ -33,7 +33,7 @@ rest of the tree is CircuitPython as it is upstream.
 
 ## Get it
 
-Builds for Linux (x86_64, aarch64), Windows and macOS (Apple silicon) are on the
+Builds for Linux (x86_64, aarch64, i386), Windows and macOS (Apple silicon) are on the
 [Releases](https://github.com/MakerClassCZ/cp-desktop-lab/releases) page. On Linux, SDL2 must be
 installed (`libsdl2-2.0-0` on Debian and Ubuntu). The macOS program is not signed by Apple: after
 unpacking, `xattr -dr com.apple.quarantine circuitpython-macos-arm64` once.
@@ -103,5 +103,5 @@ How to build it, every option and what is missing: [`ports/desktop/README.md`](.
 
 ## Status
 
-Experimental. It follows CircuitPython's `main` branch. Problems and ideas go to this repository's
-issues, not to Adafruit's.
+Built on CircuitPython 11.0.0. Problems and ideas go to this repository's issues, not to
+Adafruit's.
