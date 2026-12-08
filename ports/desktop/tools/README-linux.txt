@@ -27,8 +27,8 @@ again after each save. A window opens for the display; keys: arrows, Z X A S (A 
 Enter (START), Backspace (SELECT), Q W (L R), Esc (MENU); F12 saves a screenshot.
 
 DEBUGGING IN VS CODE
-1. Install the extension: in VS Code, Extensions > "..." > Install from VSIX >
-   cp-desktop-lab-*.vsix (from the release page).
+1. Install the extension: in VS Code's Extensions view, search for "CP Desktop Lab"
+   (or Extensions > "..." > Install from VSIX > cp-desktop-lab-*.vsix from the release page).
 2. Open your project folder, the one with code.py (File > Open Folder), and press F5. The
    first time the extension asks for the program: Locate... and pick this folder's
    circuitpython (or Download).

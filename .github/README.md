@@ -29,8 +29,9 @@ circuitpython.exe                     # Windows; ./circuitpython on Linux and ma
 on Debian and Ubuntu). The macOS program is not signed by Apple: after unpacking,
 `xattr -dr com.apple.quarantine circuitpython-macos-arm64` once.
 [Getting started](../ports/desktop/docs/getting-started.md) walks through the first program, the
-first sensor and the libraries. The VS Code extension is the `.vsix` file on the same page: in
-VS Code, Extensions > `...` > Install from VSIX.
+first sensor and the libraries. The VS Code extension is
+[CP Desktop Lab](https://marketplace.visualstudio.com/items?itemName=makerclass.cp-desktop-lab) in
+the Marketplace: search for it in VS Code's Extensions view.
 
 ## On a Raspberry Pi
 

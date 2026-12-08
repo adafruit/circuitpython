@@ -62,8 +62,9 @@ everything `code.py` imports.
 ## VS Code
 
 The extension starts the program, stops at breakpoints and shows the variables. Install
-`cp-desktop-lab-*.vsix` from the Releases page (in VS Code: Extensions > `...` > Install from
-VSIX), open the folder with `code.py` and press F5; the extension offers to download the program
+**CP Desktop Lab** from VS Code's Extensions view (the
+[Marketplace](https://marketplace.visualstudio.com/items?itemName=makerclass.cp-desktop-lab);
+the `.vsix` on the Releases page works too), open the folder with `code.py` and press F5; the extension offers to download the program
 when it finds none. [The extension's README](https://github.com/MakerClassCZ/cp-desktop-lab/blob/desktop/ports/desktop/vscode/README.md) has the rest.
 
 ## Next
