@@ -25,8 +25,8 @@ is a synthio synth with a filter and an echo on three sliders:
 
     circuitpython.exe --drive examples\synth\CIRCUITPY --board-file examples\synth\board.toml
 
-README.md is the whole manual: the board panel, virtual sensors and displays, --fast-time,
---trace, the web workflow, the network, the MCP server.
+The manual is in docs/ (README.md lists its pages): docs/getting-started.md first, then the
+board panel and virtual parts, running the lab, real pins, debugging, the MCP server.
 
 The terminal is the serial console: Ctrl-C interrupts, Ctrl-D reloads, any key opens the REPL,
 Ctrl-\ or closing the window quits. Edit the files in the folder with any editor; code.py runs
@@ -37,10 +37,10 @@ controllers work through XInput.
 DEBUGGING IN VS CODE
 1. Install the extension: in VS Code, Extensions > "..." > Install from VSIX >
    cp-desktop-lab-*.vsix (from the release page).
-2. Open your project folder, the one with code.py (File > Open Folder), and add to
-   .vscode\launch.json a configuration of type "cpdesktoplab" whose "program" is the path of
-   circuitpython.exe (README of the extension: Extensions > CP Desktop Lab).
-3. Set a breakpoint in code.py or lib\helper.py and press F5. The program starts in a terminal
+2. Open your project folder, the one with code.py (File > Open Folder), and press F5. The
+   first time the extension asks for the program: Locate... and pick this folder's
+   circuitpython.exe (or Download). README of the extension: Extensions > CP Desktop Lab.
+3. Set a breakpoint in code.py or lib\helper.py and press F5 again. The program starts in a terminal
    inside VS Code, waits for the editor, then runs code.py under the debugger: stepping, the
    call stack, Locals and Globals, and the Watch and Debug Console evaluate expressions.
    After you save a file the program reloads and waits again; press F5 again.

@@ -236,9 +236,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --prerelease \
-            --title "CircuitPython desktop $GITHUB_REF_NAME" \
-            --notes "Experimental, unofficial build of ports/desktop, on CircuitPython 11.0.0. Linux: libsdl2-2.0-0 must be installed (libsdl2-2.0-0:i386 for the i386 package). The -debug packages have the same programs with their symbols, for a crash's backtrace. pico-bridge-pico.uf2, -picow.uf2, -pico2.uf2 and -pico2w.uf2 make a Pico the pins of --board pico, and a Pico W or Pico 2 W also a Bluetooth controller (ports/desktop/tools/pico-bridge). macOS: see README.txt in the package (xattr)."
+          cat > notes.md <<'EOF'
+          Experimental, unofficial build of ports/desktop, on CircuitPython 11.0.0. Start with [Getting started](https://github.com/MakerClassCZ/cp-desktop-lab/blob/desktop/ports/desktop/docs/getting-started.md).
+
+          | System | Download |
+          | --- | --- |
+          | Windows x64 | `circuitpython-windows-x64.zip` |
+          | macOS, Apple silicon | `circuitpython-macos-arm64.tar.gz` (see README.txt in it: xattr) |
+          | Linux x86_64, aarch64, i386 | `circuitpython-linux-ARCH.tar.gz` (needs `libsdl2-2.0-0`) |
+          | VS Code | `cp-desktop-lab-*.vsix` (Extensions > ... > Install from VSIX) |
+          | A Pico as `--board pico` | `pico-bridge-pico.uf2`, `-picow`, `-pico2`, `-pico2w` (a Pico W or Pico 2 W is also a Bluetooth controller) |
+          | Measuring the RAM of a library | `circuitpython-measure-*` |
+
+          The `-debug` packages have the same programs with their symbols, for a crash's backtrace.
+          EOF
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "CP Desktop Lab $GITHUB_REF_NAME" --notes-file notes.md
 
   publish-vscode:
     # On a vscode-vX.Y.Z tag: the vscode job's .vsix to the stores. Each store is skipped until it is

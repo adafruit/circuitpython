@@ -30,8 +30,8 @@ is a synthio synth with a filter and an echo on three sliders:
 
     ./circuitpython --drive examples/synth/CIRCUITPY --board-file examples/synth/board.toml
 
-README.md is the whole manual: the board panel, virtual sensors and displays, --fast-time,
---trace, the web workflow, the network, the MCP server.
+The manual is in docs/ (README.md lists its pages): docs/getting-started.md first, then the
+board panel and virtual parts, running the lab, real pins, debugging, the MCP server.
 
 The terminal is the serial console: Ctrl-C interrupts, Ctrl-D reloads, any key opens the REPL,
 Ctrl-\ or closing the window quits. Edit the files in the folder with any editor; code.py runs
@@ -41,10 +41,10 @@ Enter (START), Backspace (SELECT), Q W (L R), Esc (MENU); F12 saves a screenshot
 DEBUGGING IN VS CODE
 1. Install the extension: in VS Code, Extensions > "..." > Install from VSIX >
    cp-desktop-lab-*.vsix (from the release page).
-2. Open your project folder, the one with code.py (File > Open Folder), and add to
-   .vscode/launch.json a configuration of type "cpdesktoplab" whose "program" is the path of
-   this folder's circuitpython.
-3. Set a breakpoint in code.py and press F5. debugadapter.py must stay beside circuitpython.
+2. Open your project folder, the one with code.py (File > Open Folder), and press F5. The
+   first time the extension asks for the program: Locate... and pick this folder's
+   circuitpython (or Download).
+3. Set a breakpoint in code.py and press F5 again. debugadapter.py must stay beside circuitpython.
 
 REAL PINS WITH AN FT232H
     ./circuitpython --board ft232h --drive ~/path/to/project

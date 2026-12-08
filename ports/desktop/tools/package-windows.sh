@@ -20,6 +20,7 @@ for NAME in circuitpython-windows-x64 circuitpython-windows-x64-debug; do
         "$HERE/README.md" "$HERE/AGENTS.md" "$P/"
     mkdir -p "$P/boards" && cp -r "$HERE/boards/files" "$P/boards/files"
     cp -r "$HERE/examples" "$P/examples"
+    cp -r "$HERE/docs" "$P/docs" && rm -rf "$P/docs/superpowers"
     cp "${LIBUSB_DLL:-/mnt/c/msys64/ucrt64/bin/libusb-1.0.dll}" "$P/libusb-1.0.dll"
     cp "$HERE/tools/libusb-LICENSE.txt" "$P/"
     for d in "$@"; do mkdir -p "$P/demo" && cp -r "$d" "$P/demo/$(basename "$d")"; done

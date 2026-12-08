@@ -17,7 +17,8 @@ OUT=$(mkdir -p "$2" && cd "$2" && pwd)
 TOOLS=${CP_TOOLCHAINS:-$HOME/cp-toolchains}
 JOBS=$(getconf _NPROCESSORS_ONLN)
 
-# The program in BUILD_DIR, the files beside it and any extra files given, in OUT/NAME.
+# The program in BUILD_DIR, the files beside it and any extra files given (a README-*.txt as
+# README.txt), in OUT/NAME.
 # STRIP empty keeps the symbols.
 pack() {
     NAME=$1; BUILD_DIR=$2; STRIP=$3; shift 3
@@ -30,7 +31,13 @@ pack() {
     cp "$HERE/python/debugadapter.py" "$HERE/tools/cp_mcp.py" "$HERE/tools/cpapi.py" "$HERE/README.md" "$HERE/AGENTS.md" "$OUT/$NAME/"
     mkdir -p "$OUT/$NAME/boards" && cp -R "$HERE/boards/files" "$OUT/$NAME/boards/files"
     cp -R "$HERE/examples" "$OUT/$NAME/examples"
-    for f in "$@"; do cp -R "$f" "$OUT/$NAME/"; done
+    cp -R "$HERE/docs" "$OUT/$NAME/docs" && rm -rf "$OUT/$NAME/docs/superpowers"
+    for f in "$@"; do
+        case "$f" in
+        */README-*.txt) cp "$f" "$OUT/$NAME/README.txt" ;;
+        *) cp -R "$f" "$OUT/$NAME/" ;;
+        esac
+    done
 }
 
 tarball() {
@@ -60,14 +67,14 @@ case "$1" in
 linux)
     sh "$HERE/tools/bootstrap.sh" --submodules
     make -C "$HERE" -j"$JOBS" BUILD=build-linux
-    pack_both "circuitpython-linux-$(uname -m)" build-linux strip
+    pack_both "circuitpython-linux-$(uname -m)" build-linux strip "$HERE/tools/README-linux.txt"
     ;;
 linux-i386)
     sh "$HERE/tools/bootstrap.sh" --submodules
     # sdl2-config would give the 64-bit SDL; pkg-config with PKG_CONFIG_LIBDIR gives the 32-bit one.
     make -C "$HERE" -j"$JOBS" BUILD=build-linux-i386 CC="gcc -m32" \
         SDL_CFLAGS="$(pkg-config --cflags sdl2)" SDL_LIBS="$(pkg-config --libs sdl2)"
-    pack_both circuitpython-linux-i386 build-linux-i386 strip
+    pack_both circuitpython-linux-i386 build-linux-i386 strip "$HERE/tools/README-linux.txt"
     # The programs that measure RAM as a board has it.
     M=circuitpython-measure-linux
     measure_files $M
