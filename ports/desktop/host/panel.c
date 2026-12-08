@@ -6,6 +6,7 @@
 
 #include "panel.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -37,9 +38,10 @@ extern const fontio_builtinfont_t supervisor_terminal_font;
 #define PAD 10
 #define ROW 32
 #define SCALE 2                     // the terminal font's 6x12 glyphs, twice as large
-#define CTRL_X 150
+#define CTRL_X 150                  // the controls' column, wider for a long name
 #define CTRL_W 260
-#define VALUE_X 424
+#define CTRL_X_MAX (WIDTH - PAD - CTRL_W - 14 - 180)
+#define VALUE_X (_ctrl_x + CTRL_W + 14)
 #define COMMAND 0x50414e            // an SDL user event carrying a key script line
 #define GAMEPAD_H 176
 #define DPAD 48                     // a D-pad arm's side
@@ -56,6 +58,7 @@ static bool _hidden;                // the user closed it
 static bool _dirty;
 static uint64_t _last_frame_ms;
 static part_t *_held;               // a button or touch pad the mouse holds
+static int _ctrl_x = CTRL_X;
 static part_t *_drag;               // a slider the mouse drags
 static int _displays_top;           // where the virtual displays start, under the NeoPixels
 static SDL_Texture *_display_textures[VDISPLAYS_MAX];
@@ -324,8 +327,8 @@ static void _draw_ble(int y) {
         snprintf(value, sizeof(value), "%s%s%s", status, _ble_encrypted(&s) ? ", encrypted" : "", bonds);
     }
     _text(PAD, y + 4, "BLE", 0xd0d0d0);
-    _fill(CTRL_X, y + 4, 24, 24, s.connected ? 0x3080e0 : s.advertising ? 0x205090 : 0x303030);
-    _text(CTRL_X + 36, y + 8, value, 0xd0d0d0);
+    _fill(_ctrl_x, y + 4, 24, 24, s.connected ? 0x3080e0 : s.advertising ? 0x205090 : 0x303030);
+    _text(_ctrl_x + 36, y + 8, value, 0xd0d0d0);
     if (strcmp(workflow, "off") != 0) {
         _fill(DISCOVER_X, y + 4, DISCOVER_W, 24, 0x404040);
         _text(DISCOVER_X + 8, y + 8, "Discover", 0xd0d0d0);
@@ -387,7 +390,7 @@ static void _draw_part(const part_t *p, int y) {
     bool output = false, level = false;
     desktop_virtual_pin(p->pin, &output, &level);
     _text(PAD, y + 4, p->name, 0xd0d0d0);
-    int x = CTRL_X, cy = y + 4;
+    int x = _ctrl_x, cy = y + 4;
     switch (p->kind) {
         case PART_BUTTON:
             _fill(x, cy, 80, 24, p->on ? 0x909090 : 0x303030);
@@ -671,6 +674,13 @@ static void _draw(void) {
     if (w != WIDTH || oh != h) {
         SDL_SetWindowSize(_window, WIDTH, h);
     }
+    size_t longest = 0;
+    for (int i = 0; i < parts_count(); i++) {
+        size_t n = strlen(parts_at(i)->name);
+        longest = n > longest ? n : longest;
+    }
+    int x = PAD + (int)longest * 6 * SCALE + 12;
+    _ctrl_x = x < CTRL_X ? CTRL_X : x > CTRL_X_MAX ? CTRL_X_MAX : x;
     _colour(0x181818);
     SDL_RenderClear(_renderer);
     _draw_neopixels();
@@ -735,12 +745,20 @@ static part_t *_part_at(int y) {
     return y >= _parts_top ? parts_at((y - _parts_top) / ROW) : NULL;
 }
 
+// A sensor's value from the mouse, at the precision the panel shows, so the reading matches it.
+static void _set_sensor_shown(part_t *p, double value) {
+    const i2c_virtual_channel_t *ch = _channel(p);
+    double scale = pow(10, ch->decimals);
+    value = round(value * scale) / scale;
+    parts_set_sensor(p, value < ch->min ? ch->min : value > ch->max ? ch->max : value);
+}
+
 static void _slide(part_t *p, int x) {
-    int v = (x - CTRL_X - 5) * 65535 / (CTRL_W - 10);
+    int v = (x - _ctrl_x - 5) * 65535 / (CTRL_W - 10);
     v = v < 0 ? 0 : v > 65535 ? 65535 : v;
     if (_is_sensor(p)) {
         const i2c_virtual_channel_t *ch = _channel(p);
-        parts_set_sensor(p, ch->min + (ch->max - ch->min) * v / 65535);
+        _set_sensor_shown(p, ch->min + (ch->max - ch->min) * v / 65535);
     } else if (p->kind == PART_CC) {
         parts_set(p, (uint32_t)((v * 127 + 32767) / 65535));
     } else {
@@ -995,7 +1013,7 @@ bool panel_event(const SDL_Event *e) {
                 return true;
             }
             part_t *p = _part_at(e->button.y);
-            if (p == NULL || e->button.x < CTRL_X || e->button.x > CTRL_X + CTRL_W) {
+            if (p == NULL || e->button.x < _ctrl_x || e->button.x > _ctrl_x + CTRL_W) {
                 return true;
             }
             if (p->kind == PART_BUTTON || p->kind == PART_TOUCH) {
@@ -1007,7 +1025,7 @@ bool panel_event(const SDL_Event *e) {
                 parts_ir_send(p, NULL);
             } else if (p->kind == PART_ENCODER) {
                 // The - and + keys: a detent counter-clockwise or clockwise.
-                parts_turn(p, e->button.x < CTRL_X + 45 ? -1 : 1);
+                parts_turn(p, e->button.x < _ctrl_x + 45 ? -1 : 1);
             } else if ((p->kind == PART_ANALOG && !p->output) || (p->kind == PART_MIC && p->source != MIC_HOST)
                        || _is_sensor(p) || p->kind == PART_CC) {
                 _drag = p;
@@ -1078,7 +1096,7 @@ bool panel_event(const SDL_Event *e) {
                 // A hundredth of the range, Shift a thousandth.
                 const i2c_virtual_channel_t *ch = _channel(p);
                 double step = (ch->max - ch->min) / ((SDL_GetModState() & KMOD_SHIFT) ? 1000 : 100);
-                parts_set_sensor(p, _sensor_value(p) + e->wheel.y * step);
+                _set_sensor_shown(p, _sensor_value(p) + e->wheel.y * step);
             } else if (p != NULL && ((p->kind == PART_ANALOG && !p->output) || (p->kind == PART_MIC && p->source != MIC_HOST))) {
                 int step = (SDL_GetModState() & KMOD_SHIFT) ? 1 : 1024;
                 int v = p->value + e->wheel.y * step;
