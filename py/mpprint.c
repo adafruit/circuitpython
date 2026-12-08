@@ -531,7 +531,10 @@ int mp_vprintf(const mp_print_t *print, const char *fmt, va_list args) {
                 break;
             }
             case 'q': {
-                qstr qst = va_arg(args, qstr);
+                // CIRCUITPY-CHANGE: read as unsigned int: callers pass MP_QSTR_ constants (int) and
+                // uint16_t names; on 64-bit Windows such an argument on the stack has an undefined
+                // upper half. The low half is right whether an int or a size_t qstr was passed.
+                qstr qst = va_arg(args, unsigned int);
                 size_t len;
                 const char *str = (const char *)qstr_data(qst, &len);
                 if (prec >= 0 && (size_t)prec < len) {
