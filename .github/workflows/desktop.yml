@@ -250,7 +250,7 @@ jobs:
 
           The `-debug` packages have the same programs with their symbols, for a crash's backtrace.
           EOF
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "CP Desktop Lab $GITHUB_REF_NAME" --notes-file notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "CP Desktop Lab ${GITHUB_REF_NAME#desktop-v}" --notes-file notes.md
 
   publish-vscode:
     # On a vscode-vX.Y.Z tag: the vscode job's .vsix to the stores. Each store is skipped until it is
