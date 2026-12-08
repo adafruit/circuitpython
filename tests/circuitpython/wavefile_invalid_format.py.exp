@@ -1,0 +1,10 @@
+8-byte fmt ValueError: Invalid format chunk size
+14-byte fmt ValueError: Invalid format chunk size
+0 channels ValueError: Format not supported
+3 channels ValueError: Format not supported
+0 bits ValueError: Format not supported
+4 bits ValueError: Format not supported
+12 bits ValueError: Format not supported
+24 bits ValueError: Format not supported
+mono 8 bits 1 8
+stereo 16 bits 2 16
