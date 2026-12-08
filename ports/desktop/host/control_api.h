@@ -13,8 +13,8 @@
 #include "api_json.h"
 
 // --api: a local HTTP interface to the running program for editors, tests and agents: the
-// console, the REPL, the board panel, the displays and the trace (README, "Controlling the
-// program"). The server runs on threads of its own; what needs the VM is queued for it.
+// console, the REPL, the board panel, the displays and the trace (docs/automation.md, "Controlling
+// the program"). The server runs on threads of its own; what needs the VM is queued for it.
 
 // Opens the port and starts the server; false: the reason is printed.
 bool control_api_start(void);

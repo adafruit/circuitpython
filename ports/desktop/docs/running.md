@@ -15,7 +15,7 @@ the start with a line that names it, exit status 2.
 
 `--board` is `virtual` (the default: the window, the keyboard and game controllers as buttons),
 `ft232h`, `mcp2221`, `mcp2222` or `pico` (real pins through that chip or board on USB; `pico=SERIAL`
-picks one of several), or `gpiochip` (this computer's own GPIO, as on a Raspberry Pi); see below.
+picks one of several), or `gpiochip` (this computer's own GPIO, as on a Raspberry Pi); see [Real pins](real-pins.md).
 `--list-boards` lists them and whether each one's adapter is plugged in, and `--list-usb
 VID:PID:IF` the serial ports of a USB device's interface with their serial numbers.
 

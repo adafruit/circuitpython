@@ -40,8 +40,8 @@ extension was made with, checked against the sha256 recorded in the extension, u
 extension's own storage. **Locate…** picks a program you have (and saves it in your settings),
 **Open releases page** opens the downloads. Ready-made programs exist for Linux (x86_64, aarch64,
 i386), Windows x64 and macOS on Apple silicon; on other computers (Intel Macs, Windows on ARM,
-32-bit ARM Linux) build it from source as the
-[port's README](https://github.com/MakerClassCZ/cp-desktop-lab/blob/desktop/ports/desktop/README.md)
+32-bit ARM Linux) build it from source as
+[Building the lab](https://github.com/MakerClassCZ/cp-desktop-lab/blob/desktop/ports/desktop/docs/building.md)
 says. On Linux the program needs SDL2 (`sudo apt install libsdl2-2.0-0`).
 
 The program, its terminal and the debug connection run on the computer with the files: under
@@ -89,15 +89,16 @@ command palette, opens the list with each adapter marked as connected or not (th
 that is already running keeps its board until its terminal is closed.
 
 `"args": ["--fast-time"]` runs the program in fast time: its sleeps return at once and move its
-clock on, for a game or an animation that would take its time (virtual board only; see the
-[port's README](https://github.com/MakerClassCZ/cp-desktop-lab/blob/desktop/ports/desktop/README.md)).
+clock on, for a game or an animation that would take its time (virtual board only; see
+[Fast time](https://github.com/MakerClassCZ/cp-desktop-lab/blob/desktop/ports/desktop/docs/automation.md#fast-time)).
 
 ## The board panel and other boards' pin names
 
 `"boardFile": "${workspaceFolder}/feather.toml"` passes `--board-file`: names such as `NEOPIXEL`,
 `D5`, `LED` added to the board, NeoPixel layouts and the parts of the board panel, the window
 where buttons, switches, sliders, PWM lamps, touch pads and NeoPixels of the virtual board are
-shown and moved (see the port's README; the port has `boards/files/feather.toml` and
+shown and moved (see
+[the board panel](https://github.com/MakerClassCZ/cp-desktop-lab/blob/desktop/ports/desktop/docs/board-panel.md); the port has `boards/files/feather.toml` and
 `circuitplayground.toml`).
 
 ## The bus panel

@@ -1,5 +1,5 @@
 # Displays on the virtual buses: a TFT on SPI, an OLED on I2C and a HUB75 matrix, beside the
-# window (board.DISPLAY). README.md says how to run it.
+# window (board.DISPLAY). docs/board-panel.md says how to run it.
 
 [pins]
 MTX_R1 = "GPIO14"

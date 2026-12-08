@@ -1,7 +1,7 @@
 # Developing the port
 
 Notes for whoever continues this port on another machine. The user-facing documentation is
-`README.md`; this file is where things are and what bit us.
+`README.md` and `docs/`; this file is where things are and what bit us.
 
 ## Branch and layout
 
@@ -65,7 +65,7 @@ repr skips board names that are strings, not qstrs; `assert_pin_free()` calls
 ## Build
 
 `tools/bootstrap.sh` fetches the submodules and prints the exact commands. Linux: `make`
-(gcc >= 10, libsdl2-dev). Windows: a cross build with llvm-mingw, see README. After changing
+(gcc >= 10, libsdl2-dev). Windows: a cross build with llvm-mingw, see docs/building.md. After changing
 `mpconfigport.h` or `mpconfigport.mk`, delete the build directory: the generated qstr and module
 tables are not rebuilt on a configuration change. clang warns about more than GCC; the Makefile
 filters the GCC-only flags and silences the classes the GCC builds keep checking.

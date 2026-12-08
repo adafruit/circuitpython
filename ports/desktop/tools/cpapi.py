@@ -595,7 +595,7 @@ class Board:
     # ---- the board panel ----
 
     def panel(self, *lines):
-        """Panel lines (README's "The panel's lines" lists every verb), applied in order before
+        """Panel lines (docs/board-panel.md, "The panel's lines", lists every verb), applied in order before
         this returns. ApiError naming the first line that failed."""
         return self.request("POST", "/api/panel", body="\n".join(lines))["results"]
 

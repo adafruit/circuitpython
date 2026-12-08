@@ -6,7 +6,7 @@ const path = require('path');
 const { execFile } = require('child_process');
 
 const RELEASES = 'https://github.com/MakerClassCZ/cp-desktop-lab/releases';
-const BUILD_DOCS = 'https://github.com/MakerClassCZ/cp-desktop-lab/blob/desktop/ports/desktop/README.md';
+const BUILD_DOCS = 'https://github.com/MakerClassCZ/cp-desktop-lab/blob/desktop/ports/desktop/docs/building.md';
 const LEGACY_DEFAULT = 'circuitpython';     // launch.json's program before 0.5.0
 
 // process.platform-process.arch -> the release's package (a folder of the same name inside).

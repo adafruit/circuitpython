@@ -34,7 +34,7 @@ BLE row.
 ### The phone, and the devices around the program
 
 With the virtual controller a test or an agent plays the other side, through the control API
-(`/api/ble`, below), `cpapi` or the MCP server. The phone connects to what the program advertises,
+([`/api/ble`](automation.md#controlling-the-program---api)), `cpapi` or the MCP server. The phone connects to what the program advertises,
 as Bluefruit Connect or nRF Connect would:
 
 ```python

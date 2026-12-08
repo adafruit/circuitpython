@@ -1,4 +1,4 @@
-# The Pico bridge (see README.md). PICO_BOARD is pico, pico_w, pico2 or pico2_w; PICO_SDK_PATH
+# The Pico bridge (see docs/real-pins.md). PICO_BOARD is pico, pico_w, pico2 or pico2_w; PICO_SDK_PATH
 # names the Pico SDK: the repository's own (ports/raspberrypi/sdk) with PICO_TINYUSB_PATH (and on
 # W boards PICO_CYW43_DRIVER_PATH, PICO_LWIP_PATH) pointing at its submodules, or any Pico SDK 2.x.
 cmake_minimum_required(VERSION 3.13)

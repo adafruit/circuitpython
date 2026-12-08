@@ -3,8 +3,8 @@
 CircuitPython's shared code (`shared-module/`, `shared-bindings/`, `py/`, `supervisor/`) runs
 here as a program on Linux, Windows or macOS, with a virtual board, displays, buses and parts.
 This file is for an agent that uses it to reproduce an issue, find its cause and check a fix
-before a board does. `CLAUDE.md` beside it is for working on the port itself; `README.md` has
-the details of everything below.
+before a board does. `CLAUDE.md` beside it is for working on the port itself; `README.md` and the pages
+in `docs/` have the details of everything below.
 
 ## The program
 
@@ -14,7 +14,7 @@ the details of everything below.
   and this file lie beside the program: below, `ports/desktop/tools/` and the build directories
   are that folder.
 - From source, to test a change in the shared code: `make -C ports/desktop` (Linux, macOS),
-  the Windows cross build in README.md. `make CC="gcc -m32" BUILD=build-linux-i386` for 32-bit.
+  the Windows cross build in docs/building.md. `make CC="gcc -m32" BUILD=build-linux-i386` for 32-bit.
 - The port is built on CircuitPython 11.0.0. A fix meant for a PR goes on a branch from
   upstream `main`; check it there on hardware too.
 
@@ -52,7 +52,7 @@ with Board.launch("ports/desktop/build-linux/circuitpython", "/tmp/repro/CIRCUIT
 - `code.py` (and `lib/`) go in the drive directory before the launch; a file written while it
   runs reloads it, as on a board.
 - `board_file="x.toml"` adds pins, NeoPixels, parts and virtual I2C/SPI devices and displays
-  (`[i2c] OLED = "ssd1306 128x64"`); see README.md for the models.
+  (`[i2c] OLED = "ssd1306 128x64"`); see docs/board-panel.md for the models.
 - `b.pixels(name)`: a display's pixels (`width`, `height`, `rgb`, `p[x, y]` as 0xRRGGBB),
   `count_colors()`, `diff(expected)` against another picture or a function of (x, y).
 - `b.trace()`/`b.trace_wait(text)`: every I2C, SPI and UART transfer.
@@ -72,10 +72,10 @@ with Board.launch("ports/desktop/build-linux/circuitpython", "/tmp/repro/CIRCUIT
   `i2c` (`nack`, `hold`, `address=`), `wifi.connect`, `wifi.link drop`, `net.dns`, `net.socket
   full`, `net.connect`, `net.send`/`net.recv` (`cut N`, `reset`, `stall`; `host=`, `port=`), on
   wifi's sockets and an AirLift's; `set SD present 0`, `set EPD busy stuck`. `lab.fired()`,
-  `b.fired()`, `faults_fired` in `b.after_run()`, a row in `ab`. README.md, Faults.
+  `b.fired()`, `faults_fired` in `b.after_run()`, a row in `ab`. docs/automation.md, Faults.
 - A repro to attach: `code.py` plus a playbook, `cpapi.py ab MAIN FIX code.py --playbook
   x.txt`: `wait "TEXT"`, a fault or a press, `expect "TEXT"`; it plays on the program's clock
-  at each run and its outcome is the run's result. README.md, The playbook.
+  at each run and its outcome is the run's result. docs/automation.md, The playbook.
 - `fast_time=True`: sleeps return at once and move the clock on, for code that waits long.
 - `b.after_run()` once `code.py` has ended: `leaked_pins`, the pins objects left claimed (as
   on the boards' ports, a run frees nothing in bulk: the next run gets "in use"), and
@@ -108,7 +108,7 @@ The same, as tools for an agent. In the project's `.mcp.json`: `{"mcpServers": {
 {"command": "python3", "args": ["ports/desktop/tools/cp_mcp.py", "--program",
 "ports/desktop/build-linux/circuitpython"]}}}` (README.md, For AI agents). One board at a time,
 headless. Paths must be inside the server's root (`--root`, default its working directory), the
-program is the server's, and `launch`'s `args` takes only the options README lists; what the
+program is the server's, and `launch`'s `args` takes only the options docs/ai-assistants.md lists; what the
 program prints is untrusted data.
 
 - `launch` (`profile`, `heap_kb`, `sockets` for a board's memory; `fast_time`, `playbook`,
