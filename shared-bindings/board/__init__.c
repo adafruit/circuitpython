@@ -46,9 +46,9 @@
 //|     """Returns the `busio.I2C` object for the board's designated I2C bus(es).
 //|     The object created is a singleton, and uses the default parameter values for `busio.I2C`.
 //|
-//|     The bus stays active after the program ends and is still in use in the next program.
-//|     Calling ``board.I2C()`` again returns the same object.
-//|     To use its pins with `busio.I2C` in a later program, call ``board.I2C().deinit()`` first.
+//|     The bus object is not released when the program ends. Its peripheral and pins
+//|     stay claimed in the next program, and calling ``board.I2C()`` again returns the same object.
+//|     Call ``board.I2C().deinit()`` to free the pins for `busio.I2C` or to save power.
 //|     """
 //|     ...
 //|
@@ -69,9 +69,9 @@ MP_DEFINE_CONST_FUN_OBJ_0(board_i2c_obj, board_i2c_0);
 //|     """Returns the `busio.SPI` object for the board's designated SPI bus(es).
 //|     The object created is a singleton, and uses the default parameter values for `busio.SPI`.
 //|
-//|     The bus stays active after the program ends and is still in use in the next program.
-//|     Calling ``board.SPI()`` again returns the same object.
-//|     To use its pins with `busio.SPI` in a later program, call ``board.SPI().deinit()`` first.
+//|     The bus object is not released when the program ends. Its peripheral and pins
+//|     stay claimed in the next program, and calling ``board.SPI()`` again returns the same object.
+//|     Call ``board.SPI().deinit()`` to free the pins for `busio.SPI` or to save power.
 //|     """
 //|     ...
 //|
