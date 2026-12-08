@@ -97,7 +97,7 @@ static MP_DEFINE_CONST_DICT(property_locals_dict, property_locals_dict_table);
 MP_DEFINE_CONST_OBJ_TYPE(
     mp_type_property,
     MP_QSTR_property,
-    MP_TYPE_FLAG_IS_PROPERTY,
+    MP_TYPE_FLAG_NONE,
     make_new, property_make_new,
     locals_dict, &property_locals_dict
     );
@@ -125,8 +125,8 @@ const mp_obj_t *PLACE_IN_ITCM(mp_obj_property_get)(mp_obj_t self_in, size_t *n_p
 }
 
 // CIRCUITPY-CHANGE: native properties and the one place properties are called
-MP_DEFINE_CONST_OBJ_TYPE(mp_type_native_property_getter, MP_QSTR_property, MP_TYPE_FLAG_IS_PROPERTY);
-MP_DEFINE_CONST_OBJ_TYPE(mp_type_native_property_getset, MP_QSTR_property, MP_TYPE_FLAG_IS_PROPERTY);
+MP_DEFINE_CONST_OBJ_TYPE(mp_type_native_property_getter, MP_QSTR_property, MP_TYPE_FLAG_NONE);
+MP_DEFINE_CONST_OBJ_TYPE(mp_type_native_property_getset, MP_QSTR_property, MP_TYPE_FLAG_NONE);
 
 mp_obj_t PLACE_IN_ITCM(mp_obj_property_load)(mp_obj_t prop, mp_obj_t self) {
     const mp_obj_type_t *type = ((mp_obj_base_t *)MP_OBJ_TO_PTR(prop))->type;

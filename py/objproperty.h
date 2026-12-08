@@ -62,7 +62,11 @@ extern const mp_obj_type_t mp_type_native_property_getset;
 #define MP_PROPERTY_GETSET_FN(P, G, S) const mp_obj_native_property_t P = {.base.type = &mp_type_native_property_getset, .get = G, .set = S}
 
 static inline bool mp_obj_is_property(mp_const_obj_t o) {
-    return mp_obj_is_obj(o) && (((mp_obj_base_t *)MP_OBJ_TO_PTR(o))->type->flags & MP_TYPE_FLAG_IS_PROPERTY);
+    if (!mp_obj_is_obj(o)) {
+        return false;
+    }
+    const mp_obj_type_t *type = ((mp_obj_base_t *)MP_OBJ_TO_PTR(o))->type;
+    return type == &mp_type_property || type == &mp_type_native_property_getter || type == &mp_type_native_property_getset;
 }
 
 mp_obj_t mp_obj_property_load(mp_obj_t prop, mp_obj_t self);

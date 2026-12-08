@@ -613,8 +613,6 @@ typedef mp_obj_t (*mp_fun_kw_t)(size_t n, const mp_obj_t *, mp_map_t *);
 #define MP_TYPE_FLAG_PRINT_JSON (0x0800)
 // CIRCUITPY-CHANGE: gc_run_finalisers_first() runs this type's finaliser early in VM shutdown.
 #define MP_TYPE_FLAG_FINALISER_FIRST (0x1000)
-// CIRCUITPY-CHANGE: the type of a property object (Python or native)
-#define MP_TYPE_FLAG_IS_PROPERTY (0x4000)
 
 typedef enum {
     PRINT_STR = 0,
