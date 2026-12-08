@@ -90,13 +90,14 @@ static mp_obj_t audiofilters_phaser_make_new(const mp_obj_type_t *type, size_t n
         mp_raise_ValueError(MP_ERROR_TEXT("bits_per_sample must be 8 or 16"));
     }
 
+    mp_int_t buffer_size = audiosample_validate_buffer_size(args[ARG_buffer_size].u_int, channel_count, bits_per_sample);
     audiofilters_phaser_obj_t *self = mp_obj_malloc_with_finaliser(audiofilters_phaser_obj_t, &audiofilters_phaser_type);
     common_hal_audiofilters_phaser_construct(self,
         args[ARG_frequency].u_obj,
         args[ARG_feedback].u_obj,
         args[ARG_mix].u_obj,
         args[ARG_stages].u_int,
-        args[ARG_buffer_size].u_int,
+        buffer_size,
         bits_per_sample,
         args[ARG_samples_signed].u_bool,
         channel_count,

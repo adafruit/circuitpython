@@ -145,6 +145,7 @@ static mp_obj_t audiofilters_distortion_make_new(const mp_obj_type_t *type, size
         mode = validate_distortion_mode(args[ARG_mode].u_obj, MP_QSTR_mode);
     }
 
+    mp_int_t buffer_size = audiosample_validate_buffer_size(args[ARG_buffer_size].u_int, channel_count, bits_per_sample);
     audiofilters_distortion_obj_t *self =
         mp_obj_malloc_with_finaliser(audiofilters_distortion_obj_t, &audiofilters_distortion_type);
     common_hal_audiofilters_distortion_construct(self,
@@ -154,7 +155,7 @@ static mp_obj_t audiofilters_distortion_make_new(const mp_obj_type_t *type, size
         mode,
         args[ARG_soft_clip].u_bool,
         args[ARG_mix].u_obj,
-        args[ARG_buffer_size].u_int,
+        buffer_size,
         bits_per_sample,
         args[ARG_samples_signed].u_bool,
         channel_count,

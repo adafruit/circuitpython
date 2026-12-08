@@ -94,6 +94,7 @@ static mp_obj_t audiodelays_pitch_shift_make_new(const mp_obj_type_t *type, size
         mp_raise_ValueError(MP_ERROR_TEXT("bits_per_sample must be 8 or 16"));
     }
 
+    mp_int_t buffer_size = audiosample_validate_buffer_size(args[ARG_buffer_size].u_int, channel_count, bits_per_sample);
     audiodelays_pitch_shift_obj_t *self =
         mp_obj_malloc_with_finaliser(audiodelays_pitch_shift_obj_t, &audiodelays_pitch_shift_type);
     common_hal_audiodelays_pitch_shift_construct(self,
@@ -101,7 +102,7 @@ static mp_obj_t audiodelays_pitch_shift_make_new(const mp_obj_type_t *type, size
         args[ARG_mix].u_obj,
         args[ARG_window].u_int,
         args[ARG_overlap].u_int,
-        args[ARG_buffer_size].u_int,
+        buffer_size,
         bits_per_sample,
         args[ARG_samples_signed].u_bool,
         channel_count,

@@ -111,6 +111,18 @@ void audiosample_mark_deinit(audiosample_base_t *self) {
     self->channel_count = 0;
 }
 
+// Validate the buffer_size argument of an audio effect or mixer: it must hold
+// at least one whole frame, and a whole number of frames, so that a buffer never
+// ends in the middle of a frame.
+mp_int_t audiosample_validate_buffer_size(mp_int_t buffer_size, mp_int_t channel_count, mp_int_t bits_per_sample) {
+    mp_int_t frame_size = channel_count * bits_per_sample / 8;
+    mp_arg_validate_int_min(buffer_size, frame_size, MP_QSTR_buffer_size);
+    if (buffer_size % frame_size != 0) {
+        mp_raise_ValueError_varg(MP_ERROR_TEXT("Buffer must be a multiple of %d bytes"), (int)frame_size);
+    }
+    return buffer_size;
+}
+
 // common implementation of channel_count property for audio samples
 static mp_obj_t audiosample_obj_get_channel_count(mp_obj_t self_in) {
     audiosample_base_t *self = MP_OBJ_TO_PTR(self_in);
