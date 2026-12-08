@@ -103,13 +103,6 @@ static MP_DEFINE_CONST_FUN_OBJ_2(cc_obj, _cc);
 //|         ...
 //|
 
-static mp_obj_t _alphafunc(mp_obj_t self, mp_obj_t a0, mp_obj_t a1) {
-    uint32_t func = mp_obj_get_int_truncated(a0);
-    uint32_t ref = mp_obj_get_int_truncated(a1);
-    common_hal__eve_AlphaFunc(EVEHAL(self), func, ref);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_3(alphafunc_obj, _alphafunc);
 
 //|     def Begin(self, prim: int) -> None:
 //|         """Begin drawing a graphics primitive
@@ -121,12 +114,6 @@ static MP_DEFINE_CONST_FUN_OBJ_3(alphafunc_obj, _alphafunc);
 //|         ...
 //|
 
-static mp_obj_t _begin(mp_obj_t self, mp_obj_t a0) {
-    uint32_t prim = mp_obj_get_int_truncated(a0);
-    common_hal__eve_Begin(EVEHAL(self), prim);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_2(begin_obj, _begin);
 
 //|     def BitmapExtFormat(self, format: int) -> None:
 //|         """Set the bitmap format
@@ -135,12 +122,6 @@ static MP_DEFINE_CONST_FUN_OBJ_2(begin_obj, _begin);
 //|         ...
 //|
 
-static mp_obj_t _bitmapextformat(mp_obj_t self, mp_obj_t a0) {
-    uint32_t fmt = mp_obj_get_int_truncated(a0);
-    common_hal__eve_BitmapExtFormat(EVEHAL(self), fmt);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_2(bitmapextformat_obj, _bitmapextformat);
 
 //|     def BitmapHandle(self, handle: int) -> None:
 //|         """Set the bitmap handle
@@ -152,12 +133,6 @@ static MP_DEFINE_CONST_FUN_OBJ_2(bitmapextformat_obj, _bitmapextformat);
 //|         ...
 //|
 
-static mp_obj_t _bitmaphandle(mp_obj_t self, mp_obj_t a0) {
-    uint32_t handle = mp_obj_get_int_truncated(a0);
-    common_hal__eve_BitmapHandle(EVEHAL(self), handle);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_2(bitmaphandle_obj, _bitmaphandle);
 
 //|     def BitmapLayoutH(self, linestride: int, height: int) -> None:
 //|         """Set the source bitmap memory format and layout for the current handle. high bits for large bitmaps
@@ -167,13 +142,6 @@ static MP_DEFINE_CONST_FUN_OBJ_2(bitmaphandle_obj, _bitmaphandle);
 //|         ...
 //|
 
-static mp_obj_t _bitmaplayouth(mp_obj_t self, mp_obj_t a0, mp_obj_t a1) {
-    uint32_t linestride = mp_obj_get_int_truncated(a0);
-    uint32_t height = mp_obj_get_int_truncated(a1);
-    common_hal__eve_BitmapLayoutH(EVEHAL(self), linestride, height);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_3(bitmaplayouth_obj, _bitmaplayouth);
 
 //|     def BitmapLayout(self, format: int, linestride: int, height: int) -> None:
 //|         """Set the source bitmap memory format and layout for the current handle
@@ -184,14 +152,6 @@ static MP_DEFINE_CONST_FUN_OBJ_3(bitmaplayouth_obj, _bitmaplayouth);
 //|         ...
 //|
 
-static mp_obj_t _bitmaplayout(size_t n_args, const mp_obj_t *args) {
-    uint32_t format = mp_obj_get_int_truncated(args[1]);
-    uint32_t linestride = mp_obj_get_int_truncated(args[2]);
-    uint32_t height = mp_obj_get_int_truncated(args[3]);
-    common_hal__eve_BitmapLayout(EVEHAL(args[0]), format, linestride, height);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(bitmaplayout_obj, 4, 4, _bitmaplayout);
 
 //|     def BitmapSizeH(self, width: int, height: int) -> None:
 //|         """Set the screen drawing of bitmaps for the current handle. high bits for large bitmaps
@@ -201,13 +161,6 @@ static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(bitmaplayout_obj, 4, 4, _bitmaplayout
 //|         ...
 //|
 
-static mp_obj_t _bitmapsizeh(mp_obj_t self, mp_obj_t a0, mp_obj_t a1) {
-    uint32_t width = mp_obj_get_int_truncated(a0);
-    uint32_t height = mp_obj_get_int_truncated(a1);
-    common_hal__eve_BitmapSizeH(EVEHAL(self), width, height);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_3(bitmapsizeh_obj, _bitmapsizeh);
 
 //|     def BitmapSize(self, filter: int, wrapx: int, wrapy: int, width: int, height: int) -> None:
 //|         """Set the screen drawing of bitmaps for the current handle
@@ -220,16 +173,6 @@ static MP_DEFINE_CONST_FUN_OBJ_3(bitmapsizeh_obj, _bitmapsizeh);
 //|         ...
 //|
 
-static mp_obj_t _bitmapsize(size_t n_args, const mp_obj_t *args) {
-    uint32_t filter = mp_obj_get_int_truncated(args[1]);
-    uint32_t wrapx = mp_obj_get_int_truncated(args[2]);
-    uint32_t wrapy = mp_obj_get_int_truncated(args[3]);
-    uint32_t width = mp_obj_get_int_truncated(args[4]);
-    uint32_t height = mp_obj_get_int_truncated(args[5]);
-    common_hal__eve_BitmapSize(EVEHAL(args[0]), filter, wrapx, wrapy, width, height);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(bitmapsize_obj, 6, 6, _bitmapsize);
 
 //|     def BitmapSource(self, addr: int) -> None:
 //|         """Set the source address for bitmap graphics
@@ -239,12 +182,6 @@ static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(bitmapsize_obj, 6, 6, _bitmapsize);
 //|         ...
 //|
 
-static mp_obj_t _bitmapsource(mp_obj_t self, mp_obj_t a0) {
-    uint32_t addr = mp_obj_get_int_truncated(a0);
-    common_hal__eve_BitmapSource(EVEHAL(self), addr);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_2(bitmapsource_obj, _bitmapsource);
 
 //|     def BitmapSourceH(self, addr: int) -> None:
 //|         """Set the high source address for bitmap graphics
@@ -254,12 +191,6 @@ static MP_DEFINE_CONST_FUN_OBJ_2(bitmapsource_obj, _bitmapsource);
 //|         ...
 //|
 
-static mp_obj_t _bitmapsourceh(mp_obj_t self, mp_obj_t a0) {
-    uint32_t addr = mp_obj_get_int_truncated(a0);
-    common_hal__eve_BitmapSourceH(EVEHAL(self), addr);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_2(bitmapsourceh_obj, _bitmapsourceh);
 
 //|     def BitmapSwizzle(self, r: int, g: int, b: int, a: int) -> None:
 //|         """Set the source for the r,g,b and a channels of a bitmap
@@ -271,15 +202,6 @@ static MP_DEFINE_CONST_FUN_OBJ_2(bitmapsourceh_obj, _bitmapsourceh);
 //|         ...
 //|
 
-static mp_obj_t _bitmapswizzle(size_t n_args, const mp_obj_t *args) {
-    uint32_t r = mp_obj_get_int_truncated(args[1]);
-    uint32_t g = mp_obj_get_int_truncated(args[2]);
-    uint32_t b = mp_obj_get_int_truncated(args[3]);
-    uint32_t a = mp_obj_get_int_truncated(args[4]);
-    common_hal__eve_BitmapSwizzle(EVEHAL(args[0]), r, g, b, a);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(bitmapswizzle_obj, 5, 5, _bitmapswizzle);
 
 //|     def BitmapTransformA(self, v: float) -> None:
 //|         """Set the :math:`a` component of the bitmap transform matrix
@@ -450,13 +372,6 @@ static MP_DEFINE_CONST_FUN_OBJ_2(bitmaptransformf_obj, _bitmaptransformf);
 //|         ...
 //|
 
-static mp_obj_t _blendfunc(mp_obj_t self, mp_obj_t a0, mp_obj_t a1) {
-    uint32_t src = mp_obj_get_int_truncated(a0);
-    uint32_t dst = mp_obj_get_int_truncated(a1);
-    common_hal__eve_BlendFunc(EVEHAL(self), src, dst);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_3(blendfunc_obj, _blendfunc);
 
 //|     def Call(self, dest: int) -> None:
 //|         """Execute a sequence of commands at another location in the display list
@@ -465,12 +380,6 @@ static MP_DEFINE_CONST_FUN_OBJ_3(blendfunc_obj, _blendfunc);
 //|         ...
 //|
 
-static mp_obj_t _call(mp_obj_t self, mp_obj_t a0) {
-    uint32_t dest = mp_obj_get_int_truncated(a0);
-    common_hal__eve_Call(EVEHAL(self), dest);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_2(call_obj, _call);
 
 //|     def Cell(self, cell: int) -> None:
 //|         """Set the bitmap cell number for the vertex2f command
@@ -482,12 +391,6 @@ static MP_DEFINE_CONST_FUN_OBJ_2(call_obj, _call);
 //|         ...
 //|
 
-static mp_obj_t _cell(mp_obj_t self, mp_obj_t a0) {
-    uint32_t cell = mp_obj_get_int_truncated(a0);
-    common_hal__eve_Cell(EVEHAL(self), cell);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_2(cell_obj, _cell);
 
 //|     def ClearColorA(self, alpha: int) -> None:
 //|         """Set clear value for the alpha channel
@@ -499,12 +402,6 @@ static MP_DEFINE_CONST_FUN_OBJ_2(cell_obj, _cell);
 //|         ...
 //|
 
-static mp_obj_t _clearcolora(mp_obj_t self, mp_obj_t a0) {
-    uint32_t alpha = mp_obj_get_int_truncated(a0);
-    common_hal__eve_ClearColorA(EVEHAL(self), alpha);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_2(clearcolora_obj, _clearcolora);
 
 //|     def ClearColorRGB(self, red: int, green: int, blue: int) -> None:
 //|         """Set clear values for red, green and blue channels
@@ -518,14 +415,6 @@ static MP_DEFINE_CONST_FUN_OBJ_2(clearcolora_obj, _clearcolora);
 //|         ...
 //|
 
-static mp_obj_t _clearcolorrgb(size_t n_args, const mp_obj_t *args) {
-    uint32_t red = mp_obj_get_int_truncated(args[1]);
-    uint32_t green = mp_obj_get_int_truncated(args[2]);
-    uint32_t blue = mp_obj_get_int_truncated(args[3]);
-    common_hal__eve_ClearColorRGB(EVEHAL(args[0]), red, green, blue);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(clearcolorrgb_obj, 4, 4, _clearcolorrgb);
 
 //|     def Clear(self, c: int, s: int, t: int) -> None:
 //|         """Clear buffers to preset values
@@ -536,14 +425,6 @@ static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(clearcolorrgb_obj, 4, 4, _clearcolorr
 //|         ...
 //|
 
-static mp_obj_t _clear(size_t n_args, const mp_obj_t *args) {
-    uint32_t c = (n_args > 1) ? mp_obj_get_int_truncated(args[1]) : 1;
-    uint32_t s = (n_args > 2) ? mp_obj_get_int_truncated(args[2]) : 1;
-    uint32_t t = (n_args > 3) ? mp_obj_get_int_truncated(args[3]) : 1;
-    common_hal__eve_Clear(EVEHAL(args[0]), c, s, t);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(clear_obj, 1, 4, _clear);
 
 //|     def ClearStencil(self, s: int) -> None:
 //|         """Set clear value for the stencil buffer
@@ -555,12 +436,6 @@ static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(clear_obj, 1, 4, _clear);
 //|         ...
 //|
 
-static mp_obj_t _clearstencil(mp_obj_t self, mp_obj_t a0) {
-    uint32_t s = mp_obj_get_int_truncated(a0);
-    common_hal__eve_ClearStencil(EVEHAL(self), s);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_2(clearstencil_obj, _clearstencil);
 
 //|     def ClearTag(self, s: int) -> None:
 //|         """Set clear value for the tag buffer
@@ -571,12 +446,6 @@ static MP_DEFINE_CONST_FUN_OBJ_2(clearstencil_obj, _clearstencil);
 //|         """
 //|
 
-static mp_obj_t _cleartag(mp_obj_t self, mp_obj_t a0) {
-    uint32_t s = mp_obj_get_int_truncated(a0);
-    common_hal__eve_ClearTag(EVEHAL(self), s);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_2(cleartag_obj, _cleartag);
 
 //|     def ColorA(self, alpha: int) -> None:
 //|         """Set the current color alpha
@@ -588,12 +457,6 @@ static MP_DEFINE_CONST_FUN_OBJ_2(cleartag_obj, _cleartag);
 //|         ...
 //|
 
-static mp_obj_t _colora(mp_obj_t self, mp_obj_t a0) {
-    uint32_t alpha = mp_obj_get_int_truncated(a0);
-    common_hal__eve_ColorA(EVEHAL(self), alpha);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_2(colora_obj, _colora);
 
 //|     def ColorMask(self, r: int, g: int, b: int, a: int) -> None:
 //|         """Enable and disable writing of frame buffer color components
@@ -608,15 +471,6 @@ static MP_DEFINE_CONST_FUN_OBJ_2(colora_obj, _colora);
 //|         ...
 //|
 
-static mp_obj_t _colormask(size_t n_args, const mp_obj_t *args) {
-    uint32_t r = mp_obj_get_int_truncated(args[1]);
-    uint32_t g = mp_obj_get_int_truncated(args[2]);
-    uint32_t b = mp_obj_get_int_truncated(args[3]);
-    uint32_t a = mp_obj_get_int_truncated(args[4]);
-    common_hal__eve_ColorMask(EVEHAL(args[0]), r, g, b, a);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(colormask_obj, 5, 5, _colormask);
 
 //|     def ColorRGB(self, red: int, green: int, blue: int) -> None:
 //|         """Set the drawing color
@@ -630,26 +484,12 @@ static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(colormask_obj, 5, 5, _colormask);
 //|         ...
 //|
 
-static mp_obj_t _colorrgb(size_t n_args, const mp_obj_t *args) {
-    uint32_t red = mp_obj_get_int_truncated(args[1]);
-    uint32_t green = mp_obj_get_int_truncated(args[2]);
-    uint32_t blue = mp_obj_get_int_truncated(args[3]);
-    common_hal__eve_ColorRGB(EVEHAL(args[0]), red, green, blue);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(colorrgb_obj, 4, 4, _colorrgb);
 
 //|     def Display(self) -> None:
 //|         """End the display list"""
 //|         ...
 //|
 
-static mp_obj_t _display(mp_obj_t self) {
-
-    common_hal__eve_Display(EVEHAL(self));
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_1(display_obj, _display);
 
 //|     def End(self) -> None:
 //|         """End drawing a graphics primitive
@@ -659,12 +499,6 @@ static MP_DEFINE_CONST_FUN_OBJ_1(display_obj, _display);
 //|         ...
 //|
 
-static mp_obj_t _end(mp_obj_t self) {
-
-    common_hal__eve_End(EVEHAL(self));
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_1(end_obj, _end);
 
 //|     def Jump(self, dest: int) -> None:
 //|         """Execute commands at another location in the display list
@@ -673,12 +507,6 @@ static MP_DEFINE_CONST_FUN_OBJ_1(end_obj, _end);
 //|         ...
 //|
 
-static mp_obj_t _jump(mp_obj_t self, mp_obj_t a0) {
-    uint32_t dest = mp_obj_get_int_truncated(a0);
-    common_hal__eve_Jump(EVEHAL(self), dest);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_2(jump_obj, _jump);
 
 //|     def Macro(self, m: int) -> None:
 //|         """Execute a single command from a macro register
@@ -687,24 +515,12 @@ static MP_DEFINE_CONST_FUN_OBJ_2(jump_obj, _jump);
 //|         ...
 //|
 
-static mp_obj_t _macro(mp_obj_t self, mp_obj_t a0) {
-    uint32_t m = mp_obj_get_int_truncated(a0);
-    common_hal__eve_Macro(EVEHAL(self), m);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_2(macro_obj, _macro);
 
 //|     def Nop(self) -> None:
 //|         """No operation"""
 //|         ...
 //|
 
-static mp_obj_t _nop(mp_obj_t self) {
-
-    common_hal__eve_Nop(EVEHAL(self));
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_1(nop_obj, _nop);
 
 //|     def PaletteSource(self, addr: int) -> None:
 //|         """Set the base address of the palette
@@ -716,12 +532,6 @@ static MP_DEFINE_CONST_FUN_OBJ_1(nop_obj, _nop);
 //|         ...
 //|
 
-static mp_obj_t _palettesource(mp_obj_t self, mp_obj_t a0) {
-    uint32_t addr = mp_obj_get_int_truncated(a0);
-    common_hal__eve_PaletteSource(EVEHAL(self), addr);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_2(palettesource_obj, _palettesource);
 
 //|     def PaletteSourceH(self, addr: int) -> None:
 //|         """Set the base address of the palette
@@ -733,48 +543,24 @@ static MP_DEFINE_CONST_FUN_OBJ_2(palettesource_obj, _palettesource);
 //|         ...
 //|
 
-static mp_obj_t _palettesourceh(mp_obj_t self, mp_obj_t a0) {
-    uint32_t addr = mp_obj_get_int_truncated(a0);
-    common_hal__eve_PaletteSourceH(EVEHAL(self), addr);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_2(palettesourceh_obj, _palettesourceh);
 
 //|     def RestoreContext(self) -> None:
 //|         """Restore the current graphics context from the context stack"""
 //|         ...
 //|
 
-static mp_obj_t _restorecontext(mp_obj_t self) {
-
-    common_hal__eve_RestoreContext(EVEHAL(self));
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_1(restorecontext_obj, _restorecontext);
 
 //|     def Return(self) -> None:
 //|         """Return from a previous call command"""
 //|         ...
 //|
 
-static mp_obj_t _return(mp_obj_t self) {
-
-    common_hal__eve_Return(EVEHAL(self));
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_1(return_obj, _return);
 
 //|     def SaveContext(self) -> None:
 //|         """Push the current graphics context on the context stack"""
 //|         ...
 //|
 
-static mp_obj_t _savecontext(mp_obj_t self) {
-
-    common_hal__eve_SaveContext(EVEHAL(self));
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_1(savecontext_obj, _savecontext);
 
 //|     def ScissorSize(self, width: int, height: int) -> None:
 //|         """Set the size of the scissor clip rectangle
@@ -787,13 +573,6 @@ static MP_DEFINE_CONST_FUN_OBJ_1(savecontext_obj, _savecontext);
 //|         ...
 //|
 
-static mp_obj_t _scissorsize(mp_obj_t self, mp_obj_t a0, mp_obj_t a1) {
-    uint32_t width = mp_obj_get_int_truncated(a0);
-    uint32_t height = mp_obj_get_int_truncated(a1);
-    common_hal__eve_ScissorSize(EVEHAL(self), width, height);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_3(scissorsize_obj, _scissorsize);
 
 //|     def ScissorXY(self, x: int, y: int) -> None:
 //|         """Set the top left corner of the scissor clip rectangle
@@ -806,13 +585,6 @@ static MP_DEFINE_CONST_FUN_OBJ_3(scissorsize_obj, _scissorsize);
 //|         ...
 //|
 
-static mp_obj_t _scissorxy(mp_obj_t self, mp_obj_t a0, mp_obj_t a1) {
-    uint32_t x = mp_obj_get_int_truncated(a0);
-    uint32_t y = mp_obj_get_int_truncated(a1);
-    common_hal__eve_ScissorXY(EVEHAL(self), x, y);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_3(scissorxy_obj, _scissorxy);
 
 //|     def StencilFunc(self, func: int, ref: int, mask: int) -> None:
 //|         """Set function and reference value for stencil testing
@@ -826,14 +598,6 @@ static MP_DEFINE_CONST_FUN_OBJ_3(scissorxy_obj, _scissorxy);
 //|         ...
 //|
 
-static mp_obj_t _stencilfunc(size_t n_args, const mp_obj_t *args) {
-    uint32_t func = mp_obj_get_int_truncated(args[1]);
-    uint32_t ref = mp_obj_get_int_truncated(args[2]);
-    uint32_t mask = mp_obj_get_int_truncated(args[3]);
-    common_hal__eve_StencilFunc(EVEHAL(args[0]), func, ref, mask);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(stencilfunc_obj, 4, 4, _stencilfunc);
 
 //|     def StencilMask(self, mask: int) -> None:
 //|         """Control the writing of individual bits in the stencil planes
@@ -845,12 +609,6 @@ static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(stencilfunc_obj, 4, 4, _stencilfunc);
 //|         ...
 //|
 
-static mp_obj_t _stencilmask(mp_obj_t self, mp_obj_t a0) {
-    uint32_t mask = mp_obj_get_int_truncated(a0);
-    common_hal__eve_StencilMask(EVEHAL(self), mask);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_2(stencilmask_obj, _stencilmask);
 
 //|     def StencilOp(self, sfail: int, spass: int) -> None:
 //|         """Set stencil test actions
@@ -863,13 +621,6 @@ static MP_DEFINE_CONST_FUN_OBJ_2(stencilmask_obj, _stencilmask);
 //|         ...
 //|
 
-static mp_obj_t _stencilop(mp_obj_t self, mp_obj_t a0, mp_obj_t a1) {
-    uint32_t sfail = mp_obj_get_int_truncated(a0);
-    uint32_t spass = mp_obj_get_int_truncated(a1);
-    common_hal__eve_StencilOp(EVEHAL(self), sfail, spass);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_3(stencilop_obj, _stencilop);
 
 //|     def TagMask(self, mask: int) -> None:
 //|         """Control the writing of the tag buffer
@@ -881,12 +632,6 @@ static MP_DEFINE_CONST_FUN_OBJ_3(stencilop_obj, _stencilop);
 //|         ...
 //|
 
-static mp_obj_t _tagmask(mp_obj_t self, mp_obj_t a0) {
-    uint32_t mask = mp_obj_get_int_truncated(a0);
-    common_hal__eve_TagMask(EVEHAL(self), mask);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_2(tagmask_obj, _tagmask);
 
 //|     def Tag(self, s: int) -> None:
 //|         """Set the current tag value
@@ -898,12 +643,6 @@ static MP_DEFINE_CONST_FUN_OBJ_2(tagmask_obj, _tagmask);
 //|         ...
 //|
 
-static mp_obj_t _tag(mp_obj_t self, mp_obj_t a0) {
-    uint32_t s = mp_obj_get_int_truncated(a0);
-    common_hal__eve_Tag(EVEHAL(self), s);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_2(tag_obj, _tag);
 
 static mp_obj_t _vertexformat(mp_obj_t self, mp_obj_t a0) {
     uint32_t frac = mp_obj_get_int_truncated(a0);
@@ -922,15 +661,89 @@ static MP_DEFINE_CONST_FUN_OBJ_2(vertexformat_obj, _vertexformat);
 //|         ...
 //|
 
-static mp_obj_t _vertex2ii(size_t n_args, const mp_obj_t *args) {
-    uint32_t x = mp_obj_get_int_truncated(args[1]);
-    uint32_t y = mp_obj_get_int_truncated(args[2]);
-    uint32_t handle = (n_args > 3) ? mp_obj_get_int_truncated(args[3]) : 0;
-    uint32_t cell = (n_args > 4) ? mp_obj_get_int_truncated(args[4]) : 0;
-    common_hal__eve_Vertex2ii(EVEHAL(args[0]), x, y, handle, cell);
+
+// A display list command whose arguments are all integers packed into one word.
+typedef struct {
+    mp_obj_base_t base;
+    uint8_t op;         // bits 24-31 of the word
+    uint8_t n_min;      // number of arguments, not counting self
+    uint8_t n_max;
+    uint8_t dflt;       // value of an argument that is not given
+    uint8_t top;        // the first field ends below this bit
+    uint8_t shift[5];   // where each field starts; it ends where the one before starts
+} eve_cmd_obj_t;
+
+static mp_obj_t eve_cmd_call(mp_obj_t self_in, size_t n_args, size_t n_kw, const mp_obj_t *args) {
+    const eve_cmd_obj_t *cmd = MP_OBJ_TO_PTR(self_in);
+    mp_arg_check_num(n_args, n_kw, cmd->n_min + 1, cmd->n_max + 1, false);
+    mp_obj__EVE_t *self = MP_OBJ_TO_PTR(mp_obj_cast_to_native_base(args[0], &_EVE_type));
+    if (self == NULL) {
+        mp_raise_TypeError_varg(MP_ERROR_TEXT("%q must be of type %q, not %q"),
+            MP_QSTR_self, MP_QSTR__EVE, mp_obj_get_type(args[0])->name);
+    }
+    uint32_t word = (uint32_t)cmd->op << 24;
+    unsigned top = cmd->top;
+    for (size_t i = 0; i < cmd->n_max; i++) {
+        unsigned shift = cmd->shift[i];
+        uint32_t v = (i + 1 < n_args) ? mp_obj_get_int_truncated(args[i + 1]) : cmd->dflt;
+        word |= (v & ((1u << (top - shift)) - 1)) << shift;
+        top = shift;
+    }
+    common_hal__eve_word(&self->_eve, word);
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(vertex2ii_obj, 3, 5, _vertex2ii);
+
+static MP_DEFINE_CONST_OBJ_TYPE(
+    eve_cmd_type,
+    MP_QSTR_function,
+    MP_TYPE_FLAG_BINDS_SELF,
+    call, eve_cmd_call
+    );
+
+#define EVE_CMD(name, op, n_min, n_max, dflt, top, ...) \
+    static const eve_cmd_obj_t name##_obj = { { &eve_cmd_type }, op, n_min, n_max, dflt, top, { __VA_ARGS__ } }
+
+EVE_CMD(alphafunc, 9, 2, 2, 0, 11, 8, 0);
+EVE_CMD(begin, 31, 1, 1, 0, 4, 0);
+EVE_CMD(bitmapextformat, 46, 1, 1, 0, 16, 0);
+EVE_CMD(bitmaphandle, 5, 1, 1, 0, 6, 0);
+EVE_CMD(bitmaplayouth, 40, 2, 2, 0, 4, 2, 0);
+EVE_CMD(bitmaplayout, 7, 3, 3, 0, 24, 19, 9, 0);
+EVE_CMD(bitmapsizeh, 41, 2, 2, 0, 4, 2, 0);
+EVE_CMD(bitmapsize, 8, 5, 5, 0, 21, 20, 19, 18, 9, 0);
+EVE_CMD(bitmapsource, 1, 1, 1, 0, 24, 0);
+EVE_CMD(bitmapsourceh, 49, 1, 1, 0, 8, 0);
+EVE_CMD(bitmapswizzle, 47, 4, 4, 0, 12, 9, 6, 3, 0);
+EVE_CMD(blendfunc, 11, 2, 2, 0, 6, 3, 0);
+EVE_CMD(call, 29, 1, 1, 0, 16, 0);
+EVE_CMD(cell, 6, 1, 1, 0, 7, 0);
+EVE_CMD(clearcolora, 15, 1, 1, 0, 8, 0);
+EVE_CMD(clearcolorrgb, 2, 3, 3, 0, 24, 16, 8, 0);
+EVE_CMD(clear, 38, 0, 3, 1, 3, 2, 1, 0);
+EVE_CMD(clearstencil, 17, 1, 1, 0, 8, 0);
+EVE_CMD(cleartag, 18, 1, 1, 0, 24, 0);
+EVE_CMD(colora, 16, 1, 1, 0, 8, 0);
+EVE_CMD(colormask, 32, 4, 4, 0, 4, 3, 2, 1, 0);
+EVE_CMD(colorrgb, 4, 3, 3, 0, 24, 16, 8, 0);
+EVE_CMD(display, 0, 0, 0, 0, 0, 0);
+EVE_CMD(end, 33, 0, 0, 0, 0, 0);
+EVE_CMD(jump, 30, 1, 1, 0, 16, 0);
+EVE_CMD(macro, 37, 1, 1, 0, 1, 0);
+EVE_CMD(nop, 45, 0, 0, 0, 0, 0);
+EVE_CMD(palettesource, 42, 1, 1, 0, 24, 0);
+EVE_CMD(palettesourceh, 50, 1, 1, 0, 8, 0);
+EVE_CMD(region, 52, 3, 3, 0, 24, 18, 12, 0);
+EVE_CMD(restorecontext, 35, 0, 0, 0, 0, 0);
+EVE_CMD(return , 36, 0, 0, 0, 0, 0);
+EVE_CMD(savecontext, 34, 0, 0, 0, 0, 0);
+EVE_CMD(scissorsize, 28, 2, 2, 0, 24, 12, 0);
+EVE_CMD(scissorxy, 27, 2, 2, 0, 22, 11, 0);
+EVE_CMD(stencilfunc, 10, 3, 3, 0, 19, 16, 8, 0);
+EVE_CMD(stencilmask, 19, 1, 1, 0, 8, 0);
+EVE_CMD(stencilop, 12, 2, 2, 0, 6, 3, 0);
+EVE_CMD(tagmask, 20, 1, 1, 0, 1, 0);
+EVE_CMD(tag, 3, 1, 1, 0, 24, 0);
+EVE_CMD(vertex2ii, 128, 2, 4, 0, 30, 21, 12, 7, 0);
 
 #define ROM_DECLS \
     { MP_ROM_QSTR(MP_QSTR_AlphaFunc), MP_ROM_PTR(&alphafunc_obj) }, \
@@ -1076,14 +889,6 @@ static MP_DEFINE_CONST_FUN_OBJ_2(pointsize_obj, _pointsize);
 //|         ...
 //|
 
-static mp_obj_t _region(size_t n_args, const mp_obj_t *args) {
-    uint32_t y = mp_obj_get_int_truncated(args[1]);
-    uint32_t h = mp_obj_get_int_truncated(args[2]);
-    uint32_t dest = mp_obj_get_int_truncated(args[3]);
-    common_hal__eve_Region(EVEHAL(args[0]), y, h, dest);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(region_obj, 4, 4, _region);
 
 //|     def VertexTranslateX(self, x: float) -> None:
 //|         """Set the vertex transformation's x translation component
