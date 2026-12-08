@@ -24,12 +24,12 @@ bool common_hal_displayio_palette_get_dither(displayio_palette_t *self) {
 
 void common_hal_displayio_palette_make_opaque(displayio_palette_t *self, uint32_t palette_index) {
     self->colors[palette_index].transparent = false;
-    self->needs_refresh = true;
+    self->change_count++;
 }
 
 void common_hal_displayio_palette_make_transparent(displayio_palette_t *self, uint32_t palette_index) {
     self->colors[palette_index].transparent = true;
-    self->needs_refresh = true;
+    self->change_count++;
 }
 
 bool common_hal_displayio_palette_is_transparent(displayio_palette_t *self, uint32_t palette_index) {
@@ -46,7 +46,7 @@ void common_hal_displayio_palette_set_color(displayio_palette_t *self, uint32_t 
     }
     self->colors[palette_index].rgb888 = color;
     self->colors[palette_index].cached_colorspace = NULL;
-    self->needs_refresh = true;
+    self->change_count++;
 }
 
 uint32_t common_hal_displayio_palette_get_color(displayio_palette_t *self, uint32_t palette_index) {
@@ -81,12 +81,4 @@ void displayio_palette_get_color(displayio_palette_t *self, const _displayio_col
         color->cached_colorspace_grayscale = colorspace->grayscale;
         color->cached_colorspace_grayscale_bit = colorspace->grayscale_bit;
     }
-}
-
-bool displayio_palette_needs_refresh(displayio_palette_t *self) {
-    return self->needs_refresh;
-}
-
-void displayio_palette_finish_refresh(displayio_palette_t *self) {
-    self->needs_refresh = false;
 }

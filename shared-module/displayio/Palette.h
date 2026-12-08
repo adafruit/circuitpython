@@ -55,7 +55,9 @@ typedef struct displayio_palette {
     mp_obj_base_t base;
     _displayio_color_t *colors;
     uint32_t color_count;
-    bool needs_refresh;
+    // Incremented on every change. Each TileGrid and VectorShape keeps the count
+    // it last drew, so a palette shared by several displays redraws on all of them.
+    uint16_t change_count;
     bool dither;
 } displayio_palette_t;
 
@@ -63,5 +65,3 @@ typedef struct displayio_palette {
 #if !CIRCUITPY_DISPLAYIO_LVGL
 void displayio_palette_get_color(displayio_palette_t *palette, const _displayio_colorspace_t *colorspace, const displayio_input_pixel_t *input_pixel, displayio_output_pixel_t *output_color);
 #endif
-bool displayio_palette_needs_refresh(displayio_palette_t *self);
-void displayio_palette_finish_refresh(displayio_palette_t *self);

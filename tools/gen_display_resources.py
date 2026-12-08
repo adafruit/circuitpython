@@ -228,7 +228,6 @@ displayio_palette_t blinka_palette = {{
     .base = {{.type = &displayio_palette_type }},
     .colors = blinka_colors,
     .color_count = 7,
-    .needs_refresh = false
 }};
 
 displayio_tilegrid_t supervisor_blinka_sprite = {{
@@ -275,7 +274,6 @@ displayio_palette_t supervisor_terminal_color = {
     .base = {.type = &displayio_palette_type },
     .colors = terminal_colors,
     .color_count = 2,
-    .needs_refresh = false
 };
 """
 )
