@@ -867,7 +867,9 @@ class Board:
         while True:
             ids = ",".join(str(h.id) for h in self._models)
             try:
-                data = self.request("POST", "/api/i2c/serve?ids=" + ids, answer, raw=True, timeout=30)
+                data = self.request(
+                    "POST", "/api/i2c/serve?ids=" + ids, answer, raw=True, timeout=30
+                )
             except ConnectionRefusedError:
                 return
             except Exception:
@@ -3038,11 +3040,17 @@ def model(argv):
         ]
         if len(found) != 1:
             names = [
-                v.__name__ for v in vars(mod).values() if isinstance(v, type) and issubclass(v, I2CModel)
+                v.__name__
+                for v in vars(mod).values()
+                if isinstance(v, type) and issubclass(v, I2CModel)
             ]
             raise SystemExit(
                 "cpapi.py model: %s has %s; --class picks one of %s"
-                % (path, "no I2CModel class" if not found else "several", ", ".join(names) or "none")
+                % (
+                    path,
+                    "no I2CModel class" if not found else "several",
+                    ", ".join(names) or "none",
+                )
             )
         return found[0]
 

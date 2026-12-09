@@ -484,9 +484,7 @@ check(
 # ---- after review: model processes only where allowed, each model its own transfers ----
 
 EVIL = os.path.join(harness._files, "evil_ran.txt")
-open(os.path.join(harness._files, "evil.py"), "w").write(
-    "open(%r, 'w').write('ran')\n" % EVIL
-)
+open(os.path.join(harness._files, "evil.py"), "w").write("open(%r, 'w').write('ran')\n" % EVIL)
 
 
 def start_refused(board, env=None):
@@ -495,7 +493,13 @@ def start_refused(board, env=None):
         os.remove(EVIL)
     try:
         p = subprocess.run(
-            [harness.BIN, "--drive", harness.drive('print("started")\n'), "--board-file", harness.board_file(board)],
+            [
+                harness.BIN,
+                "--drive",
+                harness.drive('print("started")\n'),
+                "--board-file",
+                harness.board_file(board),
+            ],
             capture_output=True,
             timeout=10,
             env=dict(harness.HEADLESS, **(env or {})),
@@ -509,7 +513,9 @@ def start_refused(board, env=None):
 
 
 for spec in ("python 0x53 model=evil.py", "python 0x53model=evil.py"):
-    status, said = start_refused('[i2c]\nACC = "%s"\n' % spec, {"CIRCUITPY_NO_MODEL_PROCESSES": "1"})
+    status, said = start_refused(
+        '[i2c]\nACC = "%s"\n' % spec, {"CIRCUITPY_NO_MODEL_PROCESSES": "1"}
+    )
     check(
         "no model processes: %r refused, nothing run" % spec,
         status == 2 and "model processes are off" in said and not os.path.exists(EVIL),
@@ -524,7 +530,9 @@ check(
 
 CHIP_B = CHIP.replace("class Chip", "class ChipB").replace("0x53", "0x54").replace("0xE5", "0xB4")
 open(os.path.join(harness._files, "chip_b.py"), "w").write(CHIP_B)
-TWO = REGS + """counts = {}
+TWO = (
+    REGS
+    + """counts = {}
 for i in range(30):
     for addr in (0x53, 0x54):
         try:
@@ -536,7 +544,10 @@ print("counts", sorted(counts.items()))
 while True:
     time.sleep(1)
 """
-with launch(TWO, '[i2c]\nACC = "python 0x53 model=chip.py"\nB = "python 0x54 model=chip_b.py"\n') as b:
+)
+with launch(
+    TWO, '[i2c]\nACC = "python 0x53 model=chip.py"\nB = "python 0x54 model=chip_b.py"\n'
+) as b:
     seen(b, "counts", 60)
     out = b.console(since=0)["data"]
     check(
@@ -551,15 +562,25 @@ with launch(TWO, '[i2c]\nACC = "python 0x53 model=chip.py"\nB = "python 0x54 mod
         if served and not alive(served[0]):
             break
         time.sleep(0.2)
-    check("a lab killed: its model process ends within 10 s", bool(served) and not alive(served[0]), served)
+    check(
+        "a lab killed: its model process ends within 10 s",
+        bool(served) and not alive(served[0]),
+        served,
+    )
 
 open(os.path.join(harness._files, "broken.py"), "w").write("this is not python\n")
-with launch(REGS + """try:
+with launch(
+    REGS
+    + """try:
     rd(0x53, 0x00, 1)
 except OSError as e:
     print("err", name(e))
-""", '[i2c]\nACC = "python 0x53 model=broken.py"\n') as b:
+""",
+    '[i2c]\nACC = "python 0x53 model=broken.py"\n',
+) as b:
     seen(b, "err", 20)
     time.sleep(0.3)
     err = stderr(b)
-check("a model process that ended is named in the timeout", "model process ended" in err, err[-500:])
+check(
+    "a model process that ended is named in the timeout", "model process ended" in err, err[-500:]
+)
