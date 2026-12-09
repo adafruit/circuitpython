@@ -11,7 +11,7 @@ GUIDES is a checkout of adafruit/Adafruit_Learning_System_Guides (the .py files 
 prepare picks N code.py files (default 200, seed 2026), copies each project's Python files into
 WORK/drives/NNN, and writes WORK/libdrive/code.py importing every library they use, so the
 library installer fetches them all once. run starts each program for SECONDS (default 10) with
-lib/ pointing at WORK/libdrive/lib, JOBS (environment, default 1) at a time, and sorts what
+--lib WORK/libdrive/lib, JOBS (environment, default 1) at a time, and sorts what
 happened; report prints the counts. N larger than the repository takes every code.py.
 SETTINGS=1 gives a project that brings no settings.toml made-up Wi-Fi and Adafruit IO settings, and
 any other name its code reads with getenv (a token, a city id) made up too.
@@ -190,6 +190,11 @@ def _board_by_library(work, entry):
         or "MTX_" in source
     ):
         return "matrixportal"
+    # Their libraries use the AirLift's pins, so the program does not name them.
+    if "pyportal" in path or "adafruit_pyportal" in source:
+        return "pyportal"
+    if re.search(r"fruit_?jam", path) or "adafruit_fruitjam" in source:
+        return "fruitjam"
     if "pygamer" in path or "pygamer" in source.lower():
         return "pygamer"
     if re.search(r"pybadge|edgebadge|pybadger", path) or "pybadger" in source:
@@ -247,7 +252,7 @@ def run(work, binary, seconds=10.0, board="virtual", board_file=None):
     the results kept as results-BOARD-auto.json; a program that ran there already is not run again
     (FRESH=1 runs them all)."""
     index = json.load(open(os.path.join(work, "index.json")))
-    lib = os.path.join(work, "libdrive", "lib")
+    lib = os.path.abspath(os.path.join(work, "libdrive", "lib"))
     env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
     auto = board_file is not None and os.path.isdir(board_file)
     tag = board + (
@@ -266,8 +271,9 @@ def run(work, binary, seconds=10.0, board="virtual", board_file=None):
         if before.get(entry["n"], {}).get("kind") in RAN:
             return before[entry["n"]]
         drive = os.path.join(work, "drives", "%03d" % entry["n"])
-        if os.path.isdir(lib) and not os.path.exists(os.path.join(drive, "lib")):
-            os.symlink(lib, os.path.join(drive, "lib"))
+        # An earlier survey linked lib/ out of the drive, which the lab now refuses.
+        if os.path.islink(os.path.join(drive, "lib")):
+            os.remove(os.path.join(drive, "lib"))
         # The SD card's mount point, as a new drive has it.
         os.makedirs(os.path.join(drive, "sd"), exist_ok=True)
         settings = os.path.join(drive, "settings.toml")
@@ -288,7 +294,9 @@ def run(work, binary, seconds=10.0, board="virtual", board_file=None):
                 else []
             )
             p = subprocess.Popen(
-                [binary, "--drive", drive, "--board", board] + extra,
+                [binary, "--drive", drive, "--board", board]
+                + (["--lib", lib] if os.path.isdir(lib) else [])
+                + extra,
                 stdin=subprocess.DEVNULL,
                 stdout=log,
                 stderr=subprocess.STDOUT,
