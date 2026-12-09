@@ -234,8 +234,9 @@ own that ends with it (`--python PATH`, else `CIRCUITPY_PYTHON`, else `python3` 
 says on stderr which process serves the model; after a reset the new process starts its own.
 With no Python the program ends with status 2. Through MCP such a board file is refused, as it
 runs a program. A transfer waits for the model's answer for 2 s, then
-fails with `ETIMEDOUT` and stderr says `virtual: I2C model ACC did not answer in 2 s`. One client
-serves the models of a program. A transfer through a model took about 1.3 ms on Linux and
+fails with `ETIMEDOUT` and stderr says `virtual: I2C model ACC did not answer in 2 s` (and
+that its process ended, when the board file's model process has). Each client serves only the
+models it registered, so a test's models and a board file's can share a program. A transfer through a model took about 1.3 ms on Linux and
 7-14 ms on Windows (one byte read, the same computer); a real bus at 100 kHz takes about 0.3 ms.
 
 ### 1-Wire thermometers

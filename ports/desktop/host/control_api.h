@@ -28,6 +28,8 @@ void control_api_vm_task(void);
 // The port it listens on (0 when off) and its token.
 int control_api_port(void);
 const char *control_api_token(void);
+// This process's boot id (new after a reset).
+const char *control_api_boot(void);
 // The value of key in a flat JSON object: a string (malloc'd) or a number; false when absent.
 bool control_api_json_field(const char *json, const char *key, char **str, double *num);
 // The control API's version, in /api/info and the MCP server's serverInfo: raised when an endpoint,

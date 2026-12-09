@@ -304,6 +304,16 @@ int platform_child_wait(platform_child_t *child) {
 
 void platform_child_kill(platform_child_t *child) {
     kill(child->pid, SIGTERM);
+    // 2 s to end, then it is killed.
+    for (int i = 0; i < 200; i++) {
+        if (waitpid(child->pid, NULL, WNOHANG) != 0) {
+            free(child);
+            return;
+        }
+        struct timespec t = { 0, 10000000L };
+        nanosleep(&t, NULL);
+    }
+    kill(child->pid, SIGKILL);
     while (waitpid(child->pid, NULL, 0) < 0 && errno == EINTR) {
     }
     free(child);
@@ -311,4 +321,13 @@ void platform_child_kill(platform_child_t *child) {
 
 int platform_child_pid(const platform_child_t *child) {
     return (int)child->pid;
+}
+
+bool platform_child_ended(platform_child_t *child, int *status) {
+    int s = 0;
+    if (waitpid(child->pid, &s, WNOHANG) != child->pid) {
+        return false;
+    }
+    *status = WIFEXITED(s) ? WEXITSTATUS(s) : 128 + WTERMSIG(s);
+    return true;
 }

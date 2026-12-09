@@ -488,6 +488,17 @@ static bool _load(const char *path) {
             char spec[160], model[512] = "";
             snprintf(spec, sizeof(spec), "%s", value);
             char *at = strstr(spec, "model=");
+            const char *off = getenv("CIRCUITPY_NO_MODEL_PROCESSES");
+            if (at != NULL && off != NULL && off[0] != '\0') {
+                fprintf(stderr, "circuitpython: %s: model processes are off (CIRCUITPY_NO_MODEL_PROCESSES): model= refused\n", where);
+                ok = false;
+                continue;
+            }
+            if (at != NULL && (strncasecmp(spec, "python", 6) != 0 || (spec[6] != ' ' && spec[6] != '\t'))) {
+                fprintf(stderr, "circuitpython: %s: model= is for a python device (python 0x53 model=FILE)\n", where);
+                ok = false;
+                continue;
+            }
             if (at != NULL) {
                 size_t len = strcspn(at + 6, " \t");
                 const char *slash = strrchr(path, '/');

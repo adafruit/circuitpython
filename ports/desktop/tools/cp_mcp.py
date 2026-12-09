@@ -616,7 +616,7 @@ class Server:
             text = open(path, encoding="utf-8", errors="replace").read()
         except OSError:
             return path
-        if re.search(r"\bmodel\s*=", text):
+        if "model=" in text:
             raise ToolError(
                 "board_file %s starts an I2C model's Python (model=), which is not allowed "
                 "through MCP: it runs a program" % name
@@ -804,6 +804,8 @@ class Server:
                 record_display=(
                     _value("record_display", record_display, NAME) if record_display else None
                 ),
+                # A board file's model= would start Python: the lab refuses it, also after a reset.
+                env=dict(os.environ, CIRCUITPY_NO_MODEL_PROCESSES="1"),
             )
         except (OSError, RuntimeError) as e:
             raise ToolError("the program did not start: %s" % e)

@@ -310,3 +310,12 @@ void platform_child_kill(platform_child_t *child) {
 int platform_child_pid(const platform_child_t *child) {
     return (int)GetProcessId(child->process);
 }
+
+bool platform_child_ended(platform_child_t *child, int *status) {
+    DWORD code;
+    if (!GetExitCodeProcess(child->process, &code) || code == STILL_ACTIVE) {
+        return false;
+    }
+    *status = (int)code;
+    return true;
+}

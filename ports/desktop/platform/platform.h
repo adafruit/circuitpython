@@ -50,6 +50,8 @@ int platform_child_wait(platform_child_t *child);
 // Ends it (its process, by its id) and frees it.
 void platform_child_kill(platform_child_t *child);
 int platform_child_pid(const platform_child_t *child);
+// Whether it has ended, without waiting: then *status is its exit status (it stays allocated).
+bool platform_child_ended(platform_child_t *child, int *status);
 
 // The drive image (drive.c): opened or created at new_size, mapped whole, trimmed to a multiple
 // of block bytes; the program ends with a message when it cannot be.

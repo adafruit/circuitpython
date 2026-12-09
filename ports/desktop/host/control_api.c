@@ -1619,7 +1619,9 @@ static void _route(request_t *r) {
         }
     } else if (strcmp(r->path, "/api/i2c/serve") == 0 && post) {
         api_buf_t b = {0};
-        int status = i2c_model_serve(r->body ? r->body : "", &b);
+        char ids[128] = "";
+        _param(r, "ids", ids, sizeof(ids));
+        int status = i2c_model_serve(r->body ? r->body : "", ids, &b);
         if (status == 204) {
             _answer(r, 204, "application/json", "", 0);
         } else {
@@ -1923,4 +1925,8 @@ int control_api_port(void) {
 
 const char *control_api_token(void) {
     return _token;
+}
+
+const char *control_api_boot(void) {
+    return _boot;
 }

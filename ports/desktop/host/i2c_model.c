@@ -49,6 +49,7 @@ typedef struct {
 static pthread_mutex_t _lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t _changed = PTHREAD_COND_INITIALIZER;
 static transfer_t _t;
+static bool _ended(const char *name, int *status);
 static uint32_t _seq;
 
 static struct timespec _after_ms(int ms) {
@@ -123,7 +124,13 @@ int i2c_model_transfer(i2c_virtual_device_t *dev, char op, const uint8_t *out, s
     }
     if (!answered) {
         if (!interrupted) {
-            fprintf(stderr, "virtual: I2C model %s did not answer in %d s\r\n", dev->name, I2C_MODEL_ANSWER_MS / 1000);
+            int status;
+            if (_ended(dev->name, &status)) {
+                fprintf(stderr, "virtual: I2C model %s did not answer in %d s: its model process ended (status %d), "
+                    "see its message above\r\n", dev->name, I2C_MODEL_ANSWER_MS / 1000, status);
+            } else {
+                fprintf(stderr, "virtual: I2C model %s did not answer in %d s\r\n", dev->name, I2C_MODEL_ANSWER_MS / 1000);
+            }
         }
         return -MP_ETIMEDOUT;
     }
@@ -231,24 +238,41 @@ static void _take_answer(const char *body) {
     free(set);
 }
 
-int i2c_model_serve(const char *body, api_buf_t *out) {
+// Whether slot id is in the list "0,3,5" (URL-encoded commas too).
+static bool _wanted(const char *ids, int id) {
+    for (const char *p = ids; *p != '\0';) {
+        char *end;
+        long n = strtol(p, &end, 10);
+        if (end == p) {
+            p++;
+            continue;
+        }
+        if (n == id) {
+            return true;
+        }
+        p = end;
+    }
+    return false;
+}
+
+int i2c_model_serve(const char *body, const char *ids, api_buf_t *out) {
     if (body[0] != '\0') {
         _take_answer(body);
     }
     struct timespec end = _after_ms(I2C_MODEL_SERVE_MS);
     pthread_mutex_lock(&_lock);
-    while (!(_t.pending && !_t.taken)) {
+    while (!(_t.pending && !_t.taken && _wanted(ids, _t.id))) {
         if (pthread_cond_timedwait(&_changed, &_lock, &end) != 0) {
             break;
         }
     }
-    if (!(_t.pending && !_t.taken)) {
+    if (!(_t.pending && !_t.taken && _wanted(ids, _t.id))) {
         pthread_mutex_unlock(&_lock);
         return 204;
     }
     _t.taken = true;
-    api_buf_printf(out, "{\"id\": %d, \"seq\": %lu, \"op\": \"%s\", ", _t.id, (unsigned long)_t.seq,
-        _t.op == 'r' ? "read" : "write");
+    api_buf_printf(out, "{\"id\": %d, \"seq\": %lu, \"boot\": \"%s\", \"op\": \"%s\", ", _t.id,
+        (unsigned long)_t.seq, control_api_boot(), _t.op == 'r' ? "read" : "write");
     if (_t.op == 'r') {
         api_buf_printf(out, "\"len\": %lu", (unsigned long)_t.len);
     } else {
@@ -279,9 +303,11 @@ static struct {
     char name[12];
     unsigned address;
     char path[512];
-    platform_child_t *child;
 } _planned[PLANNED_MAX];
 static int _planned_count;
+static platform_child_t *_child;    // serves them all
+static bool _child_ended;
+static int _child_status;
 
 bool i2c_model_plan(const char *name, const char *spec, const char *path, const char **why) {
     unsigned address = 0;
@@ -305,12 +331,26 @@ bool i2c_model_plan(const char *name, const char *spec, const char *path, const 
 }
 
 static void _stop_models(void) {
-    for (int i = 0; i < _planned_count; i++) {
-        if (_planned[i].child != NULL) {
-            platform_child_kill(_planned[i].child);
-            _planned[i].child = NULL;
-        }
+    if (_child != NULL && !_child_ended) {
+        platform_child_kill(_child);
     }
+    _child = NULL;
+}
+
+// A planned model's process has ended: said with a transfer's timeout.
+static bool _ended(const char *name, int *status) {
+    bool planned = false;
+    for (int i = 0; i < _planned_count; i++) {
+        planned = planned || strcmp(_planned[i].name, name) == 0;
+    }
+    if (!planned || _child == NULL) {
+        return false;
+    }
+    if (!_child_ended && platform_child_ended(_child, &_child_status)) {
+        _child_ended = true;
+    }
+    *status = _child_status;
+    return _child_ended;
 }
 
 // Python as given, else CIRCUITPY_PYTHON, else python3 or python in PATH: one that runs.
@@ -360,23 +400,36 @@ bool i2c_model_start(void) {
         fprintf(stderr, "circuitpython: no cpapi.py for %s's model, beside the program or in ../tools\n", _planned[0].name);
         return false;
     }
-    char url[64], address[8];
+    char url[64], address[PLANNED_MAX][8];
     snprintf(url, sizeof(url), "http://127.0.0.1:%d/", control_api_port());
     #ifdef _WIN32
     _putenv_s("CIRCUITPY_API_TOKEN", control_api_token());
     #else
     setenv("CIRCUITPY_API_TOKEN", control_api_token(), 1);
     #endif
+    // One process serves them all: cpapi.py model URL --owned --serve NAME ADDRESS FILE ...
+    const char *argv[6 + 4 * PLANNED_MAX];
+    int n = 0;
+    argv[n++] = python;
+    argv[n++] = cpapi;
+    argv[n++] = "model";
+    argv[n++] = url;
+    argv[n++] = "--owned";
     for (int i = 0; i < _planned_count; i++) {
-        snprintf(address, sizeof(address), "0x%02x", _planned[i].address);
-        const char *argv[] = { python, cpapi, "model", url, _planned[i].path, "--name", _planned[i].name, "--address", address, "--owned", NULL };
-        _planned[i].child = platform_spawn(argv, NULL, false);
-        if (_planned[i].child == NULL) {
-            fprintf(stderr, "circuitpython: %s's model did not start (%s %s)\n", _planned[i].name, python, _planned[i].path);
-            _stop_models();
-            return false;
-        }
-        fprintf(stderr, "virtual: I2C model %s: %s (pid %d)\r\n", _planned[i].name, _planned[i].path, platform_child_pid(_planned[i].child));
+        snprintf(address[i], sizeof(address[i]), "0x%02x", _planned[i].address);
+        argv[n++] = "--serve";
+        argv[n++] = _planned[i].name;
+        argv[n++] = address[i];
+        argv[n++] = _planned[i].path;
+    }
+    argv[n] = NULL;
+    _child = platform_spawn(argv, NULL, false);
+    if (_child == NULL) {
+        fprintf(stderr, "circuitpython: %s's model did not start (%s %s)\n", _planned[0].name, python, cpapi);
+        return false;
+    }
+    for (int i = 0; i < _planned_count; i++) {
+        fprintf(stderr, "virtual: I2C model %s: %s (pid %d)\r\n", _planned[i].name, _planned[i].path, platform_child_pid(_child));
     }
     atexit(_stop_models);
     return true;

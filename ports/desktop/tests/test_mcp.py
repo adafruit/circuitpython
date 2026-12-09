@@ -309,6 +309,18 @@ os.remove(os.path.join(T, "mcp_outside.py"))
 open(os.path.join(T, "mcp_model.toml"), "w").write('[i2c]\nACC = "python 0x53 model=chip.py"\n')
 r = c.call("launch", drive=drive('print("x")\n'), board_file=os.path.join(T, "mcp_model.toml"))
 refused("a board file that starts an I2C model's Python: refused", r, "runs a program")
+open(os.path.join(T, "mcp_evil.py"), "w").write(
+    "open(%r, 'w').write('ran')\n" % os.path.join(T, "mcp_evil_ran.txt")
+)
+open(os.path.join(T, "mcp_model.toml"), "w").write('[i2c]\nACC = "python 0x53model=mcp_evil.py"\n')
+r = c.call("launch", drive=drive('print("x")\n'), board_file=os.path.join(T, "mcp_model.toml"))
+time.sleep(1)
+check(
+    "a board file with model= glued to the address: nothing run",
+    not os.path.exists(os.path.join(T, "mcp_evil_ran.txt")),
+    r,
+)
+c.call("stop")
 os.remove(os.path.join(T, "mcp_model.toml"))
 trace_file = os.path.join(T, "mcp_trace.txt")
 if os.path.exists(trace_file):

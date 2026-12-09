@@ -27,7 +27,8 @@ int i2c_model_register(const char *lines, api_buf_t *out);
 int i2c_model_detach(int id, api_buf_t *out);
 // POST /api/i2c/serve, on a server thread: takes the answer in body, then waits for the next
 // transfer; 200 with it, or 204 when none came.
-int i2c_model_serve(const char *body, api_buf_t *out);
+// ids: the slots the client serves ("0,3"); it is handed no other transfer.
+int i2c_model_serve(const char *body, const char *ids, api_buf_t *out);
 
 // A board file's "python ADDRESS model=PATH": its process is started with the program
 // (i2c_model_start), which turns the control API on for it.

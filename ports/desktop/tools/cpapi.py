@@ -865,13 +865,16 @@ class Board:
         attach_model; cpapi.py model runs it in the foreground)."""
         answer = ""
         while True:
+            ids = ",".join(str(h.id) for h in self._models)
             try:
-                data = self.request("POST", "/api/i2c/serve", answer, raw=True, timeout=30)
+                data = self.request("POST", "/api/i2c/serve?ids=" + ids, answer, raw=True, timeout=30)
             except ConnectionRefusedError:
                 return
             except Exception:
                 if self.process is not None and self.process.poll() is not None:
                     return
+                if getattr(self, "_owned", False):
+                    return  # its program is gone or has reset: the new one starts its own
                 answer = ""
                 time.sleep(0.1)
                 try:
@@ -887,6 +890,8 @@ class Board:
                     pass
                 continue
             t = json.loads(data)
+            if getattr(self, "_owned", False) and t.get("boot") != self._model_boot:
+                return
             h = next((h for h in self._models if h.id == t["id"]), None)
             if h is None:
                 answer = json.dumps({"id": t["id"], "seq": t["seq"], "nack": True})
@@ -2989,7 +2994,14 @@ def model(argv):
 
     ap = argparse.ArgumentParser(prog="cpapi.py model", description=model.__doc__)
     ap.add_argument("port", help="the program's API port, or its URL")
-    ap.add_argument("file", help="a .py file with an I2CModel class")
+    ap.add_argument("file", nargs="?", help="a .py file with an I2CModel class")
+    ap.add_argument(
+        "--serve",
+        nargs=3,
+        action="append",
+        metavar=("NAME", "ADDRESS", "FILE"),
+        help="serve FILE's model as NAME at ADDRESS; again for more (how a board file starts them)",
+    )
     ap.add_argument("--class", dest="cls", help="the class, when the file has several")
     ap.add_argument("--name", help="its name on the panel (default: the class's in capitals)")
     ap.add_argument(
@@ -3011,38 +3023,42 @@ def model(argv):
     url = a.port if "://" in a.port else "http://127.0.0.1:%s/" % a.port
     # The file's "import cpapi" is this module, so its classes are the ones checked here.
     sys.modules["cpapi"] = sys.modules[__name__]
-    spec = importlib.util.spec_from_file_location("cpapi_model_file", a.file)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    found = [
-        v
-        for v in vars(mod).values()
-        if isinstance(v, type)
-        and issubclass(v, I2CModel)
-        and v.__module__ == mod.__name__
-        and (a.cls is None or v.__name__ == a.cls)
-    ]
-    if len(found) != 1:
-        names = [
-            v.__name__
+
+    def load(path, cls):
+        spec = importlib.util.spec_from_file_location("cpapi_model_file", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        found = [
+            v
             for v in vars(mod).values()
-            if isinstance(v, type) and issubclass(v, I2CModel)
+            if isinstance(v, type)
+            and issubclass(v, I2CModel)
+            and v.__module__ == mod.__name__
+            and (cls is None or v.__name__ == cls)
         ]
-        print(
-            "cpapi.py model: %s has %s; --class picks one of %s"
-            % (
-                a.file,
-                "no I2CModel class" if not found else "several",
-                ", ".join(names) or "none",
-            ),
-            file=sys.stderr,
-        )
+        if len(found) != 1:
+            names = [
+                v.__name__ for v in vars(mod).values() if isinstance(v, type) and issubclass(v, I2CModel)
+            ]
+            raise SystemExit(
+                "cpapi.py model: %s has %s; --class picks one of %s"
+                % (path, "no I2CModel class" if not found else "several", ", ".join(names) or "none")
+            )
+        return found[0]
+
+    serve = [(a.name, a.address, a.file)] if a.file else []
+    serve += [(n, int(addr, 0), f) for n, addr, f in a.serve or ()]
+    if not serve:
+        print("cpapi.py model: a FILE or --serve NAME ADDRESS FILE", file=sys.stderr)
         return 64
     b = Board.attach(url, token)
     b._serving = True  # served here, not on a thread
     b._owned = a.owned
-    h = b.attach_model(found[0](), name=a.name, address=a.address)
-    print("model %s at 0x%02x serving" % (h.name, h.address), flush=True)
+    if a.owned:
+        b.retry = 1  # its program gone: it ends too
+    for name, address, path in serve:
+        h = b.attach_model(load(path, a.cls)(), name=name, address=address)
+        print("model %s at 0x%02x serving" % (h.name, h.address), flush=True)
     try:
         b.serve_models()
     except KeyboardInterrupt:
