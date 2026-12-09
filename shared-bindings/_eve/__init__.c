@@ -662,7 +662,11 @@ static MP_DEFINE_CONST_FUN_OBJ_2(vertexformat_obj, _vertexformat);
 //|
 
 
-// A display list command whose arguments are all integers packed into one word.
+// Most display list commands only pack integer arguments into one 32-bit word:
+// an opcode in the top bits, then one bit field per argument. Instead of a
+// function for each of them, each such command is an eve_cmd_obj_t that
+// describes its word, and eve_cmd_call() builds the word from that description.
+// Commands that take floats or need extra logic keep their own functions above.
 typedef struct {
     mp_obj_base_t base;
     uint8_t op;         // bits 24-31 of the word
@@ -673,6 +677,12 @@ typedef struct {
     uint8_t shift[5];   // where each field starts; it ends where the one before starts
 } eve_cmd_obj_t;
 
+// Called as a bound method: args[0] is the _EVE object, args[1..] are the
+// command arguments. Fields are filled from the top down. Each field runs from
+// its shift up to the start of the field before it (or to top for the first one),
+// and an argument is masked to that width. Arguments not given use dflt.
+// For example ColorRGB(r, g, b) has top 24 and shifts 16, 8, 0:
+// r goes to bits 16-23, g to bits 8-15, b to bits 0-7.
 static mp_obj_t eve_cmd_call(mp_obj_t self_in, size_t n_args, size_t n_kw, const mp_obj_t *args) {
     const eve_cmd_obj_t *cmd = MP_OBJ_TO_PTR(self_in);
     mp_arg_check_num(n_args, n_kw, cmd->n_min + 1, cmd->n_max + 1, false);
@@ -693,6 +703,7 @@ static mp_obj_t eve_cmd_call(mp_obj_t self_in, size_t n_args, size_t n_kw, const
     return mp_const_none;
 }
 
+// MP_TYPE_FLAG_BINDS_SELF makes eve.Begin(...) pass eve as args[0], like a method.
 static MP_DEFINE_CONST_OBJ_TYPE(
     eve_cmd_type,
     MP_QSTR_function,
@@ -700,6 +711,10 @@ static MP_DEFINE_CONST_OBJ_TYPE(
     call, eve_cmd_call
     );
 
+// EVE_CMD(name, opcode, min args, max args, default, top, shifts...)
+// The opcode goes to bits 24-31; Vertex2ii uses 128 because its opcode is 2 << 30.
+// The table below matches the EVE programming guide: e.g. BlendFunc has
+// src in bits 3-5 and dst in bits 0-2, so top is 6 and the shifts are 3, 0.
 #define EVE_CMD(name, op, n_min, n_max, dflt, top, ...) \
     static const eve_cmd_obj_t name##_obj = { { &eve_cmd_type }, op, n_min, n_max, dflt, top, { __VA_ARGS__ } }
 
