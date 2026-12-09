@@ -162,3 +162,144 @@ with launch(LOOP, '[i2c]\nTMP = "python 0x53"\n') as b:
     b.request("POST", "/api/i2c/model/detach?id=0")
     check("detach: the address answers no more", seen(b, "err ENODEV"))
     c.stop = True
+
+
+# ---- cpapi's models ----
+
+import contextlib, io, os, re, sys
+
+from harness import T, fetch_libs
+
+
+class ADXL345(cpapi.RegisterModel):
+    """An ADXL345 accelerometer: DEVID 0xE5, x, y, z at 4 mg a count from register 0x32."""
+
+    address = 0x53
+    channels = [
+        cpapi.Channel("x", "g", -16, 16, 0),
+        cpapi.Channel("y", "g", -16, 16, 0),
+        cpapi.Channel("z", "g", -16, 16, 1),
+    ]
+
+    def __init__(self):
+        super().__init__()
+        self.registers[0x00] = 0xE5
+        self.registers[0xFF] = 0xAB
+
+    def on_write(self, reg, value):
+        if reg == 0x2D and value == 0xFF:
+            raise cpapi.Nack()
+        super().on_write(reg, value)
+
+    def register(self, reg, values):
+        if reg == 0x10:
+            raise RuntimeError("register 0x10 broke")
+        if 0x32 <= reg <= 0x37:
+            raw = int(round(values["xyz"[(reg - 0x32) // 2]] / 0.004)) & 0xFFFF
+            return raw & 0xFF if reg % 2 == 0 else raw >> 8
+        return self.registers[reg]
+
+
+STEPS = REGS + """def step(label, f):
+    try:
+        print(label, f())
+    except OSError as e:
+        print(label, "err", name(e))
+def wr(addr, *data):
+    i2c.writeto(addr, bytes(data))
+step("who", lambda: hex(rd(0x53, 0x00, 1)[0]))
+step("wrap", lambda: rd(0x53, 0xFF, 2).hex())
+step("nack", lambda: wr(0x53, 0x2D, 0xFF))
+step("broken", lambda: rd(0x53, 0x10, 1).hex())
+step("after", lambda: hex(rd(0x53, 0x00, 1)[0]))
+t = time.monotonic()
+for i in range(500):
+    rd(0x53, 0x00, 1)
+print("each %.2f ms" % ((time.monotonic() - t) * 1000 / 500))
+print("steps done")
+"""
+
+with launch(STEPS + "while True:\n    time.sleep(1)\n") as b:
+    trace = io.StringIO()
+    with contextlib.redirect_stderr(trace):
+        handle = b.attach_model(ADXL345(), reload=True)
+        seen(b, "steps done", 30)
+        out = b.console(since=0)["data"]
+    err = stderr(b)
+    check("model: answers a register read", "who 0xe5" in out, out)
+    check("model: the pointer wraps past 0xff", "wrap abe5" in out, out)
+    check("model: Nack is EIO", "nack err EIO" in out, out)
+    check("model: an exception in the model is EIO", "broken err EIO" in out, out)
+    check("model: its traceback is the client's", "register 0x10 broke" in trace.getvalue(), trace.getvalue())
+    check("model: it serves on after the exception", "after 0xe5" in out, out)
+    check("model: no built-in model took its address", "attached at I2C 0x53" not in err, err)
+    each = [l for l in out.splitlines() if l.startswith("each ")]
+    print("INFO one read through the model:", each[-1] if each else "?", sys.platform)
+    # The reset first: a second /api/reload in one process waits 3 s for "Press any key",
+    # which CircuitPython prints once, and leaves its Ctrl-D for an exec after it.
+    b.skip()
+    b.exec("import microcontroller", interrupt=True)
+    b.write("microcontroller.reset()\r")
+    check("model: registered again after a reset", seen(b, "who 0xe5", 40))
+    b.skip()
+    b.reload()
+    check("model: kept over a reload", seen(b, "steps done", 30))
+    handle.detach()
+    b.skip()
+    b.reload()
+    check("model: detached, its address is gone", seen(b, "who err ENODEV", 20))
+
+LIB = os.path.join(T, "adxl_lib")
+try:
+    fetch_libs(LIB, ["adafruit-circuitpython-adxl34x", "adafruit-circuitpython-busdevice"])
+except Exception as e:
+    fetch_libs = None
+    print("SKIP the bundle's libraries cannot be fetched:", e)
+if fetch_libs is not None:
+    FILES = {}
+    for root, _, names in os.walk(LIB):
+        for n in names:
+            p = os.path.join(root, n)
+            FILES["lib/" + os.path.relpath(p, LIB).replace(os.sep, "/")] = open(p, "rb").read()
+    code = """import board, time, adafruit_adxl34x
+a = adafruit_adxl34x.ADXL345(board.I2C())
+last = None
+while True:
+    v = [round(x, 1) for x in a.acceleration]
+    if v != last:
+        print("acc", v)
+        last = v
+    time.sleep(0.05)
+"""
+    with launch(code, files=FILES) as b:
+        b.attach_model(ADXL345(), reload=True)
+        check(
+            "library: adafruit_adxl34x reads the model, lying still",
+            seen(b, "acc [0.0, 0.0, 9.8]", 20),
+            b.console(since=0)["data"][-600:],
+        )
+        b.panel("set ADXL345.x 0.5")
+        check("library: a panel slider tilts it", seen(b, "acc [4.9, 0.0, 9.8]"))
+
+# The program's heap is the same with a Python model as with a built-in one.
+HEAP = REGS + """import gc
+for i in range(50):
+    rd(ADDR, 0x00, 2)
+gc.collect()
+print("heap", gc.mem_alloc())
+"""
+heaps = []
+for addr, board, model in ((0x18, '[i2c]\nT = "mcp9808"\n', None), (0x18, '[i2c]\nT = "mcp9808"\n', None), (0x53, None, ADXL345)):
+    with launch(HEAP.replace("ADDR", hex(addr)) + "while True:\n    time.sleep(1)\n", board) as b:
+        if model:
+            b.attach_model(model(), reload=True)
+            b.skip()
+        seen(b, "heap ", 20)
+        found = re.findall(r"heap (\d+)", b.console(since=0)["data"])
+        heaps.append(int(found[-1]) if found else None)
+noise = abs(heaps[0] - heaps[1]) if None not in heaps[:2] else None
+check(
+    "heap: a Python model costs the program nothing",
+    None not in heaps and abs(heaps[2] - heaps[0]) <= max(noise, 64),
+    heaps,
+)

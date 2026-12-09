@@ -324,6 +324,115 @@ def _board_file(name, program):
     raise FileNotFoundError("no board file %s (nor %s)" % (name, ", ".join(tried)))
 
 
+# ---- I2C device models in Python: a chip the virtual bus does not have ----
+
+
+class Nack(Exception):
+    """Raised in a model's read or write: the transfer is not acknowledged (EIO in the program)."""
+
+
+class Channel:
+    """A model's value, a slider on the board panel: name, unit, range, start, decimals shown."""
+
+    def __init__(self, name, unit="", min=0.0, max=100.0, initial=0.0, decimals=2):
+        self.name, self.unit, self.min, self.max = name, unit, min, max
+        self.initial, self.decimals = initial, decimals
+
+    def line(self):
+        return "channel %s %s %r %r %r %d" % (
+            self.name,
+            self.unit or "-",
+            float(self.min),
+            float(self.max),
+            float(self.initial),
+            self.decimals,
+        )
+
+
+class I2CModel:
+    """A chip on the virtual I2C bus, served from CPython (Board.attach_model, cpapi.py model).
+    write(data, values) takes what the program wrote; read(n, values) returns n bytes. values are
+    the channels' panel values by name. Raise Nack to not acknowledge."""
+
+    name = None
+    address = None
+    channels = ()
+
+    def write(self, data, values):
+        pass
+
+    def read(self, n, values):
+        return bytes(n)
+
+    def set(self, channel, value):
+        """Moves a channel's slider, with the answer to this transfer."""
+        self.__dict__.setdefault("_moves", {})[channel] = value
+
+
+class RegisterModel(I2CModel):
+    """The usual chip: the first byte written is the register pointer, the rest are written from
+    it on; reads come from the pointer on. Both move it on, past 0xff to 0x00."""
+
+    def __init__(self):
+        self.registers = bytearray(256)
+        self.pointer = 0
+
+    def write(self, data, values):
+        if not data:
+            return
+        self.pointer = data[0]
+        for value in data[1:]:
+            self.on_write(self.pointer, value)
+            self.pointer = (self.pointer + 1) & 0xFF
+
+    def read(self, n, values):
+        out = bytearray()
+        for _ in range(n):
+            out.append(self.register(self.pointer, values) & 0xFF)
+            self.pointer = (self.pointer + 1) & 0xFF
+        return bytes(out)
+
+    def on_write(self, reg, value):
+        self.registers[reg] = value
+
+    def register(self, reg, values):
+        return self.registers[reg]
+
+
+class ModelHandle:
+    """An attached model: its name, address and the device's slot; detach() pulls it out."""
+
+    def __init__(self, board, model, name, address):
+        self.board, self.model, self.name, self.address, self.id = board, model, name, address, None
+
+    def detach(self):
+        b = self.board
+        if self in b._models:
+            b._models.remove(self)
+            b.request("POST", "/api/i2c/model/detach?id=%d" % self.id)
+
+
+def _model_answer(model, t):
+    a = {"id": t["id"], "seq": t["seq"]}
+    try:
+        if t["op"] == "read":
+            data = bytes(model.read(t["len"], t["values"]))
+            a["data"] = data[: t["len"]].hex()
+        else:
+            model.write(bytes.fromhex(t["data"]), t["values"])
+    except Nack:
+        a["nack"] = True
+    except Exception:
+        import traceback
+
+        traceback.print_exc()
+        a["nack"] = True
+    moves = model.__dict__.pop("_moves", None)
+    if moves:
+        a["set"] = ";".join("%s=%r" % (k, float(v)) for k, v in moves.items())
+    return a
+
+
 class Board:
     """A running program, reached through its API."""
 
@@ -704,6 +813,77 @@ class Board:
 
     def interrupt(self):
         self.request("POST", "/api/interrupt")
+
+    # ---- I2C models in Python ----
+
+    def attach_model(self, model, name=None, address=None, reload=False):
+        """Puts model (an I2CModel) on the virtual I2C bus and serves it on a thread of its own;
+        returns a ModelHandle. name: model.name or the class's name in capitals (11 characters at
+        most); address: model.address. reload: the program starts again, its first read already
+        answered. It stays through reloads and is registered again after a reset."""
+        name = name or model.name or type(model).__name__.upper()[:11]
+        address = model.address if address is None else address
+        if address is None:
+            raise ValueError("the model needs an address")
+        h = ModelHandle(self, model, name, address)
+        self._register_model(h)
+        self.__dict__.setdefault("_models", []).append(h)
+        if not getattr(self, "_serving", False):
+            import threading
+
+            self._serving = True
+            threading.Thread(target=self.serve_models, daemon=True).start()
+        if reload:
+            self.reload()
+        return h
+
+    def _register_model(self, h):
+        lines = ["name " + h.name, "address 0x%02x" % h.address]
+        lines += [c.line() for c in h.model.channels]
+        h.id = self.request("POST", "/api/i2c/model", "\n".join(lines) + "\n")["id"]
+        self._model_boot = self.info()["boot"]
+
+    def _models_reborn(self):
+        """After a reset the new process knows none of them: registered again, and the program
+        started over so that its first read is answered."""
+        boot = self.info()["boot"]
+        if boot != getattr(self, "_model_boot", boot):
+            for h in list(self._models):
+                self._register_model(h)
+            self.reload()
+
+    def serve_models(self):
+        """Answers the attached models' transfers until the program is gone (the thread of
+        attach_model; cpapi.py model runs it in the foreground)."""
+        answer = ""
+        while True:
+            try:
+                data = self.request("POST", "/api/i2c/serve", answer, raw=True, timeout=30)
+            except ConnectionRefusedError:
+                return
+            except Exception:
+                if self.process is not None and self.process.poll() is not None:
+                    return
+                answer = ""
+                time.sleep(0.1)
+                try:
+                    self._models_reborn()
+                except Exception:
+                    pass
+                continue
+            answer = ""
+            if not data:
+                try:
+                    self._models_reborn()
+                except Exception:
+                    pass
+                continue
+            t = json.loads(data)
+            h = next((h for h in self._models if h.id == t["id"]), None)
+            if h is None:
+                answer = json.dumps({"id": t["id"], "seq": t["seq"], "nack": True})
+            else:
+                answer = json.dumps(_model_answer(h.model, t))
 
     def reload(self):
         self.request("POST", "/api/reload")
