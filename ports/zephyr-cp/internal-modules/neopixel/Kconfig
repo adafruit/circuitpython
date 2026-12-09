@@ -2,14 +2,18 @@
 # pin.
 #
 # The module's core is always compiled (see CMakeLists.txt); callers call it
-# directly. Transmitting needs SoC support: today it is implemented for nRF
-# SoCs, using a PWM instance's DMA sequence playback with a bit-bang
-# fallback. On other SoCs neopixel_send() reports -ENOSYS.
+# directly. Transmitting needs SoC support: nRF SoCs use a PWM instance's DMA
+# sequence playback with a bit-bang fallback, and WCH CH32V SoCs bit-bang.
+# Native_sim bit-bangs gpio_emul with time-scaled pulses for trace-based tests.
+# On other SoCs neopixel_send() reports -ENOSYS.
 
 config NEOPIXEL
 	bool "NeoPixel (WS2812-style) transmit"
+	# The module owns its platform support list. The CircuitPython build uses
+	# this symbol to decide whether to provide neopixel_write.
+	depends on SOC_FAMILY_NORDIC_NRF || SOC_FAMILY_CH32V || BOARD_NATIVE_SIM
 	default y
 	help
 	  Transmit NeoPixel (WS2812-style) LED data on a pin chosen at runtime,
-	  allocating a peripheral instance from the iobroker module for each
-	  transfer.
+	  allocating its transmit hardware and pin from the iobroker module for
+	  each transfer.

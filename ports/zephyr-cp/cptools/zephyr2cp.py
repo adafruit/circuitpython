@@ -973,7 +973,6 @@ def zephyr_dts_to_cp_board(board_id, portdir, builddir, zephyrbuilddir, mpconfig
         # on the host and can use the host's network stack.
         "hostnetwork": board_id.startswith("native_sim"),
         "audiobusio": False,
-        "neopixel_write": False,
     }
 
     config_bt_enabled = False
@@ -1431,18 +1430,13 @@ def zephyr_dts_to_cp_board(board_id, portdir, builddir, zephyrbuilddir, mpconfig
                 pinctrl_nrf = line.strip().endswith("=y")
             elif line.startswith("CONFIG_PWM_NRFX="):
                 # Zephyr's nRF PWM driver defines the PWM instance devices.
-                # Without it, PWM nodes have no device to reference, and
-                # neopixel_write (the neopixel module's nRF implementation,
-                # which allocates an instance through iobroker) cannot transmit, so
-                # both the pwm pool and the module follow this symbol. pwmio
-                # allocates its channels through iobroker's nRF implementation
-                # too.
+                # Without it, PWM nodes have no device to reference. pwmio
+                # allocates its channels through iobroker's nRF implementation.
                 pwm_nrfx = line.strip().endswith("=y")
             elif line.startswith("CONFIG_PWM_ADAFRUIT_EMUL="):
                 # The emulated PWM controllers on native_sim (pwm_emul
                 # module), which iobroker allocates pwmio channels on too.
                 pwm_emul = line.strip().endswith("=y")
-    board_info["neopixel_write"] = pwm_nrfx
     standard_bus_pins = _standard_bus_pins(board_names)
     stemma_i2c_pins = _named_pins(board_names, STEMMA_I2C_PINS)
     pin_object_of = {}
