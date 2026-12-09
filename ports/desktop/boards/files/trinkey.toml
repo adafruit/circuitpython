@@ -1,0 +1,39 @@
+# A Trinkey's names on the virtual board: circuitpython --board-file boards/files/trinkey.toml
+# One file for the Neo, NeoKey, Rotary, Slide and ProxLight Trinkeys: their NeoPixels a row of
+# four, the touch pads, the NeoKey's and the Rotary's switch on Space, the Rotary's encoder on
+# - and +, the Slide's potentiometer a slider, and the ProxLight's APDS9960 on the I2C bus.
+
+[pins]
+NEOPIXEL = "GPIO14"
+TOUCH1 = "GPIO3"
+TOUCH2 = "GPIO5"
+TOUCH = "GPIO3"
+SWITCH = "GPIO4"
+ROTA = "GPIO16"
+ROTB = "GPIO17"
+A0 = "GPIO22"
+POTENTIOMETER = "GPIO22"
+INTERRUPT = "GPIO11"
+
+[neopixel]
+NEOPIXEL = "4"
+
+[button]
+SWITCH = "key=Space"
+
+[encoder]
+ROTA = "pin_b=ROTB"
+
+[touch]
+TOUCH1 = ""
+TOUCH2 = ""
+
+[analog]
+A0 = ""
+
+[i2c]
+PROX = "apds9960"        # 0x39: the ProxLight Trinkey's
+
+[board]
+ble = "off"  # no Bluetooth on these boards
+machine = "Adafruit Trinkey M0 with samd21e18"

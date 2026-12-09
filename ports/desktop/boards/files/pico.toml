@@ -1,6 +1,5 @@
 # A Raspberry Pi Pico's names on the virtual board: circuitpython --board-file boards/files/pico.toml
-# GPn is the virtual board's pin n, as on the Pico. Mind that 13 is also the speaker; the virtual
-# board has 28 pins, so GP28 (A2) is left out. The board panel shows the LED and A0, A1 as sliders.
+# GPn is the virtual board's pin n, as on the Pico. Mind that 13 is also the speaker. The board panel shows the LED and A0, A1 as sliders.
 
 [pins]
 GP0 = "GPIO0"
@@ -36,6 +35,9 @@ GP26_A0 = "GPIO26"
 A0 = "GPIO26"
 GP27_A1 = "GPIO27"
 A1 = "GPIO27"
+GP28 = "GPIO28"
+GP28_A2 = "GPIO28"
+A2 = "GPIO28"
 
 [led]
 LED = "green"
@@ -43,6 +45,7 @@ LED = "green"
 [analog]
 A0 = ""
 A1 = ""
+A2 = ""
 
 [board]
 ble = "off"  # no Bluetooth on this board

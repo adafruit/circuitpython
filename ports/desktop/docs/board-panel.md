@@ -51,7 +51,8 @@ NeoPixel layouts are `"10"` (a row), `"8x8"` (a matrix, filled row by row) or `"
 serpentine GRBW"` (every other row reversed, as most matrices are wired, and the byte order of
 RGBW pixels; `GRB`, the WS2812's, is the default); `--neopixel NAME=LAYOUT` does the same on the
 command line. On the virtual board pin 13 is also the speaker. `boards/files/` has board files for a Feather, a Circuit
-Playground, a Trinket or Gemma M0, a Pico (`GP0`-`GP27`, the Pico's own numbers), a MagTag (its buttons the
+Playground, a Trinket or Gemma M0, the Trinkeys (touch pads, a switch, an encoder), a Pico (`GP0`-`GP28`,
+the Pico's own numbers), a MagTag (its buttons the
 Z X A S keys), a CLUE (its five sensors on the virtual
 I2C bus), a PyBadge and a PyGamer (their buttons the gamepad's, through a shift register), a
 MatrixPortal (its HUB75 matrix on the panel), a PicoPad (its gamepad), a Metro, a Metro RP2350

@@ -32,6 +32,17 @@ D2 = "GPIO3"
 D3 = "GPIO5"
 D7 = "GPIO6"
 D8 = "GPIO7"
+# The Feather nRF52840's switch and LEDs, and the Feather RP2040 ThinkInk's e-paper pins, on the
+# pins an e-paper FeatherWing uses (D9 CS, D10 DC, D8 reset, D7 busy).
+SWITCH = "GPIO4"
+RED_LED = "GPIO15"
+BLUE_LED = "GPIO8"
+EPD_SCK = "SCK"
+EPD_MOSI = "MOSI"
+EPD_CS = "GPIO18"
+EPD_DC = "GPIO19"
+EPD_RESET = "GPIO7"
+EPD_BUSY = "GPIO6"
 # The SPI pins as pins too: code that drives a NeoPixel or a servo on them, and busio.SPI on them
 # reaches the virtual bus all the same.
 SCK = "GPIO0"
@@ -43,6 +54,7 @@ NEOPIXEL = "1"
 
 [led]
 LED = "red"
+BLUE_LED = "blue"
 
 [button]
 BUTTON = "key=Z"         # the Z key, or the panel

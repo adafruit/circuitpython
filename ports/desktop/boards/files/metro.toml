@@ -37,6 +37,10 @@ SDIO_DATA0 = "MISO"
 SDIO_DATA1 = "GPIO23"
 SDIO_DATA2 = "GPIO24"
 SD_CS = "GPIO25"
+# The SD card's SPI pins: the virtual SPI bus, where the card is.
+SD_SCK = "SCK"
+SD_MOSI = "MOSI"
+SD_MISO = "MISO"
 SDIO_DATA3 = "GPIO25"
 
 [neopixel]
