@@ -39,7 +39,7 @@ void board_init(void) {
 
     common_hal_fourwire_fourwire_construct(
         bus,
-        spi,
+        MP_OBJ_FROM_PTR(spi),
         MP_OBJ_FROM_PTR(&pin_GPIO42),    // DC
         MP_OBJ_FROM_PTR(&pin_GPIO45),     // CS
         MP_OBJ_FROM_PTR(&pin_GPIO0),    // RST

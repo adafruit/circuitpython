@@ -217,7 +217,7 @@ void board_init(void) {
 
     bus->base.type = &fourwire_fourwire_type;
     common_hal_fourwire_fourwire_construct(bus,
-        spi,
+        MP_OBJ_FROM_PTR(spi),
         MP_OBJ_FROM_PTR(&pin_GPIO11), // DEFAULT_SPI_BUS_DC,                                                             // EPD_DC Command or data
         MP_OBJ_FROM_PTR(&pin_GPIO13), // DEFAULT_SPI_BUS_CS,                                                             // EPD_CS Chip select
         MP_OBJ_FROM_PTR(&pin_GPIO10), // DEFAULT_SPI_BUS_RESET,                                                          // EPD_RST Reset

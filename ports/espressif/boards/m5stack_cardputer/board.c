@@ -55,7 +55,7 @@ void board_init(void) {
     // see here for inspiration: https://github.com/m5stack/M5GFX/blob/33d7d3135e816a86a008fae8ab3757938cee95d2/src/M5GFX.cpp#L1350
     common_hal_fourwire_fourwire_construct(
         bus,
-        spi,
+        MP_OBJ_FROM_PTR(spi),
         MP_OBJ_FROM_PTR(&pin_GPIO34),    // DC
         MP_OBJ_FROM_PTR(&pin_GPIO37),     // CS
         MP_OBJ_FROM_PTR(&pin_GPIO33),    // RST

@@ -326,6 +326,12 @@ CFLAGS += -DCIRCUITPY_BUSDISPLAY=$(CIRCUITPY_BUSDISPLAY)
 CIRCUITPY_FOURWIRE ?= $(CIRCUITPY_DISPLAYIO)
 CFLAGS += -DCIRCUITPY_FOURWIRE=$(CIRCUITPY_FOURWIRE)
 
+# A FourWire bus may be given several SPI buses and chip selects. The same data goes out on every
+# bus at once while all of the chip selects are asserted together. Small boards that need the
+# space can set this to 0 in mpconfigboard.mk.
+CIRCUITPY_FOURWIRE_MULTI ?= 1
+CFLAGS += -DCIRCUITPY_FOURWIRE_MULTI=$(CIRCUITPY_FOURWIRE_MULTI)
+
 # QSPI bus protocol for quad-SPI displays (like RM690B0)
 CIRCUITPY_QSPIBUS ?= 0
 CFLAGS += -DCIRCUITPY_QSPIBUS=$(CIRCUITPY_QSPIBUS)

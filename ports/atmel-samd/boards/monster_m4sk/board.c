@@ -39,7 +39,7 @@ static void init_display(fourwire_fourwire_obj_t *bus, busdisplay_busdisplay_obj
     common_hal_busio_spi_construct(spi, sck, mosi, NULL, false);
 
     common_hal_fourwire_fourwire_construct(bus,
-        spi,
+        MP_OBJ_FROM_PTR(spi),
         MP_OBJ_FROM_PTR(dc), // TFT_DC Command or data
         MP_OBJ_FROM_PTR(cs), // TFT_CS Chip select
         reset,

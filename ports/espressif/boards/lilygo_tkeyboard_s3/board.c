@@ -99,7 +99,7 @@ void board_init(void) {
 
     common_hal_fourwire_fourwire_construct(
         bus,
-        spi,
+        MP_OBJ_FROM_PTR(spi),
         MP_OBJ_FROM_PTR(&board_tft_dc), // Shared DC
         MP_OBJ_FROM_PTR(&pin_GPIO12), // First display CS
         MP_OBJ_FROM_PTR(&pin_GPIO38), // Shared reset
