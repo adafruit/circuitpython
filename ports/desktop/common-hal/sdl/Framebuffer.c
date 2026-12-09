@@ -18,6 +18,7 @@
 #include "supervisor/shared/safe_mode.h"
 #include "supervisor/shared/settings.h"
 
+#include "boards/desktop/board.h"
 #include "desktop_port.h"
 #include "sdl_host.h"
 
@@ -64,7 +65,7 @@ mp_int_t common_hal_sdl_framebuffer_get_buffer(sdl_framebuffer_obj_t *self, mp_b
 }
 
 static sdl_framebuffer_obj_t board_display_bus;
-framebufferio_framebufferdisplay_obj_t board_display;
+desktop_board_display_t board_display;
 
 void sdl_framebuffer_autoconstruct(int width, int height, int scale, bool fullscreen) {
     mp_int_t setting = width;
@@ -101,7 +102,7 @@ void sdl_framebuffer_autoconstruct(int width, int height, int scale, bool fullsc
         return;
     }
     displayio_register(MP_OBJ_FROM_PTR(fb));
-    framebufferio_framebufferdisplay_obj_t *display = displayio_native_init(&board_display,
+    framebufferio_framebufferdisplay_obj_t *display = displayio_native_init(&board_display.framebuffer,
         &framebufferio_framebufferdisplay_type, 0, MP_OBJ_FROM_PTR(fb), true);
     if (display == NULL) {
         return;

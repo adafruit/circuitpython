@@ -24,6 +24,7 @@
 #include "desktop_port.h"
 #include "platform.h"
 #include "record.h"
+#include "epaper_virtual.h"
 #include "vdisplay.h"
 #if CIRCUITPY_SDL
 #include "sdl_host.h"
@@ -123,7 +124,8 @@ bool record_start(void) {
         return false;
     }
     _display = desktop_options.record_display != NULL ? desktop_options.record_display : "DISPLAY";
-    if (strcasecmp(_display, "DISPLAY") != 0 && vdisplay_by_name(_display) == NULL) {
+    // A board file's e-paper board.DISPLAY makes its panel only at the start.
+    if (strcasecmp(_display, "DISPLAY") != 0 && vdisplay_by_name(_display) == NULL && !desktop_board_epaper.on) {
         fprintf(stderr, "circuitpython: --record-display: no display %s; DISPLAY or a board file's\n", _display);
         return false;
     }
@@ -168,7 +170,8 @@ typedef struct {
 static bool _source_picture(source_picture_t *s) {
     s->on = true;
     s->level = 1;
-    if (strcasecmp(_display, "DISPLAY") == 0) {
+    const char *name = epaper_virtual_display_name(_display);
+    if (strcasecmp(name, "DISPLAY") == 0) {
         #if CIRCUITPY_SDL
         if (!desktop_sdl_frame(&s->width, &s->height, &s->pixels)) {
             return false;
@@ -179,7 +182,7 @@ static bool _source_picture(source_picture_t *s) {
         return false;
         #endif
     }
-    const vdisplay_t *d = vdisplay_by_name(_display);
+    const vdisplay_t *d = vdisplay_by_name(name);
     if (d == NULL || d->pixels == NULL) {
         return false;
     }

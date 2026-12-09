@@ -109,6 +109,14 @@ bool epaper_virtual_declare(const char *name, const char *spec, int cs, const ch
     return true;
 }
 
+const char *epaper_virtual_display_name(const char *name) {
+    if (strcasecmp(name, "DISPLAY") != 0 || !desktop_board_epaper.on) {
+        return name;
+    }
+    panel_t *p = _by_cs(desktop_board_epaper.cs);
+    return p != NULL && p->display != NULL ? p->name : name;
+}
+
 bool epaper_virtual_uses_pin(int pin) {
     for (int i = 0; i < PANELS_MAX; i++) {
         if (_panels[i].used && (_panels[i].cs == pin || _panels[i].dc == pin)) {

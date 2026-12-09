@@ -129,7 +129,7 @@ for bad, why in (
     ('[spi]\nX = "st7789 240x240"\n', "needs cs= and dc="),
     ('[gamepad]\nA = "keys=nokey"\n', "unknown key nokey"),
     ('[gamepad]\nZ = "z"\n', "no gamepad button Z"),
-    ('[board]\ndisplay = "240x240"\n', "unknown [board] setting display "),
+    ('[board]\ndisplay = "240x240"\n', "the size is display_size"),
     ('[i2s]\nGPIO4 = ""\n', "unknown section [i2s]"),
     (
         '[shiftreg]\nGPIO4 = "clock=GPIO5 latch=GPIO6 keys=A,B"\n',

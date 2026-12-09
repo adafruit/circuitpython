@@ -2,7 +2,8 @@
 # Its four buttons are the Z, X, A and S keys (pressed = low, as on the MagTag); the light sensor,
 # the battery and A1 are sliders; the accelerometer is a LIS3DH on the virtual I2C bus. The
 # virtual board's display stands in for the 296x128 e-paper (board.DISPLAY), so a layout drawn
-# for the MagTag sits in its top-left corner.
+# for the MagTag sits in its top-left corner. Uncomment the display line below for the e-paper
+# itself: its four greys, its refresh at most every 5 s and its busy time, as on the MagTag.
 
 [pins]
 NEOPIXEL = "GPIO14"
@@ -56,4 +57,8 @@ ACCEL = "lis3dh 0x19"
 [board]
 ble = "off"  # no Bluetooth on this board
 display_size = "296x128"
+# display = "epaper sck=GPIO10 mosi=GPIO11 cs=EPD_CS dc=EPD_DC reset=EPD_RESET busy=EPD_BUSY gray"
 machine = "Adafruit MagTag with ESP32S2"    # adafruit_pybadger and the MagTag library pick by it
+# With the display line, the refresh as long as the MagTag's:
+# [spi]
+# EPD = "epaper cs=EPD_CS refresh_ms=1000"

@@ -260,6 +260,64 @@ static bool _add_spi(const char *where, const char *name, const char *spec) {
     return true;
 }
 
+// [board] display = "epaper sck=PIN mosi=PIN cs=PIN dc=PIN reset=PIN busy=PIN [gray]
+// [rotation=N] [seconds_per_frame=S]": board.DISPLAY an e-paper of display_size (board.c).
+static bool _set_board_display(const char *where, const char *spec) {
+    char copy[160];
+    desktop_board_epaper_t e = { .on = true, .rotation = 270, .seconds_per_frame = 5.0f };
+    int pins = 0;
+    snprintf(copy, sizeof(copy), "%s", spec);
+    char *word = strtok(copy, " ");
+    int w, h;
+    if (word != NULL && sscanf(word, "%dx%d", &w, &h) == 2) {
+        fprintf(stderr, "circuitpython: %s: [board] display %s: the size is display_size; display = \"epaper ...\" an e-paper\n", where, word);
+        return false;
+    }
+    if (word == NULL || strcmp(word, "epaper") != 0) {
+        fprintf(stderr, "circuitpython: %s: [board] display: expected \"epaper sck=PIN mosi=PIN cs=PIN dc=PIN reset=PIN busy=PIN\"\n", where);
+        return false;
+    }
+    static const char *const names[] = { "sck", "mosi", "cs", "dc", "reset", "busy" };
+    uint8_t *slots[] = { &e.sck, &e.mosi, &e.cs, &e.dc, &e.reset, &e.busy };
+    while ((word = strtok(NULL, " ")) != NULL) {
+        char *eq = strchr(word, '=');
+        bool known = false;
+        if (strcmp(word, "gray") == 0 || strcmp(word, "grey") == 0) {
+            e.grayscale = known = true;
+        } else if (eq != NULL && strncmp(word, "rotation=", 9) == 0) {
+            int r = atoi(eq + 1);
+            known = r == 0 || r == 90 || r == 180 || r == 270;
+            e.rotation = (uint16_t)r;
+        } else if (eq != NULL && strncmp(word, "seconds_per_frame=", 18) == 0) {
+            e.seconds_per_frame = (float)atof(eq + 1);
+            known = e.seconds_per_frame >= 0;
+        } else if (eq != NULL) {
+            for (size_t i = 0; i < MP_ARRAY_SIZE(names); i++) {
+                if ((size_t)(eq - word) == strlen(names[i]) && strncmp(word, names[i], eq - word) == 0) {
+                    const mcu_pin_obj_t *pin = _pin(eq + 1);
+                    if (pin == NULL || !desktop_pin_is_gpio(pin->number)) {
+                        fprintf(stderr, "circuitpython: %s: [board] display: no pin %s\n", where, eq + 1);
+                        return false;
+                    }
+                    *slots[i] = pin->number;
+                    pins |= 1 << i;
+                    known = true;
+                }
+            }
+        }
+        if (!known) {
+            fprintf(stderr, "circuitpython: %s: [board] display: %s?\n", where, word);
+            return false;
+        }
+    }
+    if (pins != (1 << MP_ARRAY_SIZE(names)) - 1) {
+        fprintf(stderr, "circuitpython: %s: [board] display: give sck, mosi, cs, dc, reset and busy\n", where);
+        return false;
+    }
+    desktop_board_epaper = e;
+    return true;
+}
+
 // NAME = "resistive X1 X2 Y1 Y2 [options]": a resistive panel on four pins (touch.c).
 static bool _add_touchscreen(const char *where, const char *name, const char *spec) {
     char kind[16], names[4][32];
@@ -450,6 +508,7 @@ static bool _load(const char *path) {
             // platform: sys.platform as the real board names it.
             // machine: os.uname().machine as the real board names it.
             // display_size: the size of the real board's display.
+            // display: "epaper ...", board.DISPLAY the real board's e-paper.
             // ble: off for a board without Bluetooth.
             // ble_workflow: on, discover or off, as --ble-workflow (which wins).
             // mdns: on or off, as --mdns (which wins).
@@ -460,6 +519,8 @@ static bool _load(const char *path) {
                 ok = desktop_set_machine(value);
             } else if (strcmp(key, "display_size") == 0) {
                 ok = desktop_set_display(value);
+            } else if (strcmp(key, "display") == 0) {
+                ok = _set_board_display(where, value);
             } else if (strcmp(key, "ble") == 0) {
                 ok = ble_host_board_setting(value);
             } else if (strcmp(key, "ble_workflow") == 0) {
@@ -469,7 +530,7 @@ static bool _load(const char *path) {
             } else if (strcmp(key, "onewire") == 0) {
                 ok = desktop_set_onewire(value);
             } else {
-                fprintf(stderr, "circuitpython: %s: unknown [board] setting %s (platform, machine, display_size, ble, ble_workflow, mdns or onewire)\n", where, key);
+                fprintf(stderr, "circuitpython: %s: unknown [board] setting %s (platform, machine, display_size, display, ble, ble_workflow, mdns or onewire)\n", where, key);
                 ok = false;
             }
         } else if (section == SPI) {

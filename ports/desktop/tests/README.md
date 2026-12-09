@@ -24,6 +24,9 @@ Each script takes the program and works in its own directory, so run them from a
   and a dump from `lab.panel` refused outside the start directory, and `--host-files`.
 - `test_lib.py`: `--lib` (a bundle's `lib/` or the folder itself, after the drive's `lib/`,
   read-only to Python and the web workflow, `..` and links inside it, an image drive, a reload).
+- `test_board_epaper.py`: a board file's `[board] display = "epaper ..."` (board.DISPLAY an
+  EPaperDisplay: `Refresh too soon`, `time_to_refresh`, busy, the panel's picture, DISPLAY in
+  the API; the window without it; wrong lines).
 - `test_folder.py`: the directory drive (defaults, auto-reload on host edits, read-only Python
   and `storage.remount`, `os` functions and their errors, imports, `storage.map_file`,
   settings.toml, the web workflow on 127.0.0.1 only and on the network with `--web-host 0.0.0.0`

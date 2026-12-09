@@ -56,6 +56,7 @@ typedef int sock_t;
 #if CIRCUITPY_SDL
 #include "panel.h"
 #include "sdl_host.h"
+#include "epaper_virtual.h"
 #include "vdisplay.h"
 #endif
 
@@ -735,10 +736,11 @@ static void _vm_display(vm_request_t *q) {
     uint16_t w = 0, h = 0;
     const uint16_t *pixels = NULL;
     bool on = true;
-    if (strcmp(q->in, "DISPLAY") == 0) {
+    const char *name = epaper_virtual_display_name(q->in);
+    if (strcmp(name, "DISPLAY") == 0) {
         desktop_sdl_frame(&w, &h, &pixels);
     } else {
-        const vdisplay_t *d = vdisplay_by_name(q->in);
+        const vdisplay_t *d = vdisplay_by_name(name);
         if (d != NULL) {
             w = d->width;
             h = d->height;

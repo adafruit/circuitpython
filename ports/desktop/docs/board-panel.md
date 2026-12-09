@@ -314,6 +314,26 @@ EPD = "epaper cs=EPD_CS refresh_ms=1500"    # or: "epaper cs=EPD_CS stuck"
 `tests/test_epaper.py` checks the pictures of the SSD1680 and SPD1656 drivers' settings, the
 busy pin and both options.
 
+A board whose `board.DISPLAY` is an e-paper (a MagTag) gets one with a `[board]` line, in place
+of the window: an `EPaperDisplay` of `display_size` on a `fourwire` bus of the pins given, made
+at the start as the board's own firmware makes it, refreshed at most every `seconds_per_frame`
+(5 by default, as a MagTag: a refresh sooner raises `RuntimeError: Refresh too soon`), in four
+greys with `gray`. The panel shows it as `EPD`, and `DISPLAY` in `lab.screenshot`, the control
+API and `--record` means that panel. A refresh is busy for 100 ms, as any panel's; an `[spi]`
+line on its chip select sets the time (a MagTag's takes about a second):
+
+```
+[board]
+display_size = "296x128"
+display = "epaper sck=GPIO10 mosi=GPIO11 cs=EPD_CS dc=EPD_DC reset=EPD_RESET busy=EPD_BUSY gray"
+[spi]
+EPD = "epaper cs=EPD_CS refresh_ms=1000"
+```
+
+`rotation=` (270 by default) turns the panel's own rows as the board's do. With the line there
+is no window, and settings.toml's `CIRCUITPY_DISPLAY_*` have nothing to set. `boards/files/magtag.toml`
+has the line commented out; `tests/test_board_epaper.py` checks it.
+
 ### Touchscreens
 
 A click or a drag with the left mouse button on a display, in the main window or on a display

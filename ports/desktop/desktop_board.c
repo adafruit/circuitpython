@@ -88,6 +88,7 @@ bool desktop_set_machine(const char *name) {
 int desktop_display_width = 320;
 int desktop_display_height = 240;
 bool desktop_display_sized;
+desktop_board_epaper_t desktop_board_epaper;
 
 bool desktop_set_display(const char *size) {
     int width, height;
