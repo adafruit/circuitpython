@@ -1,0 +1,44 @@
+formats
+mono 8 16000 1 8 (0, 0, 512, 1)
+stereo 8 16000 2 8 (0, 0, 512, 1)
+mono 16 44100 1 16 (0, 1, 512, 1)
+stereo 16 22050 2 16 (0, 1, 512, 1)
+18-byte fmt 16000 1 16 (0, 1, 512, 1)
+extensible 16000 2 16 (0, 1, 512, 1)
+data
+0 [32, 32, 32, 32, 32, 32, 32, 28] True b'\x80\x80'
+0 [24, 24, 24] True b'\x00\x00'
+0 [256, 256, 88] True
+(0, b'\x01\x02\x03\x04', [4])
+reset
+1 1
+0 [16, 16, 8] True
+buffer
+4 ValueError
+8 ok
+12 ValueError
+1024 ok
+1032 ValueError
+deinit
+deinit ValueError
+16000
+with ValueError
+invalid
+not RIFF ValueError
+not WAVE ValueError
+8-byte fmt ValueError
+14-byte fmt ValueError
+42-byte fmt ValueError
+not PCM ValueError
+0 channels ValueError
+3 channels ValueError
+0 Hz ValueError
+0 bits ValueError
+4 bits ValueError
+12 bits ValueError
+24 bits ValueError
+18-byte fmt with extra ValueError
+extensible float ValueError
+extensible valid bits ValueError
+truncated header OSError
+no data chunk OSError
