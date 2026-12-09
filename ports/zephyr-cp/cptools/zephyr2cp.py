@@ -49,6 +49,8 @@ MANUAL_COMPAT_TO_DRIVER = {
     # The driver lives in drivers/spi/spi_nxp_lpspi/, so the generated table
     # names it "spi/spi_nxp_lpspi", which is not a busio class.
     "nxp_lpspi": "spi",
+    # Missing from the generated table, which predates the driver.
+    "wch_ethernet": "ethernet",
 }
 
 # These are controllers, not the flash devices themselves.
