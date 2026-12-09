@@ -340,7 +340,7 @@ msgstr ""
 
 #: extmod/ulab/code/numpy/create.c extmod/ulab/code/numpy/numerical.c
 #: ports/espressif/common-hal/pulseio/PulseIn.c
-#: shared-bindings/bitmaptools/__init__.c
+#: shared-bindings/bitmaptools/__init__.c shared-bindings/picogame3d/__init__.c
 msgid "index out of range"
 msgstr ""
 
@@ -1765,6 +1765,8 @@ msgstr "프로그램이 너무 깁니다"
 #: ports/raspberrypi/common-hal/picodvi/Framebuffer_RP2350.c
 #: ports/raspberrypi/common-hal/rp2pio/StateMachine.c
 #: ports/raspberrypi/common-hal/usb_host/Port.c
+#: ports/zephyr-cp/common-hal/zephyr_display/legacy/Display.c
+#: ports/zephyr-cp/common-hal/zephyr_display/lvgl/Display.c
 #: shared-bindings/digitalio/DigitalInOut.c shared-bindings/emmcio/EMMC.c
 #: shared-bindings/i2cioexpander/IOPin.c shared-bindings/microcontroller/Pin.c
 #: shared-module/_airlift/__init__.c shared-module/audiotap/LevelReader.c
@@ -1910,6 +1912,10 @@ msgstr "소켓 부족"
 
 #: ports/espressif/common-hal/socketpool/SocketPool.c
 msgid "SocketPool can only be used with %q.%q or any %q.%q"
+msgstr ""
+
+#: ports/espressif/common-hal/usb_host/Port.c
+msgid "USB is a device. Create usb_host.Port in boot.py to make it a host."
 msgstr ""
 
 #: ports/espressif/common-hal/watchdog/WatchDogTimer.c
@@ -2530,6 +2536,8 @@ msgstr "%q는 %d-%d이어야 합니다"
 #: ports/zephyr-cp/bindings/zephyr_display/Display.c
 #: shared-bindings/framebufferio/FramebufferDisplay.c
 #: shared-module/busdisplay/legacy/BusDisplay.c
+#: shared-module/busdisplay/lvgl/BusDisplay.c
+#: shared-module/displayio/lvgl/Group.c
 #: shared-module/framebufferio/legacy/FramebufferDisplay.c
 #: shared-module/framebufferio/lvgl/FramebufferDisplay.c
 msgid "Group already used"
@@ -3226,7 +3234,8 @@ msgstr ""
 
 #: py/modstruct.c shared-bindings/picogame/Bitmap.c
 #: shared-bindings/picogame/Canvas.c shared-bindings/picogame/Framebuffer.c
-#: shared-module/picogame/__init__.c shared-module/struct/__init__.c
+#: shared-bindings/picogame3d/__init__.c shared-module/picogame/__init__.c
+#: shared-module/struct/__init__.c
 msgid "buffer too small"
 msgstr ""
 
@@ -4723,10 +4732,6 @@ msgstr ""
 msgid "Unable to read color palette data"
 msgstr ""
 
-#: shared-module/displayio/lifetime.c
-msgid "expected %q"
-msgstr ""
-
 #: shared-module/displayio/lvgl/Group.c
 msgid "Layer does not support scaling"
 msgstr ""
@@ -4741,6 +4746,14 @@ msgstr ""
 
 #: shared-module/displayio/lvgl/TileGrid.c
 msgid "OnDiskBitmap requires its own pixel_shader"
+msgstr ""
+
+#: shared-module/displayio/proxy.c
+msgid "expected %q"
+msgstr ""
+
+#: shared-module/fourwire/FourWire.c
+msgid "%q must not be empty"
 msgstr ""
 
 #: shared-module/framebufferio/lvgl/FramebufferDisplay.c
@@ -5060,10 +5073,6 @@ msgstr "safemode.py에 오류가 있습니다."
 
 #: supervisor/shared/safe_mode.c
 msgid "Stack overflow. Increase stack size."
-msgstr ""
-
-#: ports/espressif/common-hal/usb_host/Port.c
-msgid "USB is a device. Create usb_host.Port in boot.py to make it a host."
 msgstr ""
 
 #: supervisor/shared/safe_mode.c
