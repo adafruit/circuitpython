@@ -22,6 +22,7 @@
 #include "parts.h"
 #include "touch.h"
 #include "i2c/models.h"
+#include "i2c_model.h"
 
 #define DEVICES_MAX 12
 
@@ -42,6 +43,18 @@ static const i2c_virtual_model_t *const _models[] = {
     #endif
     NULL
 };
+
+// A Python model's device: a model of its own per slot, its channels from the client.
+static i2c_virtual_model_t _python_models[DEVICES_MAX];
+static char _python_text[DEVICES_MAX][I2C_VIRTUAL_CHANNELS][2][16];
+
+bool i2c_virtual_is_python(const i2c_virtual_device_t *dev) {
+    return dev->model >= _python_models && dev->model < _python_models + DEVICES_MAX;
+}
+
+int i2c_virtual_device_index(const i2c_virtual_device_t *dev) {
+    return (int)(dev - _devices);
+}
 
 const i2c_virtual_model_t *i2c_virtual_model(const char *name) {
     for (size_t i = 0; _models[i] != NULL; i++) {
@@ -167,6 +180,13 @@ bool i2c_virtual_add(const char *name, const char *spec, const char **why) {
             addressed = true;
         }
     }
+    if (strcasecmp(model_name, "python") == 0) {
+        if (!addressed) {
+            *why = "python needs an address (python 0x40)";
+            return false;
+        }
+        return i2c_virtual_python_register(name, address, NULL, -1, why) >= 0;
+    }
     const i2c_virtual_model_t *model = NULL;
     int n = snprintf(message, sizeof(message), "unknown I2C device %s (", model_name);
     for (size_t i = 0; _models[i] != NULL; i++) {
@@ -249,6 +269,83 @@ bool i2c_virtual_add(const char *name, const char *spec, const char **why) {
     return true;
 }
 
+int i2c_virtual_python_register(const char *name, unsigned address, const i2c_virtual_channel_t *channels, int count, const char **why) {
+    static char message[64];
+    if (address < 0x08 || address > 0x77) {
+        *why = "bad I2C address (0x08-0x77)";
+        return -1;
+    }
+    if (strlen(name) >= sizeof(_devices[0].name) || name[0] == '\0') {
+        *why = "a name of 1 to 11 characters";
+        return -1;
+    }
+    if (count > I2C_VIRTUAL_CHANNELS) {
+        *why = "4 channels at most";
+        return -1;
+    }
+    i2c_virtual_device_t *dev = i2c_virtual_slot(address);
+    if (dev == NULL && _count == DEVICES_MAX) {
+        *why = "more than 12 I2C devices";
+        return -1;
+    }
+    if (dev != NULL && dev->present && dev->model->attach != NULL) {
+        snprintf(message, sizeof(message), "address 0x%02x taken by the display %s", address, dev->name);
+        *why = message;
+        return -1;
+    }
+    for (int i = 0; i < _count; i++) {
+        i2c_virtual_device_t *other = &_devices[i];
+        if (other == dev ? !i2c_virtual_is_python(other) : strcasecmp(other->name, name) == 0 && other->model->attach == NULL) {
+            i2c_virtual_detach(other);
+        }
+    }
+    bool again = dev != NULL && i2c_virtual_is_python(dev);
+    if (dev == NULL) {
+        dev = &_devices[_count++];
+    }
+    int slot = (int)(dev - _devices);
+    i2c_virtual_model_t *m = &_python_models[slot];
+    // The same channels again keep their values; a reservation (count -1) keeps what is there.
+    bool same = again && count >= 0 && count == m->channel_count;
+    for (int c = 0; same && c < count; c++) {
+        same = strcmp(m->channels[c].name, channels[c].name) == 0;
+    }
+    if (!again) {
+        memset(dev, 0, sizeof(*dev));
+        memset(m, 0, sizeof(*m));
+        m->name = "python";
+    }
+    m->address = (uint8_t)address;
+    dev->model = m;
+    dev->address = (uint8_t)address;
+    if (again && strcasecmp(dev->name, name) != 0) {
+        parts_detach_device(dev);
+    }
+    snprintf(dev->name, sizeof(dev->name), "%s", name);
+    if (count >= 0 && !same) {
+        parts_detach_device(dev);
+        m->channel_count = (uint8_t)count;
+        for (int c = 0; c < count; c++) {
+            char (*text)[16] = _python_text[slot][c];
+            snprintf(text[0], sizeof(text[0]), "%s", channels[c].name);
+            snprintf(text[1], sizeof(text[1]), "%s", channels[c].unit ? channels[c].unit : "");
+            m->channels[c] = channels[c];
+            m->channels[c].name = text[0];
+            m->channels[c].unit = text[1];
+            dev->value[c] = channels[c].initial;
+        }
+    }
+    for (int c = 0; c < m->channel_count; c++) {
+        if (parts_add_sensor(dev, c) == NULL) {
+            *why = "too many parts";
+            return -1;
+        }
+    }
+    dev->automatic = false;
+    dev->present = true;
+    return slot;
+}
+
 void i2c_virtual_set(i2c_virtual_device_t *dev, int channel, double value) {
     const i2c_virtual_channel_t *ch = &dev->model->channels[channel];
     value = value < ch->min ? ch->min : value > ch->max ? ch->max : value;
@@ -283,6 +380,9 @@ static int _write(uint16_t address, const uint8_t *data, size_t len, bool stop) 
     if (dev == NULL) {
         return -MP_ENODEV;
     }
+    if (len > 0 && i2c_virtual_is_python(dev)) {
+        return i2c_model_transfer(dev, 'w', data, len, NULL);
+    }
     if (len > 0) {
         dev->model->write(dev, data, len);
     }
@@ -301,6 +401,9 @@ static int _read(uint16_t address, uint8_t *data, size_t len) {
     i2c_virtual_device_t *dev = i2c_virtual_at(address);
     if (dev == NULL) {
         return -MP_ENODEV;
+    }
+    if (i2c_virtual_is_python(dev)) {
+        return i2c_model_transfer(dev, 'r', NULL, len, data);
     }
     dev->model->read(dev, data, len);
     return 0;

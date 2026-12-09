@@ -89,6 +89,12 @@ extern const desktop_i2c_ops_t i2c_virtual_ops;
 // wins: another model at the address, or a device of the same name, is detached; the same model
 // at the address is attached again with its values.
 bool i2c_virtual_add(const char *name, const char *spec, const char **why);
+// A Python model's device (board file "python ADDRESS", or a client's registration): its slot,
+// or -1 with *why. count -1 keeps the channels it has. VM thread only.
+int i2c_virtual_python_register(const char *name, unsigned address, const i2c_virtual_channel_t *channels, int count, const char **why);
+bool i2c_virtual_is_python(const i2c_virtual_device_t *dev);
+// Its slot, as i2c_virtual_device(i) gives it back.
+int i2c_virtual_device_index(const i2c_virtual_device_t *dev);
 // Pulled out, its channels left out of the panel.
 void i2c_virtual_detach(i2c_virtual_device_t *dev);
 // An attached device by its name, or NULL.
