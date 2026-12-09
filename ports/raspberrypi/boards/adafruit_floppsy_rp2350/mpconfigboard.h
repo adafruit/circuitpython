@@ -6,7 +6,7 @@
 
 #pragma once
 
-#define MICROPY_HW_BOARD_NAME "Adafruit Floppsy RP2350"
+#define MICROPY_HW_BOARD_NAME "Adafruit Floppsy RP2350 Rev E"
 #define MICROPY_HW_MCU_NAME "rp2350b"
 
 #define MICROPY_HW_NEOPIXEL (&pin_GPIO18)

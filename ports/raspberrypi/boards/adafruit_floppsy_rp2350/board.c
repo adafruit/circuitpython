@@ -44,12 +44,11 @@ uint8_t display_init_sequence[] = {
     0x29, 0x80, 0x78,  // Display on then delay 0x78 (120ms)
 };
 
-// Keep cable drivers isolated and write/motor/select signals inactive after reset.
+// Rev E resets to emulator mode with both cable buffers and drive power off.
 // Python can claim these GPIOs normally; deinit returns them to this safe state.
 bool board_reset_pin_number(uint8_t pin_number) {
-    bool high = pin_number == 10 || pin_number == 20 || pin_number == 22 ||
-        pin_number == 25 || pin_number == 26 || pin_number == 30 || pin_number == 31;
-    if (high || pin_number == 0) {
+    bool high = pin_number == 10 || pin_number == 20; // Active-low buffer enables.
+    if (high || pin_number == 0 || pin_number == 9 || pin_number == 19) {
         gpio_put(pin_number, high);
         gpio_set_dir(pin_number, GPIO_OUT);
         gpio_set_function(pin_number, GPIO_FUNC_SIO);
@@ -59,7 +58,8 @@ bool board_reset_pin_number(uint8_t pin_number) {
 }
 
 void board_init(void) {
-    const uint8_t safe_pins[] = {10, 20, 22, 25, 26, 30, 31, 0};
+    // GPIO14 (HD/select A) and GPIO30 (READY/motor A) default to inputs.
+    const uint8_t safe_pins[] = {10, 20, 19, 9, 0};
     for (size_t i = 0; i < sizeof(safe_pins); i++) {
         board_reset_pin_number(safe_pins[i]);
     }
