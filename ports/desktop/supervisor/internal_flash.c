@@ -54,8 +54,13 @@ void supervisor_filesystem_posix_refused(const char *path) {
     if (!said) {
         said = true;
         fprintf(stderr, "circuitpython: %s leads out of the drive (\"..\" or a link), so it is refused; "
+            "--lib DIR imports libraries from a folder elsewhere, "
             "--host-files lets the program reach the computer's files\n", path);
     }
+}
+
+const char *supervisor_filesystem_posix_lib(void) {
+    return desktop_options.lib_path;
 }
 #endif
 

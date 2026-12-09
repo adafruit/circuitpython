@@ -216,6 +216,11 @@ static void start_mp(safe_mode_t safe_mode) {
     mp_obj_list_append(mp_sys_path, MP_OBJ_NEW_QSTR(MP_QSTR__dot_frozen));
     #endif
     mp_obj_list_append(mp_sys_path, MP_OBJ_NEW_QSTR(MP_QSTR__slash_lib));
+    #if CIRCUITPY_FILESYSTEM_POSIX
+    if (filesystem_posix_lib_mounted()) {
+        mp_obj_list_append(mp_sys_path, mp_obj_new_str(FILESYSTEM_POSIX_LIB, strlen(FILESYSTEM_POSIX_LIB)));
+    }
+    #endif
 
     mp_obj_list_init((mp_obj_list_t *)mp_sys_argv, 0);
 

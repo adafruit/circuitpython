@@ -4,6 +4,10 @@
 
 ### Added
 
+- `--lib DIR` imports libraries from a folder of the computer, such as an unpacked bundle, after
+  the drive's `lib/`. Python and the web workflow see it read-only at `/.lablib`; many drives
+  share one copy, and the drive's edge stays where it is
+  ([Running the lab](docs/running.md#run)).
 - `make LVGL=1` builds the lab on CircuitPython's LVGL display core, as the ESP32-P4 boards have
   it (experimental, not in the releases; [Building the lab](docs/building.md#the-lvgl-build-experimental)).
 

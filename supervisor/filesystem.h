@@ -47,6 +47,12 @@ const char *supervisor_filesystem_posix_root(void);
 bool supervisor_filesystem_posix_confined(void);
 // Called when a path is refused for leading out of that directory; default nothing.
 void supervisor_filesystem_posix_refused(const char *path);
+// An absolute host directory of libraries, mounted read-only at FILESYSTEM_POSIX_LIB and
+// imported from after /lib, or NULL (the default).
+const char *supervisor_filesystem_posix_lib(void);
+#define FILESYSTEM_POSIX_LIB "/.lablib"
+// Whether that directory is mounted.
+bool filesystem_posix_lib_mounted(void);
 #endif
 
 extern volatile bool filesystem_flush_requested;

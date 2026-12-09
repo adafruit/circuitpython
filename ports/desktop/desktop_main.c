@@ -91,6 +91,8 @@ static void usage(const char *prog) {
         "  --drive PATH      CIRCUITPY: a directory (default ./CIRCUITPY), or a FAT image file;\n"
         "                    a missing PATH is created, as an image if it ends in .img\n"
         "  --drive-size SIZE size of a newly created image (default 16, in MB; 512K, 64M)\n"
+        "  --lib DIR         import libraries from DIR (a bundle's lib/, or the bundle) after the\n"
+        "                    drive's lib/, read-only: one copy for many drives\n"
         "  --nvm PATH        microcontroller.nvm's file (default the drive's path + .nvm, beside it)\n"
         "  --ram SIZE        heap for CircuitPython (default 16, in MB; 512K, 64M)\n"
         "  --heap SIZE       the VM's heap grows to SIZE at most (in KB; 512K, 2M; default: as far\n"
@@ -254,10 +256,29 @@ const char *desktop_picture_path(const char *given, const char *const *exts, cha
     return NULL;
 }
 
+// --lib's directory, absolute: DIR/lib when DIR is an unpacked bundle, else DIR.
+static bool lib_dir(const char *given, const char *start_dir) {
+    static char path[PATH_MAX];
+    int len = platform_is_absolute(given)
+        ? snprintf(path, sizeof(path), "%s", given)
+        : snprintf(path, sizeof(path), "%s/%s", start_dir, given);
+    struct stat st;
+    if (len < 0 || (size_t)len + 4 >= sizeof(path) || stat(path, &st) != 0 || !S_ISDIR(st.st_mode)) {
+        fprintf(stderr, "circuitpython: --lib %s is not a directory\n", given);
+        return false;
+    }
+    strcat(path, "/lib");
+    if (stat(path, &st) != 0 || !S_ISDIR(st.st_mode)) {
+        path[len] = '\0';
+    }
+    desktop_options.lib_path = path;
+    return true;
+}
+
 // The options that take a value, for a message when it is missing.
 static const char *const _valued[] = {
     "--board", "--board-file", "--neopixel", "--trace", "--uart", "--ble", "--ble-log", "--ble-bonds",
-    "--ble-workflow", "--mdns", "--code", "--gpiochip", "--i2c-bus", "--spidev", "--drive", "--drive-size",
+    "--ble-workflow", "--mdns", "--code", "--gpiochip", "--i2c-bus", "--spidev", "--drive", "--drive-size", "--lib",
     "--nvm", "--ram", "--heap", "--profile", "--sockets", "--api-host", "--web-host", "--record", "--record-display",
     "--record-fps", "--record-scale", "--ffmpeg", "--playbook",
 };
@@ -353,6 +374,8 @@ int main(int argc, char **argv) {
             desktop_options.spidev = argv[++i];
         } else if (strcmp(argv[i], "--drive") == 0 && i + 1 < argc) {
             desktop_options.drive_path = argv[++i];
+        } else if (strcmp(argv[i], "--lib") == 0 && i + 1 < argc) {
+            desktop_options.lib_path = argv[++i];
         } else if (strcmp(argv[i], "--nvm") == 0 && i + 1 < argc) {
             desktop_options.nvm_path = argv[++i];
         } else if (strcmp(argv[i], "--drive-size") == 0 && i + 1 < argc) {
@@ -494,6 +517,9 @@ int main(int argc, char **argv) {
         return 2;
     }
     desktop_options.drive_path = drive_path;
+    if (desktop_options.lib_path != NULL && !lib_dir(desktop_options.lib_path, start_dir)) {
+        return 2;
+    }
     // microcontroller.nvm and the Bluetooth bonds: beside the drive, never on it (CIRCUITPY/
     // makes CIRCUITPY.nvm and CIRCUITPY.bonds too).
     static char nvm_path[PATH_MAX], bonds_path[PATH_MAX];

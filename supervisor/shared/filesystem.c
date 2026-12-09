@@ -86,8 +86,36 @@ MP_WEAK void supervisor_filesystem_posix_refused(const char *path) {
     (void)path;
 }
 
+MP_WEAK const char *supervisor_filesystem_posix_lib(void) {
+    return NULL;
+}
+
+static mp_vfs_mount_t _posix_lib_vfs;
+static supervisor_vfs_t _posix_lib_mount;
+static char _posix_lib_buf[PATH_MAX + 512];
+
 static bool is_posix(supervisor_vfs_t *vfs) {
     return vfs->common.base.type == &mp_type_vfs_posix;
+}
+
+bool filesystem_posix_lib_mounted(void) {
+    return _posix_lib_vfs.len > 0;
+}
+
+// Read-only to Python and to the workflows alike: the libraries are the host's.
+static void posix_lib_mount(void) {
+    const char *dir = supervisor_filesystem_posix_lib();
+    if (dir == NULL) {
+        return;
+    }
+    mp_vfs_posix_init_static(&_posix_lib_mount.posix, dir, _posix_lib_buf, sizeof(_posix_lib_buf));
+    _posix_lib_mount.posix.readonly = true;
+    mp_vfs_mount_t *vfs = &_posix_lib_vfs;
+    vfs->str = FILESYSTEM_POSIX_LIB;
+    vfs->len = strlen(FILESYSTEM_POSIX_LIB);
+    vfs->obj = MP_OBJ_FROM_PTR(&_posix_lib_mount);
+    vfs->next = MP_STATE_VM(vfs_mount_table);
+    MP_STATE_VM(vfs_mount_table) = vfs;
 }
 
 static supervisor_fs_err_t posix_error(int err) {
@@ -547,6 +575,7 @@ static bool posix_filesystem_init(const char *root, bool create_allowed) {
     circuitpy_vfs->next = NULL;
     MP_STATE_VM(vfs_mount_table) = circuitpy_vfs;
     MP_STATE_PORT(vfs_cur) = circuitpy_vfs;
+    posix_lib_mount();
     return true;
 }
 #endif
@@ -769,6 +798,10 @@ bool filesystem_init(bool create_allowed, bool force_create) {
     // It is set to the internal flash filesystem by default.
     MP_STATE_PORT(vfs_cur) = circuitpy_vfs;
 
+    #if CIRCUITPY_FILESYSTEM_POSIX
+    posix_lib_mount();
+    #endif
+
     #if CIRCUITPY_SDCARDIO
     sdcardio_init();
     #if defined(DEFAULT_SD_CARD_DETECT) && CIRCUITPY_SDCARD_USB
@@ -820,6 +853,11 @@ void filesystem_set_writable_by_usb(supervisor_vfs_t *vfs, bool usb_writable) {
 }
 
 bool filesystem_is_writable_by_python(supervisor_vfs_t *vfs) {
+    #if CIRCUITPY_FILESYSTEM_POSIX
+    if (vfs == &_posix_lib_mount) {
+        return false;
+    }
+    #endif
     return ((vfs->common.blockdev.flags & MP_BLOCKDEV_FLAG_CONCURRENT_WRITE_PROTECTED) == 0) ||
            ((vfs->common.blockdev.flags & MP_BLOCKDEV_FLAG_USB_WRITABLE) == 0) ||
            ((vfs->common.blockdev.flags & MP_BLOCKDEV_FLAG_IGNORE_WRITE_PROTECTION) != 0);
@@ -891,6 +929,9 @@ static bool filesystem_native_fatfs(supervisor_vfs_t *fs_mount) {
 
 bool filesystem_lock(supervisor_vfs_t *fs_mount) {
     #if CIRCUITPY_FILESYSTEM_POSIX
+    if (fs_mount == &_posix_lib_mount) {
+        return false;
+    }
     if (is_posix(fs_mount)) {
         // As on FAT, a workflow holding the lock may write although the host owns the directory.
         if (_posix_lock_count == 0 && !blockdev_lock(fs_mount)) {

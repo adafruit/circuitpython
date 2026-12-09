@@ -22,6 +22,8 @@ Each script takes the program and works in its own directory, so run them from a
 
 - `test_lab.py` also checks the drive's edge: `..`, a link out of the drive, `lab.screenshot`
   and a dump from `lab.panel` refused outside the start directory, and `--host-files`.
+- `test_lib.py`: `--lib` (a bundle's `lib/` or the folder itself, after the drive's `lib/`,
+  read-only to Python and the web workflow, `..` and links inside it, an image drive, a reload).
 - `test_folder.py`: the directory drive (defaults, auto-reload on host edits, read-only Python
   and `storage.remount`, `os` functions and their errors, imports, `storage.map_file`,
   settings.toml, the web workflow on 127.0.0.1 only and on the network with `--web-host 0.0.0.0`

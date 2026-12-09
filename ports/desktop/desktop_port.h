@@ -42,6 +42,7 @@ typedef struct {
     const char *api_host;       // --api-host: the address it listens on, NULL = 127.0.0.1
     const char *web_host;       // --web-host: the web workflow's address, NULL = 127.0.0.1
     bool host_files;            // --host-files: Python reaches files outside the drive
+    const char *lib_path;       // --lib: libraries imported after /lib, read-only; absolute, or NULL
     bool fast_time;             // --fast-time: sleeps return at once and move the program's clock on
     bool audio_capture;         // --audio-capture: record what the audio outputs play from the start
     const char *record;         // --record: the video file, or NULL

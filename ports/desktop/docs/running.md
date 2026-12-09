@@ -46,9 +46,17 @@ The directory is the program's whole filesystem, as the drive is a board's: `ope
 example or a library from the internet cannot read or write your other files.
 `lab.screenshot(path)` and `lab.panel("dump NAME PATH")` write a picture (`.png`/`.bmp`, `.ppm`)
 in the directory the lab started in, under a relative path without `..`. `--host-files` lifts
-all of this, as before 1.0 (a `lib/` that is a link to a folder elsewhere needs it). What you
-pass on the command line (`--trace`, `--record`, `--ble-log` ...), a playbook and the control
-API are yours and take any path.
+all of this, as before 1.0 (a `lib/` that is a link to a folder elsewhere needs it; `--lib`
+below keeps the edge). What you pass on the command line (`--trace`, `--record`, `--ble-log`
+...), a playbook and the control API are yours and take any path.
+
+`--lib DIR` imports from a folder outside the drive, such as an unpacked library bundle, so the
+drive holds only the program and many drives share one copy. DIR is the folder of libraries
+or a bundle's top folder with `lib/` inside. Python sees it read-only at `/.lablib`, last on
+`sys.path`: a library on the drive's own `lib/` wins, as `/lib` does on a board, and the drive's
+edge holds as before (`..` and links stay inside DIR). An `.mpy` bundle must match the lab's
+CircuitPython version; the `.py` bundle works with any. The drive's free space does not count
+the libraries, so check on the board whether a project fits.
 
 On Windows the drive is `.\CIRCUITPY` by default and any path works, `C:\Users\me\game` as well
 as a relative one.
