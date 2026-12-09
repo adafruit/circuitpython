@@ -39,6 +39,7 @@ typedef int sock_t;
 #include "after_run.h"
 #include "fault.h"
 #include "heap_walk.h"
+#include "i2c_model.h"
 #include "audio_capture.h"
 #include "api_json.h"
 #include "api_ring.h"
@@ -191,6 +192,8 @@ static const char *_reason(int status) {
     switch (status) {
         case 200:
             return "OK";
+        case 204:
+            return "No Content";
         case 400:
             return "Bad Request";
         case 401:
@@ -412,6 +415,12 @@ static bool _hex4(const char *p, unsigned *out) {
 
 // The value of key in a flat JSON object: a string (unescaped, malloc'd into *str), a number or
 // a boolean (into *num). False when the key is absent or not of that kind.
+static bool _json_field(const char *json, const char *key, char **str, double *num);
+
+bool control_api_json_field(const char *json, const char *key, char **str, double *num) {
+    return _json_field(json, key, str, num);
+}
+
 static bool _json_field(const char *json, const char *key, char **str, double *num) {
     char quoted[64];
     snprintf(quoted, sizeof(quoted), "\"%s\"", key);
@@ -690,6 +699,8 @@ typedef enum {
     VM_AUDIO,                   // in: "start", "stop" or NULL for the list
     VM_AUDIO_WAV,               // in: the recording's index
     VM_HEAP,
+    VM_I2C_MODEL,               // in: the registration's lines
+    VM_I2C_DETACH,              // in: the device's slot
     VM_CLAIMED,
 } vm_kind_t;
 
@@ -868,6 +879,10 @@ void control_api_vm_task(void) {
             fault_json(&q->out);
         } else if (q->kind == VM_HEAP) {
             heap_json(&q->out);
+        } else if (q->kind == VM_I2C_MODEL) {
+            q->status = i2c_model_register(q->in, &q->out);
+        } else if (q->kind == VM_I2C_DETACH) {
+            q->status = i2c_model_detach(atoi(q->in), &q->out);
         } else if (q->kind == VM_CLAIMED) {
             after_run_claimed_json(&q->out);
         } else if (q->kind == VM_AUDIO) {
@@ -1593,6 +1608,24 @@ static void _route(request_t *r) {
         if (_panel_board(r)) {
             _vm_call(r, VM_DISPLAY, name);
         }
+    } else if (strcmp(r->path, "/api/i2c/model") == 0 && post) {
+        _vm_call(r, VM_I2C_MODEL, r->body ? r->body : "");
+    } else if (strcmp(r->path, "/api/i2c/model/detach") == 0 && post) {
+        char id[12];
+        if (!_param(r, "id", id, sizeof(id)) || id[0] == '\0') {
+            _error(r, 400, "id= is needed");
+        } else {
+            _vm_call(r, VM_I2C_DETACH, id);
+        }
+    } else if (strcmp(r->path, "/api/i2c/serve") == 0 && post) {
+        api_buf_t b = {0};
+        int status = i2c_model_serve(r->body ? r->body : "", &b);
+        if (status == 204) {
+            _answer(r, 204, "application/json", "", 0);
+        } else {
+            _answer_json(r, status, &b);
+        }
+        api_buf_free(&b);
     } else if (strcmp(r->path, "/api/panel") == 0 && post) {
         if (_panel_board(r)) {
             _vm_call(r, VM_PANEL, r->body ? r->body : "");

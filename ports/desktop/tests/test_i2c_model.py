@@ -71,3 +71,94 @@ check(
     status not in (None, 0) and "python needs an address" in said,
     said,
 )
+
+
+# ---- registration and serving, with a client written out by hand ----
+
+import json, threading
+
+import cpapi
+
+LOOP = REGS + """last = None
+while True:
+    try:
+        said = "value %d" % rd(0x53, 0x00, 1)[0]
+    except OSError as e:
+        said = "err %s" % name(e)
+    if said != last:
+        print(said)
+        last = said
+    time.sleep(0.05)
+"""
+CHANNELS = "channel temperature C -40 125 22 2\n"
+
+
+class Client:
+    """Serves TMP's register 0 as the temperature slider, as the API's lines say."""
+
+    def __init__(self, b):
+        self.b, self.nack, self.set, self.hold, self.stop = b, False, None, False, False
+        self.held = None
+        threading.Thread(target=self.serve, daemon=True).start()
+
+    def serve(self):
+        answer = ""
+        while not self.stop:
+            try:
+                t = self.b.request("POST", "/api/i2c/serve", answer, raw=True)
+            except Exception:
+                return
+            answer = ""
+            if not t:
+                continue
+            t = json.loads(t)
+            if self.hold:
+                self.held = t
+                while self.hold and not self.stop:
+                    time.sleep(0.02)
+            a = {"id": t["id"], "seq": t["seq"]}
+            if t["op"] == "read":
+                if self.nack:
+                    a["nack"] = True
+                    self.nack = False
+                else:
+                    a["data"] = "%02x" % int(t["values"]["temperature"])
+            if self.set:
+                a["set"], self.set = self.set, None
+            answer = json.dumps(a)
+
+
+with launch(LOOP, '[i2c]\nTMP = "python 0x53"\n') as b:
+    r = b.request("POST", "/api/i2c/model", "name TMP\naddress 0x53\n" + CHANNELS)
+    check("register: the board file's TMP keeps its slot", r == {"id": 0}, r)
+    c = Client(b)
+    check("serve: the program reads the model's answer", seen(b, "value 22", 10))
+    b.panel("set TMP.temperature 30")
+    check("serve: a panel value reaches the model", seen(b, "value 30"))
+    c.set = "temperature=40"
+    check("serve: the model moves its slider", seen(b, "value 40"))
+    check("serve: the panel shows it", round(b.part("TMP.temperature")["value"]) == 40)
+    c.nack = True
+    check("serve: a nack is EIO", seen(b, "err EIO"))
+    check("serve: the next read is answered", seen(b, "value 40"))
+    r = b.request("POST", "/api/i2c/model", "name TMP\naddress 0x53\n" + CHANNELS)
+    check("register again: the same slot, the slider kept", r == {"id": 0} and round(b.part("TMP.temperature")["value"]) == 40)
+    try:
+        b.request("POST", "/api/i2c/model", "name ABCDEFGHIJKL\naddress 0x54\n")
+        refusal = ""
+    except cpapi.ApiError as e:
+        refusal = str(e)
+    check("register: a 12-character name is refused", "1 to 11 characters" in refusal, refusal)
+    # A reload while the model holds an answer back; its late answer is dropped.
+    c.hold = True
+    for _ in range(100):
+        if c.held:
+            break
+        time.sleep(0.02)
+    b.request("POST", "/api/reload")
+    time.sleep(0.5)
+    c.hold = False
+    check("reload while waiting: the next run reads again", seen(b, "value 40", 10))
+    b.request("POST", "/api/i2c/model/detach?id=0")
+    check("detach: the address answers no more", seen(b, "err ENODEV"))
+    c.stop = True

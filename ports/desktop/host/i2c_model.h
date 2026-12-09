@@ -14,7 +14,17 @@
 
 // How long a transfer waits for a Python model's answer.
 #define I2C_MODEL_ANSWER_MS 2000
+// How long POST /api/i2c/serve waits for a transfer before 204.
+#define I2C_MODEL_SERVE_MS 5000
 
 // A transfer to a Python model's device, on the VM thread: op 'w' sends out, 'r' fills in.
 // 0, -MP_EIO when the model does not acknowledge, -MP_ETIMEDOUT when it does not answer.
 int i2c_model_transfer(i2c_virtual_device_t *dev, char op, const uint8_t *out, size_t len, uint8_t *in);
+
+// POST /api/i2c/model's lines (name, address, channel ...), on the VM thread: {"id": slot}.
+int i2c_model_register(const char *lines, api_buf_t *out);
+// POST /api/i2c/model/detach, on the VM thread.
+int i2c_model_detach(int id, api_buf_t *out);
+// POST /api/i2c/serve, on a server thread: takes the answer in body, then waits for the next
+// transfer; 200 with it, or 204 when none came.
+int i2c_model_serve(const char *body, api_buf_t *out);

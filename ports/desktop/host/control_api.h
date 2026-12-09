@@ -25,6 +25,8 @@ void control_api_linger(void);
 // The requests that need the VM (the panel, the state, the displays), run on the VM thread from
 // the background task; returns at once when there are none.
 void control_api_vm_task(void);
+// The value of key in a flat JSON object: a string (malloc'd) or a number; false when absent.
+bool control_api_json_field(const char *json, const char *key, char **str, double *num);
 // The control API's version, in /api/info and the MCP server's serverInfo: raised when an endpoint,
 // a parameter or a field changes or goes.
 #define CONTROL_API_VERSION 1

@@ -12,6 +12,7 @@
 #include <pthread.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -19,6 +20,7 @@
 #include "py/mpstate.h"
 
 #include "control_api.h"
+#include "panel.h"
 #if CIRCUITPY_SDL
 #include "sdl_host.h"
 #endif
@@ -35,6 +37,11 @@ typedef struct {
     const uint8_t *out;
     uint8_t *in;
     size_t len;
+    // The device's channels as they were when posted, and the model's moves of them.
+    int count;
+    char names[I2C_VIRTUAL_CHANNELS][16];
+    double values[I2C_VIRTUAL_CHANNELS];
+    char set[160];
 } transfer_t;
 
 static pthread_mutex_t _lock = PTHREAD_MUTEX_INITIALIZER;
@@ -70,6 +77,11 @@ int i2c_model_transfer(i2c_virtual_device_t *dev, char op, const uint8_t *out, s
     _t.out = out;
     _t.in = in;
     _t.len = len;
+    _t.count = dev->model->channel_count;
+    for (int c = 0; c < _t.count; c++) {
+        snprintf(_t.names[c], sizeof(_t.names[c]), "%s", dev->model->channels[c].name);
+        _t.values[c] = dev->value[c];
+    }
     pthread_cond_broadcast(&_changed);
     int64_t end = _now_ms() + I2C_MODEL_ANSWER_MS;
     bool interrupted = false;
@@ -92,8 +104,21 @@ int i2c_model_transfer(i2c_virtual_device_t *dev, char op, const uint8_t *out, s
         }
     }
     bool answered = _t.answered, nack = _t.nack;
+    char set[sizeof(_t.set)];
+    memcpy(set, _t.set, sizeof(set));
     _t.pending = false;
     pthread_mutex_unlock(&_lock);
+    // "temperature=30.5;humidity=40": the model moves its own sliders.
+    for (char *item = strtok(set, ";"); answered && item != NULL; item = strtok(NULL, ";")) {
+        char *eq = strchr(item, '=');
+        for (int c = 0; eq != NULL && c < dev->model->channel_count; c++) {
+            if (strncmp(item, dev->model->channels[c].name, (size_t)(eq - item)) == 0
+                && dev->model->channels[c].name[eq - item] == '\0') {
+                i2c_virtual_set(dev, c, strtod(eq + 1, NULL));
+                panel_changed();
+            }
+        }
+    }
     if (!answered) {
         if (!interrupted) {
             fprintf(stderr, "virtual: I2C model %s did not answer in %d s\r\n", dev->name, I2C_MODEL_ANSWER_MS / 1000);
@@ -101,4 +126,145 @@ int i2c_model_transfer(i2c_virtual_device_t *dev, char op, const uint8_t *out, s
         return -MP_ETIMEDOUT;
     }
     return nack ? -MP_EIO : 0;
+}
+
+// ---- the control API's side ----
+
+int i2c_model_register(const char *lines, api_buf_t *out) {
+    char name[16] = "";
+    unsigned address = 0;
+    i2c_virtual_channel_t channels[I2C_VIRTUAL_CHANNELS];
+    char text[I2C_VIRTUAL_CHANNELS][2][16];
+    int count = 0;
+    const char *why = NULL;
+    const char *p = lines;
+    while (*p != '\0' && why == NULL) {
+        char line[160];
+        size_t n = strcspn(p, "\r\n");
+        snprintf(line, sizeof(line), "%.*s", (int)(n < sizeof(line) - 1 ? n : sizeof(line) - 1), p);
+        p += n;
+        p += strspn(p, "\r\n");
+        char word[16];
+        if (sscanf(line, "%15s", word) != 1) {
+            continue;
+        }
+        if (strcmp(word, "name") == 0) {
+            if (sscanf(line, "name %15s", name) != 1 || strlen(line) > 5 + 11) {
+                why = "a name of 1 to 11 characters";
+            }
+        } else if (strcmp(word, "address") == 0) {
+            address = (unsigned)strtoul(line + 7, NULL, 0);
+        } else if (strcmp(word, "channel") == 0 && count < I2C_VIRTUAL_CHANNELS) {
+            i2c_virtual_channel_t *ch = &channels[count];
+            int decimals = 2;
+            if (sscanf(line, "channel %15s %15s %lf %lf %lf %d", text[count][0], text[count][1], &ch->min, &ch->max,
+                &ch->initial, &decimals) < 5) {
+                why = "a channel is: channel NAME UNIT MIN MAX INITIAL [DECIMALS]";
+            }
+            ch->name = text[count][0];
+            ch->unit = strcmp(text[count][1], "-") == 0 ? "" : text[count][1];
+            ch->decimals = decimals;
+            count++;
+        } else if (strcmp(word, "channel") == 0) {
+            why = "4 channels at most";
+        } else {
+            why = "unknown line (name, address, channel)";
+        }
+    }
+    int id = why == NULL ? i2c_virtual_python_register(name, address, channels, count, &why) : -1;
+    if (id < 0) {
+        api_buf_add(out, "{\"error\": ", 10);
+        api_buf_json_string(out, why, strlen(why));
+        api_buf_add(out, "}", 1);
+        return 400;
+    }
+    api_buf_printf(out, "{\"id\": %d}", id);
+    return 200;
+}
+
+int i2c_model_detach(int id, api_buf_t *out) {
+    i2c_virtual_device_t *dev = i2c_virtual_device(id);
+    if (dev == NULL || !i2c_virtual_is_python(dev)) {
+        api_buf_add(out, "{\"error\": \"no such model\"}", 26);
+        return 404;
+    }
+    i2c_virtual_detach(dev);
+    api_buf_add(out, "{}", 2);
+    return 200;
+}
+
+static int _hexval(char c) {
+    return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+}
+
+// The answer to the transfer a client took; one for another seq (given up on) is dropped.
+static void _take_answer(const char *body) {
+    double id, seq, nack = 0;
+    if (!control_api_json_field(body, "id", NULL, &id) || !control_api_json_field(body, "seq", NULL, &seq)) {
+        return;
+    }
+    control_api_json_field(body, "nack", NULL, &nack);
+    char *data = NULL, *set = NULL;
+    control_api_json_field(body, "data", &data, NULL);
+    control_api_json_field(body, "set", &set, NULL);
+    pthread_mutex_lock(&_lock);
+    if (_t.pending && _t.taken && !_t.answered && (uint32_t)seq == _t.seq && (int)id == _t.id) {
+        _t.nack = (int)nack != 0;
+        if (_t.op == 'r' && !_t.nack) {
+            memset(_t.in, 0, _t.len);
+            for (size_t i = 0; data != NULL && i < _t.len && data[2 * i] != '\0' && data[2 * i + 1] != '\0'; i++) {
+                int hi = _hexval(data[2 * i]), lo = _hexval(data[2 * i + 1]);
+                if (hi < 0 || lo < 0) {
+                    break;
+                }
+                _t.in[i] = (uint8_t)(hi << 4 | lo);
+            }
+        }
+        snprintf(_t.set, sizeof(_t.set), "%s", set != NULL ? set : "");
+        _t.answered = true;
+        pthread_cond_broadcast(&_changed);
+    }
+    pthread_mutex_unlock(&_lock);
+    free(data);
+    free(set);
+}
+
+int i2c_model_serve(const char *body, api_buf_t *out) {
+    if (body[0] != '\0') {
+        _take_answer(body);
+    }
+    struct timespec end = _after_ms(I2C_MODEL_SERVE_MS);
+    pthread_mutex_lock(&_lock);
+    while (!(_t.pending && !_t.taken)) {
+        if (pthread_cond_timedwait(&_changed, &_lock, &end) != 0) {
+            break;
+        }
+    }
+    if (!(_t.pending && !_t.taken)) {
+        pthread_mutex_unlock(&_lock);
+        return 204;
+    }
+    _t.taken = true;
+    api_buf_printf(out, "{\"id\": %d, \"seq\": %lu, \"op\": \"%s\", ", _t.id, (unsigned long)_t.seq,
+        _t.op == 'r' ? "read" : "write");
+    if (_t.op == 'r') {
+        api_buf_printf(out, "\"len\": %lu", (unsigned long)_t.len);
+    } else {
+        api_buf_add(out, "\"data\": \"", 9);
+        for (size_t i = 0; i < _t.len; i++) {
+            api_buf_printf(out, "%02x", _t.out[i]);
+        }
+        api_buf_add(out, "\"", 1);
+    }
+    api_buf_add(out, ", \"values\": {", 13);
+    for (int c = 0; c < _t.count; c++) {
+        if (c > 0) {
+            api_buf_add(out, ", ", 2);
+        }
+        api_buf_json_string(out, _t.names[c], strlen(_t.names[c]));
+        api_buf_printf(out, ": %.6g", _t.values[c]);
+    }
+    api_buf_add(out, "}}", 2);
+    pthread_mutex_unlock(&_lock);
+    return 200;
 }
