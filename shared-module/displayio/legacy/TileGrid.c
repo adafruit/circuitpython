@@ -845,7 +845,7 @@ void displayio_tilegrid_finish_refresh(displayio_tilegrid_t *self) {
         displayio_colorconverter_finish_refresh(self->pixel_shader);
     }
     if (mp_obj_is_type(self->bitmap, &displayio_bitmap_type)) {
-        displayio_bitmap_finish_refresh(self->bitmap);
+        self->bitmap_state = displayio_bitmap_finish_refresh(self->bitmap);
     } else if (mp_obj_is_type(self->bitmap, &displayio_ondiskbitmap_type)) {
         // OnDiskBitmap changes will trigger a complete reload so no need to
         // track changes.
@@ -879,12 +879,12 @@ displayio_area_t *displayio_tilegrid_get_refresh_areas(displayio_tilegrid_t *sel
 
     // If we have an in-memory bitmap, then check it for modifications.
     if (mp_obj_is_type(self->bitmap, &displayio_bitmap_type)) {
-        displayio_area_t *refresh_area = displayio_bitmap_get_refresh_areas(self->bitmap, tail);
-        if (refresh_area != tail) {
+        displayio_area_t bitmap_area;
+        if (displayio_bitmap_needs_refresh(self->bitmap, self->bitmap_state, &bitmap_area)) {
             // Special case a TileGrid that shows a full bitmap and use its
             // dirty area. Copy it to ours so we can transform it.
             if (self->tiles_in_bitmap == 1) {
-                displayio_area_copy(refresh_area, &self->dirty_area);
+                displayio_area_copy(&bitmap_area, &self->dirty_area);
                 self->partial_change = true;
             } else {
                 self->full_change = true;

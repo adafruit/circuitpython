@@ -60,6 +60,10 @@ void common_hal_displayio_bitmap_construct_from_buffer(displayio_bitmap_t *self,
     self->dirty_area.x2 = width;
     self->dirty_area.y1 = 0;
     self->dirty_area.y2 = height;
+    // A user that has never drawn this bitmap (state 0) gets the whole dirty_area.
+    self->dirty_since = 0;
+    self->change_count = 1;
+    self->refreshed = false;
 }
 
 void common_hal_displayio_bitmap_deinit(displayio_bitmap_t *self) {
@@ -116,9 +120,22 @@ void displayio_bitmap_set_dirty(displayio_bitmap_t *self, int16_t x1, int16_t y1
 
     displayio_area_t area = {x1, y1, x2, y2, NULL};
     displayio_area_canon(&area);
-    displayio_area_union(&area, &self->dirty_area, &area);
     displayio_area_t bitmap_area = {0, 0, self->width, self->height, NULL};
-    displayio_area_compute_overlap(&area, &bitmap_area, &self->dirty_area);
+    if (!displayio_area_compute_overlap(&area, &bitmap_area, &area)) {
+        return;
+    }
+
+    // Every user has had the chance to draw dirty_area since the last change. A user
+    // that drew it keeps a state of at least dirty_since; any other redraws everything.
+    if (self->refreshed) {
+        self->dirty_area.x1 = 0;
+        self->dirty_area.x2 = 0;
+        self->dirty_since = self->change_count;
+        self->refreshed = false;
+        self->change_count++;
+    }
+
+    displayio_area_union(&area, &self->dirty_area, &self->dirty_area);
 }
 
 void displayio_bitmap_set_dirty_area(displayio_bitmap_t *self, const displayio_area_t *area) {
@@ -171,20 +188,29 @@ void common_hal_displayio_bitmap_set_pixel(displayio_bitmap_t *self, int16_t x, 
 
 }
 
-displayio_area_t *displayio_bitmap_get_refresh_areas(displayio_bitmap_t *self, displayio_area_t *tail) {
-    if (self->dirty_area.x1 == self->dirty_area.x2 || self->read_only) {
-        return tail;
+bool displayio_bitmap_needs_refresh(displayio_bitmap_t *self, displayio_bitmap_state_t last_state, displayio_area_t *area) {
+    if (self->read_only || self->change_count == last_state) {
+        return false;
     }
-    self->dirty_area.next = tail;
-    return &self->dirty_area;
+    // Unsigned subtraction keeps the comparison right when the counts wrap.
+    uint16_t missed = self->change_count - last_state;
+    uint16_t tracked = self->change_count - self->dirty_since;
+    if (missed <= tracked) {
+        displayio_area_copy(&self->dirty_area, area);
+    } else {
+        area->x1 = 0;
+        area->y1 = 0;
+        area->x2 = self->width;
+        area->y2 = self->height;
+    }
+    return true;
 }
 
-void displayio_bitmap_finish_refresh(displayio_bitmap_t *self) {
-    if (self->read_only) {
-        return;
+displayio_bitmap_state_t displayio_bitmap_finish_refresh(displayio_bitmap_t *self) {
+    if (!self->read_only) {
+        self->refreshed = true;
     }
-    self->dirty_area.x1 = 0;
-    self->dirty_area.x2 = 0;
+    return self->change_count;
 }
 
 void common_hal_displayio_bitmap_fill(displayio_bitmap_t *self, uint32_t value) {

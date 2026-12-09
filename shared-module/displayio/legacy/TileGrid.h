@@ -11,6 +11,7 @@
 
 #include "py/obj.h"
 #include "shared-module/displayio/area.h"
+#include "shared-module/displayio/Bitmap.h"
 #include "shared-module/displayio/Palette.h"
 
 typedef struct {
@@ -24,6 +25,7 @@ typedef struct {
     uint16_t bitmap_width_in_tiles;
     ;
     uint16_t tiles_in_bitmap;
+    displayio_bitmap_state_t bitmap_state; // The Bitmap's state when last drawn.
     uint16_t width_in_tiles;
     uint16_t height_in_tiles;
     uint16_t tile_width;
