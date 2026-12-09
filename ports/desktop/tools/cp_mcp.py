@@ -611,7 +611,17 @@ class Server:
                         path = os.path.join(base, *files, name)
                         if os.path.isfile(path):
                             return os.path.realpath(path)
-        return self._inside(name, "board_file")
+        path = self._inside(name, "board_file")
+        try:
+            text = open(path, encoding="utf-8", errors="replace").read()
+        except OSError:
+            return path
+        if re.search(r"\bmodel\s*=", text):
+            raise ToolError(
+                "board_file %s starts an I2C model's Python (model=), which is not allowed "
+                "through MCP: it runs a program" % name
+            )
+        return path
 
     @staticmethod
     def _code_file(drive, name):

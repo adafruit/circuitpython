@@ -847,6 +847,8 @@ class Board:
         """After a reset the new process knows none of them: registered again, and the program
         started over so that its first read is answered."""
         boot = self.info()["boot"]
+        if boot != getattr(self, "_model_boot", boot) and getattr(self, "_owned", False):
+            raise SystemExit(0)  # the new process starts a model of its own
         if boot != getattr(self, "_model_boot", boot):
             for h in list(self._models):
                 self._register_model(h)
@@ -2985,6 +2987,11 @@ def model(argv):
     ap.add_argument("--class", dest="cls", help="the class, when the file has several")
     ap.add_argument("--name", help="its name on the panel (default: the class's in capitals)")
     ap.add_argument("--address", type=lambda x: int(x, 0), help="its I2C address (default: the class's)")
+    ap.add_argument(
+        "--owned",
+        action="store_true",
+        help="started by the program from its board file: ends with that process, not after a reset",
+    )
     try:
         a = ap.parse_args(argv)
     except SystemExit as e:
@@ -3013,6 +3020,7 @@ def model(argv):
         return 64
     b = Board.attach(url, token)
     b._serving = True  # served here, not on a thread
+    b._owned = a.owned
     h = b.attach_model(found[0](), name=a.name, address=a.address)
     print("model %s at 0x%02x serving" % (h.name, h.address), flush=True)
     try:

@@ -299,3 +299,14 @@ int platform_child_wait(platform_child_t *child) {
     free(child);
     return (int)status;
 }
+
+void platform_child_kill(platform_child_t *child) {
+    TerminateProcess(child->process, 1);
+    WaitForSingleObject(child->process, 5000);
+    CloseHandle(child->process);
+    free(child);
+}
+
+int platform_child_pid(const platform_child_t *child) {
+    return (int)GetProcessId(child->process);
+}

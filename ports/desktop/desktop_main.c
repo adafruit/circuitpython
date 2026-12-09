@@ -36,6 +36,7 @@
 #include "control_api.h"
 #include "desktop_pins.h"
 #include "desktop_port.h"
+#include "i2c_model.h"
 #include "parts.h"
 #include "platform.h"
 #include "record.h"
@@ -116,6 +117,8 @@ static void usage(const char *prog) {
         "  --record-fps N    frames a second (default 30)\n"
         "  --record-scale N  each pixel N x N (default: whole pixels to about 480 high)\n"
         "  --ffmpeg PATH     the ffmpeg program (default CIRCUITPY_FFMPEG, else ffmpeg in PATH)\n"
+        "  --python PATH     Python for a board file's I2C models (default CIRCUITPY_PYTHON,\n"
+        "                    else python3 or python in PATH)\n"
         "Ctrl-\\ on the console powers off.\n", prog);
 }
 
@@ -280,7 +283,7 @@ static const char *const _valued[] = {
     "--board", "--board-file", "--neopixel", "--trace", "--uart", "--ble", "--ble-log", "--ble-bonds",
     "--ble-workflow", "--mdns", "--code", "--gpiochip", "--i2c-bus", "--spidev", "--drive", "--drive-size", "--lib",
     "--nvm", "--ram", "--heap", "--profile", "--sockets", "--api-host", "--web-host", "--record", "--record-display",
-    "--record-fps", "--record-scale", "--ffmpeg", "--playbook",
+    "--record-fps", "--record-scale", "--ffmpeg", "--python", "--playbook",
 };
 
 // argv with each --opt=value split in two (the first = only: --neopixel=N=L is --neopixel N=L).
@@ -443,6 +446,8 @@ int main(int argc, char **argv) {
             i++;
         } else if (strcmp(argv[i], "--ffmpeg") == 0 && i + 1 < argc) {
             desktop_options.ffmpeg = argv[++i];
+        } else if (strcmp(argv[i], "--python") == 0 && i + 1 < argc) {
+            desktop_options.python = argv[++i];
         } else if (strcmp(argv[i], "--playbook") == 0 && i + 1 < argc) {
             if (!playbook_load(argv[++i])) {
                 return 2;
@@ -548,7 +553,7 @@ int main(int argc, char **argv) {
     if (desktop_options.api_host != NULL && desktop_options.api_port < 0) {
         desktop_options.api_port = API_PORT;
     }
-    if (!control_api_start()) {
+    if (!control_api_start() || !i2c_model_start()) {
         return 2;
     }
     desktop_stack_top = (uint8_t *)__builtin_frame_address(0);

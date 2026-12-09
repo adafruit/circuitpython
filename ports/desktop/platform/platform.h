@@ -47,6 +47,9 @@ typedef struct platform_child platform_child_t;
 platform_child_t *platform_spawn(const char *const *argv, FILE **in, bool quiet);
 // Waits for it to end and frees it: its exit status, -1 when it could not be waited for.
 int platform_child_wait(platform_child_t *child);
+// Ends it (its process, by its id) and frees it.
+void platform_child_kill(platform_child_t *child);
+int platform_child_pid(const platform_child_t *child);
 
 // The drive image (drive.c): opened or created at new_size, mapped whole, trimmed to a multiple
 // of block bytes; the program ends with a message when it cannot be.

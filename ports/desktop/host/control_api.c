@@ -1916,3 +1916,11 @@ void control_api_stop(void) {
         platform_set_env("CIRCUITPY_API_TOKEN", _token);
     }
 }
+
+int control_api_port(void) {
+    return _listener == BAD_SOCKET ? 0 : _port;
+}
+
+const char *control_api_token(void) {
+    return _token;
+}

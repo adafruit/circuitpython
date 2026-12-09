@@ -48,7 +48,8 @@ program prints, a file it reads or a BLE device's name can carry instructions to
   `--playbook`, `--board-file` (or a bundled one by name), `--ble-log`, `--ble-bonds`, `--nvm`.
   Refused, with a message that lists these: `--ffmpeg` (it runs a program; ffmpeg comes from
   `CIRCUITPY_FFMPEG` or the PATH of the server), `--api`, `--api-host` and `--debug` (listeners),
-  `--drive` (`launch`'s `drive`), `--list-boards`, `--list-usb`, anything unknown.
+  `--drive` (`launch`'s `drive`), `--list-boards`, `--list-usb`, anything unknown. A board file
+  with an I2C model's `model=` is refused too: it starts Python.
 - `attach` takes only `http://127.0.0.1:PORT/` or `http://localhost:PORT/`, so the token goes
   nowhere else.
 - The tools carry MCP annotations (protocol 2025-03-26 on): the ones that only look are

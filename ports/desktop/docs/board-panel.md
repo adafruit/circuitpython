@@ -227,7 +227,13 @@ answered. Beside a program started by hand or from VS Code, `python cpapi.py mod
 serves the file's class until Ctrl-C (the program's `--api PORT`, `CIRCUITPY_API_TOKEN` in the
 environment; `--class`, `--name` and `--address` choose). A board file line
 `ACC = "python 0x53"` keeps the address for it, so no model above is attached there
-automatically before the model comes. A transfer waits for the model's answer for 2 s, then
+automatically before the model comes; `ACC = "python 0x53 model=chips/adxl345.py"` (the path
+from the board file's folder) makes the program start the model itself, in a process of its
+own that ends with it (`--python PATH`, else `CIRCUITPY_PYTHON`, else `python3` or `python` in
+`PATH`; `cpapi.py` beside the program or in `../tools`). It turns the control API on for it and
+says on stderr which process serves the model; after a reset the new process starts its own.
+With no Python the program ends with status 2. Through MCP such a board file is refused, as it
+runs a program. A transfer waits for the model's answer for 2 s, then
 fails with `ETIMEDOUT` and stderr says `virtual: I2C model ACC did not answer in 2 s`. One client
 serves the models of a program. A transfer through a model took about 1.3 ms on Linux and
 7-14 ms on Windows (one byte read, the same computer); a real bus at 100 kHz takes about 0.3 ms.

@@ -306,6 +306,10 @@ for args, why in (
     refused("args %s out of the root or drive: refused" % args[0][:12], r, why, MARK)
     check("  and gone nowhere", not os.path.exists(os.path.join(OUT, "v2.gif")), args)
 os.remove(os.path.join(T, "mcp_outside.py"))
+open(os.path.join(T, "mcp_model.toml"), "w").write('[i2c]\nACC = "python 0x53 model=chip.py"\n')
+r = c.call("launch", drive=drive('print("x")\n'), board_file=os.path.join(T, "mcp_model.toml"))
+refused("a board file that starts an I2C model's Python: refused", r, "runs a program")
+os.remove(os.path.join(T, "mcp_model.toml"))
 trace_file = os.path.join(T, "mcp_trace.txt")
 if os.path.exists(trace_file):
     os.remove(trace_file)

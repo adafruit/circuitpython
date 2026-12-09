@@ -28,3 +28,9 @@ int i2c_model_detach(int id, api_buf_t *out);
 // POST /api/i2c/serve, on a server thread: takes the answer in body, then waits for the next
 // transfer; 200 with it, or 204 when none came.
 int i2c_model_serve(const char *body, api_buf_t *out);
+
+// A board file's "python ADDRESS model=PATH": its process is started with the program
+// (i2c_model_start), which turns the control API on for it.
+bool i2c_model_plan(const char *name, const char *spec, const char *path, const char **why);
+// After the control API has started: false (said on stderr) when Python or cpapi.py is missing.
+bool i2c_model_start(void);

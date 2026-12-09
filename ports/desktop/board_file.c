@@ -33,6 +33,7 @@
 
 #include "gamepad.h"
 #include "i2c_virtual.h"
+#include "i2c_model.h"
 #include "midi_in.h"
 #include "spi_virtual.h"
 #include "desktop_pins.h"
@@ -483,7 +484,29 @@ static bool _load(const char *path) {
             ok = _add_gamepad(where, key, value);
         } else if (section == I2C) {
             const char *why = NULL;
-            ok = i2c_virtual_add(key, value, &why);
+            // "python 0x53 model=chips/acc.py": the model's file, beside the board file.
+            char spec[160], model[512] = "";
+            snprintf(spec, sizeof(spec), "%s", value);
+            char *at = strstr(spec, "model=");
+            if (at != NULL) {
+                size_t len = strcspn(at + 6, " \t");
+                const char *slash = strrchr(path, '/');
+                #ifdef _WIN32
+                const char *back = strrchr(path, '\\');
+                slash = back > slash ? back : slash;
+                #endif
+                bool absolute = at[6] == '/' || (len > 1 && at[7] == ':');
+                if (slash != NULL && !absolute) {
+                    snprintf(model, sizeof(model), "%.*s/%.*s", (int)(slash - path), path, (int)len, at + 6);
+                } else {
+                    snprintf(model, sizeof(model), "%.*s", (int)len, at + 6);
+                }
+                memmove(at, at + 6 + len, strlen(at + 6 + len) + 1);
+            }
+            ok = i2c_virtual_add(key, spec, &why);
+            if (ok && model[0] != '\0') {
+                ok = i2c_model_plan(key, spec, model, &why);
+            }
             if (!ok) {
                 fprintf(stderr, "circuitpython: %s: %s\n", where, why);
             }

@@ -20,6 +20,8 @@
 #include "py/mpstate.h"
 
 #include "control_api.h"
+#include "desktop_port.h"
+#include "platform.h"
 #include "panel.h"
 #if CIRCUITPY_SDL
 #include "sdl_host.h"
@@ -267,4 +269,115 @@ int i2c_model_serve(const char *body, api_buf_t *out) {
     api_buf_add(out, "}}", 2);
     pthread_mutex_unlock(&_lock);
     return 200;
+}
+
+// ---- the board file's model processes ----
+
+#define PLANNED_MAX 12
+
+static struct {
+    char name[12];
+    unsigned address;
+    char path[512];
+    platform_child_t *child;
+} _planned[PLANNED_MAX];
+static int _planned_count;
+
+bool i2c_model_plan(const char *name, const char *spec, const char *path, const char **why) {
+    unsigned address = 0;
+    if (sscanf(spec, "%*s %i", &address) != 1) {
+        *why = "model= needs an address before it (python 0x53 model=FILE)";
+        return false;
+    }
+    if (_planned_count == PLANNED_MAX) {
+        *why = "more than 12 models";
+        return false;
+    }
+    snprintf(_planned[_planned_count].name, sizeof(_planned[0].name), "%s", name);
+    _planned[_planned_count].address = address;
+    snprintf(_planned[_planned_count].path, sizeof(_planned[0].path), "%s", path);
+    _planned_count++;
+    // The model processes reach the program through the API: on, at a port of its own.
+    if (desktop_options.api_port < 0) {
+        desktop_options.api_port = 0;
+    }
+    return true;
+}
+
+static void _stop_models(void) {
+    for (int i = 0; i < _planned_count; i++) {
+        if (_planned[i].child != NULL) {
+            platform_child_kill(_planned[i].child);
+            _planned[i].child = NULL;
+        }
+    }
+}
+
+// Python as given, else CIRCUITPY_PYTHON, else python3 or python in PATH: one that runs.
+static const char *_python(void) {
+    const char *given = desktop_options.python != NULL ? desktop_options.python : getenv("CIRCUITPY_PYTHON");
+    const char *tries[] = { given, given == NULL || *given == '\0' ? "python3" : NULL, given == NULL || *given == '\0' ? "python" : NULL };
+    for (size_t i = 0; i < sizeof(tries) / sizeof(tries[0]); i++) {
+        if (tries[i] == NULL || *tries[i] == '\0') {
+            continue;
+        }
+        const char *probe[] = { tries[i], "--version", NULL };
+        platform_child_t *child = platform_spawn(probe, NULL, true);
+        if (child != NULL && platform_child_wait(child) == 0) {
+            return tries[i];
+        }
+    }
+    return NULL;
+}
+
+// cpapi.py beside the program (a release), else in tools/ of the source tree (build-*/..).
+static bool _cpapi(char *out, size_t len) {
+    char dir[512];
+    platform_exe_dir(dir, sizeof(dir));
+    const char *tries[] = { "%s/cpapi.py", "%s/../tools/cpapi.py" };
+    for (size_t i = 0; i < 2; i++) {
+        snprintf(out, len, tries[i], dir);
+        FILE *f = fopen(out, "r");
+        if (f != NULL) {
+            fclose(f);
+            return true;
+        }
+    }
+    return false;
+}
+
+bool i2c_model_start(void) {
+    if (_planned_count == 0) {
+        return true;
+    }
+    const char *python = _python();
+    if (python == NULL) {
+        fprintf(stderr, "circuitpython: no Python for %s's model (--python PATH, or CIRCUITPY_PYTHON)\n", _planned[0].name);
+        return false;
+    }
+    char cpapi[600];
+    if (!_cpapi(cpapi, sizeof(cpapi))) {
+        fprintf(stderr, "circuitpython: no cpapi.py for %s's model, beside the program or in ../tools\n", _planned[0].name);
+        return false;
+    }
+    char url[64], address[8];
+    snprintf(url, sizeof(url), "http://127.0.0.1:%d/", control_api_port());
+    #ifdef _WIN32
+    _putenv_s("CIRCUITPY_API_TOKEN", control_api_token());
+    #else
+    setenv("CIRCUITPY_API_TOKEN", control_api_token(), 1);
+    #endif
+    for (int i = 0; i < _planned_count; i++) {
+        snprintf(address, sizeof(address), "0x%02x", _planned[i].address);
+        const char *argv[] = { python, cpapi, "model", url, _planned[i].path, "--name", _planned[i].name, "--address", address, "--owned", NULL };
+        _planned[i].child = platform_spawn(argv, NULL, false);
+        if (_planned[i].child == NULL) {
+            fprintf(stderr, "circuitpython: %s's model did not start (%s %s)\n", _planned[i].name, python, _planned[i].path);
+            _stop_models();
+            return false;
+        }
+        fprintf(stderr, "virtual: I2C model %s: %s (pid %d)\r\n", _planned[i].name, _planned[i].path, platform_child_pid(_planned[i].child));
+    }
+    atexit(_stop_models);
+    return true;
 }

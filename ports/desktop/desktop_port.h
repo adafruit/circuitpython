@@ -50,6 +50,7 @@ typedef struct {
     int record_fps;             // --record-fps, 0 = 30
     int record_scale;           // --record-scale, 0 = whole pixels to about 480 high
     const char *ffmpeg;         // --ffmpeg: the ffmpeg program, NULL = CIRCUITPY_FFMPEG, else PATH's
+    const char *python;         // --python: for I2C models, NULL = CIRCUITPY_PYTHON, else PATH's
     char **argv;                // reset re-executes the process with these
 } desktop_options_t;
 

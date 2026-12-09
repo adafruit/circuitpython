@@ -380,3 +380,59 @@ with launch(WHO, '[i2c]\nCHIP = "python 0x53"\n') as b:
 
 usage = subprocess.run([sys.executable, CPAPI, "model"], capture_output=True)
 check("cpapi.py model: without arguments, a usage error", usage.returncode == 64, usage)
+
+# ---- a board file starts its model ----
+
+import harness
+
+
+def alive(pid):
+    if sys.platform == "win32":
+        out = subprocess.run(["tasklist", "/FI", "PID eq %d" % pid, "/NH"], capture_output=True, text=True).stdout
+        return str(pid) in out
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    # Ended but not waited for (the lab's reset replaced the process that started it).
+    try:
+        return open("/proc/%d/stat" % pid).read().split(")")[-1].split()[0] != "Z"
+    except OSError:
+        return True
+
+
+def pids(b):
+    return [int(p) for p in re.findall(r"I2C model ACC: .* \(pid (\d+)\)", stderr(b))]
+
+
+open(os.path.join(harness._files, "chip.py"), "w").write(CHIP)
+BOARD = '[i2c]\nACC = "python 0x53 model=chip.py"\n'
+with launch(REGS + """try:
+    print("who", hex(rd(0x53, 0x00, 1)[0]))
+except OSError as e:
+    print("who err", name(e))
+""" + RESET_ON_RST, BOARD) as b:
+    check("board file model: the program reads it, no client of the test's", seen(b, "who 0xe5", 20), b.console(since=0)["data"][-300:])
+    first = pids(b)
+    check("board file model: the lab says which process serves it", len(first) == 1, stderr(b))
+    before = b.info()["boot"]
+    b.panel("press RST")
+    check("board file model: after a reset the new process serves it", seen_in_new_process(b, before, "who 0xe5", 40))
+    for _ in range(50):
+        if len(pids(b)) == 2 and not alive(first[0]):
+            break
+        time.sleep(0.2)
+    check("board file model: one client a process, the old one gone", len(pids(b)) == 2 and not alive(first[0]), (pids(b), stderr(b)[-400:]))
+    last = pids(b)[-1:]
+for _ in range(50):
+    if not last or not alive(last[0]):
+        break
+    time.sleep(0.2)
+check("board file model: no client left after the lab ends", bool(last) and not alive(last[0]), last)
+
+status, said = refused(args=["--python", "/nonexistent/python"], board=BOARD)
+check(
+    "board file model: no Python, the lab says so and ends",
+    status == 2 and "no Python for ACC's model" in said,
+    (status, said),
+)

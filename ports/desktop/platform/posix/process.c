@@ -301,3 +301,14 @@ int platform_child_wait(platform_child_t *child) {
     }
     return WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
 }
+
+void platform_child_kill(platform_child_t *child) {
+    kill(child->pid, SIGTERM);
+    while (waitpid(child->pid, NULL, 0) < 0 && errno == EINTR) {
+    }
+    free(child);
+}
+
+int platform_child_pid(const platform_child_t *child) {
+    return (int)child->pid;
+}

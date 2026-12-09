@@ -10,7 +10,8 @@
   ([Running the lab](docs/running.md#run)).
 - I2C models in Python: a chip the lab has no model of, written as a class in CPython
   (`cpapi.RegisterModel`), answers the virtual bus for unmodified libraries, from a test
-  (`b.attach_model`) or beside a running program (`cpapi.py model PORT FILE`)
+  (`b.attach_model`), beside a running program (`cpapi.py model PORT FILE`) or started by the
+  program from its board file (`"python 0x53 model=FILE"`, `--python PATH`)
   ([Models in Python](docs/board-panel.md#models-in-python)).
 - `make LVGL=1` builds the lab on CircuitPython's LVGL display core, as the ESP32-P4 boards have
   it (experimental, not in the releases; [Building the lab](docs/building.md#the-lvgl-build-experimental)).
