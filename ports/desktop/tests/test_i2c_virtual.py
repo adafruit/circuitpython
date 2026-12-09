@@ -521,4 +521,68 @@ check("ADXL375: still, z is 1 g at 49 mg a count", "still (0, 0, 20)" in out, ou
 check("ADXL375: OFSX -1 and OFSZ -5 take 4 and 20 counts off", "offset (-4, 0, 0)" in out, out)
 check("ADXL375: INT_SOURCE has DATA_READY", "int 0x82" in out, out)
 check("ADXL375: x where the panel's slider is", "shaken 200" in out, out)
+
+# ADXL345: the same registers at 4 mg a count, an offset count 4 of the data's
+out, trace = run(
+    REGS
+    + """print("devid", hex(rd(0x53, 0x00, 1)[0]))
+print("still", struct.unpack("<hhh", rd(0x53, 0x32, 6)))
+wr(0x53, 0x1e, 0xff, 0x00, 0xfb)
+for i in range(100):
+    v = struct.unpack("<hhh", rd(0x53, 0x32, 6))
+    if v[0] != -4:
+        break
+    time.sleep(0.05)
+print("tilted", v)
+""",
+    "wait still\nset ACCEL.x 0.5\n",
+    "tilted",
+    '[i2c]\nACCEL = "adxl345"\n',
+)
+check(
+    "ADXL345: DEVID 0xe5; still, z is 1 g at 4 mg a count",
+    "devid 0xe5" in out and "still (0, 0, 250)" in out,
+    out,
+)
+check("ADXL345: the slider and the offsets", "tilted (121, 0, 230)" in out, out)
+
+# adafruit_adxl34x at 0x53 gets the ADXL345, the more common chip; the ADXL375 is named
+with launch(
+    """import board, lab, busio
+import adafruit_adxl34x
+adafruit_adxl34x.Driver(busio.I2C(board.SCL, board.SDA), 0x53)
+print("attached", sorted(lab.attached))
+""",
+    files={"lib/adafruit_adxl34x.py": DRIVER},
+) as b:
+    seen(b, "attached", 10)
+    out, said = b.console(since=0)["data"], "".join(b.stderr)
+check(
+    "adafruit_adxl34x at 0x53: the ADXL345, the ADXL375 offered",
+    "attached ['ADXL345']" in out
+    and 'ADXL345 attached at I2C 0x53 (automatic, for adafruit_adxl34x; for another chip: [i2c] X = "adxl375")'
+    in said,
+    out + said,
+)
+
+# adafruit_adxl37x makes its I2CDevice through adafruit_adxl34x: loaded, it gets the ADXL375
+with launch(
+    """import board, lab, busio
+import adafruit_adxl37x
+adafruit_adxl37x.Driver(busio.I2C(board.SCL, board.SDA), 0x53)
+print("attached", sorted(lab.attached))
+""",
+    files={
+        "lib/adafruit_adxl34x.py": DRIVER,
+        "lib/adafruit_adxl37x.py": "from adafruit_adxl34x import Driver\n",
+    },
+) as b:
+    seen(b, "attached", 10)
+    out, said = b.console(since=0)["data"], "".join(b.stderr)
+check(
+    "adafruit_adxl37x at 0x53: the ADXL375",
+    "attached ['ADXL375']" in out
+    and "ADXL375 attached at I2C 0x53 (automatic, for adafruit_adxl37x" in said,
+    out + said,
+)
 print("DONE")
