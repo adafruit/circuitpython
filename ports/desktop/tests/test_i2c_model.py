@@ -219,7 +219,34 @@ print("each %.2f ms" % ((time.monotonic() - t) * 1000 / 500))
 print("steps done")
 """
 
-with launch(STEPS + "while True:\n    time.sleep(1)\n") as b:
+def seen_in_new_process(b, before, text, timeout):
+    """text in the console of the process a reset started (boot no longer before), read from
+    its start: on Windows a wait begun before the reset does not see the new process."""
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            c = b.console(since=0)
+            if c["boot"] != before and text in c["data"]:
+                return True
+        except Exception:
+            pass
+        time.sleep(0.2)
+    return False
+
+
+# RST on the panel resets the board: a reset without the REPL (an exec right after a reload can
+# find the reload's Ctrl-D instead of the REPL).
+RESET_ON_RST = """import digitalio, lab, microcontroller
+from microcontroller import pin
+lab.attach(lab.parts.Button(pin.GPIO16, name="RST"))
+rst = digitalio.DigitalInOut(pin.GPIO16)
+rst.pull = digitalio.Pull.UP
+while True:
+    if not rst.value:
+        microcontroller.reset()
+    time.sleep(0.05)
+"""
+with launch(STEPS + RESET_ON_RST) as b:
     trace = io.StringIO()
     with contextlib.redirect_stderr(trace):
         handle = b.attach_model(ADXL345(), reload=True)
@@ -235,12 +262,10 @@ with launch(STEPS + "while True:\n    time.sleep(1)\n") as b:
     check("model: no built-in model took its address", "attached at I2C 0x53" not in err, err)
     each = [l for l in out.splitlines() if l.startswith("each ")]
     print("INFO one read through the model:", each[-1] if each else "?", sys.platform)
-    # The reset first: a second /api/reload in one process waits 3 s for "Press any key",
-    # which CircuitPython prints once, and leaves its Ctrl-D for an exec after it.
     b.skip()
-    b.exec("import microcontroller", interrupt=True)
-    b.write("microcontroller.reset()\r")
-    check("model: registered again after a reset", seen(b, "who 0xe5", 40))
+    before = b.info()["boot"]
+    b.panel("press RST")
+    check("model: registered again after a reset", seen_in_new_process(b, before, "who 0xe5", 40))
     b.skip()
     b.reload()
     check("model: kept over a reload", seen(b, "steps done", 30))
@@ -291,11 +316,17 @@ print("heap", gc.mem_alloc())
 heaps = []
 for addr, board, model in ((0x18, '[i2c]\nT = "mcp9808"\n', None), (0x18, '[i2c]\nT = "mcp9808"\n', None), (0x53, None, ADXL345)):
     with launch(HEAP.replace("ADDR", hex(addr)) + "while True:\n    time.sleep(1)\n", board) as b:
+        # Each run measured after a reload, as the model's is.
         if model:
             b.attach_model(model(), reload=True)
-            b.skip()
-        seen(b, "heap ", 20)
-        found = re.findall(r"heap (\d+)", b.console(since=0)["data"])
+        else:
+            seen(b, "heap ", 20)
+            b.reload()
+        for _ in range(100):
+            found = re.findall(r"heap (\d+)", b.console(since=0)["data"])
+            if len(found) == (1 if model else 2):
+                break
+            time.sleep(0.2)
         heaps.append(int(found[-1]) if found else None)
 noise = abs(heaps[0] - heaps[1]) if None not in heaps[:2] else None
 check(
@@ -303,3 +334,49 @@ check(
     None not in heaps and abs(heaps[2] - heaps[0]) <= max(noise, 64),
     heaps,
 )
+
+# ---- cpapi.py model: a model file served to a running program ----
+
+import subprocess, tempfile
+
+CHIP = '''import cpapi
+
+
+class Chip(cpapi.RegisterModel):
+    address = 0x53
+
+    def __init__(self):
+        super().__init__()
+        self.registers[0] = 0xE5
+'''
+chip = os.path.join(tempfile.mkdtemp(), "chip.py")
+open(chip, "w").write(CHIP)
+CPAPI = cpapi.__file__
+WHO = REGS + """last = None
+while True:
+    try:
+        said = "who %s" % hex(rd(0x53, 0x00, 1)[0])
+    except OSError as e:
+        said = "who err %s" % name(e)
+    if said != last:
+        print(said)
+        last = said
+    time.sleep(0.1)
+"""
+with launch(WHO, '[i2c]\nCHIP = "python 0x53"\n') as b:
+    client = subprocess.Popen(
+        [sys.executable, CPAPI, "model", b.url, chip],
+        env=dict(os.environ, CIRCUITPY_API_TOKEN=b.token),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
+    try:
+        check("cpapi.py model: the program reads the file's model", seen(b, "who 0xe5", 20))
+    finally:
+        client.kill()  # by its PID
+        said = client.communicate()[0].decode(errors="replace")
+    check("cpapi.py model: it says what it serves", "model CHIP at 0x53 serving" in said, said)
+    check("cpapi.py model: gone, the program's reads time out", seen(b, "who err ETIMEDOUT", 10))
+
+usage = subprocess.run([sys.executable, CPAPI, "model"], capture_output=True)
+check("cpapi.py model: without arguments, a usage error", usage.returncode == 64, usage)

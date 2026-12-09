@@ -2973,13 +2973,63 @@ def air(argv):
     return 0
 
 
+def model(argv):
+    """cpapi.py model PORT FILE: serves the I2CModel class in FILE to a running program (its
+    API's port or URL, CIRCUITPY_API_TOKEN in the environment) until Ctrl-C or the program ends."""
+    import argparse
+    import importlib.util
+
+    ap = argparse.ArgumentParser(prog="cpapi.py model", description=model.__doc__)
+    ap.add_argument("port", help="the program's API port, or its URL")
+    ap.add_argument("file", help="a .py file with an I2CModel class")
+    ap.add_argument("--class", dest="cls", help="the class, when the file has several")
+    ap.add_argument("--name", help="its name on the panel (default: the class's in capitals)")
+    ap.add_argument("--address", type=lambda x: int(x, 0), help="its I2C address (default: the class's)")
+    try:
+        a = ap.parse_args(argv)
+    except SystemExit as e:
+        return 64 if e.code else 0
+    token = os.environ.get("CIRCUITPY_API_TOKEN")
+    if not token:
+        print("cpapi.py model: set CIRCUITPY_API_TOKEN, as for the programs", file=sys.stderr)
+        return 64
+    url = a.port if "://" in a.port else "http://127.0.0.1:%s/" % a.port
+    # The file's "import cpapi" is this module, so its classes are the ones checked here.
+    sys.modules["cpapi"] = sys.modules[__name__]
+    spec = importlib.util.spec_from_file_location("cpapi_model_file", a.file)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    found = [
+        v
+        for v in vars(mod).values()
+        if isinstance(v, type)
+        and issubclass(v, I2CModel)
+        and v.__module__ == mod.__name__
+        and (a.cls is None or v.__name__ == a.cls)
+    ]
+    if len(found) != 1:
+        names = [v.__name__ for v in vars(mod).values() if isinstance(v, type) and issubclass(v, I2CModel)]
+        print("cpapi.py model: %s has %s; --class picks one of %s" % (a.file, "no I2CModel class" if not found else "several", ", ".join(names) or "none"), file=sys.stderr)
+        return 64
+    b = Board.attach(url, token)
+    b._serving = True  # served here, not on a thread
+    h = b.attach_model(found[0](), name=a.name, address=a.address)
+    print("model %s at 0x%02x serving" % (h.name, h.address), flush=True)
+    try:
+        b.serve_models()
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
 if __name__ == "__main__":
-    commands = {"run": run, "ab": ab, "air": air}
+    commands = {"run": run, "ab": ab, "air": air, "model": model}
     if sys.argv[1:2] == [] or sys.argv[1] not in commands:
         print(
             "usage: python cpapi.py run PROGRAM CODE [options]  (run --help)\n"
             "       python cpapi.py ab PROGRAM_A PROGRAM_B CODE [options]  (ab --help)\n"
-            "       python cpapi.py air PORT PORT...  (air --help)",
+            "       python cpapi.py air PORT PORT...  (air --help)\n"
+            "       python cpapi.py model PORT FILE  (model --help)",
             file=sys.stderr,
         )
         sys.exit(64)
