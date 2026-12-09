@@ -493,4 +493,32 @@ print("attached", sorted(lab.attached))
     seen(b, "attached", 10)
     out = b.console(since=0)["data"]
 check("a seesaw library at 0x4a gets the rotary encoder", "attached ['ROTARY']" in out, out)
+
+# ADXL375: its id, 49 mg a count, the offset registers added (4 counts each), a sample ready
+out, trace = run(
+    REGS
+    + """print("scan", [hex(a) for a in i2c.scan()])
+print("devid", hex(rd(0x53, 0x00, 1)[0]))
+print("still", struct.unpack("<hhh", rd(0x53, 0x32, 6)))
+wr(0x53, 0x1e, 0xff, 0x00, 0xfb)
+print("offset", struct.unpack("<hhh", rd(0x53, 0x32, 6)))
+print("int", hex(rd(0x53, 0x30, 1)[0]))
+for i in range(100):
+    x = struct.unpack("<hhh", rd(0x53, 0x32, 6))[0]
+    if x != -4:
+        break
+    time.sleep(0.05)
+print("shaken", x)
+""",
+    "wait int\nset ACCEL.x 10\n",
+    "shaken",
+    '[i2c]\nACCEL = "adxl375"\n',
+)
+check(
+    "ADXL375: on the bus at 0x53, DEVID 0xe5", "scan ['0x53']" in out and "devid 0xe5" in out, out
+)
+check("ADXL375: still, z is 1 g at 49 mg a count", "still (0, 0, 20)" in out, out)
+check("ADXL375: OFSX -1 and OFSZ -5 take 4 and 20 counts off", "offset (-4, 0, 0)" in out, out)
+check("ADXL375: INT_SOURCE has DATA_READY", "int 0x82" in out, out)
+check("ADXL375: x where the panel's slider is", "shaken 200" in out, out)
 print("DONE")
