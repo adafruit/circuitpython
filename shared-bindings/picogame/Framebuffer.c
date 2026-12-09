@@ -145,14 +145,12 @@ static mp_obj_t picogame_framebuffer_make_new(const mp_obj_type_t *type, size_t 
 static mp_obj_t picogame_framebuffer_get_width(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(((picogame_framebuffer_obj_t *)MP_OBJ_TO_PTR(self_in))->width);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(picogame_framebuffer_get_width_obj, picogame_framebuffer_get_width);
-MP_PROPERTY_GETTER(picogame_framebuffer_width_obj, (mp_obj_t)&picogame_framebuffer_get_width_obj);
+MP_PROPERTY_GETTER_FN(picogame_framebuffer_width_obj, picogame_framebuffer_get_width);
 
 static mp_obj_t picogame_framebuffer_get_height(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(((picogame_framebuffer_obj_t *)MP_OBJ_TO_PTR(self_in))->height);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(picogame_framebuffer_get_height_obj, picogame_framebuffer_get_height);
-MP_PROPERTY_GETTER(picogame_framebuffer_height_obj, (mp_obj_t)&picogame_framebuffer_get_height_obj);
+MP_PROPERTY_GETTER_FN(picogame_framebuffer_height_obj, picogame_framebuffer_get_height);
 
 static const mp_rom_map_elem_t picogame_framebuffer_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_width), MP_ROM_PTR(&picogame_framebuffer_width_obj) },

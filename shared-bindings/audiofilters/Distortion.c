@@ -198,18 +198,16 @@ static void check_for_deinit(audiofilters_distortion_obj_t *self) {
 static mp_obj_t audiofilters_distortion_obj_get_drive(mp_obj_t self_in) {
     return common_hal_audiofilters_distortion_get_drive(self_in);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiofilters_distortion_get_drive_obj, audiofilters_distortion_obj_get_drive);
 
 static mp_obj_t audiofilters_distortion_obj_set_drive(mp_obj_t self_in, mp_obj_t drive_in) {
     audiofilters_distortion_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiofilters_distortion_set_drive(self, drive_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiofilters_distortion_set_drive_obj, audiofilters_distortion_obj_set_drive);
 
-MP_PROPERTY_GETSET(audiofilters_distortion_drive_obj,
-    (mp_obj_t)&audiofilters_distortion_get_drive_obj,
-    (mp_obj_t)&audiofilters_distortion_set_drive_obj);
+MP_PROPERTY_GETSET_FN(audiofilters_distortion_drive_obj,
+    audiofilters_distortion_obj_get_drive,
+    audiofilters_distortion_obj_set_drive);
 
 
 //|     pre_gain: synthio.BlockInput
@@ -217,18 +215,16 @@ MP_PROPERTY_GETSET(audiofilters_distortion_drive_obj,
 static mp_obj_t audiofilters_distortion_obj_get_pre_gain(mp_obj_t self_in) {
     return common_hal_audiofilters_distortion_get_pre_gain(self_in);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiofilters_distortion_get_pre_gain_obj, audiofilters_distortion_obj_get_pre_gain);
 
 static mp_obj_t audiofilters_distortion_obj_set_pre_gain(mp_obj_t self_in, mp_obj_t pre_gain_in) {
     audiofilters_distortion_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiofilters_distortion_set_pre_gain(self, pre_gain_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiofilters_distortion_set_pre_gain_obj, audiofilters_distortion_obj_set_pre_gain);
 
-MP_PROPERTY_GETSET(audiofilters_distortion_pre_gain_obj,
-    (mp_obj_t)&audiofilters_distortion_get_pre_gain_obj,
-    (mp_obj_t)&audiofilters_distortion_set_pre_gain_obj);
+MP_PROPERTY_GETSET_FN(audiofilters_distortion_pre_gain_obj,
+    audiofilters_distortion_obj_get_pre_gain,
+    audiofilters_distortion_obj_set_pre_gain);
 
 
 //|     post_gain: synthio.BlockInput
@@ -236,18 +232,16 @@ MP_PROPERTY_GETSET(audiofilters_distortion_pre_gain_obj,
 static mp_obj_t audiofilters_distortion_obj_get_post_gain(mp_obj_t self_in) {
     return common_hal_audiofilters_distortion_get_post_gain(self_in);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiofilters_distortion_get_post_gain_obj, audiofilters_distortion_obj_get_post_gain);
 
 static mp_obj_t audiofilters_distortion_obj_set_post_gain(mp_obj_t self_in, mp_obj_t post_gain_in) {
     audiofilters_distortion_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiofilters_distortion_set_post_gain(self, post_gain_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiofilters_distortion_set_post_gain_obj, audiofilters_distortion_obj_set_post_gain);
 
-MP_PROPERTY_GETSET(audiofilters_distortion_post_gain_obj,
-    (mp_obj_t)&audiofilters_distortion_get_post_gain_obj,
-    (mp_obj_t)&audiofilters_distortion_set_post_gain_obj);
+MP_PROPERTY_GETSET_FN(audiofilters_distortion_post_gain_obj,
+    audiofilters_distortion_obj_get_post_gain,
+    audiofilters_distortion_obj_set_post_gain);
 
 
 //|     mode: DistortionMode
@@ -257,7 +251,6 @@ static mp_obj_t audiofilters_distortion_obj_get_mode(mp_obj_t self_in) {
     check_for_deinit(self);
     return cp_enum_find(&audiofilters_distortion_mode_type, common_hal_audiofilters_distortion_get_mode(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiofilters_distortion_get_mode_obj, audiofilters_distortion_obj_get_mode);
 
 static mp_obj_t audiofilters_distortion_obj_set_mode(mp_obj_t self_in, mp_obj_t mode_in) {
     audiofilters_distortion_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -265,11 +258,10 @@ static mp_obj_t audiofilters_distortion_obj_set_mode(mp_obj_t self_in, mp_obj_t 
     common_hal_audiofilters_distortion_set_mode(self, mode);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiofilters_distortion_set_mode_obj, audiofilters_distortion_obj_set_mode);
 
-MP_PROPERTY_GETSET(audiofilters_distortion_mode_obj,
-    (mp_obj_t)&audiofilters_distortion_get_mode_obj,
-    (mp_obj_t)&audiofilters_distortion_set_mode_obj);
+MP_PROPERTY_GETSET_FN(audiofilters_distortion_mode_obj,
+    audiofilters_distortion_obj_get_mode,
+    audiofilters_distortion_obj_set_mode);
 
 
 //|     soft_clip: bool
@@ -277,18 +269,16 @@ MP_PROPERTY_GETSET(audiofilters_distortion_mode_obj,
 static mp_obj_t audiofilters_distortion_obj_get_soft_clip(mp_obj_t self_in) {
     return mp_obj_new_bool(common_hal_audiofilters_distortion_get_soft_clip(self_in));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiofilters_distortion_get_soft_clip_obj, audiofilters_distortion_obj_get_soft_clip);
 
 static mp_obj_t audiofilters_distortion_obj_set_soft_clip(mp_obj_t self_in, mp_obj_t soft_clip_in) {
     audiofilters_distortion_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiofilters_distortion_set_soft_clip(self, mp_obj_is_true(soft_clip_in));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiofilters_distortion_set_soft_clip_obj, audiofilters_distortion_obj_set_soft_clip);
 
-MP_PROPERTY_GETSET(audiofilters_distortion_soft_clip_obj,
-    (mp_obj_t)&audiofilters_distortion_get_soft_clip_obj,
-    (mp_obj_t)&audiofilters_distortion_set_soft_clip_obj);
+MP_PROPERTY_GETSET_FN(audiofilters_distortion_soft_clip_obj,
+    audiofilters_distortion_obj_get_soft_clip,
+    audiofilters_distortion_obj_set_soft_clip);
 
 
 //|     mix: synthio.BlockInput
@@ -296,18 +286,16 @@ MP_PROPERTY_GETSET(audiofilters_distortion_soft_clip_obj,
 static mp_obj_t audiofilters_distortion_obj_get_mix(mp_obj_t self_in) {
     return common_hal_audiofilters_distortion_get_mix(self_in);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiofilters_distortion_get_mix_obj, audiofilters_distortion_obj_get_mix);
 
 static mp_obj_t audiofilters_distortion_obj_set_mix(mp_obj_t self_in, mp_obj_t mix_in) {
     audiofilters_distortion_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiofilters_distortion_set_mix(self, mix_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiofilters_distortion_set_mix_obj, audiofilters_distortion_obj_set_mix);
 
-MP_PROPERTY_GETSET(audiofilters_distortion_mix_obj,
-    (mp_obj_t)&audiofilters_distortion_get_mix_obj,
-    (mp_obj_t)&audiofilters_distortion_set_mix_obj);
+MP_PROPERTY_GETSET_FN(audiofilters_distortion_mix_obj,
+    audiofilters_distortion_obj_get_mix,
+    audiofilters_distortion_obj_set_mix);
 
 
 //|     playing: bool
@@ -318,10 +306,8 @@ static mp_obj_t audiofilters_distortion_obj_get_playing(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_audiofilters_distortion_get_playing(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiofilters_distortion_get_playing_obj, audiofilters_distortion_obj_get_playing);
 
-MP_PROPERTY_GETTER(audiofilters_distortion_playing_obj,
-    (mp_obj_t)&audiofilters_distortion_get_playing_obj);
+MP_PROPERTY_GETTER_FN(audiofilters_distortion_playing_obj, audiofilters_distortion_obj_get_playing);
 
 //|     def play(self, sample: circuitpython_typing.AudioSample, *, loop: bool = False) -> Distortion:
 //|         """Plays the sample once when loop=False and continuously when loop=True.

@@ -110,7 +110,6 @@ static mp_obj_t countio_counter_obj_get_count(mp_obj_t self_in) {
 
     return mp_obj_new_int(common_hal_countio_counter_get_count(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(countio_counter_get_count_obj, countio_counter_obj_get_count);
 
 static mp_obj_t countio_counter_obj_set_count(mp_obj_t self_in, mp_obj_t new_count) {
     countio_counter_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -119,11 +118,10 @@ static mp_obj_t countio_counter_obj_set_count(mp_obj_t self_in, mp_obj_t new_cou
     common_hal_countio_counter_set_count(self, mp_obj_get_int(new_count));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(countio_counter_set_count_obj, countio_counter_obj_set_count);
 
-MP_PROPERTY_GETSET(countio_counter_count_obj,
-    (mp_obj_t)&countio_counter_get_count_obj,
-    (mp_obj_t)&countio_counter_set_count_obj);
+MP_PROPERTY_GETSET_FN(countio_counter_count_obj,
+    countio_counter_obj_get_count,
+    countio_counter_obj_set_count);
 
 //|     def reset(self) -> None:
 //|         """Resets the count back to 0."""

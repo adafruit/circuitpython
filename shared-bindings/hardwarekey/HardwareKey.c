@@ -59,8 +59,7 @@ static mp_obj_t hardwarekey_hardwarekey_get_key_slot(mp_obj_t self_in) {
     hardwarekey_hardwarekey_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return MP_OBJ_NEW_SMALL_INT(common_hal_hardwarekey_hardwarekey_get_key_slot(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(hardwarekey_hardwarekey_get_key_slot_obj, hardwarekey_hardwarekey_get_key_slot);
-MP_PROPERTY_GETTER(hardwarekey_hardwarekey_key_slot_obj, (mp_obj_t)&hardwarekey_hardwarekey_get_key_slot_obj);
+MP_PROPERTY_GETTER_FN(hardwarekey_hardwarekey_key_slot_obj, hardwarekey_hardwarekey_get_key_slot);
 
 //|     purpose: Purpose
 //|     """What this key slot is provisioned for -- `hardwarekey.Purpose.HMAC_UP`,
@@ -70,8 +69,7 @@ static mp_obj_t hardwarekey_hardwarekey_get_purpose(mp_obj_t self_in) {
     hardwarekey_hardwarekey_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return cp_enum_find(&hardwarekey_purpose_type, common_hal_hardwarekey_hardwarekey_get_purpose(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(hardwarekey_hardwarekey_get_purpose_obj, hardwarekey_hardwarekey_get_purpose);
-MP_PROPERTY_GETTER(hardwarekey_hardwarekey_purpose_obj, (mp_obj_t)&hardwarekey_hardwarekey_get_purpose_obj);
+MP_PROPERTY_GETTER_FN(hardwarekey_hardwarekey_purpose_obj, hardwarekey_hardwarekey_get_purpose);
 
 //|     exportable: bool
 //|     """Whether the raw key bytes can ever leave the hardware. Always
@@ -86,8 +84,8 @@ static mp_obj_t hardwarekey_hardwarekey_get_exportable(mp_obj_t self_in) {
     hardwarekey_hardwarekey_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_bool(common_hal_hardwarekey_hardwarekey_get_exportable(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(hardwarekey_hardwarekey_get_exportable_obj, hardwarekey_hardwarekey_get_exportable);
-MP_PROPERTY_GETTER(hardwarekey_hardwarekey_exportable_obj, (mp_obj_t)&hardwarekey_hardwarekey_get_exportable_obj);
+MP_PROPERTY_GETTER_FN(hardwarekey_hardwarekey_exportable_obj,
+    hardwarekey_hardwarekey_get_exportable);
 
 static const mp_rom_map_elem_t hardwarekey_hardwarekey_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_key_slot), MP_ROM_PTR(&hardwarekey_hardwarekey_key_slot_obj) },

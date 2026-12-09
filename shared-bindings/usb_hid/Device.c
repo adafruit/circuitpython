@@ -230,10 +230,8 @@ static mp_obj_t usb_hid_device_obj_get_usage_page(mp_obj_t self_in) {
     usb_hid_device_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return MP_OBJ_NEW_SMALL_INT(common_hal_usb_hid_device_get_usage_page(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(usb_hid_device_get_usage_page_obj, usb_hid_device_obj_get_usage_page);
 
-MP_PROPERTY_GETTER(usb_hid_device_usage_page_obj,
-    (mp_obj_t)&usb_hid_device_get_usage_page_obj);
+MP_PROPERTY_GETTER_FN(usb_hid_device_usage_page_obj, usb_hid_device_obj_get_usage_page);
 
 //|     usage: int
 //|     """The device usage identifier, which designates a specific kind of device. (read-only)
@@ -246,11 +244,8 @@ static mp_obj_t usb_hid_device_obj_get_usage(mp_obj_t self_in) {
     usb_hid_device_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return MP_OBJ_NEW_SMALL_INT(common_hal_usb_hid_device_get_usage(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(usb_hid_device_get_usage_obj,
-    usb_hid_device_obj_get_usage);
 
-MP_PROPERTY_GETTER(usb_hid_device_usage_obj,
-    (mp_obj_t)&usb_hid_device_get_usage_obj);
+MP_PROPERTY_GETTER_FN(usb_hid_device_usage_obj, usb_hid_device_obj_get_usage);
 
 static const mp_rom_map_elem_t usb_hid_device_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_send_report),              MP_ROM_PTR(&usb_hid_device_send_report_obj) },

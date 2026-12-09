@@ -147,7 +147,6 @@ static mp_obj_t audiomp3_mp3file_obj_get_file(mp_obj_t self_in) {
     check_for_deinit(self);
     return self->stream;
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiomp3_mp3file_get_file_obj, audiomp3_mp3file_obj_get_file);
 
 static mp_obj_t audiomp3_mp3file_obj_set_file(mp_obj_t self_in, mp_obj_t stream) {
     audiomp3_mp3file_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -160,7 +159,6 @@ static mp_obj_t audiomp3_mp3file_obj_set_file(mp_obj_t self_in, mp_obj_t stream)
     common_hal_audiomp3_mp3file_set_file(self, stream);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiomp3_mp3file_set_file_obj, audiomp3_mp3file_obj_set_file);
 
 //|     def open(self, filepath: str) -> None:
 //|         """Takes in the name of a mp3 file, opens it, and replaces the old playback file."""
@@ -177,9 +175,9 @@ static mp_obj_t audiomp3_mp3file_obj_open(mp_obj_t self_in, mp_obj_t path) {
 }
 MP_DEFINE_CONST_FUN_OBJ_2(audiomp3_mp3file_open_obj, audiomp3_mp3file_obj_open);
 
-MP_PROPERTY_GETSET(audiomp3_mp3file_file_obj,
-    (mp_obj_t)&audiomp3_mp3file_get_file_obj,
-    (mp_obj_t)&audiomp3_mp3file_set_file_obj);
+MP_PROPERTY_GETSET_FN(audiomp3_mp3file_file_obj,
+    audiomp3_mp3file_obj_get_file,
+    audiomp3_mp3file_obj_set_file);
 
 
 
@@ -201,10 +199,8 @@ static mp_obj_t audiomp3_mp3file_obj_get_rms_level(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_float(common_hal_audiomp3_mp3file_get_rms_level(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiomp3_mp3file_get_rms_level_obj, audiomp3_mp3file_obj_get_rms_level);
 
-MP_PROPERTY_GETTER(audiomp3_mp3file_rms_level_obj,
-    (mp_obj_t)&audiomp3_mp3file_get_rms_level_obj);
+MP_PROPERTY_GETTER_FN(audiomp3_mp3file_rms_level_obj, audiomp3_mp3file_obj_get_rms_level);
 
 //|     samples_decoded: int
 //|     """The number of audio samples decoded from the current file. (read only)"""
@@ -215,10 +211,9 @@ static mp_obj_t audiomp3_mp3file_obj_get_samples_decoded(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_audiomp3_mp3file_get_samples_decoded(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiomp3_mp3file_get_samples_decoded_obj, audiomp3_mp3file_obj_get_samples_decoded);
 
-MP_PROPERTY_GETTER(audiomp3_mp3file_samples_decoded_obj,
-    (mp_obj_t)&audiomp3_mp3file_get_samples_decoded_obj);
+MP_PROPERTY_GETTER_FN(audiomp3_mp3file_samples_decoded_obj,
+    audiomp3_mp3file_obj_get_samples_decoded);
 
 static const mp_rom_map_elem_t audiomp3_mp3file_locals_dict_table[] = {
     // Methods

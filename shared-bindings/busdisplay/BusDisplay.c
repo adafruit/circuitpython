@@ -406,7 +406,6 @@ static mp_obj_t busdisplay_busdisplay_obj_get_auto_refresh(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_busdisplay_busdisplay_get_auto_refresh(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(busdisplay_busdisplay_get_auto_refresh_obj, busdisplay_busdisplay_obj_get_auto_refresh);
 
 static mp_obj_t busdisplay_busdisplay_obj_set_auto_refresh(mp_obj_t self_in, mp_obj_t auto_refresh) {
     busdisplay_busdisplay_obj_t *self = native_display(self_in);
@@ -416,11 +415,10 @@ static mp_obj_t busdisplay_busdisplay_obj_set_auto_refresh(mp_obj_t self_in, mp_
 
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(busdisplay_busdisplay_set_auto_refresh_obj, busdisplay_busdisplay_obj_set_auto_refresh);
 
-MP_PROPERTY_GETSET(busdisplay_busdisplay_auto_refresh_obj,
-    (mp_obj_t)&busdisplay_busdisplay_get_auto_refresh_obj,
-    (mp_obj_t)&busdisplay_busdisplay_set_auto_refresh_obj);
+MP_PROPERTY_GETSET_FN(busdisplay_busdisplay_auto_refresh_obj,
+    busdisplay_busdisplay_obj_get_auto_refresh,
+    busdisplay_busdisplay_obj_set_auto_refresh);
 
 //|     backlight: Optional[Union[digitalio.DigitalInOut, pwmio.PWMOut]]
 //|     """The backlight object passed as ``backlight``, or None when there is none. It is also None
@@ -435,10 +433,8 @@ static mp_obj_t busdisplay_busdisplay_obj_get_backlight(mp_obj_t self_in) {
     check_for_deinit(self);
     return common_hal_busdisplay_busdisplay_get_backlight(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(busdisplay_busdisplay_get_backlight_obj, busdisplay_busdisplay_obj_get_backlight);
 
-MP_PROPERTY_GETTER(busdisplay_busdisplay_backlight_obj,
-    (mp_obj_t)&busdisplay_busdisplay_get_backlight_obj);
+MP_PROPERTY_GETTER_FN(busdisplay_busdisplay_backlight_obj, busdisplay_busdisplay_obj_get_backlight);
 #endif
 
 //|     brightness: float
@@ -452,7 +448,6 @@ static mp_obj_t busdisplay_busdisplay_obj_get_brightness(mp_obj_t self_in) {
     }
     return mp_obj_new_float(brightness);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(busdisplay_busdisplay_get_brightness_obj, busdisplay_busdisplay_obj_get_brightness);
 
 static mp_obj_t busdisplay_busdisplay_obj_set_brightness(mp_obj_t self_in, mp_obj_t brightness_obj) {
     busdisplay_busdisplay_obj_t *self = native_display(self_in);
@@ -467,11 +462,10 @@ static mp_obj_t busdisplay_busdisplay_obj_set_brightness(mp_obj_t self_in, mp_ob
     }
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(busdisplay_busdisplay_set_brightness_obj, busdisplay_busdisplay_obj_set_brightness);
 
-MP_PROPERTY_GETSET(busdisplay_busdisplay_brightness_obj,
-    (mp_obj_t)&busdisplay_busdisplay_get_brightness_obj,
-    (mp_obj_t)&busdisplay_busdisplay_set_brightness_obj);
+MP_PROPERTY_GETSET_FN(busdisplay_busdisplay_brightness_obj,
+    busdisplay_busdisplay_obj_get_brightness,
+    busdisplay_busdisplay_obj_set_brightness);
 
 //|     width: int
 //|     """Gets the width of the board"""
@@ -480,10 +474,8 @@ static mp_obj_t busdisplay_busdisplay_obj_get_width(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_busdisplay_busdisplay_get_width(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(busdisplay_busdisplay_get_width_obj, busdisplay_busdisplay_obj_get_width);
 
-MP_PROPERTY_GETTER(busdisplay_busdisplay_width_obj,
-    (mp_obj_t)&busdisplay_busdisplay_get_width_obj);
+MP_PROPERTY_GETTER_FN(busdisplay_busdisplay_width_obj, busdisplay_busdisplay_obj_get_width);
 
 //|     height: int
 //|     """Gets the height of the board"""
@@ -492,10 +484,8 @@ static mp_obj_t busdisplay_busdisplay_obj_get_height(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_busdisplay_busdisplay_get_height(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(busdisplay_busdisplay_get_height_obj, busdisplay_busdisplay_obj_get_height);
 
-MP_PROPERTY_GETTER(busdisplay_busdisplay_height_obj,
-    (mp_obj_t)&busdisplay_busdisplay_get_height_obj);
+MP_PROPERTY_GETTER_FN(busdisplay_busdisplay_height_obj, busdisplay_busdisplay_obj_get_height);
 
 //|     rotation: int
 //|     """The rotation of the display as an int in degrees."""
@@ -504,19 +494,17 @@ static mp_obj_t busdisplay_busdisplay_obj_get_rotation(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_busdisplay_busdisplay_get_rotation(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(busdisplay_busdisplay_get_rotation_obj, busdisplay_busdisplay_obj_get_rotation);
 static mp_obj_t busdisplay_busdisplay_obj_set_rotation(mp_obj_t self_in, mp_obj_t value) {
     busdisplay_busdisplay_obj_t *self = native_display(self_in);
     check_for_deinit(self);
     common_hal_busdisplay_busdisplay_set_rotation(self, mp_obj_get_int(value));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(busdisplay_busdisplay_set_rotation_obj, busdisplay_busdisplay_obj_set_rotation);
 
 
-MP_PROPERTY_GETSET(busdisplay_busdisplay_rotation_obj,
-    (mp_obj_t)&busdisplay_busdisplay_get_rotation_obj,
-    (mp_obj_t)&busdisplay_busdisplay_set_rotation_obj);
+MP_PROPERTY_GETSET_FN(busdisplay_busdisplay_rotation_obj,
+    busdisplay_busdisplay_obj_get_rotation,
+    busdisplay_busdisplay_obj_set_rotation);
 
 //|     bus: _DisplayBus
 //|     """The bus being used by the display"""
@@ -525,10 +513,8 @@ static mp_obj_t busdisplay_busdisplay_obj_get_bus(mp_obj_t self_in) {
     check_for_deinit(self);
     return common_hal_busdisplay_busdisplay_get_bus(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(busdisplay_busdisplay_get_bus_obj, busdisplay_busdisplay_obj_get_bus);
 
-MP_PROPERTY_GETTER(busdisplay_busdisplay_bus_obj,
-    (mp_obj_t)&busdisplay_busdisplay_get_bus_obj);
+MP_PROPERTY_GETTER_FN(busdisplay_busdisplay_bus_obj, busdisplay_busdisplay_obj_get_bus);
 
 //|     root_group: displayio.Group
 //|     """The root group on the display.
@@ -541,7 +527,6 @@ static mp_obj_t busdisplay_busdisplay_obj_get_root_group(mp_obj_t self_in) {
     check_for_deinit(self);
     return common_hal_busdisplay_busdisplay_get_root_group(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(busdisplay_busdisplay_get_root_group_obj, busdisplay_busdisplay_obj_get_root_group);
 
 static mp_obj_t busdisplay_busdisplay_obj_set_root_group(mp_obj_t self_in, mp_obj_t group_in) {
     busdisplay_busdisplay_obj_t *self = native_display(self_in);
@@ -560,11 +545,10 @@ static mp_obj_t busdisplay_busdisplay_obj_set_root_group(mp_obj_t self_in, mp_ob
     common_hal_busdisplay_busdisplay_set_root_group(self, group);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(busdisplay_busdisplay_set_root_group_obj, busdisplay_busdisplay_obj_set_root_group);
 
-MP_PROPERTY_GETSET(busdisplay_busdisplay_root_group_obj,
-    (mp_obj_t)&busdisplay_busdisplay_get_root_group_obj,
-    (mp_obj_t)&busdisplay_busdisplay_set_root_group_obj);
+MP_PROPERTY_GETSET_FN(busdisplay_busdisplay_root_group_obj,
+    busdisplay_busdisplay_obj_get_root_group,
+    busdisplay_busdisplay_obj_set_root_group);
 
 
 //|     def fill_row(self, y: int, buffer: WriteableBuffer) -> WriteableBuffer:

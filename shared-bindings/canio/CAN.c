@@ -80,7 +80,6 @@ static mp_obj_t canio_can_auto_restart_get(mp_obj_t self_in) {
     common_hal_canio_can_check_for_deinit(self);
     return mp_obj_new_bool(common_hal_canio_can_auto_restart_get(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(canio_can_auto_restart_get_obj, canio_can_auto_restart_get);
 
 static mp_obj_t canio_can_auto_restart_set(mp_obj_t self_in, mp_obj_t flag_in) {
     canio_can_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -88,11 +87,10 @@ static mp_obj_t canio_can_auto_restart_set(mp_obj_t self_in, mp_obj_t flag_in) {
     common_hal_canio_can_auto_restart_set(self, mp_obj_is_true(flag_in));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(canio_can_auto_restart_set_obj, canio_can_auto_restart_set);
 
-MP_PROPERTY_GETSET(canio_can_auto_restart_obj,
-    (mp_obj_t)&canio_can_auto_restart_get_obj,
-    (mp_obj_t)&canio_can_auto_restart_set_obj);
+MP_PROPERTY_GETSET_FN(canio_can_auto_restart_obj,
+    canio_can_auto_restart_get,
+    canio_can_auto_restart_set);
 
 
 //|     baudrate: int
@@ -102,10 +100,8 @@ static mp_obj_t canio_can_baudrate_get(mp_obj_t self_in) {
     common_hal_canio_can_check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_canio_can_baudrate_get(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(canio_can_baudrate_get_obj, canio_can_baudrate_get);
 
-MP_PROPERTY_GETTER(canio_can_baudrate_obj,
-    (mp_obj_t)&canio_can_baudrate_get_obj);
+MP_PROPERTY_GETTER_FN(canio_can_baudrate_obj, canio_can_baudrate_get);
 
 //|     transmit_error_count: int
 //|     """The number of transmit errors (read-only).  Increased for a detected transmission error, decreased for successful transmission.  Limited to the range from 0 to 255 inclusive.  Also called TEC."""
@@ -114,10 +110,8 @@ static mp_obj_t canio_can_transmit_error_count_get(mp_obj_t self_in) {
     common_hal_canio_can_check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_canio_can_transmit_error_count_get(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(canio_can_transmit_error_count_get_obj, canio_can_transmit_error_count_get);
 
-MP_PROPERTY_GETTER(canio_can_transmit_error_count_obj,
-    (mp_obj_t)&canio_can_transmit_error_count_get_obj);
+MP_PROPERTY_GETTER_FN(canio_can_transmit_error_count_obj, canio_can_transmit_error_count_get);
 
 //|     receive_error_count: int
 //|     """The number of receive errors (read-only).  Increased for a detected reception error, decreased for successful reception.  Limited to the range from 0 to 255 inclusive.  Also called REC."""
@@ -126,10 +120,8 @@ static mp_obj_t canio_can_receive_error_count_get(mp_obj_t self_in) {
     common_hal_canio_can_check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_canio_can_receive_error_count_get(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(canio_can_receive_error_count_get_obj, canio_can_receive_error_count_get);
 
-MP_PROPERTY_GETTER(canio_can_receive_error_count_obj,
-    (mp_obj_t)&canio_can_receive_error_count_get_obj);
+MP_PROPERTY_GETTER_FN(canio_can_receive_error_count_obj, canio_can_receive_error_count_get);
 
 //|     state: BusState
 //|     """The current state of the bus. (read-only)"""
@@ -140,10 +132,7 @@ static mp_obj_t canio_can_state_get(mp_obj_t self_in) {
     return cp_enum_find(&canio_bus_state_type, common_hal_canio_can_state_get(self));
 }
 
-MP_DEFINE_CONST_FUN_OBJ_1(canio_can_state_get_obj, canio_can_state_get);
-
-MP_PROPERTY_GETTER(canio_can_state_obj,
-    (mp_obj_t)&canio_can_state_get_obj);
+MP_PROPERTY_GETTER_FN(canio_can_state_obj, canio_can_state_get);
 
 
 //|     def restart(self) -> None:
@@ -239,10 +228,8 @@ static mp_obj_t canio_can_loopback_get(mp_obj_t self_in) {
     common_hal_canio_can_check_for_deinit(self);
     return mp_obj_new_bool(common_hal_canio_can_loopback_get(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(canio_can_loopback_get_obj, canio_can_loopback_get);
 
-MP_PROPERTY_GETTER(canio_can_loopback_obj,
-    (mp_obj_t)&canio_can_loopback_get_obj);
+MP_PROPERTY_GETTER_FN(canio_can_loopback_obj, canio_can_loopback_get);
 
 
 //|     def send(self, message: Union[RemoteTransmissionRequest, Message]) -> None:
@@ -274,10 +261,8 @@ static mp_obj_t canio_can_silent_get(mp_obj_t self_in) {
     common_hal_canio_can_check_for_deinit(self);
     return mp_obj_new_bool(common_hal_canio_can_silent_get(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(canio_can_silent_get_obj, canio_can_silent_get);
 
-MP_PROPERTY_GETTER(canio_can_silent_obj,
-    (mp_obj_t)&canio_can_silent_get_obj);
+MP_PROPERTY_GETTER_FN(canio_can_silent_obj, canio_can_silent_get);
 
 
 //|     def deinit(self) -> None:

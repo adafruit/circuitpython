@@ -74,10 +74,8 @@ static mp_obj_t usb_core_device_obj_get_idVendor(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_usb_core_device_get_idVendor(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(usb_core_device_get_idVendor_obj, usb_core_device_obj_get_idVendor);
 
-MP_PROPERTY_GETTER(usb_core_device_idVendor_obj,
-    (mp_obj_t)&usb_core_device_get_idVendor_obj);
+MP_PROPERTY_GETTER_FN(usb_core_device_idVendor_obj, usb_core_device_obj_get_idVendor);
 
 //|     idProduct: int
 //|     """The USB product ID of the device"""
@@ -86,10 +84,8 @@ static mp_obj_t usb_core_device_obj_get_idProduct(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_usb_core_device_get_idProduct(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(usb_core_device_get_idProduct_obj, usb_core_device_obj_get_idProduct);
 
-MP_PROPERTY_GETTER(usb_core_device_idProduct_obj,
-    (mp_obj_t)&usb_core_device_get_idProduct_obj);
+MP_PROPERTY_GETTER_FN(usb_core_device_idProduct_obj, usb_core_device_obj_get_idProduct);
 
 //|     serial_number: str
 //|     """The USB device's serial number string."""
@@ -98,10 +94,8 @@ static mp_obj_t usb_core_device_obj_get_serial_number(mp_obj_t self_in) {
     check_for_deinit(self);
     return common_hal_usb_core_device_get_serial_number(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(usb_core_device_get_serial_number_obj, usb_core_device_obj_get_serial_number);
 
-MP_PROPERTY_GETTER(usb_core_device_serial_number_obj,
-    (mp_obj_t)&usb_core_device_get_serial_number_obj);
+MP_PROPERTY_GETTER_FN(usb_core_device_serial_number_obj, usb_core_device_obj_get_serial_number);
 
 //|     product: str
 //|     """The USB device's product string."""
@@ -110,10 +104,8 @@ static mp_obj_t usb_core_device_obj_get_product(mp_obj_t self_in) {
     check_for_deinit(self);
     return common_hal_usb_core_device_get_product(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(usb_core_device_get_product_obj, usb_core_device_obj_get_product);
 
-MP_PROPERTY_GETTER(usb_core_device_product_obj,
-    (mp_obj_t)&usb_core_device_get_product_obj);
+MP_PROPERTY_GETTER_FN(usb_core_device_product_obj, usb_core_device_obj_get_product);
 
 //|     manufacturer: str
 //|     """The USB device's manufacturer string."""
@@ -123,10 +115,8 @@ static mp_obj_t usb_core_device_obj_get_manufacturer(mp_obj_t self_in) {
     check_for_deinit(self);
     return common_hal_usb_core_device_get_manufacturer(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(usb_core_device_get_manufacturer_obj, usb_core_device_obj_get_manufacturer);
 
-MP_PROPERTY_GETTER(usb_core_device_manufacturer_obj,
-    (mp_obj_t)&usb_core_device_get_manufacturer_obj);
+MP_PROPERTY_GETTER_FN(usb_core_device_manufacturer_obj, usb_core_device_obj_get_manufacturer);
 
 //|     bus: int
 //|     """The bus number of the root hub this device is connected to."""
@@ -136,10 +126,8 @@ static mp_obj_t usb_core_device_obj_get_bus(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_usb_core_device_get_bus(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(usb_core_device_get_bus_obj, usb_core_device_obj_get_bus);
 
-MP_PROPERTY_GETTER(usb_core_device_bus_obj,
-    (mp_obj_t)&usb_core_device_get_bus_obj);
+MP_PROPERTY_GETTER_FN(usb_core_device_bus_obj, usb_core_device_obj_get_bus);
 
 //|     port_numbers: tuple[int] | None
 //|     """The port topology of the devices location. None when connected to the
@@ -150,10 +138,8 @@ static mp_obj_t usb_core_device_obj_get_port_numbers(mp_obj_t self_in) {
     check_for_deinit(self);
     return common_hal_usb_core_device_get_port_numbers(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(usb_core_device_get_port_numbers_obj, usb_core_device_obj_get_port_numbers);
 
-MP_PROPERTY_GETTER(usb_core_device_port_numbers_obj,
-    (mp_obj_t)&usb_core_device_get_port_numbers_obj);
+MP_PROPERTY_GETTER_FN(usb_core_device_port_numbers_obj, usb_core_device_obj_get_port_numbers);
 
 
 //|     speed: int
@@ -164,10 +150,8 @@ static mp_obj_t usb_core_device_obj_get_speed(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_usb_core_device_get_speed(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(usb_core_device_get_speed_obj, usb_core_device_obj_get_speed);
 
-MP_PROPERTY_GETTER(usb_core_device_speed_obj,
-    (mp_obj_t)&usb_core_device_get_speed_obj);
+MP_PROPERTY_GETTER_FN(usb_core_device_speed_obj, usb_core_device_obj_get_speed);
 
 //|     def set_configuration(self, configuration: int = 1) -> None:
 //|         """Set the active configuration.

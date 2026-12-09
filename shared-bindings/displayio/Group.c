@@ -62,7 +62,6 @@ static mp_obj_t displayio_group_obj_get_hidden(mp_obj_t self_in) {
     displayio_group_t *self = native_group(self_in);
     return mp_obj_new_bool(common_hal_displayio_group_get_hidden(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(displayio_group_get_hidden_obj, displayio_group_obj_get_hidden);
 
 static mp_obj_t displayio_group_obj_set_hidden(mp_obj_t self_in, mp_obj_t hidden_obj) {
     displayio_group_t *self = native_group(self_in);
@@ -70,11 +69,10 @@ static mp_obj_t displayio_group_obj_set_hidden(mp_obj_t self_in, mp_obj_t hidden
     common_hal_displayio_group_set_hidden(self, mp_obj_is_true(hidden_obj));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(displayio_group_set_hidden_obj, displayio_group_obj_set_hidden);
 
-MP_PROPERTY_GETSET(displayio_group_hidden_obj,
-    (mp_obj_t)&displayio_group_get_hidden_obj,
-    (mp_obj_t)&displayio_group_set_hidden_obj);
+MP_PROPERTY_GETSET_FN(displayio_group_hidden_obj,
+    displayio_group_obj_get_hidden,
+    displayio_group_obj_set_hidden);
 
 //|     scale: int | float
 //|     """Scales each pixel within the Group in both directions. For example, when scale=2 each pixel
@@ -85,7 +83,6 @@ static mp_obj_t displayio_group_obj_get_scale(mp_obj_t self_in) {
     displayio_group_t *self = native_group(self_in);
     return common_hal_displayio_group_get_scale(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(displayio_group_get_scale_obj, displayio_group_obj_get_scale);
 
 static mp_obj_t displayio_group_obj_set_scale(mp_obj_t self_in, mp_obj_t scale_obj) {
     displayio_group_t *self = native_group(self_in);
@@ -93,11 +90,10 @@ static mp_obj_t displayio_group_obj_set_scale(mp_obj_t self_in, mp_obj_t scale_o
     common_hal_displayio_group_set_scale(self, scale_obj);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(displayio_group_set_scale_obj, displayio_group_obj_set_scale);
 
-MP_PROPERTY_GETSET(displayio_group_scale_obj,
-    (mp_obj_t)&displayio_group_get_scale_obj,
-    (mp_obj_t)&displayio_group_set_scale_obj);
+MP_PROPERTY_GETSET_FN(displayio_group_scale_obj,
+    displayio_group_obj_get_scale,
+    displayio_group_obj_set_scale);
 
 //|     x: int
 //|     """X position of the Group in the parent."""
@@ -105,7 +101,6 @@ static mp_obj_t displayio_group_obj_get_x(mp_obj_t self_in) {
     displayio_group_t *self = native_group(self_in);
     return MP_OBJ_NEW_SMALL_INT(common_hal_displayio_group_get_x(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(displayio_group_get_x_obj, displayio_group_obj_get_x);
 
 static mp_obj_t displayio_group_obj_set_x(mp_obj_t self_in, mp_obj_t x_obj) {
     displayio_group_t *self = native_group(self_in);
@@ -114,11 +109,8 @@ static mp_obj_t displayio_group_obj_set_x(mp_obj_t self_in, mp_obj_t x_obj) {
     common_hal_displayio_group_set_x(self, x);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(displayio_group_set_x_obj, displayio_group_obj_set_x);
 
-MP_PROPERTY_GETSET(displayio_group_x_obj,
-    (mp_obj_t)&displayio_group_get_x_obj,
-    (mp_obj_t)&displayio_group_set_x_obj);
+MP_PROPERTY_GETSET_FN(displayio_group_x_obj, displayio_group_obj_get_x, displayio_group_obj_set_x);
 
 //|     y: int
 //|     """Y position of the Group in the parent."""
@@ -127,7 +119,6 @@ static mp_obj_t displayio_group_obj_get_y(mp_obj_t self_in) {
     displayio_group_t *self = native_group(self_in);
     return MP_OBJ_NEW_SMALL_INT(common_hal_displayio_group_get_y(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(displayio_group_get_y_obj, displayio_group_obj_get_y);
 
 static mp_obj_t displayio_group_obj_set_y(mp_obj_t self_in, mp_obj_t y_obj) {
     displayio_group_t *self = native_group(self_in);
@@ -136,11 +127,8 @@ static mp_obj_t displayio_group_obj_set_y(mp_obj_t self_in, mp_obj_t y_obj) {
     common_hal_displayio_group_set_y(self, y);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(displayio_group_set_y_obj, displayio_group_obj_set_y);
 
-MP_PROPERTY_GETSET(displayio_group_y_obj,
-    (mp_obj_t)&displayio_group_get_y_obj,
-    (mp_obj_t)&displayio_group_set_y_obj);
+MP_PROPERTY_GETSET_FN(displayio_group_y_obj, displayio_group_obj_get_y, displayio_group_obj_set_y);
 
 //|     def append(
 //|         self,

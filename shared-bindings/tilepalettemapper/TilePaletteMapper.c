@@ -57,10 +57,9 @@ static mp_obj_t tilepalettemapper_tilepalettemapper_obj_get_width(mp_obj_t self_
     tilepalettemapper_tilepalettemapper_t *self = MP_OBJ_TO_PTR(self_in);
     return MP_OBJ_NEW_SMALL_INT(common_hal_tilepalettemapper_tilepalettemapper_get_width(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(tilepalettemapper_tilepalettemapper_get_width_obj, tilepalettemapper_tilepalettemapper_obj_get_width);
 
-MP_PROPERTY_GETTER(tilepalettemapper_tilepalettemapper_width_obj,
-    (mp_obj_t)&tilepalettemapper_tilepalettemapper_get_width_obj);
+MP_PROPERTY_GETTER_FN(tilepalettemapper_tilepalettemapper_width_obj,
+    tilepalettemapper_tilepalettemapper_obj_get_width);
 
 //|     height: int
 //|     """Height of the tile palette mapper in tiles."""
@@ -68,10 +67,9 @@ static mp_obj_t tilepalettemapper_tilepalettemapper_obj_get_height(mp_obj_t self
     tilepalettemapper_tilepalettemapper_t *self = MP_OBJ_TO_PTR(self_in);
     return MP_OBJ_NEW_SMALL_INT(common_hal_tilepalettemapper_tilepalettemapper_get_height(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(tilepalettemapper_tilepalettemapper_get_height_obj, tilepalettemapper_tilepalettemapper_obj_get_height);
 
-MP_PROPERTY_GETTER(tilepalettemapper_tilepalettemapper_height_obj,
-    (mp_obj_t)&tilepalettemapper_tilepalettemapper_get_height_obj);
+MP_PROPERTY_GETTER_FN(tilepalettemapper_tilepalettemapper_height_obj,
+    tilepalettemapper_tilepalettemapper_obj_get_height);
 
 
 //|     pixel_shader: Union[displayio.Palette, displayio.ColorConverter]
@@ -81,10 +79,9 @@ static mp_obj_t tilepalettemapper_tilepalettemapper_obj_get_pixel_shader(mp_obj_
     tilepalettemapper_tilepalettemapper_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_tilepalettemapper_tilepalettemapper_get_pixel_shader(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(tilepalettemapper_tilepalettemapper_get_pixel_shader_obj, tilepalettemapper_tilepalettemapper_obj_get_pixel_shader);
 
-MP_PROPERTY_GETTER(tilepalettemapper_tilepalettemapper_pixel_shader_obj,
-    (mp_obj_t)&tilepalettemapper_tilepalettemapper_get_pixel_shader_obj);
+MP_PROPERTY_GETTER_FN(tilepalettemapper_tilepalettemapper_pixel_shader_obj,
+    tilepalettemapper_tilepalettemapper_obj_get_pixel_shader);
 
 //|     tilegrid: displayio.TileGrid
 //|     """The TileGrid that the TilePaletteMapper is used with."""
@@ -93,10 +90,9 @@ static mp_obj_t tilepalettemapper_tilepalettemapper_obj_get_tilegrid(mp_obj_t se
     tilepalettemapper_tilepalettemapper_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_tilepalettemapper_tilepalettemapper_get_tilegrid(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(tilepalettemapper_tilepalettemapper_get_tilegrid_obj, tilepalettemapper_tilepalettemapper_obj_get_tilegrid);
 
-MP_PROPERTY_GETTER(tilepalettemapper_tilepalettemapper_tilegrid_obj,
-    (mp_obj_t)&tilepalettemapper_tilepalettemapper_get_tilegrid_obj);
+MP_PROPERTY_GETTER_FN(tilepalettemapper_tilepalettemapper_tilegrid_obj,
+    tilepalettemapper_tilepalettemapper_obj_get_tilegrid);
 
 //|     def __getitem__(self, index: Union[Tuple[int, int], int]) -> Tuple[int]:
 //|         """Returns the mapping for the given index. The index can either be an x,y tuple or an int equal

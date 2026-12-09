@@ -179,10 +179,8 @@ static mp_obj_t pulseio_pulsein_obj_get_maxlen(mp_obj_t self_in) {
 
     return MP_OBJ_NEW_SMALL_INT(common_hal_pulseio_pulsein_get_maxlen(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(pulseio_pulsein_get_maxlen_obj, pulseio_pulsein_obj_get_maxlen);
 
-MP_PROPERTY_GETTER(pulseio_pulsein_maxlen_obj,
-    (mp_obj_t)&pulseio_pulsein_get_maxlen_obj);
+MP_PROPERTY_GETTER_FN(pulseio_pulsein_maxlen_obj, pulseio_pulsein_obj_get_maxlen);
 
 //|     paused: bool
 //|     """True when pulse capture is paused as a result of :py:func:`pause` or an error during capture
@@ -194,10 +192,8 @@ static mp_obj_t pulseio_pulsein_obj_get_paused(mp_obj_t self_in) {
 
     return mp_obj_new_bool(common_hal_pulseio_pulsein_get_paused(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(pulseio_pulsein_get_paused_obj, pulseio_pulsein_obj_get_paused);
 
-MP_PROPERTY_GETTER(pulseio_pulsein_paused_obj,
-    (mp_obj_t)&pulseio_pulsein_get_paused_obj);
+MP_PROPERTY_GETTER_FN(pulseio_pulsein_paused_obj, pulseio_pulsein_obj_get_paused);
 
 //|     def __bool__(self) -> bool: ...
 //|     def __len__(self) -> int:

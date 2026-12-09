@@ -637,10 +637,8 @@ static mp_obj_t rp2pio_statemachine_obj_get_writing(mp_obj_t self_in) {
     rp2pio_statemachine_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_bool(common_hal_rp2pio_statemachine_get_writing(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(rp2pio_statemachine_get_writing_obj, rp2pio_statemachine_obj_get_writing);
 
-MP_PROPERTY_GETTER(rp2pio_statemachine_writing_obj,
-    (mp_obj_t)&rp2pio_statemachine_get_writing_obj);
+MP_PROPERTY_GETTER_FN(rp2pio_statemachine_writing_obj, rp2pio_statemachine_obj_get_writing);
 
 //|     pending_write: int
 //|     pending: int
@@ -656,13 +654,11 @@ static mp_obj_t rp2pio_statemachine_obj_get_pending_write(mp_obj_t self_in) {
     rp2pio_statemachine_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_int(common_hal_rp2pio_statemachine_get_pending_write(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(rp2pio_statemachine_get_pending_write_obj, rp2pio_statemachine_obj_get_pending_write);
 
-MP_PROPERTY_GETTER(rp2pio_statemachine_pending_obj,
-    (mp_obj_t)&rp2pio_statemachine_get_pending_write_obj);
+MP_PROPERTY_GETTER_FN(rp2pio_statemachine_pending_obj, rp2pio_statemachine_obj_get_pending_write);
 
-MP_PROPERTY_GETTER(rp2pio_statemachine_pending_write_obj,
-    (mp_obj_t)&rp2pio_statemachine_get_pending_write_obj);
+MP_PROPERTY_GETTER_FN(rp2pio_statemachine_pending_write_obj,
+    rp2pio_statemachine_obj_get_pending_write);
 
 
 // =================================================================================================================================
@@ -766,10 +762,8 @@ static mp_obj_t rp2pio_statemachine_obj_get_reading(mp_obj_t self_in) {
     rp2pio_statemachine_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_bool(common_hal_rp2pio_statemachine_get_reading(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(rp2pio_statemachine_get_reading_obj, rp2pio_statemachine_obj_get_reading);
 
-MP_PROPERTY_GETTER(rp2pio_statemachine_reading_obj,
-    (mp_obj_t)&rp2pio_statemachine_get_reading_obj);
+MP_PROPERTY_GETTER_FN(rp2pio_statemachine_reading_obj, rp2pio_statemachine_obj_get_reading);
 
 //|     pending_read: int
 //|     """Returns the number of pending buffers for background reading.
@@ -780,10 +774,9 @@ static mp_obj_t rp2pio_statemachine_obj_get_pending_read(mp_obj_t self_in) {
     rp2pio_statemachine_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_int(common_hal_rp2pio_statemachine_get_pending_read(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(rp2pio_statemachine_get_pending_read_obj, rp2pio_statemachine_obj_get_pending_read);
 
-MP_PROPERTY_GETTER(rp2pio_statemachine_pending_read_obj,
-    (mp_obj_t)&rp2pio_statemachine_get_pending_read_obj);
+MP_PROPERTY_GETTER_FN(rp2pio_statemachine_pending_read_obj,
+    rp2pio_statemachine_obj_get_pending_read);
 
 
 // =================================================================================================================================
@@ -981,7 +974,6 @@ static mp_obj_t rp2pio_statemachine_obj_get_frequency(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_rp2pio_statemachine_get_frequency(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(rp2pio_statemachine_get_frequency_obj, rp2pio_statemachine_obj_get_frequency);
 
 static mp_obj_t rp2pio_statemachine_obj_set_frequency(mp_obj_t self_in, mp_obj_t frequency) {
     rp2pio_statemachine_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -990,11 +982,10 @@ static mp_obj_t rp2pio_statemachine_obj_set_frequency(mp_obj_t self_in, mp_obj_t
     common_hal_rp2pio_statemachine_set_frequency(self, mp_obj_get_int(frequency));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(rp2pio_statemachine_set_frequency_obj, rp2pio_statemachine_obj_set_frequency);
 
-MP_PROPERTY_GETSET(rp2pio_statemachine_frequency_obj,
-    (mp_obj_t)&rp2pio_statemachine_get_frequency_obj,
-    (mp_obj_t)&rp2pio_statemachine_set_frequency_obj);
+MP_PROPERTY_GETSET_FN(rp2pio_statemachine_frequency_obj,
+    rp2pio_statemachine_obj_get_frequency,
+    rp2pio_statemachine_obj_set_frequency);
 
 //|     txstall: bool
 //|     """True when the state machine has stalled waiting for data from an empty TX FIFO
@@ -1007,10 +998,8 @@ static mp_obj_t rp2pio_statemachine_obj_get_txstall(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_rp2pio_statemachine_get_txstall(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(rp2pio_statemachine_get_txstall_obj, rp2pio_statemachine_obj_get_txstall);
 
-MP_PROPERTY_GETTER(rp2pio_statemachine_txstall_obj,
-    (mp_obj_t)&rp2pio_statemachine_get_txstall_obj);
+MP_PROPERTY_GETTER_FN(rp2pio_statemachine_txstall_obj, rp2pio_statemachine_obj_get_txstall);
 
 //|     rxstall: bool
 //|     """True when the state machine has stalled due to a full RX FIFO since the last
@@ -1021,10 +1010,8 @@ static mp_obj_t rp2pio_statemachine_obj_get_rxstall(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_rp2pio_statemachine_get_rxstall(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(rp2pio_statemachine_get_rxstall_obj, rp2pio_statemachine_obj_get_rxstall);
 
-MP_PROPERTY_GETTER(rp2pio_statemachine_rxstall_obj,
-    (mp_obj_t)&rp2pio_statemachine_get_rxstall_obj);
+MP_PROPERTY_GETTER_FN(rp2pio_statemachine_rxstall_obj, rp2pio_statemachine_obj_get_rxstall);
 
 //|     in_waiting: int
 //|     """The number of words available to readinto"""
@@ -1035,10 +1022,8 @@ static mp_obj_t rp2pio_statemachine_obj_get_in_waiting(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_rp2pio_statemachine_get_in_waiting(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(rp2pio_statemachine_get_in_waiting_obj, rp2pio_statemachine_obj_get_in_waiting);
 
-MP_PROPERTY_GETTER(rp2pio_statemachine_in_waiting_obj,
-    (mp_obj_t)&rp2pio_statemachine_get_in_waiting_obj);
+MP_PROPERTY_GETTER_FN(rp2pio_statemachine_in_waiting_obj, rp2pio_statemachine_obj_get_in_waiting);
 
 //|     offset: int
 //|     """The instruction offset where the program was actually loaded"""
@@ -1049,10 +1034,8 @@ static mp_obj_t rp2pio_statemachine_obj_get_offset(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_rp2pio_statemachine_get_offset(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(rp2pio_statemachine_get_offset_obj, rp2pio_statemachine_obj_get_offset);
 
-MP_PROPERTY_GETTER(rp2pio_statemachine_offset_obj,
-    (mp_obj_t)&rp2pio_statemachine_get_offset_obj);
+MP_PROPERTY_GETTER_FN(rp2pio_statemachine_offset_obj, rp2pio_statemachine_obj_get_offset);
 
 //|     pc: int
 //|     """The current program counter of the state machine"""
@@ -1063,10 +1046,8 @@ static mp_obj_t rp2pio_statemachine_obj_get_pc(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_rp2pio_statemachine_get_pc(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(rp2pio_statemachine_get_pc_obj, rp2pio_statemachine_obj_get_pc);
 
-MP_PROPERTY_GETTER(rp2pio_statemachine_pc_obj,
-    (mp_obj_t)&rp2pio_statemachine_get_pc_obj);
+MP_PROPERTY_GETTER_FN(rp2pio_statemachine_pc_obj, rp2pio_statemachine_obj_get_pc);
 
 //|     rxfifo: memorymap.AddressRange
 //|     """Access the state machine's rxfifo directly
@@ -1089,10 +1070,8 @@ static mp_obj_t rp2pio_statemachine_obj_get_rxfifo(mp_obj_t self_in) {
     check_for_deinit(self);
     return common_hal_rp2pio_statemachine_get_rxfifo(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(rp2pio_statemachine_get_rxfifo_obj, rp2pio_statemachine_obj_get_rxfifo);
 
-MP_PROPERTY_GETTER(rp2pio_statemachine_rxfifo_obj,
-    (mp_obj_t)&rp2pio_statemachine_get_rxfifo_obj);
+MP_PROPERTY_GETTER_FN(rp2pio_statemachine_rxfifo_obj, rp2pio_statemachine_obj_get_rxfifo);
 
 
 //|     last_read: array.array
@@ -1107,10 +1086,8 @@ static mp_obj_t rp2pio_statemachine_obj_get_last_read(mp_obj_t self_in) {
     check_for_deinit(self);
     return common_hal_rp2pio_statemachine_get_last_read(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(rp2pio_statemachine_get_last_read_obj, rp2pio_statemachine_obj_get_last_read);
 
-MP_PROPERTY_GETTER(rp2pio_statemachine_last_read_obj,
-    (mp_obj_t)&rp2pio_statemachine_get_last_read_obj);
+MP_PROPERTY_GETTER_FN(rp2pio_statemachine_last_read_obj, rp2pio_statemachine_obj_get_last_read);
 
 
 //|     last_write: array.array
@@ -1127,10 +1104,8 @@ static mp_obj_t rp2pio_statemachine_obj_get_last_write(mp_obj_t self_in) {
     check_for_deinit(self);
     return common_hal_rp2pio_statemachine_get_last_write(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(rp2pio_statemachine_get_last_write_obj, rp2pio_statemachine_obj_get_last_write);
 
-MP_PROPERTY_GETTER(rp2pio_statemachine_last_write_obj,
-    (mp_obj_t)&rp2pio_statemachine_get_last_write_obj);
+MP_PROPERTY_GETTER_FN(rp2pio_statemachine_last_write_obj, rp2pio_statemachine_obj_get_last_write);
 
 static const mp_rom_map_elem_t rp2pio_statemachine_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_deinit), MP_ROM_PTR(&rp2pio_statemachine_deinit_obj) },

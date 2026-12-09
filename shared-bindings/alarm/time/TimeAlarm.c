@@ -107,10 +107,9 @@ static mp_obj_t alarm_time_timealarm_obj_get_monotonic_time(mp_obj_t self_in) {
     alarm_time_timealarm_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_float(common_hal_alarm_time_timealarm_get_monotonic_time(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(alarm_time_timealarm_get_monotonic_time_obj, alarm_time_timealarm_obj_get_monotonic_time);
 
-MP_PROPERTY_GETTER(alarm_time_timealarm_monotonic_time_obj,
-    (mp_obj_t)&alarm_time_timealarm_get_monotonic_time_obj);
+MP_PROPERTY_GETTER_FN(alarm_time_timealarm_monotonic_time_obj,
+    alarm_time_timealarm_obj_get_monotonic_time);
 
 static const mp_rom_map_elem_t alarm_time_timealarm_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_monotonic_time), MP_ROM_PTR(&alarm_time_timealarm_monotonic_time_obj) },

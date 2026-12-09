@@ -79,10 +79,7 @@ static mp_obj_t displayio_bitmap_obj_get_width(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(common_hal_displayio_bitmap_get_width(self));
 }
 
-MP_DEFINE_CONST_FUN_OBJ_1(displayio_bitmap_get_width_obj, displayio_bitmap_obj_get_width);
-
-MP_PROPERTY_GETTER(displayio_bitmap_width_obj,
-    (mp_obj_t)&displayio_bitmap_get_width_obj);
+MP_PROPERTY_GETTER_FN(displayio_bitmap_width_obj, displayio_bitmap_obj_get_width);
 
 //|     height: int
 //|     """Height of the bitmap. (read only)"""
@@ -93,10 +90,7 @@ static mp_obj_t displayio_bitmap_obj_get_height(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(common_hal_displayio_bitmap_get_height(self));
 }
 
-MP_DEFINE_CONST_FUN_OBJ_1(displayio_bitmap_get_height_obj, displayio_bitmap_obj_get_height);
-
-MP_PROPERTY_GETTER(displayio_bitmap_height_obj,
-    (mp_obj_t)&displayio_bitmap_get_height_obj);
+MP_PROPERTY_GETTER_FN(displayio_bitmap_height_obj, displayio_bitmap_obj_get_height);
 
 //|     bits_per_value: int
 //|     """Bits per Pixel of the bitmap. (read only)"""
@@ -108,10 +102,7 @@ static mp_obj_t displayio_bitmap_obj_get_bits_per_value(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(common_hal_displayio_bitmap_get_bits_per_value(self));
 }
 
-MP_DEFINE_CONST_FUN_OBJ_1(displayio_bitmap_get_bits_per_value_obj, displayio_bitmap_obj_get_bits_per_value);
-
-MP_PROPERTY_GETTER(displayio_bitmap_bits_per_value_obj,
-    (mp_obj_t)&displayio_bitmap_get_bits_per_value_obj);
+MP_PROPERTY_GETTER_FN(displayio_bitmap_bits_per_value_obj, displayio_bitmap_obj_get_bits_per_value);
 
 
 //|     def __getitem__(self, index: Union[Tuple[int, int], int]) -> int:

@@ -124,4 +124,42 @@ const mp_obj_t *PLACE_IN_ITCM(mp_obj_property_get)(mp_obj_t self_in, size_t *n_p
     return self->proxy;
 }
 
+// CIRCUITPY-CHANGE: native properties and the one place properties are called
+MP_DEFINE_CONST_OBJ_TYPE(mp_type_native_property_getter, MP_QSTR_property, MP_TYPE_FLAG_NONE);
+MP_DEFINE_CONST_OBJ_TYPE(mp_type_native_property_getset, MP_QSTR_property, MP_TYPE_FLAG_NONE);
+
+mp_obj_t PLACE_IN_ITCM(mp_obj_property_load)(mp_obj_t prop, mp_obj_t self) {
+    const mp_obj_type_t *type = ((mp_obj_base_t *)MP_OBJ_TO_PTR(prop))->type;
+    if (type != &mp_type_property) {
+        return ((const mp_obj_native_property_t *)MP_OBJ_TO_PTR(prop))->get(self);
+    }
+    size_t n_proxy;
+    const mp_obj_t *proxy = mp_obj_property_get(prop, &n_proxy);
+    if (proxy[0] == mp_const_none) {
+        mp_raise_AttributeError(MP_ERROR_TEXT("unreadable attribute"));
+    }
+    return mp_call_function_n_kw(proxy[0], 1, 0, &self);
+}
+
+// Store (or delete, when value is MP_OBJ_NULL); false if the property cannot.
+bool PLACE_IN_ITCM(mp_obj_property_store)(mp_obj_t prop, mp_obj_t self, mp_obj_t value) {
+    const mp_obj_type_t *type = ((mp_obj_base_t *)MP_OBJ_TO_PTR(prop))->type;
+    if (type != &mp_type_property) {
+        if (type != &mp_type_native_property_getset || value == MP_OBJ_NULL) {
+            return false;
+        }
+        ((const mp_obj_native_property_t *)MP_OBJ_TO_PTR(prop))->set(self, value);
+        return true;
+    }
+    size_t n_proxy;
+    const mp_obj_t *proxy = mp_obj_property_get(prop, &n_proxy);
+    mp_obj_t args[2] = {self, value};
+    size_t i = value == MP_OBJ_NULL ? 2 : 1;
+    if (n_proxy <= i || proxy[i] == mp_const_none) {
+        return false;
+    }
+    mp_call_function_n_kw(proxy[i], 3 - i, 0, args);
+    return true;
+}
+
 #endif // MICROPY_PY_BUILTINS_PROPERTY

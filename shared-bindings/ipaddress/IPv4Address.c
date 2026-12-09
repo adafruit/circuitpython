@@ -74,10 +74,8 @@ static mp_obj_t ipaddress_ipv4address_get_packed(mp_obj_t self_in) {
 
     return common_hal_ipaddress_ipv4address_get_packed(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(ipaddress_ipv4address_get_packed_obj, ipaddress_ipv4address_get_packed);
 
-MP_PROPERTY_GETTER(ipaddress_ipv4address_packed_obj,
-    (mp_obj_t)&ipaddress_ipv4address_get_packed_obj);
+MP_PROPERTY_GETTER_FN(ipaddress_ipv4address_packed_obj, ipaddress_ipv4address_get_packed);
 
 //|     version: int
 //|     """4 for IPv4, 6 for IPv6"""
@@ -94,10 +92,8 @@ static mp_obj_t ipaddress_ipv4address_get_version(mp_obj_t self_in) {
 
     return MP_OBJ_NEW_SMALL_INT(version);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(ipaddress_ipv4address_get_version_obj, ipaddress_ipv4address_get_version);
 
-MP_PROPERTY_GETTER(ipaddress_ipv4address_version_obj,
-    (mp_obj_t)&ipaddress_ipv4address_get_version_obj);
+MP_PROPERTY_GETTER_FN(ipaddress_ipv4address_version_obj, ipaddress_ipv4address_get_version);
 
 //|     def __eq__(self, other: object) -> bool:
 //|         """Two Address objects are equal if their addresses and address types are equal."""

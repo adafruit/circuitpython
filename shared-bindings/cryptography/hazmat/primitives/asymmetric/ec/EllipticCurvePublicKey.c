@@ -64,8 +64,8 @@ static mp_obj_t cryptography_hazmat_primitives_asymmetric_ec_ellipticcurvepublic
     cryptography_hazmat_primitives_asymmetric_ec_ellipticcurvepublickey_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return self->curve;
 }
-MP_DEFINE_CONST_FUN_OBJ_1(cryptography_hazmat_primitives_asymmetric_ec_ellipticcurvepublickey_get_curve_obj, cryptography_hazmat_primitives_asymmetric_ec_ellipticcurvepublickey_get_curve);
-MP_PROPERTY_GETTER(cryptography_hazmat_primitives_asymmetric_ec_ellipticcurvepublickey_curve_obj, (mp_obj_t)&cryptography_hazmat_primitives_asymmetric_ec_ellipticcurvepublickey_get_curve_obj);
+MP_PROPERTY_GETTER_FN(cryptography_hazmat_primitives_asymmetric_ec_ellipticcurvepublickey_curve_obj,
+    cryptography_hazmat_primitives_asymmetric_ec_ellipticcurvepublickey_get_curve);
 
 //|     key_size: int
 //|     """``256``. Mirrors
@@ -74,8 +74,8 @@ MP_PROPERTY_GETTER(cryptography_hazmat_primitives_asymmetric_ec_ellipticcurvepub
 static mp_obj_t cryptography_hazmat_primitives_asymmetric_ec_ellipticcurvepublickey_get_key_size(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(256);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(cryptography_hazmat_primitives_asymmetric_ec_ellipticcurvepublickey_get_key_size_obj, cryptography_hazmat_primitives_asymmetric_ec_ellipticcurvepublickey_get_key_size);
-MP_PROPERTY_GETTER(cryptography_hazmat_primitives_asymmetric_ec_ellipticcurvepublickey_key_size_obj, (mp_obj_t)&cryptography_hazmat_primitives_asymmetric_ec_ellipticcurvepublickey_get_key_size_obj);
+MP_PROPERTY_GETTER_FN(cryptography_hazmat_primitives_asymmetric_ec_ellipticcurvepublickey_key_size_obj,
+    cryptography_hazmat_primitives_asymmetric_ec_ellipticcurvepublickey_get_key_size);
 
 //|     def verify(
 //|         self,

@@ -169,7 +169,6 @@ static mp_obj_t ssl_sslcontext_get_check_hostname(mp_obj_t self_in) {
 
     return mp_obj_new_bool(common_hal_ssl_sslcontext_get_check_hostname(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(ssl_sslcontext_get_check_hostname_obj, ssl_sslcontext_get_check_hostname);
 
 static mp_obj_t ssl_sslcontext_set_check_hostname(mp_obj_t self_in, mp_obj_t value) {
     ssl_sslcontext_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -177,11 +176,10 @@ static mp_obj_t ssl_sslcontext_set_check_hostname(mp_obj_t self_in, mp_obj_t val
     common_hal_ssl_sslcontext_set_check_hostname(self, mp_obj_is_true(value));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(ssl_sslcontext_set_check_hostname_obj, ssl_sslcontext_set_check_hostname);
 
-MP_PROPERTY_GETSET(ssl_sslcontext_check_hostname_obj,
-    (mp_obj_t)&ssl_sslcontext_get_check_hostname_obj,
-    (mp_obj_t)&ssl_sslcontext_set_check_hostname_obj);
+MP_PROPERTY_GETSET_FN(ssl_sslcontext_check_hostname_obj,
+    ssl_sslcontext_get_check_hostname,
+    ssl_sslcontext_set_check_hostname);
 
 //|     def wrap_socket(
 //|         self,
