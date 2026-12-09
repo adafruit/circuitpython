@@ -8,6 +8,10 @@
   the drive's `lib/`. Python and the web workflow see it read-only at `/.lablib`; many drives
   share one copy, and the drive's edge stays where it is
   ([Running the lab](docs/running.md#run)).
+- I2C models in Python: a chip the lab has no model of, written as a class in CPython
+  (`cpapi.RegisterModel`), answers the virtual bus for unmodified libraries, from a test
+  (`b.attach_model`) or beside a running program (`cpapi.py model PORT FILE`)
+  ([Models in Python](docs/board-panel.md#models-in-python)).
 - `make LVGL=1` builds the lab on CircuitPython's LVGL display core, as the ESP32-P4 boards have
   it (experimental, not in the releases; [Building the lab](docs/building.md#the-lvgl-build-experimental)).
 

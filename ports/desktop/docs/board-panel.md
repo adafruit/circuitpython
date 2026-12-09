@@ -184,6 +184,54 @@ model above whose own address it is (0x6a an LSM6DS33, named LSM6DS33 on the pan
 breakout were plugged in, and a line on stderr says so: `virtual: MCP9808 attached at I2C 0x18
 (automatic, for adafruit_mcp9808; for another chip: [i2c] X = "lis3dh")`. A scan does not add any.
 
+#### Models in Python
+
+A chip the lab has no model of can be written as a class in CPython (the computer's Python, not
+the program's), to check that a library and the chip agree on the protocol. The model runs in
+its own process and answers the bus through the control API, so the program's heap and memory
+figures stay as they are; the models above are the faithful ones, for work on a small board's
+memory. The program needs no change: `code.py` reads the chip as it would on a board.
+
+```python
+import cpapi
+
+class ADXL345(cpapi.RegisterModel):
+    """An accelerometer: DEVID 0xE5 at register 0, x, y, z at 4 mg a count from 0x32."""
+    address = 0x53
+    channels = [cpapi.Channel("x", "g", -16, 16, 0), cpapi.Channel("y", "g", -16, 16, 0),
+                cpapi.Channel("z", "g", -16, 16, 1)]
+
+    def __init__(self):
+        super().__init__()
+        self.registers[0x00] = 0xE5
+
+    def register(self, reg, values):
+        if 0x32 <= reg <= 0x37:
+            raw = int(round(values["xyz"[(reg - 0x32) // 2]] / 0.004)) & 0xFFFF
+            return raw & 0xFF if reg % 2 == 0 else raw >> 8
+        return self.registers[reg]
+```
+
+`RegisterModel` is the usual chip: the first byte written sets the register pointer, the rest
+are written from it on (`on_write(reg, value)`, by default into `registers`, 256 bytes), and a
+read returns `register(reg, values)` from the pointer on; both move the pointer, past 0xff to
+0x00. `I2CModel` is the bare one: `write(data, values)` and `read(n, values)`. `values` holds the
+channels' panel values by name; each channel is a slider (`ADXL345.x`), set by panel lines too,
+and `self.set("x", 0.5)` moves it from the model. Raising `cpapi.Nack` does not acknowledge the
+transfer (the program gets `EIO`); any other exception does the same and its traceback goes to
+the model's stderr. A probe or a scan is answered by the lab, so it never waits for the model.
+
+From a test, `b.attach_model(ADXL345(), reload=True)` puts it on the bus of a program started
+with `cpapi` and serves it on a thread; `reload=True` starts the program again, its first read
+answered. Beside a program started by hand or from VS Code, `python cpapi.py model PORT chip.py`
+serves the file's class until Ctrl-C (the program's `--api PORT`, `CIRCUITPY_API_TOKEN` in the
+environment; `--class`, `--name` and `--address` choose). A board file line
+`ACC = "python 0x53"` keeps the address for it, so no model above is attached there
+automatically before the model comes. A transfer waits for the model's answer for 2 s, then
+fails with `ETIMEDOUT` and stderr says `virtual: I2C model ACC did not answer in 2 s`. One client
+serves the models of a program. A transfer through a model took about 1.3 ms on Linux and
+7-14 ms on Windows (one byte read, the same computer); a real bus at 100 kHz takes about 0.3 ms.
+
 ### 1-Wire thermometers
 
 A board file's `[ds18b20]` section puts DS18B20 thermometers on a pin's 1-Wire bus,

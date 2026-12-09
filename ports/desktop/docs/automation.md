@@ -28,6 +28,9 @@ naming another `Host`, or a browser's preflight, is refused, so a web page canno
 | `POST /api/exec` | `{"code": ..., "timeout_ms": 10000, "interrupt": false}` → `{ok, output, value, error}`; `value` is the repr of an expression, or of the code's last line when that is one |
 | `GET /api/state` | the panel's parts, NeoPixels, displays and gamepad buttons, as JSON; a part's fields have the names `lab.parts` gives them (`pressed`, `touched`, `on`, `value`, `color`, `level`, `rate`, `number`), and a part on a pin has `pin` (`GPIOn`) and `pin_name` (the board's name) |
 | `POST /api/panel` | panel lines, one a line (`set ENV.temperature 24.5`, `press A`, `turn ENC 2`, `send IR_RX`, `down Z`; [the verbs](board-panel.md#the-panels-lines)), applied before the answer |
+| `POST /api/i2c/model` | an I2C model in Python on the virtual bus, as lines: `name ACC`, `address 0x53`, `channel NAME UNIT MIN MAX INITIAL DECIMALS` (up to 4, `-` for no unit) → `{"id": N}` ([Models in Python](board-panel.md#models-in-python)); the same name and address again keep its values |
+| `POST /api/i2c/model/detach?id=N` | pulls it out, as `lab.detach` |
+| `POST /api/i2c/serve` | the body answers the last transfer taken (`{"id", "seq", "data": hex}` for a read, `{"id", "seq"}` for a write, `"nack": true`, `"set": "x=0.5;y=0"` moves its sliders); the answer is the next transfer to any model (`{"id", "seq", "op": "read", "len", "values": {...}}` or `"op": "write"` with `"data"`), or 204 after 5 s with none |
 | `GET /api/display?name=NAME` | the window (`DISPLAY`), or a board file's display, as PNG |
 | `GET /api/trace?since=N&wait=TEXT&timeout_ms=MS&max=BYTES` | the trace, as the console; with or without `--trace` |
 | `GET /api/faults` | the fault rules (`rule`, `inside`: set by the run, `hits`, `fired`) and the faults fired in this run |
@@ -100,6 +103,12 @@ an exception; 4 when it reported a fail with `lab.result`; 64 for wrong argument
 `--wav FILE` records the audio outputs, prints a line per recording and saves the first. After
 each run it prints the pins its objects left claimed and, from the second run on, a change of
 the memory outside the heap (see "What a run leaves behind" below).
+
+`b.attach_model(model, name=None, address=None, reload=False)` puts an `I2CModel` on the
+virtual I2C bus and serves it on a thread; it stays through reloads and is registered again
+after a reset (the program then starts once more). `python3 tools/cpapi.py model PORT FILE`
+serves the model class in FILE to a running program until Ctrl-C or the program's end
+([Models in Python](board-panel.md#models-in-python)).
 
 `tests/test_api.py` and the button and encoder cases of `tests/test_panel.py` use it.
 
