@@ -424,7 +424,12 @@ def alive(pid):
     try:
         return open("/proc/%d/stat" % pid).read().split(")")[-1].split()[0] != "Z"
     except OSError:
-        return True
+        pass
+    # No /proc (macOS): ps gives the state.
+    out = subprocess.run(
+        ["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True
+    ).stdout
+    return out.strip() != "" and not out.strip().startswith("Z")
 
 
 def pids(b):
