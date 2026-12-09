@@ -38,6 +38,17 @@ static busio_spi_obj_t *bus_at(fourwire_fourwire_obj_t *self, size_t index) {
     #endif
 }
 
+#if CIRCUITPY_BUSIO_SPI_ASYNC
+static circuitpy_async_flag_t *sent_at(fourwire_fourwire_obj_t *self, size_t index) {
+    #if CIRCUITPY_FOURWIRE_MULTI
+    return &self->gc_pointers->sent[index];
+    #else
+    (void)index;
+    return &self->sent;
+    #endif
+}
+#endif
+
 static size_t chip_select_count(fourwire_fourwire_obj_t *self) {
     return self->chip_select_count;
 }
@@ -113,7 +124,7 @@ static void write_buses(fourwire_fourwire_obj_t *self, const uint8_t *data, uint
     #if CIRCUITPY_BUSIO_SPI_ASYNC
     if (bus_count(self) > 1) {
         for (size_t i = 0; i < bus_count(self); i++) {
-            common_hal_busio_spi_write_start(bus_at(self, i), data, data_length, &self->sent);
+            common_hal_busio_spi_write_start(bus_at(self, i), data, data_length, sent_at(self, i));
         }
         for (size_t i = 0; i < bus_count(self); i++) {
             common_hal_busio_spi_end(bus_at(self, i));
@@ -135,21 +146,37 @@ static fourwire_fourwire_gc_heap_pointers_t *allocate_gc_pointers(size_t n_buses
         gc_pointers->buses = NULL;
         gc_pointers->chip_selects = NULL;
         gc_pointers->own_chip_selects = NULL;
+        #if CIRCUITPY_BUSIO_SPI_ASYNC
+        gc_pointers->sent = NULL;
+        #endif
         gc_pointers->command = MP_OBJ_NULL;
         gc_pointers->reset = MP_OBJ_NULL;
         gc_pointers->buses = m_new(mp_obj_t, n_buses);
         gc_pointers->chip_selects = m_new(mp_obj_t, n_chip_selects);
         gc_pointers->own_chip_selects = m_new(bool, n_chip_selects);
+        #if CIRCUITPY_BUSIO_SPI_ASYNC
+        gc_pointers->sent = m_new(circuitpy_async_flag_t, n_buses);
+        #endif
     } else {
         gc_pointers = port_malloc_zero(sizeof(*gc_pointers), false);
         if (gc_pointers != NULL) {
             gc_pointers->buses = port_malloc_zero(n_buses * sizeof(mp_obj_t), false);
             gc_pointers->chip_selects = port_malloc_zero(n_chip_selects * sizeof(mp_obj_t), false);
             gc_pointers->own_chip_selects = port_malloc_zero(n_chip_selects * sizeof(bool), false);
-            if (gc_pointers->buses == NULL || gc_pointers->chip_selects == NULL || gc_pointers->own_chip_selects == NULL) {
+            #if CIRCUITPY_BUSIO_SPI_ASYNC
+            gc_pointers->sent = port_malloc_zero(n_buses * sizeof(circuitpy_async_flag_t), false);
+            #endif
+            if (gc_pointers->buses == NULL || gc_pointers->chip_selects == NULL || gc_pointers->own_chip_selects == NULL
+                #if CIRCUITPY_BUSIO_SPI_ASYNC
+                || gc_pointers->sent == NULL
+                #endif
+                ) {
                 port_free(gc_pointers->buses);
                 port_free(gc_pointers->chip_selects);
                 port_free(gc_pointers->own_chip_selects);
+                #if CIRCUITPY_BUSIO_SPI_ASYNC
+                port_free((void *)gc_pointers->sent);
+                #endif
                 port_free(gc_pointers);
                 gc_pointers = NULL;
             }
@@ -177,6 +204,9 @@ static void free_port_gc_pointers(fourwire_fourwire_gc_heap_pointers_t *gc_point
     port_free(gc_pointers->buses);
     port_free(gc_pointers->chip_selects);
     port_free(gc_pointers->own_chip_selects);
+    #if CIRCUITPY_BUSIO_SPI_ASYNC
+    port_free((void *)gc_pointers->sent);
+    #endif
     port_free(gc_pointers);
 }
 #endif
@@ -215,7 +245,12 @@ void common_hal_fourwire_fourwire_construct(fourwire_fourwire_obj_t *self,
     }
 
     for (size_t i = 0; i < n_buses; i++) {
-        validate_obj_is_spi_bus(buses[i], MP_QSTR_spi_bus);
+        busio_spi_obj_t *bus = validate_obj_is_spi_bus(buses[i], MP_QSTR_spi_bus);
+        for (size_t j = 0; j < i; j++) {
+            if (bus == MP_OBJ_TO_PTR(buses[j])) {
+                mp_raise_ValueError_varg(MP_ERROR_TEXT("Invalid %q"), MP_QSTR_spi_bus);
+            }
+        }
     }
 
     // A board constructs its static object before the VM heap exists. In that case use
@@ -557,9 +592,9 @@ void common_hal_fourwire_fourwire_send_async(mp_obj_t obj, display_byte_type_t d
         return;
     }
     digitalinout_protocol_set_value(self->command, data_type == DISPLAY_DATA);
-    // sent is set by the last bus to finish; flush() waits for every bus.
+    // Each bus has its own completion flag; flush() waits for every bus.
     for (size_t i = 0; i < bus_count(self); i++) {
-        common_hal_busio_spi_write_start(bus_at(self, i), data, data_length, &self->sent);
+        common_hal_busio_spi_write_start(bus_at(self, i), data, data_length, sent_at(self, i));
     }
 }
 

@@ -40,7 +40,7 @@ typedef struct {
     bool own_command;
     bool own_reset;
     bool deinited;
-    #if CIRCUITPY_BUSIO_SPI_ASYNC
+    #if CIRCUITPY_BUSIO_SPI_ASYNC && !CIRCUITPY_FOURWIRE_MULTI
     circuitpy_async_flag_t sent;   // set once the last send_async has been sent
     #endif
 } fourwire_fourwire_obj_t;
@@ -50,6 +50,9 @@ struct fourwire_fourwire_gc_heap_pointers {
     mp_obj_t *buses;
     mp_obj_t *chip_selects;
     bool *own_chip_selects;
+    #if CIRCUITPY_BUSIO_SPI_ASYNC
+    circuitpy_async_flag_t *sent;
+    #endif
     #else
     mp_obj_t bus;
     mp_obj_t chip_select;

@@ -60,10 +60,12 @@
 //|         Every SPI bus then sends the same data at the same time, and all of the chip selects are
 //|         enabled and disabled together. One FourWire can drive a row of identical displays this
 //|         way: each display's chip select can share an SPI bus with the others or have its own.
+//|         Each SPI bus may be listed only once. The number of chip selects need not match the
+//|         number of SPI buses. Use ``None`` or an empty sequence when no chip select is needed.
 //|
-//|         :param busio.SPI spi_bus: The SPI bus or buses that make up the clock and data lines
+//|         :param Union[busio.SPI, Sequence[busio.SPI]] spi_bus: The SPI bus or buses that make up the clock and data lines
 //|         :param microcontroller.Pin command: Data or command pin. When None, 9-bit SPI is simulated.
-//|         :param microcontroller.Pin chip_select: Chip select pin or pins
+//|         :param Optional[Union[microcontroller.Pin, digitalio.DigitalInOutProtocol, Sequence[Union[microcontroller.Pin, digitalio.DigitalInOutProtocol]]]] chip_select: Chip select pin or pins
 //|         :param microcontroller.Pin reset: Reset pin. When None only software reset can be used
 //|         :param int baudrate: Maximum baudrate in Hz for the display on the bus
 //|         :param int polarity: the base state of the clock line (0 or 1)
