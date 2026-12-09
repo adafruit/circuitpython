@@ -79,7 +79,9 @@ import json, threading
 
 import cpapi
 
-LOOP = REGS + """last = None
+LOOP = (
+    REGS
+    + """last = None
 while True:
     try:
         said = "value %d" % rd(0x53, 0x00, 1)[0]
@@ -90,6 +92,7 @@ while True:
         last = said
     time.sleep(0.05)
 """
+)
 CHANNELS = "channel temperature C -40 125 22 2\n"
 
 
@@ -142,7 +145,10 @@ with launch(LOOP, '[i2c]\nTMP = "python 0x53"\n') as b:
     check("serve: a nack is EIO", seen(b, "err EIO"))
     check("serve: the next read is answered", seen(b, "value 40"))
     r = b.request("POST", "/api/i2c/model", "name TMP\naddress 0x53\n" + CHANNELS)
-    check("register again: the same slot, the slider kept", r == {"id": 0} and round(b.part("TMP.temperature")["value"]) == 40)
+    check(
+        "register again: the same slot, the slider kept",
+        r == {"id": 0} and round(b.part("TMP.temperature")["value"]) == 40,
+    )
     try:
         b.request("POST", "/api/i2c/model", "name ABCDEFGHIJKL\naddress 0x54\n")
         refusal = ""
@@ -200,7 +206,9 @@ class ADXL345(cpapi.RegisterModel):
         return self.registers[reg]
 
 
-STEPS = REGS + """def step(label, f):
+STEPS = (
+    REGS
+    + """def step(label, f):
     try:
         print(label, f())
     except OSError as e:
@@ -218,6 +226,8 @@ for i in range(500):
 print("each %.2f ms" % ((time.monotonic() - t) * 1000 / 500))
 print("steps done")
 """
+)
+
 
 def seen_in_new_process(b, before, text, timeout):
     """text in the console of the process a reset started (boot no longer before), read from
@@ -257,7 +267,11 @@ with launch(STEPS + RESET_ON_RST) as b:
     check("model: the pointer wraps past 0xff", "wrap abe5" in out, out)
     check("model: Nack is EIO", "nack err EIO" in out, out)
     check("model: an exception in the model is EIO", "broken err EIO" in out, out)
-    check("model: its traceback is the client's", "register 0x10 broke" in trace.getvalue(), trace.getvalue())
+    check(
+        "model: its traceback is the client's",
+        "register 0x10 broke" in trace.getvalue(),
+        trace.getvalue(),
+    )
     check("model: it serves on after the exception", "after 0xe5" in out, out)
     check("model: no built-in model took its address", "attached at I2C 0x53" not in err, err)
     each = [l for l in out.splitlines() if l.startswith("each ")]
@@ -307,14 +321,21 @@ while True:
         check("library: a panel slider tilts it", seen(b, "acc [4.9, 0.0, 9.8]"))
 
 # The program's heap is the same with a Python model as with a built-in one.
-HEAP = REGS + """import gc
+HEAP = (
+    REGS
+    + """import gc
 for i in range(50):
     rd(ADDR, 0x00, 2)
 gc.collect()
 print("heap", gc.mem_alloc())
 """
+)
 heaps = []
-for addr, board, model in ((0x18, '[i2c]\nT = "mcp9808"\n', None), (0x18, '[i2c]\nT = "mcp9808"\n', None), (0x53, None, ADXL345)):
+for addr, board, model in (
+    (0x18, '[i2c]\nT = "mcp9808"\n', None),
+    (0x18, '[i2c]\nT = "mcp9808"\n', None),
+    (0x53, None, ADXL345),
+):
     with launch(HEAP.replace("ADDR", hex(addr)) + "while True:\n    time.sleep(1)\n", board) as b:
         # Each run measured after a reload, as the model's is.
         if model:
@@ -339,7 +360,7 @@ check(
 
 import subprocess, tempfile
 
-CHIP = '''import cpapi
+CHIP = """import cpapi
 
 
 class Chip(cpapi.RegisterModel):
@@ -348,11 +369,13 @@ class Chip(cpapi.RegisterModel):
     def __init__(self):
         super().__init__()
         self.registers[0] = 0xE5
-'''
+"""
 chip = os.path.join(tempfile.mkdtemp(), "chip.py")
 open(chip, "w").write(CHIP)
 CPAPI = cpapi.__file__
-WHO = REGS + """last = None
+WHO = (
+    REGS
+    + """last = None
 while True:
     try:
         said = "who %s" % hex(rd(0x53, 0x00, 1)[0])
@@ -363,6 +386,7 @@ while True:
         last = said
     time.sleep(0.1)
 """
+)
 with launch(WHO, '[i2c]\nCHIP = "python 0x53"\n') as b:
     client = subprocess.Popen(
         [sys.executable, CPAPI, "model", b.url, chip],
@@ -388,7 +412,9 @@ import harness
 
 def alive(pid):
     if sys.platform == "win32":
-        out = subprocess.run(["tasklist", "/FI", "PID eq %d" % pid, "/NH"], capture_output=True, text=True).stdout
+        out = subprocess.run(
+            ["tasklist", "/FI", "PID eq %d" % pid, "/NH"], capture_output=True, text=True
+        ).stdout
         return str(pid) in out
     try:
         os.kill(pid, 0)
@@ -407,28 +433,46 @@ def pids(b):
 
 open(os.path.join(harness._files, "chip.py"), "w").write(CHIP)
 BOARD = '[i2c]\nACC = "python 0x53 model=chip.py"\n'
-with launch(REGS + """try:
+with launch(
+    REGS
+    + """try:
     print("who", hex(rd(0x53, 0x00, 1)[0]))
 except OSError as e:
     print("who err", name(e))
-""" + RESET_ON_RST, BOARD) as b:
-    check("board file model: the program reads it, no client of the test's", seen(b, "who 0xe5", 20), b.console(since=0)["data"][-300:])
+"""
+    + RESET_ON_RST,
+    BOARD,
+) as b:
+    check(
+        "board file model: the program reads it, no client of the test's",
+        seen(b, "who 0xe5", 20),
+        b.console(since=0)["data"][-300:],
+    )
     first = pids(b)
     check("board file model: the lab says which process serves it", len(first) == 1, stderr(b))
     before = b.info()["boot"]
     b.panel("press RST")
-    check("board file model: after a reset the new process serves it", seen_in_new_process(b, before, "who 0xe5", 40))
+    check(
+        "board file model: after a reset the new process serves it",
+        seen_in_new_process(b, before, "who 0xe5", 40),
+    )
     for _ in range(50):
         if len(pids(b)) == 2 and not alive(first[0]):
             break
         time.sleep(0.2)
-    check("board file model: one client a process, the old one gone", len(pids(b)) == 2 and not alive(first[0]), (pids(b), stderr(b)[-400:]))
+    check(
+        "board file model: one client a process, the old one gone",
+        len(pids(b)) == 2 and not alive(first[0]),
+        (pids(b), stderr(b)[-400:]),
+    )
     last = pids(b)[-1:]
 for _ in range(50):
     if not last or not alive(last[0]):
         break
     time.sleep(0.2)
-check("board file model: no client left after the lab ends", bool(last) and not alive(last[0]), last)
+check(
+    "board file model: no client left after the lab ends", bool(last) and not alive(last[0]), last
+)
 
 status, said = refused(args=["--python", "/nonexistent/python"], board=BOARD)
 check(

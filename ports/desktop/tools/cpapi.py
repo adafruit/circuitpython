@@ -403,7 +403,13 @@ class ModelHandle:
     """An attached model: its name, address and the device's slot; detach() pulls it out."""
 
     def __init__(self, board, model, name, address):
-        self.board, self.model, self.name, self.address, self.id = board, model, name, address, None
+        self.board, self.model, self.name, self.address, self.id = (
+            board,
+            model,
+            name,
+            address,
+            None,
+        )
 
     def detach(self):
         b = self.board
@@ -2986,7 +2992,9 @@ def model(argv):
     ap.add_argument("file", help="a .py file with an I2CModel class")
     ap.add_argument("--class", dest="cls", help="the class, when the file has several")
     ap.add_argument("--name", help="its name on the panel (default: the class's in capitals)")
-    ap.add_argument("--address", type=lambda x: int(x, 0), help="its I2C address (default: the class's)")
+    ap.add_argument(
+        "--address", type=lambda x: int(x, 0), help="its I2C address (default: the class's)"
+    )
     ap.add_argument(
         "--owned",
         action="store_true",
@@ -3015,8 +3023,20 @@ def model(argv):
         and (a.cls is None or v.__name__ == a.cls)
     ]
     if len(found) != 1:
-        names = [v.__name__ for v in vars(mod).values() if isinstance(v, type) and issubclass(v, I2CModel)]
-        print("cpapi.py model: %s has %s; --class picks one of %s" % (a.file, "no I2CModel class" if not found else "several", ", ".join(names) or "none"), file=sys.stderr)
+        names = [
+            v.__name__
+            for v in vars(mod).values()
+            if isinstance(v, type) and issubclass(v, I2CModel)
+        ]
+        print(
+            "cpapi.py model: %s has %s; --class picks one of %s"
+            % (
+                a.file,
+                "no I2CModel class" if not found else "several",
+                ", ".join(names) or "none",
+            ),
+            file=sys.stderr,
+        )
         return 64
     b = Board.attach(url, token)
     b._serving = True  # served here, not on a thread
