@@ -79,6 +79,38 @@ def prepare(guides, work, n=200, seed=2026):
     print("code.py files:", len(found), "picked:", len(picked), "imports to look up:", len(wanted))
 
 
+# Modules only CPython (or a Raspberry Pi's Linux) has: a program that imports one is not
+# CircuitPython code, and the report leaves it out of what could run.
+CPYTHON = {
+    "PIL",
+    "subprocess",
+    "serial",
+    "glob",
+    "numpy",
+    "requests",
+    "urllib",
+    "datetime",
+    "RPi",
+    "gpiozero",
+    "smbus",
+    "smbus2",
+    "tkinter",
+    "pygame",
+    "cv2",
+    "flask",
+    "threading",
+    "signal",
+    "argparse",
+    "socket",
+    "picamera",
+    "picamera2",
+    "spidev",
+    "evdev",
+    "pyaudio",
+    "matplotlib",
+}
+
+
 def classify(text, still_running):
     tb = text.rfind("Traceback (most recent call last)")
     if tb < 0:
@@ -92,6 +124,8 @@ def classify(text, still_running):
     )
     m = re.match(r"ImportError: no module named '([\w.]+)'", err)
     if m:
+        if m.group(1).split(".")[0] in CPYTHON:
+            return "not CircuitPython", m.group(1)
         return "missing module", m.group(1)
     m = re.match(r"AttributeError: '?module'? object has no attribute '(\w+)'", err)
     if m:
@@ -195,6 +229,15 @@ def _board_by_library(work, entry):
         return "pyportal"
     if re.search(r"fruit_?jam", path) or "adafruit_fruitjam" in source:
         return "fruitjam"
+    # So do these boards' libraries with their keys, encoder and DotStars.
+    if "macropad" in path or "adafruit_macropad" in source:
+        return "macropad"
+    if "funhouse" in path or "adafruit_funhouse" in source:
+        return "funhouse"
+    if "adafruit_trellism4" in source:
+        return "trellis_m4"
+    if "trinkey" in path:
+        return "trinkey"
     if "pygamer" in path or "pygamer" in source.lower():
         return "pygamer"
     if re.search(r"pybadge|edgebadge|pybadger", path) or "pybadger" in source:
@@ -390,9 +433,22 @@ def report(work):
             continue
         results = json.load(open(os.path.join(work, name)))
         print("==", name, len(results))
-        for kind, count in Counter(r["kind"] for r in results).most_common():
+        kinds = Counter(r["kind"] for r in results)
+        for kind, count in kinds.most_common():
             print("  %-17s %3d" % (kind, count))
-        for kind in ("missing module", "missing attribute", "needs hardware", "other error"):
+        ran = sum(kinds[k] for k in RAN)
+        others = len(results) - kinds["not CircuitPython"]
+        print(
+            "  ran %d of %d CircuitPython programs (%.1f %%)"
+            % (ran, others, 100 * ran / max(others, 1))
+        )
+        for kind in (
+            "missing module",
+            "missing attribute",
+            "needs hardware",
+            "other error",
+            "not CircuitPython",
+        ):
             c = Counter(r["detail"] for r in results if r["kind"] == kind)
             if c:
                 print(" ", kind + ":", ", ".join("%s (%d)" % kv for kv in c.most_common(25)))
