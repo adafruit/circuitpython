@@ -60,7 +60,7 @@ typedef struct displayio_palette {
     _displayio_color_t *colors;
     uint32_t color_count;
     // Incremented on every change. Read only through the refresh helpers below.
-    uint16_t change_count;
+    displayio_palette_state_t change_count;
     bool dither;
 } displayio_palette_t;
 
