@@ -48,6 +48,9 @@ typedef struct {
     // The library that drives the chip (adafruit_mcp9808, its submodules too): of the models at
     // an address, a driver's scan attaches the one whose library it is.
     const char *driver;
+    // The library whose I2CDevice the driver's is (adafruit_adxl34x for adafruit_adxl37x): this
+    // model when the driver is loaded.
+    const char *through;
     uint8_t touch;              // I2C_TOUCH_*
 } i2c_virtual_model_t;
 

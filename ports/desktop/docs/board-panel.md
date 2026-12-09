@@ -167,6 +167,8 @@ value is a slider on the board panel (`ACCEL.x`, `ENV.temperature` ...), set by 
 | `tsc2007` | 0x48 | x, y (0-4095), pressure (0 untouched, over 100 touched); a touch on its display sets them (below) |
 | `ft6206` | 0x38 | x, y (pixels), touched: a FocalTouch capacitive controller (`adafruit_focaltouch`), one point |
 | `cst816` | 0x15 | x, y (pixels), touched: a CST816T capacitive controller (`adafruit_cst8xx`), one point |
+| `adxl345` | 0x53 | x, y, z in g (lying still: z = 1): an ADXL345 or ADXL343 (`adafruit_adxl34x`), 4 mg a count, the offset registers added, a sample always ready |
+| `adxl375` | 0x53 | x, y, z in g: the +/-200 g ADXL375 (`adafruit_adxl37x`), the same at 49 mg a count; its chip id is the ADXL345's; a program that imports `adafruit_adxl37x` gets it at 0x53 |
 | `crickit` | 0x49 | touch1-touch4 (raw, 300 untouched); a seesaw with the Crickit's pins: servos, motors and drives (PWM) and its NeoPixels go to the trace (`I2CDEV CRICKIT SERVO1 4915/65535 at 50 Hz: 1.50 ms high`), signals read their pull |
 
 ```
@@ -195,20 +197,26 @@ memory. The program needs no change: `code.py` reads the chip as it would on a b
 ```python
 import cpapi
 
-class ADXL345(cpapi.RegisterModel):
-    """An accelerometer: DEVID 0xE5 at register 0, x, y, z at 4 mg a count from 0x32."""
-    address = 0x53
-    channels = [cpapi.Channel("x", "g", -16, 16, 0), cpapi.Channel("y", "g", -16, 16, 0),
-                cpapi.Channel("z", "g", -16, 16, 1)]
+class MMA8451(cpapi.RegisterModel):
+    """An accelerometer: WHO_AM_I 0x1A at 0x0D, x, y, z from 0x01, 14 bits, MSB first."""
+    address = 0x1D
+    channels = [cpapi.Channel("x", "g", -8, 8, 0), cpapi.Channel("y", "g", -8, 8, 0),
+                cpapi.Channel("z", "g", -8, 8, 1)]
 
     def __init__(self):
         super().__init__()
-        self.registers[0x00] = 0xE5
+        self.registers[0x0D] = 0x1A
+
+    def on_write(self, reg, value):
+        if reg == 0x2B:
+            value &= ~0x40  # the reset is over at once
+        self.registers[reg] = value
 
     def register(self, reg, values):
-        if 0x32 <= reg <= 0x37:
-            raw = int(round(values["xyz"[(reg - 0x32) // 2]] / 0.004)) & 0xFFFF
-            return raw & 0xFF if reg % 2 == 0 else raw >> 8
+        if 0x01 <= reg <= 0x06:
+            per_g = 4096 >> (self.registers[0x0E] & 0x03)  # the range: 2, 4 or 8 g
+            raw = int(round(values["xyz"[(reg - 1) // 2]] * per_g)) << 2 & 0xFFFF
+            return raw >> 8 if reg % 2 else raw & 0xFF
         return self.registers[reg]
 ```
 
@@ -216,18 +224,18 @@ class ADXL345(cpapi.RegisterModel):
 are written from it on (`on_write(reg, value)`, by default into `registers`, 256 bytes), and a
 read returns `register(reg, values)` from the pointer on; both move the pointer, past 0xff to
 0x00. `I2CModel` is the bare one: `write(data, values)` and `read(n, values)`. `values` holds the
-channels' panel values by name; each channel is a slider (`ADXL345.x`), set by panel lines too,
+channels' panel values by name; each channel is a slider (`MMA8451.x`), set by panel lines too,
 and `self.set("x", 0.5)` moves it from the model. Raising `cpapi.Nack` does not acknowledge the
 transfer (the program gets `EIO`); any other exception does the same and its traceback goes to
 the model's stderr. A probe or a scan is answered by the lab, so it never waits for the model.
 
-From a test, `b.attach_model(ADXL345(), reload=True)` puts it on the bus of a program started
+From a test, `b.attach_model(MMA8451(), reload=True)` puts it on the bus of a program started
 with `cpapi` and serves it on a thread; `reload=True` starts the program again, its first read
 answered. Beside a program started by hand or from VS Code, `python cpapi.py model PORT chip.py`
 serves the file's class until Ctrl-C (the program's `--api PORT`, `CIRCUITPY_API_TOKEN` in the
 environment; `--class`, `--name` and `--address` choose). A board file line
-`ACC = "python 0x53"` keeps the address for it, so no model above is attached there
-automatically before the model comes; `ACC = "python 0x53 model=chips/adxl345.py"` (the path
+`ACC = "python 0x1d"` keeps the address for it, so no model above is attached there
+automatically before the model comes; `ACC = "python 0x1d model=chips/mma8451.py"` (the path
 from the board file's folder) makes the program start the model itself, in a process of its
 own that ends with it (`--python PATH`, else `CIRCUITPY_PYTHON`, else `python3` or `python` in
 `PATH`; `cpapi.py` beside the program or in `../tools`). It turns the control API on for it and

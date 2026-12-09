@@ -15,6 +15,8 @@
 #include <strings.h>
 
 #include "py/mperrno.h"
+#include "py/mpstate.h"
+#include "py/qstr.h"
 
 #include "bus_trace.h"
 #include "desktop_port.h"
@@ -37,7 +39,7 @@ static const i2c_virtual_model_t *const _models[] = {
     &i2c_model_lc709203f, &i2c_model_lsm6ds33, &i2c_model_lis3mdl, &i2c_model_apds9960, &i2c_model_sht31d,
     &i2c_model_sht4x, &i2c_model_scd41, &i2c_model_scd40, &i2c_model_aht20, &i2c_model_max17048, &i2c_model_drv2605,
     &i2c_model_pca9685, &i2c_model_ht16k33, &i2c_model_is31fl3741, &i2c_model_tsc2007,
-    &i2c_model_ft6206, &i2c_model_cst816,
+    &i2c_model_ft6206, &i2c_model_cst816, &i2c_model_adxl345, &i2c_model_adxl375,
     // A seesaw library at an address no model has gets the rotary encoder, a seesaw like most.
     &i2c_model_rotary, &i2c_model_soil, &i2c_model_crickit, &i2c_model_ssd1306,
     #endif
@@ -105,6 +107,16 @@ static bool _drives(const i2c_virtual_model_t *m, const char *module) {
     return n > 0 && module != NULL && strncmp(module, m->driver, n) == 0 && (module[n] == '\0' || module[n] == '.');
 }
 
+// Whether the module is the one the model's library makes its I2CDevice through, that library loaded.
+static bool _through(const i2c_virtual_model_t *m, const char *module) {
+    if (m->through == NULL || module == NULL || strcmp(m->through, module) != 0) {
+        return false;
+    }
+    qstr q = qstr_find_strn(m->driver, strlen(m->driver));
+    return q != MP_QSTRnull
+           && mp_map_lookup(&MP_STATE_VM(mp_loaded_modules_dict).map, MP_OBJ_NEW_QSTR(q), MP_MAP_LOOKUP) != NULL;
+}
+
 bool i2c_virtual_attach_default(uint8_t address, const char *driver) {
     if (i2c_virtual_slot(address) != NULL) {
         return false;
@@ -112,11 +124,12 @@ bool i2c_virtual_attach_default(uint8_t address, const char *driver) {
     // The driver's chip at its own address, else at the one its address pins give it; a driver
     // of no model's chip gets the first model whose address it is.
     const i2c_virtual_model_t *m = NULL;
-    for (int pass = 0; pass < 3 && m == NULL; pass++) {
+    for (int pass = 0; pass < 4 && m == NULL; pass++) {
         for (size_t i = 0; _models[i] != NULL && m == NULL; i++) {
             const i2c_virtual_model_t *c = _models[i];
             bool here = c->address == address, drives = _drives(c, driver);
-            if (c->attach == NULL && (pass == 0 ? here && drives : pass == 1 ? drives : here)) {
+            bool hit = pass == 0 ? here && _through(c, driver) : pass == 1 ? here && drives : pass == 2 ? drives : here;
+            if (c->attach == NULL && hit) {
                 m = c;
             }
         }
@@ -143,7 +156,7 @@ bool i2c_virtual_attach_default(uint8_t address, const char *driver) {
     // The library that chose it, and the other models at the address for a driver of another chip.
     char said[160] = "";
     size_t used = 0;
-    if (_drives(m, driver)) {
+    if (_drives(m, driver) || _through(m, driver)) {
         used = (size_t)snprintf(said, sizeof(said), ", for %s", m->driver);
     }
     const char *sep = "; for another chip: ";

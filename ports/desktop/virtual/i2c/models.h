@@ -61,3 +61,5 @@ extern const i2c_virtual_model_t i2c_model_is31fl3741;
 extern const i2c_virtual_model_t i2c_model_tsc2007;
 extern const i2c_virtual_model_t i2c_model_ft6206;
 extern const i2c_virtual_model_t i2c_model_cst816;
+extern const i2c_virtual_model_t i2c_model_adxl375;
+extern const i2c_virtual_model_t i2c_model_adxl345;
