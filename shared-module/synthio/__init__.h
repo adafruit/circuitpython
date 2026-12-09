@@ -14,8 +14,17 @@
 #define SYNTHIO_NOTE_IS_PLAYING(synth, i) ((synth)->envelope_state[(i)].state != SYNTHIO_ENVELOPE_STATE_RELEASE)
 #define SYNTHIO_FREQUENCY_SHIFT (16)
 
+#define SYNTHIO_MIX_DOWN_RANGE_LOW (-28000)
+#define SYNTHIO_MIX_DOWN_RANGE_HIGH (28000)
+#define SYNTHIO_MIX_DOWN_SCALE(x) (0xfffffff / (32768 * x - SYNTHIO_MIX_DOWN_RANGE_HIGH))
+
 #include "shared-module/audiocore/__init__.h"
 #include "shared-bindings/synthio/__init__.h"
+#include "shared-bindings/synthio/Biquad.h"
+
+#if defined(__ARM_FEATURE_SAT) && __ARM_FEATURE_SAT
+#include <arm_acle.h>
+#endif
 
 typedef struct {
     uint16_t dur;
@@ -37,10 +46,9 @@ typedef struct {
 } synthio_envelope_state_t;
 
 typedef struct synthio_synth {
-    uint32_t sample_rate;
+    audiosample_base_t base;
     uint32_t total_envelope;
     int16_t *buffers[2];
-    uint8_t channel_count;
     uint16_t buffer_length;
     uint16_t last_buffer_length;
     uint8_t other_channel, buffer_index, other_buffer_index;
@@ -51,6 +59,7 @@ typedef struct synthio_synth {
     uint32_t accum[CIRCUITPY_SYNTHIO_MAX_CHANNELS];
     uint32_t ring_accum[CIRCUITPY_SYNTHIO_MAX_CHANNELS];
     synthio_envelope_state_t envelope_state[CIRCUITPY_SYNTHIO_MAX_CHANNELS];
+    int16_t active_loudness[CIRCUITPY_SYNTHIO_MAX_CHANNELS][2];
 } synthio_synth_t;
 
 typedef struct {
@@ -67,8 +76,6 @@ void synthio_synth_synthesize(synthio_synth_t *synth, uint8_t **buffer, uint32_t
 void synthio_synth_deinit(synthio_synth_t *synth);
 bool synthio_synth_deinited(synthio_synth_t *synth);
 void synthio_synth_init(synthio_synth_t *synth, uint32_t sample_rate, int channel_count, mp_obj_t waveform_obj, mp_obj_t envelope);
-void synthio_synth_get_buffer_structure(synthio_synth_t *synth, bool single_channel_output,
-    bool *single_buffer, bool *samples_signed, uint32_t *max_buffer_length, uint8_t *spacing);
 void synthio_synth_reset_buffer(synthio_synth_t *synth, bool single_channel_output, uint8_t channel);
 void synthio_synth_parse_waveform(mp_buffer_info_t *bufinfo_waveform, mp_obj_t waveform_obj);
 void synthio_synth_parse_filter(mp_buffer_info_t *bufinfo_filter, mp_obj_t filter_obj);
@@ -79,6 +86,8 @@ bool synthio_span_change_note(synthio_synth_t *synth, mp_obj_t old_note, mp_obj_
 void synthio_envelope_step(synthio_envelope_definition_t *definition, synthio_envelope_state_t *state, int n_samples);
 void synthio_envelope_definition_set(synthio_envelope_definition_t *envelope, mp_obj_t obj, uint32_t sample_rate);
 
+int16_t synthio_mix_down_sample(int32_t sample, int32_t scale);
+
 uint64_t synthio_frequency_convert_float_to_scaled(mp_float_t frequency_hz);
 uint32_t synthio_frequency_convert_float_to_dds(mp_float_t frequency_hz, int32_t sample_rate);
 uint32_t synthio_frequency_convert_scaled_to_dds(uint64_t frequency_scaled, int32_t sample_rate);
@@ -88,6 +97,24 @@ int synthio_lfo_step(synthio_lfo_state_t *state, uint16_t dur);
 int synthio_sweep_step(synthio_lfo_state_t *state, uint16_t dur);
 int synthio_sweep_in_step(synthio_lfo_state_t *state, uint16_t dur);
 
-extern mp_float_t synthio_global_rate_scale;
+extern mp_float_t synthio_global_rate_scale, synthio_global_W_scale;
 extern uint8_t synthio_global_tick;
-void shared_bindings_synthio_lfo_tick(uint32_t sample_rate);
+void shared_bindings_synthio_lfo_tick(uint32_t sample_rate, uint16_t num_samples);
+
+// cleaner sat16 by http://www.moseleyinstruments.com/
+static inline int16_t synthio_sat16(int32_t n, int rshift) {
+    // Round towards 0 to avoid recirculating round-off noise.
+    n += (n >> 31) & ((1 << rshift) - 1);
+    n >>= rshift;
+    #if defined(__ARM_FEATURE_SAT) && __ARM_FEATURE_SAT
+    return __ssat(n, 16);
+    #else
+    if (n > 32767) {
+        return 32767;
+    }
+    if (n < -32768) {
+        return -32768;
+    }
+    return n;
+    #endif
+}

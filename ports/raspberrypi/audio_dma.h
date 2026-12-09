@@ -9,11 +9,18 @@
 #include "py/obj.h"
 #include "supervisor/background_callback.h"
 
-#include "src/rp2_common/hardware_dma/include/hardware/dma.h"
+#include "hardware/dma.h"
+
+typedef enum {
+    AUDIO_DMA_OK,
+    AUDIO_DMA_DMA_BUSY,
+    AUDIO_DMA_MEMORY_ERROR,
+    AUDIO_DMA_SOURCE_ERROR,
+} audio_dma_result;
 
 typedef struct {
     mp_obj_t sample;
-    uint8_t *buffer[2];
+    uint8_t *buffer[2]; // Allocated through port_malloc on RP2350 so they are dma-able
     size_t buffer_length[2];
     uint32_t channels_to_load_mask;
     uint32_t output_register_address;
@@ -24,25 +31,20 @@ typedef struct {
     uint8_t sample_spacing;
     uint8_t output_resolution; // in bits
     uint8_t sample_resolution; // in bits
+    audio_dma_result dma_result;
     bool loop;
+    bool single_buffer;
     bool single_channel_output;
     bool signed_to_unsigned;
     bool unsigned_to_signed;
     bool output_signed;
     bool playing_in_progress;
+    bool paused;
     bool swap_channel;
 } audio_dma_t;
 
-typedef enum {
-    AUDIO_DMA_OK,
-    AUDIO_DMA_DMA_BUSY,
-    AUDIO_DMA_MEMORY_ERROR,
-} audio_dma_result;
-
-
 void audio_dma_init(audio_dma_t *dma);
 void audio_dma_deinit(audio_dma_t *dma);
-void audio_dma_reset(void);
 
 // This sets everything up but doesn't start the timer.
 // Sample is the python object for the sample to play.

@@ -1,0 +1,8 @@
+rate 0 ValueError: rate must be 0.001-1000
+rate 0.0005 ValueError: rate must be 0.001-1000
+rate 0.001 True
+rate 1000 True
+rate 1001 ValueError: rate must be 0.001-1000
+set rate 0 ValueError: rate must be 0.001-1000
+rate kept 1.0
+set rate 0.001 True

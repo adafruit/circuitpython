@@ -27,6 +27,7 @@
 #define MICROPY_PY_REVERSE_SPECIAL_METHODS          (0)
 #define MICROPY_PY_COLLECTIONS_DEQUE                (0)
 #define MICROPY_PY_COLLECTIONS_ORDEREDDICT          (0)
+// docs/library/errno.rst lists these names. Update it if this list changes.
 #define MICROPY_PY_ERRNO_LIST \
     X(EPERM) \
     X(ENOENT) \
@@ -46,6 +47,14 @@
 // Only support simpler HID descriptors on SAMD21.
 #define CIRCUITPY_USB_HID_MAX_REPORT_IDS_PER_DESCRIPTOR (1)
 
+// Avoid linker error:
+// <artificial>:(.text.nlr_push+0x20): relocation truncated to fit: R_ARM_THM_JUMP11 against symbol `nlr_push_tail' defined in .text.nlr_push_tail section in /tmp/ccvHNpPQ.ltrans0.ltrans.o
+// See https://github.com/micropython/micropython/pull/11353
+#define MICROPY_NLR_THUMB_USE_LONG_JUMP (1)
+
+// Don't store qstr hashes and do string compares instead.
+#define MICROPY_QSTR_BYTES_IN_HASH       (0)
+
 #endif // SAMD21
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -58,12 +67,13 @@
 #define CIRCUITPY_MCU_FAMILY                        samd51
 #ifdef SAMD51
 #define MICROPY_PY_SYS_PLATFORM                     "MicroChip SAMD51"
+#elif defined(SAME51)
+#define MICROPY_PY_SYS_PLATFORM                     "MicroChip SAME51"
 #elif defined(SAME54)
 #define MICROPY_PY_SYS_PLATFORM                     "MicroChip SAME54"
 #endif
 #define SPI_FLASH_MAX_BAUDRATE 24000000
-#define MICROPY_PY_BUILTINS_NOTIMPLEMENTED          (1)
-#define MICROPY_PY_FUNCTION_ATTRS                   (1)
+
 //      MICROPY_PY_ERRNO_LIST - Use the default
 
 #endif // SAM_D5X_E5X
@@ -93,6 +103,11 @@
 
 #ifndef CIRCUITPY_DEFAULT_STACK_SIZE
 #define CIRCUITPY_DEFAULT_STACK_SIZE                3584
+#endif
+
+#ifndef CIRCUITPY_PYSTACK_SIZE
+// Default for most boards is 2048 starting with CircuitPython 10, but on SAMD21, keep it at previous lower value.
+#define CIRCUITPY_PYSTACK_SIZE 1536
 #endif
 
 #ifndef SAMD21_BOD33_LEVEL

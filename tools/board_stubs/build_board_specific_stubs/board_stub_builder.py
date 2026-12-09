@@ -27,6 +27,7 @@ def get_board_pins(pin_filename):
                 continue
 
             board_member = search.group(1)
+            extra_typing = None
 
             board_type_search = re.search(r"MP_ROM_PTR\(&pin_(.*?)\)", line)
             if board_type_search:
@@ -38,8 +39,18 @@ def get_board_pins(pin_filename):
                     board_type_search = re.search(
                         r"MP_ROM_PTR\(&(.*?)\[0\].[display|epaper_display]", line
                     )
+
                 if board_type_search is None:
-                    records.append(["unmapped", None, line])
+                    board_type_search = re.search(r"MP_ROM_PTR\(&(.*?)_tuple", line)
+                    if board_type_search is not None:
+                        extra_typing = "Tuple[Any]"
+                if board_type_search is None:
+                    board_type_search = re.search(r"MP_ROM_PTR\(&(.*?)_dict", line)
+                    if board_type_search is not None:
+                        extra_typing = "Dict[str, Any]"
+
+                if board_type_search is None:
+                    records.append(["unmapped", None, line, extra_typing])
                     continue
 
                 board_type = board_type_search.group(1)
@@ -56,7 +67,7 @@ def get_board_pins(pin_filename):
             if extra_search:
                 extra = extra_search.group(1)
 
-            records.append([board_type, board_member, extra])
+            records.append([board_type, board_member, extra, extra_typing])
 
     return records
 
@@ -69,8 +80,10 @@ def create_board_stubs(board_id, records, mappings, board_filename):
     needs_busio = False
     needs_displayio = False
     needs_microcontroller = False
+    needs_dict = False
+    needs_tuple = False
 
-    for board_type, board_member, extra in records:
+    for board_type, board_member, extra, extra_typing in records:
         if board_type == "pin":
             needs_microcontroller = True
             comment = f"  # {extra}"
@@ -121,6 +134,13 @@ def create_board_stubs(board_id, records, mappings, board_filename):
             member_data += f"{board_member}: {class_name}\n"
             members.append(member_data)
 
+        elif extra_typing is not None:
+            if "Dict" in extra_typing:
+                needs_dict = True
+            elif "Tuple" in extra_typing:
+                needs_tuple = True
+            members.append(f"{board_member}: {extra_typing}\n")
+
         elif board_type == "unmapped":
             unmapped.append(extra)
 
@@ -137,10 +157,9 @@ def create_board_stubs(board_id, records, mappings, board_filename):
         boards_file.write("#\n")
         boards_file.write("# SPDX-License-Identifier: MIT\n")
         boards_file.write('"""\n')
-        boards_file.write(f'Board stub for {mappings["board_name"]}\n')
-        boards_file.write(f' - port: {mappings["port"]}\n')
+        boards_file.write(f"Board stub for {mappings['board_name']}\n")
+        boards_file.write(f" - port: {mappings['port']}\n")
         boards_file.write(f" - board_id: {board_id}\n")
-        boards_file.write(f' - NVM size: {mappings["nvm_size"]}\n')
         boards_file.write(f" - Included modules: {included_modules}\n")
         boards_file.write(f" - Frozen libraries: {frozen_libraries}\n")
         boards_file.write('"""\n\n')
@@ -151,6 +170,14 @@ def create_board_stubs(board_id, records, mappings, board_filename):
             boards_file.write("import displayio\n")
         if needs_microcontroller:
             boards_file.write("import microcontroller\n")
+
+        if needs_dict:
+            if needs_tuple:
+                boards_file.write("from typing import Any, Dict, Tuple\n")
+            else:
+                boards_file.write("from typing import Any, Dict\n")
+        elif needs_tuple:
+            boards_file.write("from typing import Any, Tuple\n")
 
         boards_file.write("\n\n")
         boards_file.write("# Board Info:\n")
@@ -200,7 +227,7 @@ def process(board_mappings, export_dir):
             records = get_board_pins(pin_filename)
             create_board_stubs(board_id, records, mappings, f"{sub_dir}/__init__.pyi")
 
-            for board_type, board_member, extra in records:
+            for board_type, board_member, extra, extra_typing in records:
                 if board_type == "pin":
                     total_pins += 1
                 elif board_type == "unmapped":
@@ -233,20 +260,27 @@ def process(board_mappings, export_dir):
             print(f"    - {board}")
 
 
-def build_stubs(circuitpython_dir, circuitpython_org_dir, export_dir, version="8.2.9"):
+def build_stubs(
+    circuitpython_dir, circuitpython_org_dir, export_dir, version="8.2.9", board_data_path=None
+):
     if circuitpython_dir[-1] != "/":
         circuitpython_dir = circuitpython_dir + "/"
 
     sys.path.append(circuitpython_dir)
-    from docs import shared_bindings_matrix
+    from tools import shared_bindings_matrix
 
     if not os.path.exists(export_dir):
         os.makedirs(export_dir)
 
+    collected = shared_bindings_matrix.collect_board_data()
+    if board_data_path:
+        # conf.py reads this so it doesn't have to collect the same data again.
+        shared_bindings_matrix.write_board_data(board_data_path, collected)
+
     libraries = {}
     if circuitpython_org_dir is None:
         libraries = shared_bindings_matrix.support_matrix_by_board(
-            use_branded_name=False, withurl=False
+            use_branded_name=False, withurl=False, board_data=collected
         )
     else:
         with open(f"{circuitpython_org_dir}/_data/files.json") as libraries_file:
@@ -269,7 +303,7 @@ def build_stubs(circuitpython_dir, circuitpython_org_dir, export_dir, version="8
         else:
             lookup = board
 
-        port_path = f'{circuitpython_dir}ports/{board_data["port"]}/'
+        port_path = f"{circuitpython_dir}ports/{board_data['port']}/"
         board_path = f"{port_path}boards/{lookup}/"
         pins_path = f"{board_path}pins.c"
         if not os.path.isfile(pins_path):
@@ -278,38 +312,16 @@ def build_stubs(circuitpython_dir, circuitpython_org_dir, export_dir, version="8
 
         board_mappings[board]["pins_filename"] = pins_path
 
-        nvm_size = "Unknown"
-        with open(f"{port_path}/mpconfigport.h") as get_name:
-            port_contents = get_name.read()
-            port_nvm_re = re.search(
-                r"(?<=#define CIRCUITPY_INTERNAL_NVM_SIZE)\s+(.+)", port_contents
-            )
-            if port_nvm_re:
-                nvm_size = port_nvm_re.group(1).strip()
-
-        board_name = board
-        with open(f"{board_path}/mpconfigboard.h") as get_name:
-            board_contents = get_name.read()
-            board_name_re = re.search(r"(?<=MICROPY_HW_BOARD_NAME)\s+(.+)", board_contents)
-            if board_name_re:
-                board_name = board_name_re.group(1).strip('"')
-
-            port_nvm_re = re.search(
-                r"(?<=#define CIRCUITPY_INTERNAL_NVM_SIZE)\s+(.+)", port_contents
-            )
-            if port_nvm_re:
-                nvm_size = port_nvm_re.group(1).strip()
-
-        nvm_size_re = re.search(r"^[0-9\(\) *]*$", nvm_size)
-        if nvm_size_re:
-            nvm_size = eval(nvm_size_re.group(0))
-
-        board_mappings[board]["board_name"] = board_name
-        board_mappings[board]["nvm_size"] = nvm_size
+        board_mappings[board]["board_name"] = collected[lookup]["branded_name"]
         board_mappings[board]["libraries"] = libraries.get(board, None)
 
     process(board_mappings, export_dir)
 
 
 if __name__ == "__main__":
-    build_stubs("./", None, "circuitpython-stubs/board_definitions/")
+    build_stubs(
+        "./",
+        None,
+        "circuitpython-stubs/board_definitions/",
+        board_data_path="circuitpython-stubs/board_data.json",
+    )

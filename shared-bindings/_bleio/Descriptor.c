@@ -35,7 +35,7 @@
 //|         write_perm: int = Attribute.OPEN,
 //|         max_length: int = 20,
 //|         fixed_length: bool = False,
-//|         initial_value: ReadableBuffer = b""
+//|         initial_value: ReadableBuffer = b"",
 //|     ) -> Descriptor:
 //|         """Create a new Descriptor object, and add it to this Service.
 //|
@@ -48,13 +48,14 @@
 //|         :param int write_perm: Specifies whether the descriptor can be written by a client, and if so, which
 //|            security mode is required. Values allowed are the same as ``read_perm``.
 //|         :param int max_length: Maximum length in bytes of the descriptor value. The maximum allowed is
-//|            is 512, or possibly 510 if ``fixed_length`` is False. The default, 20, is the maximum
+//|            512, or possibly 510 if ``fixed_length`` is False. The default, 20, is the maximum
 //|            number of data bytes that fit in a single BLE 4.x ATT packet.
 //|         :param bool fixed_length: True if the descriptor value is of fixed length.
 //|         :param ~circuitpython_typing.ReadableBuffer initial_value: The initial value for this descriptor.
 //|
 //|         :return: the new Descriptor."""
 //|         ...
+//|
 static mp_obj_t bleio_descriptor_add_to_characteristic(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     // class is arg[0], which we can ignore.
 
@@ -98,9 +99,10 @@ static mp_obj_t bleio_descriptor_add_to_characteristic(size_t n_args, const mp_o
         }
     }
     mp_get_buffer_raise(initial_value, &initial_value_bufinfo, MP_BUFFER_READ);
-    if (initial_value_bufinfo.len > max_length ||
-        (fixed_length && initial_value_bufinfo.len != max_length)) {
-        mp_raise_ValueError(MP_ERROR_TEXT("initial_value length is wrong"));
+    if (fixed_length) {
+        mp_arg_validate_length(initial_value_bufinfo.len, max_length, MP_QSTR_initial_value);
+    } else {
+        mp_arg_validate_length_max(initial_value_bufinfo.len, max_length, MP_QSTR_initial_value);
     }
 
     bleio_descriptor_obj_t *descriptor = mp_obj_malloc(bleio_descriptor_obj_t, &bleio_descriptor_type);
@@ -146,6 +148,7 @@ MP_PROPERTY_GETTER(bleio_descriptor_characteristic_obj,
 
 //|     value: bytearray
 //|     """The value of this descriptor."""
+//|
 //|
 static mp_obj_t bleio_descriptor_get_value(mp_obj_t self_in) {
     bleio_descriptor_obj_t *self = MP_OBJ_TO_PTR(self_in);

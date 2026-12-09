@@ -7,6 +7,11 @@
 #include "supervisor/board.h"
 #include "mpconfigboard.h"
 #include "shared-bindings/microcontroller/Pin.h"
+#include "driver/gpio.h"
+#include "common-hal/microcontroller/Pin.h"
+#if CIRCUITPY_USB_HOST
+#include "common-hal/usb_host/Port.h"
+#endif
 
 #include "shared-bindings/busio/SPI.h"
 #include "shared-bindings/fourwire/FourWire.h"
@@ -50,23 +55,45 @@ uint8_t display_init_sequence[] = {
     0x29, 0 | DELAY, 255,
 };
 
+static fourwire_fourwire_obj_t board_display_bus;
+busdisplay_busdisplay_obj_t board_display;
+
 void board_init(void) {
-    fourwire_fourwire_obj_t *bus = &allocate_display_bus()->fourwire_bus;
+    // Default these pins to pulled down:
+    //   GPIO13  BOOST_EN    boost converter off
+    //   GPIO15  LED_GREEN   LED off
+    //   GPIO16  LED_YELLOW  LED off
+    //   GPIO18  USB_SEL     low
+    static const gpio_num_t pins_to_reset[] = {
+        13, 15, 16, 18,
+    };
+    for (size_t i = 0; i < MP_ARRAY_SIZE(pins_to_reset); i++) {
+        espressif_board_reset_pin_number(pins_to_reset[i]);
+    }
+
+    fourwire_fourwire_obj_t *bus = displayio_native_init(&board_display_bus, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
+
+    if (bus == NULL) {
+        return;
+    }
     busio_spi_obj_t *spi = &bus->inline_bus;
     common_hal_busio_spi_construct(spi, &pin_GPIO6, &pin_GPIO7, NULL, false);
-    common_hal_busio_spi_never_reset(spi);
 
     bus->base.type = &fourwire_fourwire_type;
     common_hal_fourwire_fourwire_construct(bus,
         spi,
-        &pin_GPIO4, // TFT_DC Command or data
-        &pin_GPIO5, // TFT_CS Chip select
-        &pin_GPIO8, // TFT_RST Reset
+        MP_OBJ_FROM_PTR(&pin_GPIO4), // TFT_DC Command or data
+        MP_OBJ_FROM_PTR(&pin_GPIO5), // TFT_CS Chip select
+        MP_OBJ_FROM_PTR(&pin_GPIO8), // TFT_RST Reset
         60000000, // Baudrate
         0, // Polarity
         0); // Phase
 
-    busdisplay_busdisplay_obj_t *display = &allocate_display()->display;
+    busdisplay_busdisplay_obj_t *display = displayio_native_init(&board_display, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+
+    if (display == NULL) {
+        return;
+    }
     display->base.type = &busdisplay_busdisplay_type;
     common_hal_busdisplay_busdisplay_construct(display,
         bus,
@@ -96,6 +123,7 @@ void board_init(void) {
         true, // backlight_on_high
         false, // SH1107_addressing
         50000); // backlight pwm frequency
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 }
 
 bool espressif_board_reset_pin_number(gpio_num_t pin_number) {
@@ -108,5 +136,26 @@ bool espressif_board_reset_pin_number(gpio_num_t pin_number) {
     }
     return false;
 }
+
+#if CIRCUITPY_USB_HOST
+// usb_host.Port (from boot.py) makes the USB controller a host. Connect GPIO19/20
+// to the USB-A host socket instead of the USB-A plug (USB_SEL high), and power the
+// socket from the plug's 5 V (DEV_VBUS_EN) through the 500 mA limiter (LIMIT_EN).
+// BOOST_EN (battery boost) stays off: both 5 V sources at once is undefined.
+// The pins are claimed, so they stay set after boot.py and Python can't take them.
+void espressif_board_usb_host_init(void) {
+    static const gpio_num_t pins_high[] = {
+        18,     // USB_SEL
+        17,     // LIMIT_EN
+        12,     // DEV_VBUS_EN
+    };
+    for (size_t i = 0; i < MP_ARRAY_SIZE(pins_high); i++) {
+        gpio_num_t pin = pins_high[i];
+        gpio_set_level(pin, 1);
+        gpio_set_direction(pin, GPIO_MODE_OUTPUT);
+        claim_pin_number(pin);
+    }
+}
+#endif
 
 // Use the MP_WEAK supervisor/shared/board.c versions of routines not defined here.

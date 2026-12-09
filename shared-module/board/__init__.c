@@ -16,20 +16,6 @@
 #include "shared-bindings/busio/UART.h"
 #endif
 
-#if CIRCUITPY_DISPLAYIO
-#include "shared-module/displayio/__init__.h"
-#endif
-
-#if CIRCUITPY_SHARPDISPLAY
-#include "shared-bindings/sharpdisplay/SharpMemoryFramebuffer.h"
-#include "shared-module/sharpdisplay/SharpMemoryFramebuffer.h"
-#endif
-
-#if CIRCUITPY_AURORA_EPAPER
-#include "shared-bindings/aurora_epaper/aurora_framebuffer.h"
-#include "shared-module/aurora_epaper/aurora_framebuffer.h"
-#endif
-
 #if CIRCUITPY_BOARD_I2C
 // Statically allocate the I2C object so it can live past the end of the heap and into the next VM.
 // That way it can be used by built-in I2CDisplay displays and be accessible through board.I2C().
@@ -42,15 +28,6 @@ typedef struct {
 static const board_i2c_pin_t i2c_pin[CIRCUITPY_BOARD_I2C] = CIRCUITPY_BOARD_I2C_PIN;
 static busio_i2c_obj_t i2c_obj[CIRCUITPY_BOARD_I2C];
 static bool i2c_obj_created[CIRCUITPY_BOARD_I2C];
-
-bool common_hal_board_is_i2c(mp_obj_t obj) {
-    for (uint8_t instance = 0; instance < CIRCUITPY_BOARD_I2C; instance++) {
-        if (obj == &i2c_obj[instance]) {
-            return true;
-        }
-    }
-    return false;
-}
 
 mp_obj_t common_hal_board_get_i2c(const mp_int_t instance) {
     return i2c_obj_created[instance] ? &i2c_obj[instance] : NULL;
@@ -88,15 +65,6 @@ typedef struct {
 static const board_spi_pin_t spi_pin[CIRCUITPY_BOARD_SPI] = CIRCUITPY_BOARD_SPI_PIN;
 static busio_spi_obj_t spi_obj[CIRCUITPY_BOARD_SPI];
 static bool spi_obj_created[CIRCUITPY_BOARD_SPI];
-
-bool common_hal_board_is_spi(mp_obj_t obj) {
-    for (uint8_t instance = 0; instance < CIRCUITPY_BOARD_SPI; instance++) {
-        if (obj == &spi_obj[instance]) {
-            return true;
-        }
-    }
-    return false;
-}
 
 mp_obj_t common_hal_board_get_spi(const mp_int_t instance) {
     return spi_obj_created[instance] ? &spi_obj[instance] : NULL;
@@ -136,15 +104,6 @@ static const board_uart_pin_t uart_pin[CIRCUITPY_BOARD_UART] = CIRCUITPY_BOARD_U
 static busio_uart_obj_t uart_obj[CIRCUITPY_BOARD_UART];
 static bool uart_obj_created[CIRCUITPY_BOARD_UART];
 
-bool common_hal_board_is_uart(mp_obj_t obj) {
-    for (uint8_t instance = 0; instance < CIRCUITPY_BOARD_UART; instance++) {
-        if (obj == &uart_obj[instance]) {
-            return true;
-        }
-    }
-    return false;
-}
-
 mp_obj_t common_hal_board_get_uart(const mp_int_t instance) {
     return uart_obj_created[instance] ? &uart_obj[instance] : NULL;
 }
@@ -174,64 +133,15 @@ mp_obj_t common_hal_board_create_uart(const mp_int_t instance) {
 void reset_board_buses(void) {
     #if CIRCUITPY_BOARD_I2C
     for (uint8_t instance = 0; instance < CIRCUITPY_BOARD_I2C; instance++) {
-        bool display_using_i2c = false;
-        #if CIRCUITPY_I2CDISPLAYBUS
-        for (uint8_t i = 0; i < CIRCUITPY_DISPLAY_LIMIT; i++) {
-            if (display_buses[i].bus_base.type == &i2cdisplaybus_i2cdisplaybus_type && display_buses[i].i2cdisplay_bus.bus == &i2c_obj[instance]) {
-                display_using_i2c = true;
-                break;
-            }
-        }
-        #endif
-        if (i2c_obj_created[instance]) {
-            // make sure I2C lock is not held over a soft reset
+        if (i2c_obj_created[instance] && !common_hal_busio_i2c_deinited(&i2c_obj[instance])) {
             common_hal_busio_i2c_unlock(&i2c_obj[instance]);
-            if (!display_using_i2c) {
-                common_hal_busio_i2c_deinit(&i2c_obj[instance]);
-                i2c_obj_created[instance] = false;
-            }
         }
     }
     #endif
     #if CIRCUITPY_BOARD_SPI
     for (uint8_t instance = 0; instance < CIRCUITPY_BOARD_SPI; instance++) {
-        bool display_using_spi = false;
-        #if CIRCUITPY_FOURWIRE || CIRCUITPY_SHARPDISPLAY || CIRCUITPY_AURORA_EPAPER
-        for (uint8_t i = 0; i < CIRCUITPY_DISPLAY_LIMIT; i++) {
-            mp_const_obj_t bus_type = display_buses[i].bus_base.type;
-            #if CIRCUITPY_FOURWIRE
-            if (bus_type == &fourwire_fourwire_type && display_buses[i].fourwire_bus.bus == &spi_obj[instance]) {
-                display_using_spi = true;
-                break;
-            }
-            #endif
-            #if CIRCUITPY_SHARPDISPLAY
-            if (bus_type == &sharpdisplay_framebuffer_type && display_buses[i].sharpdisplay.bus == &spi_obj[instance]) {
-                display_using_spi = true;
-                break;
-            }
-            #endif
-            #if CIRCUITPY_AURORA_EPAPER
-            if (bus_type == &aurora_epaper_framebuffer_type && display_buses[i].aurora_epaper.bus == &spi_obj[instance]) {
-                display_using_spi = true;
-                break;
-            }
-            #endif
-        }
-        #endif
-        if (spi_obj_created[instance]) {
-            if (!display_using_spi) {
-                common_hal_busio_spi_deinit(&spi_obj[instance]);
-                spi_obj_created[instance] = false;
-            }
-        }
-    }
-    #endif
-    #if CIRCUITPY_BOARD_UART
-    for (uint8_t instance = 0; instance < CIRCUITPY_BOARD_UART; instance++) {
-        if (uart_obj_created[instance]) {
-            common_hal_busio_uart_deinit(&uart_obj[instance]);
-            uart_obj_created[instance] = false;
+        if (spi_obj_created[instance] && !common_hal_busio_spi_deinited(&spi_obj[instance])) {
+            common_hal_busio_spi_unlock(&spi_obj[instance]);
         }
     }
     #endif

@@ -52,13 +52,21 @@ digitalinout_result_t common_hal_digitalio_digitalinout_construct(
     return DIGITALINOUT_OK;
 }
 
-void common_hal_digitalio_digitalinout_never_reset(
-    digitalio_digitalinout_obj_t *self) {
-    common_hal_never_reset_pin(self->pin);
-}
-
 bool common_hal_digitalio_digitalinout_deinited(digitalio_digitalinout_obj_t *self) {
     return self->pin == NULL;
+}
+
+bool common_hal_digitalio_digitalinout_is_moveable(digitalio_digitalinout_obj_t *self) {
+    return !common_hal_digitalio_digitalinout_deinited(self);
+}
+
+bool common_hal_digitalio_digitalinout_move(digitalio_digitalinout_obj_t *self, digitalio_digitalinout_obj_t *destination) {
+    if (!common_hal_digitalio_digitalinout_is_moveable(self)) {
+        return false;
+    }
+    *destination = *self;
+    self->pin = NULL;
+    return true;
 }
 
 void common_hal_digitalio_digitalinout_deinit(digitalio_digitalinout_obj_t *self) {

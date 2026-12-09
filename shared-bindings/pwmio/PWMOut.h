@@ -15,8 +15,6 @@ typedef enum pwmout_result_t {
     PWMOUT_OK,
     PWMOUT_INVALID_PIN,
     PWMOUT_INVALID_FREQUENCY,
-    PWMOUT_INVALID_FREQUENCY_ON_PIN,
-    PWMOUT_VARIABLE_FREQUENCY_NOT_AVAILABLE,
     PWMOUT_INTERNAL_RESOURCES_IN_USE,
     PWMOUT_INITIALIZATION_ERROR,
 } pwmout_result_t;
@@ -26,6 +24,10 @@ extern pwmout_result_t common_hal_pwmio_pwmout_construct(pwmio_pwmout_obj_t *sel
     bool variable_frequency);
 extern void common_hal_pwmio_pwmout_deinit(pwmio_pwmout_obj_t *self);
 extern bool common_hal_pwmio_pwmout_deinited(pwmio_pwmout_obj_t *self);
+// True when the live object can be relocated. move() returns false without
+// changing either object when relocation fails.
+extern bool common_hal_pwmio_pwmout_is_moveable(pwmio_pwmout_obj_t *self);
+extern bool common_hal_pwmio_pwmout_move(pwmio_pwmout_obj_t *self, pwmio_pwmout_obj_t *destination);
 extern void common_hal_pwmio_pwmout_set_duty_cycle(pwmio_pwmout_obj_t *self, uint16_t duty);
 extern uint16_t common_hal_pwmio_pwmout_get_duty_cycle(pwmio_pwmout_obj_t *self);
 extern void common_hal_pwmio_pwmout_set_frequency(pwmio_pwmout_obj_t *self, uint32_t frequency);
@@ -34,9 +36,5 @@ extern bool common_hal_pwmio_pwmout_get_variable_frequency(pwmio_pwmout_obj_t *s
 
 // Don't use this! It is only used internally for backwards compatibility.
 extern const mcu_pin_obj_t *common_hal_pwmio_pwmout_get_pin(pwmio_pwmout_obj_t *self);
-
-// This is used by the supervisor to claim PWMOut devices indefinitely.
-extern void common_hal_pwmio_pwmout_never_reset(pwmio_pwmout_obj_t *self);
-extern void common_hal_pwmio_pwmout_reset_ok(pwmio_pwmout_obj_t *self);
 
 extern void common_hal_pwmio_pwmout_raise_error(pwmout_result_t result);

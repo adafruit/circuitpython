@@ -9,7 +9,7 @@
 #include "py/obj.h"
 #include "py/ringbuf.h"
 
-#include "src/rp2_common/hardware_uart/include/hardware/uart.h"
+#include "hardware/uart.h"
 
 typedef struct {
     mp_obj_base_t base;
@@ -28,4 +28,3 @@ typedef struct {
 } busio_uart_obj_t;
 
 extern void reset_uart(void);
-extern void never_reset_uart(uint8_t num);

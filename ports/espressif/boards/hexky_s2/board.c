@@ -49,22 +49,31 @@ uint8_t display_init_sequence[] = {
 };
 
 
+static fourwire_fourwire_obj_t board_display_bus;
+busdisplay_busdisplay_obj_t board_display;
+
 void board_init(void) {
     busio_spi_obj_t *spi = common_hal_board_create_spi(0);
-    fourwire_fourwire_obj_t *bus = &allocate_display_bus()->fourwire_bus;
+    fourwire_fourwire_obj_t *bus = displayio_native_init(&board_display_bus, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
+    if (bus == NULL) {
+        return;
+    }
     bus->base.type = &fourwire_fourwire_type;
 
     common_hal_fourwire_fourwire_construct(
         bus,
         spi,
-        &pin_GPIO34,    // DC
-        &pin_GPIO33,     // CS
-        &pin_GPIO41,    // RST
+        MP_OBJ_FROM_PTR(&pin_GPIO34),    // DC
+        MP_OBJ_FROM_PTR(&pin_GPIO33),     // CS
+        MP_OBJ_FROM_PTR(&pin_GPIO41),    // RST
         40000000,       // baudrate
         0,              // polarity
         0               // phase
         );
-    busdisplay_busdisplay_obj_t *display = &allocate_display()->display;
+    busdisplay_busdisplay_obj_t *display = displayio_native_init(&board_display, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+    if (display == NULL) {
+        return;
+    }
     display->base.type = &busdisplay_busdisplay_type;
 
     common_hal_busdisplay_busdisplay_construct(
@@ -97,17 +106,7 @@ void board_init(void) {
         false,          // SH1107_addressing
         50000           // backlight pwm frequency
         );
-}
-
-bool espressif_board_reset_pin_number(gpio_num_t pin_number) {
-    // Override the I2C/TFT power pin reset to prevent resetting the display.
-    if (pin_number == 21) {
-        // Turn on TFT and I2C
-        gpio_set_direction(21, GPIO_MODE_DEF_OUTPUT);
-        gpio_set_level(21, true);
-        return true;
-    }
-    return false;
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 }
 
 // Use the MP_WEAK supervisor/shared/board.c versions of routines not defined here.

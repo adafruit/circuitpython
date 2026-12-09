@@ -28,6 +28,9 @@ typedef enum {
     #endif
 } digitalinout_result_t;
 
+// Include protocol after types are defined
+#include "shared-bindings/digitalio/DigitalInOutProtocol.h"
+
 typedef enum {
     DIGITALINOUT_REG_READ,
     DIGITALINOUT_REG_WRITE,
@@ -40,6 +43,10 @@ const mcu_pin_obj_t *common_hal_digitalio_validate_pin(mp_obj_t obj);
 digitalinout_result_t common_hal_digitalio_digitalinout_construct(digitalio_digitalinout_obj_t *self, const mcu_pin_obj_t *pin);
 void common_hal_digitalio_digitalinout_deinit(digitalio_digitalinout_obj_t *self);
 bool common_hal_digitalio_digitalinout_deinited(digitalio_digitalinout_obj_t *self);
+// True when the live object can be relocated. move() returns false without
+// changing either object when relocation fails.
+bool common_hal_digitalio_digitalinout_is_moveable(digitalio_digitalinout_obj_t *self);
+bool common_hal_digitalio_digitalinout_move(digitalio_digitalinout_obj_t *self, digitalio_digitalinout_obj_t *destination);
 digitalinout_result_t common_hal_digitalio_digitalinout_switch_to_input(digitalio_digitalinout_obj_t *self, digitalio_pull_t pull);
 digitalinout_result_t common_hal_digitalio_digitalinout_switch_to_output(digitalio_digitalinout_obj_t *self, bool value, digitalio_drive_mode_t drive_mode);
 digitalio_direction_t common_hal_digitalio_digitalinout_get_direction(digitalio_digitalinout_obj_t *self);
@@ -49,8 +56,20 @@ digitalinout_result_t common_hal_digitalio_digitalinout_set_drive_mode(digitalio
 digitalio_drive_mode_t common_hal_digitalio_digitalinout_get_drive_mode(digitalio_digitalinout_obj_t *self);
 digitalinout_result_t common_hal_digitalio_digitalinout_set_pull(digitalio_digitalinout_obj_t *self, digitalio_pull_t pull);
 digitalio_pull_t common_hal_digitalio_digitalinout_get_pull(digitalio_digitalinout_obj_t *self);
-void common_hal_digitalio_digitalinout_never_reset(digitalio_digitalinout_obj_t *self);
 digitalio_digitalinout_obj_t *assert_digitalinout(mp_obj_t obj);
 
 volatile uint32_t *common_hal_digitalio_digitalinout_get_reg(digitalio_digitalinout_obj_t *self, digitalinout_reg_op_t op, uint32_t *mask);
 bool common_hal_digitalio_has_reg_op(digitalinout_reg_op_t op);
+
+// Protocol wrapper functions - always available for direct calls
+void digitalinout_deinit(mp_obj_t self_in);
+bool digitalinout_deinited(mp_obj_t self_in);
+digitalinout_result_t digitalinout_switch_to_input(mp_obj_t self_in, digitalio_pull_t pull);
+digitalinout_result_t digitalinout_switch_to_output(mp_obj_t self_in, bool value, digitalio_drive_mode_t drive_mode);
+digitalio_direction_t digitalinout_get_direction(mp_obj_t self_in);
+mp_negative_errno_t digitalinout_set_value(mp_obj_t self_in, bool value);
+mp_negative_errno_t digitalinout_get_value(mp_obj_t self_in, bool *value);
+digitalinout_result_t digitalinout_set_drive_mode(mp_obj_t self_in, digitalio_drive_mode_t drive_mode);
+digitalio_drive_mode_t digitalinout_get_drive_mode(mp_obj_t self_in);
+digitalinout_result_t digitalinout_set_pull(mp_obj_t self_in, digitalio_pull_t pull);
+digitalio_pull_t digitalinout_get_pull(mp_obj_t self_in);

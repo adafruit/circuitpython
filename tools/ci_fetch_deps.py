@@ -35,17 +35,15 @@ def _all_submodules():
 all_submodules = _all_submodules()
 
 
-def matching_submodules(s):
-    if s.endswith("/"):
-        return [m for m in all_submodules if m.startswith(s)]
-    elif s not in all_submodules:
-        raise ValueError(f"{s!r} is not a submodule")
-    return [s]
-
-
 # Submodules needed by port builds outside of their ports directory.
 # Should we try and detect these?
 PORT_DEPS = {
+    "analog": [
+        "extmod/ulab/",
+        "lib/tlsf/",
+        "lib/tinyusb/",
+        "lib/protomatter",
+    ],
     "atmel-samd": [
         "extmod/ulab/",
         "lib/adafruit_floppy/",
@@ -56,20 +54,21 @@ PORT_DEPS = {
         "lib/tlsf",
         "data/nvm.toml/",
     ],
-    "broadcom": ["extmod/ulab/", "lib/tlsf", "lib/tinyusb/"],
     "cxd56": ["extmod/ulab/", "lib/tlsf", "lib/tinyusb/"],
     "espressif": [
         "extmod/ulab/",
         "lib/certificates/",
+        "lib/lvgl/",
+        "lib/mp3/",
         "lib/protomatter/",
         "lib/quirc/",
         "lib/tlsf",
         "lib/tinyusb/",
     ],
-    "litex": ["extmod/ulab/", "lib/tinyusb/", "lib/tlsf"],
-    "mimxrt10xx": ["extmod/ulab/", "lib/tinyusb/", "lib/tlsf", "data/nvm.toml/"],
+    "mimxrt10xx": ["extmod/ulab/", "lib/mp3/", "lib/tinyusb/", "lib/tlsf", "data/nvm.toml/"],
     "nordic": [
         "extmod/ulab/",
+        "lib/mbedtls/",
         "lib/mp3/",
         "lib/protomatter/",
         "lib/tinyusb/",
@@ -88,7 +87,6 @@ PORT_DEPS = {
         "lib/tlsf",
         "data/nvm.toml/",
     ],
-    "renode": ["lib/tlsf"],
     "silabs": ["extmod/ulab/", "data/nvm.toml/", "lib/tlsf"],
     "stm": [
         "extmod/ulab/",
@@ -97,6 +95,13 @@ PORT_DEPS = {
         "lib/tinyusb/",
         "lib/tlsf",
         "data/nvm.toml/",
+    ],
+    "zephyr-cp": [
+        "extmod/ulab/",
+        "lib/certificates/",
+        "lib/mp3/",
+        "lib/tinyusb/",
+        "lib/tlsf",
     ],
     # omit unix which is part of the "test" target below
 }
@@ -139,6 +144,32 @@ def fetch(where):
         for s in matching_submodules([w for w in where if w.startswith("frozen")]):
             run(f"Ensure tags exist in {s}", "git fetch --tags --depth 1", cwd=TOP / s)
 
+    # mbedtls 4.x keeps its crypto in a nested tf-psa-crypto submodule, and the PSA
+    # driver-wrapper generator needs the framework submodule. Init them by name rather
+    # than with --recursive, which would also pull tf-psa-crypto's own framework copy
+    # and drivers/pqcp/mldsa-native. Those are not needed to build.
+    # Keyed off the checkout rather than off `where`, because the targets that pull
+    # lib/mbedtls name it several different ways ("lib/mbedtls/", "lib/", or "." for
+    # the `all` target).
+    mbedtls = TOP / "lib" / "mbedtls"
+    if (mbedtls / ".gitmodules").exists():
+        depth_maybe = "" if clone_supports_filter else "--depth 1"
+        run(
+            "Init mbedtls nested submodules",
+            f"git submodule update --init {filter_maybe} {depth_maybe} tf-psa-crypto framework",
+            cwd=mbedtls,
+        )
+
+    # ESP-Hosted keeps the protobuf-c runtime in a nested submodule.
+    esp_hosted = TOP / "ports" / "espressif" / "esp-hosted"
+    if (esp_hosted / ".gitmodules").exists():
+        depth_maybe = "" if clone_supports_filter else "--depth 1"
+        run(
+            "Init esp-hosted nested submodules",
+            f"git submodule update --init {filter_maybe} {depth_maybe} common/protobuf-c",
+            cwd=esp_hosted,
+        )
+
 
 def set_output(name, value):
     if "GITHUB_OUTPUT" in os.environ:
@@ -175,13 +206,6 @@ def main(target):
         submodules = ["extmod/ulab", "frozen"]
     elif target == "mpy-cross" or target == "mpy-cross-mac":
         submodules = ["tools/"]  # for huffman
-    elif target == "windows":
-        # This builds one board from a number of ports so fill out a bunch of submodules
-        for port in ("atmel-samd", "nordic", "raspberrypi", "stm"):
-            submodules.append(f"ports/{port}")
-            submodules.extend(PORT_DEPS[port])
-        unique_submodules = set(submodules)
-        submodules = list(unique_submodules)
     elif target == "website":
         submodules = ["tools/adabot", "frozen"]
     elif target == "pre-commit":
@@ -191,28 +215,50 @@ def main(target):
             target
         ]
     else:
-        p = list(pathlib.Path(TOP).glob(f"ports/*/boards/{target}/mpconfigboard.mk"))
+        p = list(TOP.glob(f"ports/*/boards/{target}/mpconfigboard.mk"))
+        # Check to see if the board is nested under vendor.
+        if not p:
+            next_underscore = target.find("_")
+            while next_underscore != -1:
+                vendor = target[:next_underscore]
+                board = target[next_underscore + 1 :]
+                p = list(TOP.glob(f"ports/*/boards/{vendor}/{board}/circuitpython.toml"))
+                if p:
+                    break
+                next_underscore = target.find("_", next_underscore + 1)
+
         if not p:
             raise RuntimeError(f"Unsupported target: {target}")
 
         config = p[0]
         # Add the ports folder to init submodules
-        port_folder = config.parents[2]
+
+        if config.suffix == ".mk":
+            port_folder = config.parents[2]
+        else:
+            port_folder = config.parents[3]
         port = port_folder.name
         submodules.append(f"ports/{port}")
         submodules.append("tools/")  # for huffman
         submodules.extend(PORT_DEPS[port])
-        with config.open() as f:
-            for line in f.readlines():
-                prefix = "FROZEN_MPY_DIRS += $(TOP)/"
-                if line.startswith(prefix):
-                    lib_folder = line.strip()[len(prefix) :]
-                    # Drop everything after the second folder because the frozen
-                    # folder may be inside the submodule.
-                    if lib_folder.count("/") > 1:
-                        lib_folder = lib_folder.split("/", maxsplit=2)
-                        lib_folder = "/".join(lib_folder[:2])
-                    submodules.append(lib_folder)
+        if config.suffix == ".mk":
+            with config.open() as f:
+                for line in f.readlines():
+                    prefix = "FROZEN_MPY_DIRS += $(TOP)/"
+                    if line.startswith(prefix):
+                        lib_folder = line.strip()[len(prefix) :]
+                        # Drop everything after the second folder because the frozen
+                        # folder may be inside the submodule.
+                        if lib_folder.count("/") > 1:
+                            lib_folder = lib_folder.split("/", maxsplit=2)
+                            lib_folder = "/".join(lib_folder[:2])
+                        submodules.append(lib_folder)
+                        # The frozen manifest build needs micropython-lib.
+                        if "lib/micropython-lib" not in submodules:
+                            submodules.append("lib/micropython-lib")
+        else:
+            # TODO: Add a way to specify frozen modules in circuitpython.toml
+            pass
 
     print("Submodules:", " ".join(submodules))
 
@@ -233,6 +279,6 @@ if __name__ == "__main__":
 
     run("Sync submodule URLs", "git submodule sync --quiet", cwd=TOP)
 
-    # Target will be a board, "test", "docs", "mpy-cross-mac", or "windows"
+    # Target will be a board, "test", "docs" or "mpy-cross-mac"
     for target in sys.argv[1:]:
         main(target)

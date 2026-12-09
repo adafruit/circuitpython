@@ -23,7 +23,7 @@
 //|     buffer: WriteableBuffer,
 //|     data: digitalio.DigitalInOut,
 //|     index: digitalio.DigitalInOut,
-//|     index_wait=0.220,
+//|     index_wait: float = 0.220,
 //| ) -> int:
 //|     """Read flux transition information into the buffer.
 //|
@@ -39,6 +39,7 @@
 //|     :return: The actual number of bytes of read
 //|     """
 //|     ...
+//|
 //|
 static mp_obj_t floppyio_flux_readinto(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     #if CIRCUITPY_DIGITALIO
@@ -102,7 +103,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(floppyio_flux_readinto_obj, 0, floppyio_flux_readinto
 //|         def ns_to_count(ns, samplerate):
 //|             return round(ns * samplerate * 1e-9)
 //|
-//|      This means the following typical values are a good starting place for a 1.44MB floppy:
+//|     This means the following typical values are a good starting place for a 1.44MB floppy:
 //|
 //|     .. code-block:: py
 //|
@@ -118,6 +119,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(floppyio_flux_readinto_obj, 0, floppyio_flux_readinto
 //|     :return: The actual number of sectors read
 //|     """
 //|     ...
+//|
 //|
 static mp_obj_t floppyio_mfm_readinto(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     enum { ARG_buffer, ARG_flux, ARG_t2_max, ARG_t3_max, ARG_validity, ARG_clear_validity };
@@ -135,7 +137,7 @@ static mp_obj_t floppyio_mfm_readinto(size_t n_args, const mp_obj_t *pos_args, m
     mp_buffer_info_t bufinfo;
     mp_get_buffer_raise(args[ARG_buffer].u_obj, &bufinfo, MP_BUFFER_WRITE);
     if (bufinfo.len % 512 != 0) {
-        mp_raise_ValueError(MP_ERROR_TEXT("Buffer must be a multiple of 512 bytes"));
+        mp_raise_ValueError_varg(MP_ERROR_TEXT("Buffer must be a multiple of %d bytes"), 512);
     }
     size_t n_sectors = bufinfo.len / 512;
 
@@ -145,10 +147,10 @@ static mp_obj_t floppyio_mfm_readinto(size_t n_args, const mp_obj_t *pos_args, m
     mp_buffer_info_t bufinfo_validity;
     uint8_t validity_buf[n_sectors];
     if (args[ARG_validity].u_obj) {
-        mp_get_buffer_raise(args[ARG_validity].u_obj, &bufinfo_validity, MP_BUFFER_READ);
+        mp_get_buffer_raise(args[ARG_validity].u_obj, &bufinfo_validity, MP_BUFFER_WRITE);
         mp_arg_validate_length_min(bufinfo_validity.len, n_sectors, MP_QSTR_validity);
         if (args[ARG_clear_validity].u_bool) {
-            memset(validity_buf, 0, sizeof(validity_buf));
+            memset(bufinfo_validity.buf, 0, n_sectors);
         }
     } else {
         bufinfo_validity.buf = &validity_buf;

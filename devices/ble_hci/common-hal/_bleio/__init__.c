@@ -21,8 +21,6 @@
 // UUID shared by all cccd's.
 bleio_uuid_obj_t cccd_uuid;
 
-bool vm_used_ble;
-
 // void check_sec_status(uint8_t sec_status) {
 //     if (sec_status == BLE_GAP_SEC_STATUS_SUCCESS) {
 //         return;
@@ -30,7 +28,7 @@ bool vm_used_ble;
 
 //     switch (sec_status) {
 //         case BLE_GAP_SEC_STATUS_UNSPECIFIED:
-//             mp_raise_bleio_SecurityError(MP_ERROR_TEXT("Unspecified issue. Can be that the pairing prompt on the other device was declined or ignored."));
+//             mp_raise_bleio_SecurityError(MP_ERROR_TEXT("Unspecified issue. The pairing request on the other device may have been declined or ignored."));
 //             return;
 //         default:
 //             mp_raise_bleio_SecurityError(MP_ERROR_TEXT("Unknown security error: 0x%04x"), sec_status);
@@ -38,31 +36,36 @@ bool vm_used_ble;
 // }
 
 void common_hal_bleio_init(void) {
+    // Called on every import of _bleio. This is the only initialization HCI gets:
+    // unlike other ports, nothing runs at board startup, because HCI is unusable
+    // until user code supplies an adapter (UART, etc.) anyway.
+    // Create a UUID object for all CCCD's.
+    cccd_uuid.base.type = &bleio_uuid_type;
+    common_hal_bleio_uuid_construct(&cccd_uuid, BLE_UUID_CCCD, NULL);
+    // Keep an enabled adapter's state: every module that uses _bleio imports it again.
+    // bleio_reset() resets at the end of each run.
+    if (!common_hal_bleio_adapter_obj.enabled) {
+        bleio_hci_reset();
+    }
 }
 
-void bleio_user_reset() {
+void bleio_user_reset(void) {
     // HCI doesn't support the BLE workflow so just do a full reset.
     bleio_reset();
 }
 
 // Turn off BLE on a reset or reload.
-void bleio_reset() {
-    // Create a UUID object for all CCCD's.
-    cccd_uuid.base.type = &bleio_uuid_type;
-    common_hal_bleio_uuid_construct(&cccd_uuid, BLE_UUID_CCCD, NULL);
-
+void bleio_reset(void) {
     bleio_hci_reset();
 
-    if (!common_hal_bleio_adapter_get_enabled(&common_hal_bleio_adapter_obj)) {
+    bleio_adapter_obj_t *adapter = &common_hal_bleio_adapter_obj;
+    // The adapter belongs to the program and its UART is on the VM heap: always free it.
+    // Also when the adapter was not kept because enabling it failed.
+    bleio_adapter_reset(adapter);
+    if (!adapter->allocated) {
         return;
     }
-    bleio_adapter_reset(&common_hal_bleio_adapter_obj);
-    if (!vm_used_ble) {
-        // No user-code BLE operations were done, so we can maintain the supervisor state.
-        return;
-    }
-    common_hal_bleio_adapter_set_enabled(&common_hal_bleio_adapter_obj, false);
-    common_hal_bleio_adapter_obj.allocated = false;
+    adapter->allocated = false;
 
     bleio_set_adapter(mp_const_none);
 
@@ -84,7 +87,7 @@ bleio_adapter_obj_t *common_hal_bleio_allocate_adapter_or_raise(void) {
     return &common_hal_bleio_adapter_obj;
 }
 
-void common_hal_bleio_check_connected(uint16_t conn_handle) {
+void bleio_check_connected(uint16_t conn_handle) {
     if (conn_handle == BLE_CONN_HANDLE_INVALID) {
         mp_raise_ConnectionError(MP_ERROR_TEXT("Not connected"));
     }

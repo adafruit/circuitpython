@@ -7,7 +7,9 @@
 // Include strchrnul()
 #define _GNU_SOURCE
 
+#include <inttypes.h>
 #include <stdarg.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "extmod/vfs.h"
@@ -15,15 +17,14 @@
 #include "genhdr/mpversion.h"
 #include "py/mperrno.h"
 #include "py/mpstate.h"
+#include "py/persistentcode.h"
 
-#include "shared-bindings/wifi/Radio.h"
-#include "shared/timeutils/timeutils.h"
-#include "supervisor/fatfs.h"
 #include "supervisor/filesystem.h"
 #include "supervisor/port.h"
 #include "supervisor/shared/reload.h"
 #include "supervisor/shared/web_workflow/web_workflow.h"
 #include "supervisor/shared/web_workflow/websocket.h"
+#include "supervisor/shared/web_workflow/display_stream.h"
 #include "supervisor/shared/workflow.h"
 
 #include "shared-bindings/hashlib/__init__.h"
@@ -42,12 +43,29 @@
 #include "shared-bindings/socketpool/Socket.h"
 #include "shared-bindings/socketpool/SocketPool.h"
 
-#if CIRCUITPY_WIFI
-#include "shared-bindings/wifi/__init__.h"
+#if CIRCUITPY_HOSTNETWORK
+#include "bindings/hostnetwork/__init__.h"
 #endif
 
-#if CIRCUITPY_OS_GETENV
-#include "shared-module/os/__init__.h"
+#if CIRCUITPY_WIFI
+#include "common-hal/wifi/__init__.h"
+#include "shared-bindings/wifi/__init__.h"
+#include "shared-bindings/wifi/Radio.h"
+#endif
+
+#if CIRCUITPY_MII
+#include "shared-bindings/mii/__init__.h"
+#include "shared-bindings/mii/Ethernet.h"
+#endif
+
+#if CIRCUITPY_AIRLIFT
+#include "shared-module/_airlift/network.h"
+#include "shared-module/_airlift/transport.h"
+#include "supervisor/shared/tick.h"
+#endif
+
+#if CIRCUITPY_SETTINGS_TOML
+#include "supervisor/shared/settings.h"
 #endif
 
 enum request_state {
@@ -79,18 +97,28 @@ typedef struct {
     bool json;
     bool websocket;
     bool new_socket;
-    uint32_t websocket_version;
+    bool held;              // a file the running program uses: replied to once the VM stops
     // RFC6455 for websockets says this header should be 24 base64 characters long.
     char websocket_key[24 + 1];
 } _request;
 
+#if CIRCUITPY_WIFI
 static wifi_radio_error_t _wifi_status = WIFI_RADIO_ERROR_NONE;
+#endif
 
-#if CIRCUITPY_STATUS_BAR
+#if CIRCUITPY_STATUS_BAR && (CIRCUITPY_WIFI || CIRCUITPY_HOSTNETWORK || CIRCUITPY_MII || CIRCUITPY_AIRLIFT)
 // Store various last states to compute if status bar needs an update.
 static bool _last_enabled = false;
 static uint32_t _last_ip = 0;
+static mp_int_t _last_web_api_port = 80;
+#endif
+
+#if CIRCUITPY_STATUS_BAR && CIRCUITPY_WIFI
 static wifi_radio_error_t _last_wifi_status = WIFI_RADIO_ERROR_NONE;
+#endif
+
+#if CIRCUITPY_STATUS_BAR && CIRCUITPY_AIRLIFT
+static uint8_t _last_airlift_status = AIRLIFT_WL_NO_SHIELD;
 #endif
 
 #if CIRCUITPY_MDNS
@@ -171,11 +199,7 @@ static bool _base64_in_place(char *buf, size_t in_len, size_t out_len) {
     return true;
 }
 
-static void _update_encoded_ip(void) {
-    uint32_t ipv4_address = 0;
-    if (common_hal_wifi_radio_get_enabled(&common_hal_wifi_radio_obj)) {
-        ipv4_address = wifi_radio_get_ipv4_address(&common_hal_wifi_radio_obj);
-    }
+static void _update_encoded_ip(uint32_t ipv4_address) {
     if (_encoded_ip != ipv4_address) {
         uint8_t *octets = (uint8_t *)&ipv4_address;
         snprintf(_our_ip_encoded, sizeof(_our_ip_encoded), "%d.%d.%d.%d", octets[0], octets[1], octets[2], octets[3]);
@@ -183,81 +207,276 @@ static void _update_encoded_ip(void) {
     }
 }
 
+static bool _get_web_workflow_ip(uint32_t *ipv4_address) {
+    *ipv4_address = 0;
+    #if CIRCUITPY_WIFI
+    if (!common_hal_wifi_radio_get_enabled(&common_hal_wifi_radio_obj)) {
+        return false;
+    }
+    *ipv4_address = wifi_radio_get_ipv4_address(&common_hal_wifi_radio_obj);
+    return true;
+    #elif CIRCUITPY_HOSTNETWORK
+    // hostnetwork uses the host network namespace and is reachable via localhost.
+    *ipv4_address = 0x0100007f; // 127.0.0.1
+    return true;
+    #elif CIRCUITPY_MII
+    mii_ethernet_obj_t *eth = (mii_ethernet_obj_t *)mii_get_default_instance();
+    if (eth == NULL || !common_hal_mii_ethernet_get_enabled(eth)) {
+        return false;
+    }
+    *ipv4_address = mii_get_ipv4_address();
+    return true;
+    #elif CIRCUITPY_AIRLIFT
+    // Cached, so the status bar doesn't cause SPI traffic.
+    if (!airlift_transport_active()) {
+        return false;
+    }
+    *ipv4_address = airlift_network_ipv4_address();
+    return true;
+    #else
+    return false;
+    #endif
+}
+
+// Get the network interface hostname (the one sent to the DHCP server) when
+// no mDNS server is active to provide one. Never allocates. Returns "" when
+// there isn't one.
+static const char *_get_web_workflow_hostname(void) {
+    #if CIRCUITPY_WIFI
+    if (!common_hal_wifi_radio_get_enabled(&common_hal_wifi_radio_obj)) {
+        return "";
+    }
+    return wifi_get_hostname_raw();
+    #elif CIRCUITPY_MII
+    mii_ethernet_obj_t *eth = (mii_ethernet_obj_t *)mii_get_default_instance();
+    if (eth == NULL || !common_hal_mii_ethernet_get_enabled(eth)) {
+        return "";
+    }
+    return mii_get_hostname_raw();
+    #else
+    return "";
+    #endif
+}
+
+#if CIRCUITPY_STATUS_BAR
+static void _print_web_workflow_endpoint(void) {
+    mp_printf(&mp_plat_print, "%s", _our_ip_encoded);
+    if (web_api_port != 80) {
+        mp_printf(&mp_plat_print, ":%d", web_api_port);
+    }
+}
+#endif
+
 mdns_server_obj_t *supervisor_web_workflow_mdns(mp_obj_t network_interface) {
-    #if CIRCUITPY_MDNS
+    #if CIRCUITPY_MDNS && CIRCUITPY_WIFI
     if (network_interface == &common_hal_wifi_radio_obj &&
         mdns.base.type == &mdns_server_type) {
         return &mdns;
     }
     #endif
+    (void)network_interface;
     return NULL;
 }
 
 #if CIRCUITPY_STATUS_BAR
 bool supervisor_web_workflow_status_dirty(void) {
-    return common_hal_wifi_radio_get_enabled(&common_hal_wifi_radio_obj) != _last_enabled ||
-           _encoded_ip != _last_ip ||
-           _last_wifi_status != _wifi_status;
+    #if CIRCUITPY_WIFI || CIRCUITPY_HOSTNETWORK || CIRCUITPY_MII || CIRCUITPY_AIRLIFT
+    uint32_t ipv4_address = 0;
+    bool enabled = _get_web_workflow_ip(&ipv4_address);
+    if (enabled != _last_enabled || ipv4_address != _last_ip || web_api_port != _last_web_api_port) {
+        return true;
+    }
+    #if CIRCUITPY_WIFI
+    if (_last_wifi_status != _wifi_status) {
+        return true;
+    }
+    #endif
+    #if CIRCUITPY_AIRLIFT
+    if (_last_airlift_status != airlift_network_status()) {
+        return true;
+    }
+    #endif
+    return false;
+    #else
+    return false;
+    #endif
 }
 #endif
 
 #if CIRCUITPY_STATUS_BAR
 void supervisor_web_workflow_status(void) {
-    _last_enabled = common_hal_wifi_radio_get_enabled(&common_hal_wifi_radio_obj);
+    #if CIRCUITPY_WIFI || CIRCUITPY_HOSTNETWORK || CIRCUITPY_MII || CIRCUITPY_AIRLIFT
+    uint32_t ipv4_address = 0;
+    _last_enabled = _get_web_workflow_ip(&ipv4_address);
+    _last_web_api_port = web_api_port;
+
     if (_last_enabled) {
-        uint32_t ipv4_address = wifi_radio_get_ipv4_address(&common_hal_wifi_radio_obj);
+        _update_encoded_ip(ipv4_address);
+        _last_ip = _encoded_ip;
+
         if (ipv4_address != 0) {
-            _update_encoded_ip();
-            _last_ip = _encoded_ip;
-            mp_printf(&mp_plat_print, "%s", _our_ip_encoded);
-            if (web_api_port != 80) {
-                mp_printf(&mp_plat_print, ":%d", web_api_port);
-            }
+            _print_web_workflow_endpoint();
             // TODO: Use these unicode to show signal strength: ▂▄▆█
             return;
         }
-        serial_write_compressed(MP_ERROR_TEXT("Wi-Fi: "));
-        _last_wifi_status = _wifi_status;
-        if (_wifi_status == WIFI_RADIO_ERROR_AUTH_EXPIRE ||
-            _wifi_status == WIFI_RADIO_ERROR_AUTH_FAIL) {
-            serial_write_compressed(MP_ERROR_TEXT("Authentication failure"));
-        } else if (_wifi_status != WIFI_RADIO_ERROR_NONE) {
-            mp_printf(&mp_plat_print, "%d", _wifi_status);
-        } else if (ipv4_address == 0) {
-            _last_ip = 0;
-            serial_write_compressed(MP_ERROR_TEXT("No IP"));
-        } else {
-        }
-    } else {
-        // Keep Wi-Fi print separate so its data can be matched with the one above.
-        serial_write_compressed(MP_ERROR_TEXT("Wi-Fi: "));
-        serial_write_compressed(MP_ERROR_TEXT("off"));
     }
+
+    #if CIRCUITPY_WIFI
+    serial_write_compressed(MP_ERROR_TEXT("Wi-Fi: "));
+    _last_wifi_status = _wifi_status;
+    if (!_last_enabled) {
+        serial_write_compressed(MP_ERROR_TEXT("off"));
+    } else if (_wifi_status == WIFI_RADIO_ERROR_AUTH_EXPIRE ||
+               _wifi_status == WIFI_RADIO_ERROR_AUTH_FAIL) {
+        serial_write_compressed(MP_ERROR_TEXT("Authentication failure"));
+    } else if (_wifi_status != WIFI_RADIO_ERROR_NONE) {
+        mp_printf(&mp_plat_print, "%d", _wifi_status);
+    } else {
+        _last_ip = 0;
+        serial_write_compressed(MP_ERROR_TEXT("No IP"));
+    }
+    #elif CIRCUITPY_MII
+    _last_ip = 0;
+    serial_write_compressed(MP_ERROR_TEXT("No IP"));
+    #elif CIRCUITPY_AIRLIFT
+    serial_write_compressed(MP_ERROR_TEXT("Wi-Fi: "));
+    _last_airlift_status = airlift_network_status();
+    if (!_last_enabled) {
+        serial_write_compressed(MP_ERROR_TEXT("off"));
+    } else if (_last_airlift_status == AIRLIFT_WL_CONNECT_FAILED) {
+        serial_write_compressed(MP_ERROR_TEXT("Authentication failure"));
+    } else {
+        _last_ip = 0;
+        serial_write_compressed(MP_ERROR_TEXT("No IP"));
+    }
+    #endif
+    #else
+    return;
+    #endif
+}
+#endif
+
+#if CIRCUITPY_WEB_WORKFLOW && CIRCUITPY_SETTINGS_TOML && (CIRCUITPY_WIFI || CIRCUITPY_HOSTNETWORK || CIRCUITPY_MII || CIRCUITPY_AIRLIFT)
+// Reads CIRCUITPY_WEB_API_PASSWORD into _api_password, encoded for HTTP basic
+// auth. Returns false if it isn't set.
+static bool _get_api_password(void) {
+    const size_t api_password_len = sizeof(_api_password) - 1;
+    settings_err_t result = settings_get_str("CIRCUITPY_WEB_API_PASSWORD", _api_password + 1, api_password_len);
+    if (result != SETTINGS_OK) {
+        return false;
+    }
+    _api_password[0] = ':';
+    _base64_in_place(_api_password, strlen(_api_password), sizeof(_api_password) - 1);
+    return true;
+}
+#endif
+
+#if CIRCUITPY_WEB_WORKFLOW && CIRCUITPY_SETTINGS_TOML && (CIRCUITPY_WIFI || CIRCUITPY_HOSTNETWORK || CIRCUITPY_MII || CIRCUITPY_AIRLIFT)
+static bool _open_listening(void) {
+    #if CIRCUITPY_SOCKETPOOL_IPV6
+    bool opened = socketpool_socket(&pool, SOCKETPOOL_AF_INET6, SOCKETPOOL_SOCK_STREAM, 0, &listening);
+    #else
+    bool opened = socketpool_socket(&pool, SOCKETPOOL_AF_INET, SOCKETPOOL_SOCK_STREAM, 0, &listening);
+    #endif
+    // Ports with an offloaded network stack can refuse to create a
+    // socket until the interface has an address (this board returns
+    // ENOTCONN before DHCP completes). Binding and listening on the
+    // unset descriptor then fails with EBADF, and reporting success
+    // leaves the supervisor polling a socket that was never opened.
+    //
+    // Returning false avoids that but is not a retry: the background
+    // callback never re-enters this function, so the next attempt is
+    // the next supervisor_workflow_reset(), i.e. a VM restart. A board
+    // that only gets an address after boot will not bring the workflow
+    // up on its own until then. (AirLift boards do retry; see
+    // _airlift_retry_listening().)
+    if (!opened) {
+        return false;
+    }
+    common_hal_socketpool_socket_settimeout(&listening, 0);
+    if (common_hal_socketpool_socket_bind(&listening, "", 0, web_api_port) != 0) {
+        common_hal_socketpool_socket_close(&listening);
+        return false;
+    }
+    if (!common_hal_socketpool_socket_listen(&listening, 1)) {
+        common_hal_socketpool_socket_close(&listening);
+        return false;
+    }
+    #if CIRCUITPY_DISPLAYIO
+    display_stream_listen(&pool);
+    #endif
+    return true;
+}
+#endif
+
+#if CIRCUITPY_AIRLIFT
+// User code may reset the ESP32 or change its network, which closes the
+// listening socket, and nothing calls back when the network comes back. So the
+// background pass reopens it: right away after a reset, otherwise at most every
+// 5 seconds. It is never closed to reopen it; nina-fw can't stop a listener.
+static void _airlift_retry_listening(void) {
+    static uint64_t last_try_ms;
+    static uint32_t last_try_generation;
+    if (!common_hal_socketpool_socket_get_closed(&listening) ||
+        airlift_network_status() != AIRLIFT_WL_CONNECTED) {
+        return;
+    }
+    uint64_t now = supervisor_ticks_ms64();
+    if (last_try_generation == airlift_transport_generation() && now - last_try_ms < 5000) {
+        return;
+    }
+    last_try_ms = now;
+    last_try_generation = airlift_transport_generation();
+    _open_listening();
 }
 #endif
 
 bool supervisor_start_web_workflow(void) {
-    #if CIRCUITPY_WEB_WORKFLOW && CIRCUITPY_WIFI && CIRCUITPY_OS_GETENV
+    #if CIRCUITPY_WEB_WORKFLOW && CIRCUITPY_SETTINGS_TOML && (CIRCUITPY_WIFI || CIRCUITPY_HOSTNETWORK || CIRCUITPY_MII || CIRCUITPY_AIRLIFT)
 
+    #if CIRCUITPY_WIFI
+    mp_obj_t socketpool_radio = MP_OBJ_FROM_PTR(&common_hal_wifi_radio_obj);
+    #elif CIRCUITPY_MII
+    mp_obj_t socketpool_radio = mii_get_default_instance();
+    if (socketpool_radio == NULL) {
+        // The board never registered its ethernet instance.
+        return false;
+    }
+    #elif CIRCUITPY_AIRLIFT
+    mp_obj_t socketpool_radio = MP_OBJ_FROM_PTR(&airlift_socketpool_interface);
+    #else
+    mp_obj_t socketpool_radio = MP_OBJ_FROM_PTR(&common_hal_hostnetwork_obj);
+    #endif
+
+    settings_err_t result;
+
+    #if CIRCUITPY_WIFI || CIRCUITPY_AIRLIFT
     char ssid[33];
     char password[64];
 
-    os_getenv_err_t result = common_hal_os_getenv_str("CIRCUITPY_WIFI_SSID", ssid, sizeof(ssid));
-    if (result != GETENV_OK) {
+    result = settings_get_str("CIRCUITPY_WIFI_SSID", ssid, sizeof(ssid));
+    if (result != SETTINGS_OK || strlen(ssid) < 1) {
         return false;
     }
 
-    result = common_hal_os_getenv_str("CIRCUITPY_WIFI_PASSWORD", password, sizeof(password));
-    if (result == GETENV_ERR_NOT_FOUND) {
+    result = settings_get_str("CIRCUITPY_WIFI_PASSWORD", password, sizeof(password));
+    if (result == SETTINGS_ERR_NOT_FOUND) {
         // if password is unspecified, assume an open network
         password[0] = '\0';
-    } else if (result != GETENV_OK) {
+    } else if (result != SETTINGS_OK) {
         return false;
     }
+    #endif
 
+    #if CIRCUITPY_WIFI
     if (!common_hal_wifi_radio_get_enabled(&common_hal_wifi_radio_obj)) {
         common_hal_wifi_init(false);
         common_hal_wifi_radio_set_enabled(&common_hal_wifi_radio_obj, true);
+        // The radio stays off if Wi-Fi couldn't start, for example with no Wi-Fi firmware on a
+        // co-processor. connect() raises in that case, and there is no VM to catch it here.
+        if (!common_hal_wifi_radio_get_enabled(&common_hal_wifi_radio_obj)) {
+            return false;
+        }
     }
 
     // TODO: Do our own scan so that we can find the channel we want before calling connect.
@@ -275,50 +494,86 @@ bool supervisor_start_web_workflow(void) {
         common_hal_wifi_radio_set_enabled(&common_hal_wifi_radio_obj, false);
         return false;
     }
+    #elif CIRCUITPY_AIRLIFT
+    // Without an API password there's no web workflow, so leave the ESP32 to
+    // user code. Native Wi-Fi connects without one, so this is read here only
+    // for AirLift, before the ESP32 is touched.
+    if (!_get_api_password()) {
+        return false;
+    }
 
-    // Skip starting the workflow if we're not starting from power on or reset.
+    if (!airlift_transport_init()) {
+        return false;
+    }
+
+    // Returns early if already connected to this network, so the open
+    // connections survive. If it fails, the background keeps trying.
+    airlift_network_join(ssid, password);
+    #endif
+
+    #if CIRCUITPY_MII && !CIRCUITPY_WIFI
+    mii_ethernet_obj_t *eth = (mii_ethernet_obj_t *)mii_get_default_instance();
+    if (eth == NULL) {
+        return false;
+    }
+    // Re-enable the interface in case user code disabled it before a reload.
+    if (!common_hal_mii_ethernet_get_enabled(eth)) {
+        common_hal_mii_ethernet_set_enabled(eth, true);
+    }
+
+    // The listening socket cannot be created until the interface has an
+    // address, so wait out the DHCP lease. This brings the workflow up during
+    // the first VM start instead of after the next one.
+    mii_wait_for_lease();
+    #endif
+
+    // Skip starting the workflow if the reset reason reflects a problem.
     const mcu_reset_reason_t reset_reason = common_hal_mcu_processor_get_reset_reason();
-    if (reset_reason != RESET_REASON_POWER_ON &&
-        reset_reason != RESET_REASON_RESET_PIN &&
-        reset_reason != RESET_REASON_DEEP_SLEEP_ALARM &&
-        reset_reason != RESET_REASON_UNKNOWN &&
-        reset_reason != RESET_REASON_SOFTWARE) {
+    if (reset_reason == MCU_RESET_REASON_BROWNOUT ||
+        reset_reason == MCU_RESET_REASON_RESCUE_DEBUG) {
         return false;
     }
 
     bool initialized = pool.base.type == &socketpool_socketpool_type;
 
     if (!initialized) {
-        result = common_hal_os_getenv_str("CIRCUITPY_WEB_INSTANCE_NAME", web_instance_name, sizeof(web_instance_name));
-        if (result != GETENV_OK || web_instance_name[0] == '\0') {
+        result = settings_get_str("CIRCUITPY_WEB_INSTANCE_NAME", web_instance_name, sizeof(web_instance_name));
+        if (result != SETTINGS_OK || web_instance_name[0] == '\0') {
             strcpy(web_instance_name, MICROPY_HW_BOARD_NAME);
         }
 
         // (leaves new_port unchanged on any failure)
-        (void)common_hal_os_getenv_int("CIRCUITPY_WEB_API_PORT", &web_api_port);
+        (void)settings_get_int("CIRCUITPY_WEB_API_PORT", &web_api_port);
 
-        const size_t api_password_len = sizeof(_api_password) - 1;
-        result = common_hal_os_getenv_str("CIRCUITPY_WEB_API_PASSWORD", _api_password + 1, api_password_len);
-        if (result == GETENV_OK) {
-            _api_password[0] = ':';
-            _base64_in_place(_api_password, strlen(_api_password), sizeof(_api_password) - 1);
-        } else { // Skip starting web-workflow when no password is passed.
+        if (!_get_api_password()) { // Skip starting web-workflow when no password is passed.
             return false;
         }
 
         pool.base.type = &socketpool_socketpool_type;
-        common_hal_socketpool_socketpool_construct(&pool, &common_hal_wifi_radio_obj);
+        common_hal_socketpool_socketpool_construct(&pool, socketpool_radio);
 
         socketpool_socket_reset(&listening);
         socketpool_socket_reset(&active);
 
         websocket_init();
+        #if CIRCUITPY_DISPLAYIO
+        display_stream_init();
+        mp_int_t vnc_port = 0;
+        (void)settings_get_int("CIRCUITPY_WEB_VNC_PORT", &vnc_port);
+        bool vnc_keys = false;
+        (void)settings_get_bool("CIRCUITPY_WEB_VNC_KEYS", &vnc_keys);
+        display_stream_set_vnc(vnc_port, vnc_keys);
+        mp_int_t display_rate_limit = 0;
+        (void)settings_get_int("CIRCUITPY_WEB_DISPLAY_RATE_LIMIT", &display_rate_limit);
+        display_stream_set_rate_limit(display_rate_limit);
+        #endif
     }
 
     initialized = pool.base.type == &socketpool_socketpool_type;
 
     if (initialized) {
-        if (!common_hal_socketpool_socket_get_closed(&active)) {
+        // A held request waits for exactly this reset, so keep its socket.
+        if (!active_request.held && !common_hal_socketpool_socket_get_closed(&active)) {
             common_hal_socketpool_socket_close(&active);
         }
 
@@ -337,16 +592,13 @@ bool supervisor_start_web_workflow(void) {
         }
         #endif
 
-        if (common_hal_socketpool_socket_get_closed(&listening)) {
-            #if CIRCUITPY_SOCKETPOOL_IPV6
-            socketpool_socket(&pool, SOCKETPOOL_AF_INET6, SOCKETPOOL_SOCK_STREAM, 0, &listening);
+        if (common_hal_socketpool_socket_get_closed(&listening) && !_open_listening()) {
+            #if CIRCUITPY_AIRLIFT
+            // Report success anyway, so the background callback is installed:
+            // it keeps trying (_airlift_retry_listening()).
             #else
-            socketpool_socket(&pool, SOCKETPOOL_AF_INET, SOCKETPOOL_SOCK_STREAM, 0, &listening);
+            return false;
             #endif
-            common_hal_socketpool_socket_settimeout(&listening, 0);
-            // Bind to any ip. (Not checking for failures)
-            common_hal_socketpool_socket_bind(&listening, "", 0, web_api_port);
-            common_hal_socketpool_socket_listen(&listening, 1);
         }
         // Wake polling thread (maybe)
         socketpool_socket_poll_resume();
@@ -373,7 +625,7 @@ void web_workflow_send_raw(socketpool_socket_obj_t *socket, bool flush, const ui
             total_sent += sent;
             if (total_sent < len) {
                 // Yield so that network code can run.
-                port_yield();
+                port_task_sleep_ms(4);
             }
         }
     }
@@ -652,11 +904,13 @@ static void _reply_redirect(socketpool_socket_obj_t *socket, _request *request, 
 }
 #endif
 
-static void _reply_directory_json(socketpool_socket_obj_t *socket, _request *request, fs_user_mount_t *fs_mount, FF_DIR *dir, const char *request_path, const char *path) {
-    FILINFO file_info;
-    char *fn = file_info.fname;
-    FRESULT res = f_readdir(dir, &file_info);
-    if (res != FR_OK) {
+static void _reply_directory_json(socketpool_socket_obj_t *socket, _request *request, supervisor_vfs_t *fs_mount, supervisor_vfs_dir_t *dir, const char *request_path, const char *path) {
+    char fn[FF_MAX_LFN + 1];
+    bool is_dir = false;
+    size_t file_size = 0;
+    uint64_t mtime_ns = 0;
+    supervisor_fs_err_t res = supervisor_vfs_readdir(dir, fn, sizeof(fn), &is_dir, &file_size, &mtime_ns);
+    if (res != SUPERVISOR_FS_OK) {
         _reply_missing(socket, request);
         return;
     }
@@ -666,18 +920,12 @@ static void _reply_directory_json(socketpool_socket_obj_t *socket, _request *req
     _send_str(socket, "\r\n");
     mp_print_t _socket_print = {socket, _print_chunk};
 
-    // Send mount info.
-    DWORD free_clusters = 0;
-    FATFS *fatfs = &fs_mount->fatfs;
-    f_getfree(fatfs, &free_clusters);
-    size_t ssize;
-    #if FF_MAX_SS != FF_MIN_SS
-    ssize = fatfs->ssize;
-    #else
-    ssize = FF_MIN_SS;
-    #endif
-    uint32_t cluster_size = fatfs->csize * ssize;
-    uint32_t total_clusters = fatfs->n_fatent - 2;
+    // Send mount info. Counts are in filesystem blocks: clusters on FAT,
+    // blocks on littlefs.
+    size_t block_size = 0;
+    size_t total_blocks = 0;
+    size_t free_blocks = 0;
+    supervisor_vfs_statfs(fs_mount, &block_size, &total_blocks, &free_blocks);
 
     const char *writable = "false";
     // Test to see if we can grab the write lock. USB will grab the underlying
@@ -691,20 +939,20 @@ static void _reply_directory_json(socketpool_socket_obj_t *socket, _request *req
         "{\"free\": %u, "
         "\"total\": %u, "
         "\"block_size\": %u, "
-        "\"writable\": %s, ", free_clusters, total_clusters, cluster_size, writable);
+        "\"writable\": %s, ", free_blocks, total_blocks, block_size, writable);
 
     // Send file list
     _send_chunk(socket, "\"files\": [");
     bool first = true;
 
-    while (res == FR_OK && fn[0] != 0) {
+    while (res == SUPERVISOR_FS_OK && fn[0] != 0) {
         if (!first) {
             _send_chunk(socket, ",");
         }
         _send_chunks(socket,
-            "{\"name\": \"", file_info.fname, "\",",
+            "{\"name\": \"", fn, "\",",
             "\"directory\": ", NULL);
-        if ((file_info.fattrib & AM_DIR) != 0) {
+        if (is_dir) {
             _send_chunk(socket, "true");
         } else {
             _send_chunk(socket, "false");
@@ -713,31 +961,31 @@ static void _reply_directory_json(socketpool_socket_obj_t *socket, _request *req
         // LittleFS.
         _send_chunk(socket, ", ");
 
-        uint32_t truncated_time = timeutils_mktime(1980 + (file_info.fdate >> 9),
-            (file_info.fdate >> 5) & 0xf,
-            file_info.fdate & 0x1f,
-            file_info.ftime >> 11,
-            (file_info.ftime >> 5) & 0x3f,
-            (file_info.ftime & 0x1f) * 2);
-
-        // Manually append zeros to make the time nanoseconds. Support for printing 64 bit numbers
-        // varies across chipsets.
-        mp_printf(&_socket_print, "\"modified_ns\": %lu000000000, ", truncated_time);
-        size_t file_size = 0;
-        if ((file_info.fattrib & AM_DIR) == 0) {
-            file_size = file_info.fsize;
+        // mpprint doesn't support 64-bit formats on all targets, so print the
+        // seconds and zero-padded remainder of the nanosecond value separately.
+        mp_uint_t mtime_secs = (mp_uint_t)(mtime_ns / 1000000000ULL);
+        mp_uint_t mtime_frac = (mp_uint_t)(mtime_ns % 1000000000ULL);
+        if (mtime_secs == 0) {
+            // Avoid a leading zero, which isn't valid JSON.
+            mp_printf(&_socket_print, "\"modified_ns\": %u, ", mtime_frac);
+        } else {
+            mp_printf(&_socket_print, "\"modified_ns\": %u%09u, ", mtime_secs, mtime_frac);
         }
-        mp_printf(&_socket_print, "\"file_size\": %d }", file_size);
+        if (!is_dir) {
+            mp_printf(&_socket_print, "\"file_size\": %d }", file_size);
+        } else {
+            _send_chunk(socket, "\"file_size\": 0 }");
+        }
 
         first = false;
-        res = f_readdir(dir, &file_info);
+        res = supervisor_vfs_readdir(dir, fn, sizeof(fn), &is_dir, &file_size, &mtime_ns);
     }
     _send_chunk(socket, "]}");
     _send_chunk(socket, "");
 }
 
-static void _reply_with_file(socketpool_socket_obj_t *socket, _request *request, const char *filename, FIL *active_file) {
-    uint32_t total_length = f_size(active_file);
+static void _reply_with_file(socketpool_socket_obj_t *socket, _request *request, const char *filename, supervisor_vfs_file_t *active_file) {
+    uint32_t total_length = supervisor_vfs_file_size(active_file);
 
     _send_str(socket, "HTTP/1.1 200 OK\r\n");
     mp_print_t _socket_print = {socket, _print_raw};
@@ -762,7 +1010,7 @@ static void _reply_with_file(socketpool_socket_obj_t *socket, _request *request,
     while (total_read < total_length) {
         uint8_t data_buffer[64];
         size_t quantity_read;
-        f_read(active_file, data_buffer, 64, &quantity_read);
+        supervisor_vfs_read_file(active_file, data_buffer, 64, &quantity_read);
         total_read += quantity_read;
         // When getting near the end of the file, disable Nagle's combining algorithm so that
         // data is sent immediately.
@@ -825,7 +1073,6 @@ static void _reply_with_devices_json(socketpool_socket_obj_t *socket, _request *
             "\"instance_name\": \"%s\", "
             "\"port\": %d, "
             "\"ip\": \"%d.%d.%d.%d\"}", hostname, instance_name, port, octets[0], octets[1], octets[2], octets[3]);
-        common_hal_mdns_remoteservice_deinit(&found_devices[i]);
     }
     #endif
     _send_chunk(socket, "]}");
@@ -840,14 +1087,19 @@ static void _reply_with_version_json(socketpool_socket_obj_t *socket, _request *
     mp_print_t _socket_print = {socket, _print_chunk};
 
     const char *hostname = "";
-    const char *instance_name = "";
     #if CIRCUITPY_MDNS
     if (!common_hal_mdns_server_deinited(&mdns)) {
         hostname = common_hal_mdns_server_get_hostname(&mdns);
-        instance_name = common_hal_mdns_server_get_instance_name(&mdns);
     }
     #endif
-    _update_encoded_ip();
+    if (hostname[0] == '\0') {
+        // Fall back to the network interface hostname when no mDNS server is
+        // advertising one.
+        hostname = _get_web_workflow_hostname();
+    }
+    uint32_t ipv4_address = 0;
+    (void)_get_web_workflow_ip(&ipv4_address);
+    _update_encoded_ip(ipv4_address);
     // Note: this leverages the fact that C concats consecutive string literals together.
     mp_printf(&_socket_print,
         "{\"web_api_version\": 4, "
@@ -855,11 +1107,14 @@ static void _reply_with_version_json(socketpool_socket_obj_t *socket, _request *
         "\"build_date\": \"" MICROPY_BUILD_DATE "\", "
         "\"board_name\": \"%s\", "
         "\"mcu_name\": \"" MICROPY_HW_MCU_NAME "\", "
+        #if MICROPY_PERSISTENT_CODE_LOAD_NATIVE
+        "\"architecture\": \"" MPY_FEATURE_ARCH_NAME "\", "
+        #endif
         "\"board_id\": \"" CIRCUITPY_BOARD_ID "\", "
         "\"creator_id\": %u, "
         "\"creation_id\": %u, "
         "\"hostname\": \"%s\", "
-        "\"port\": %d, ", instance_name, CIRCUITPY_CREATOR_ID, CIRCUITPY_CREATION_ID, hostname, web_api_port, _our_ip_encoded);
+        "\"port\": %d, ", MICROPY_HW_BOARD_NAME, CIRCUITPY_CREATOR_ID, CIRCUITPY_CREATION_ID, hostname, web_api_port, _our_ip_encoded);
     #if CIRCUITPY_MICROCONTROLLER && COMMON_HAL_MCU_PROCESSOR_UID_LENGTH > 0
     uint8_t raw_id[COMMON_HAL_MCU_PROCESSOR_UID_LENGTH];
     common_hal_mcu_processor_get_uid(raw_id);
@@ -887,23 +1142,17 @@ static void _reply_with_diskinfo_json(socketpool_socket_obj_t *socket, _request 
         if (i > 0) {
             _send_chunk(socket, ",");
         }
-        fs_user_mount_t *fs = MP_OBJ_TO_PTR(vfs->obj);
-        // Skip non-fat and non-native block file systems.
-        if (fs->base.type != &mp_fat_vfs_type || (fs->blockdev.flags & MP_BLOCKDEV_FLAG_NATIVE) == 0) {
+        supervisor_vfs_t *fs = MP_OBJ_TO_PTR(vfs->obj);
+        // Skip filesystems the supervisor can't work with (non-fat and
+        // non-native block file systems).
+        if (!supervisor_vfs_supported(fs)) {
             vfs = vfs->next;
             continue;
         }
-        DWORD free_clusters = 0;
-        FATFS *fatfs = &fs->fatfs;
-        f_getfree(fatfs, &free_clusters);
-        size_t ssize;
-        #if FF_MAX_SS != FF_MIN_SS
-        ssize = fatfs->ssize;
-        #else
-        ssize = FF_MIN_SS;
-        #endif
-        size_t block_size = fatfs->csize * ssize;
-        size_t total_size = fatfs->n_fatent - 2;
+        size_t block_size = 0;
+        size_t total_size = 0;
+        size_t free_blocks = 0;
+        supervisor_vfs_statfs(fs, &block_size, &total_size, &free_blocks);
 
         const char *writable = "false";
         if (filesystem_lock(fs)) {
@@ -915,7 +1164,7 @@ static void _reply_with_diskinfo_json(socketpool_socket_obj_t *socket, _request 
             "\"free\": %u, "
             "\"total\": %u, "
             "\"block_size\": %u, "
-            "\"writable\": %s}", vfs->str, free_clusters, total_size, block_size, writable);
+            "\"writable\": %s}", vfs->str, free_blocks, total_size, block_size, writable);
         i++;
         vfs = vfs->next;
     }
@@ -923,21 +1172,6 @@ static void _reply_with_diskinfo_json(socketpool_socket_obj_t *socket, _request 
 
     // Empty chunk signals the end of the response.
     _send_chunk(socket, "");
-}
-
-
-// FATFS has a two second timestamp resolution but the BLE API allows for nanosecond resolution.
-// This function truncates the time the time to a resolution storable by FATFS and fills in the
-// FATFS encoded version into fattime.
-static uint64_t truncate_time(uint64_t input_time, DWORD *fattime) {
-    timeutils_struct_time_t tm;
-    uint64_t seconds_since_epoch = timeutils_seconds_since_epoch_from_nanoseconds_since_1970(input_time);
-    timeutils_seconds_since_epoch_to_struct_time(seconds_since_epoch, &tm);
-    uint64_t truncated_time = timeutils_nanoseconds_since_epoch_to_nanoseconds_since_1970((seconds_since_epoch / 2) * 2 * 1000000000);
-
-    *fattime = ((tm.tm_year - 1980) << 25) | (tm.tm_mon << 21) | (tm.tm_mday << 16) |
-        (tm.tm_hour << 11) | (tm.tm_min << 5) | (tm.tm_sec >> 1);
-    return truncated_time;
 }
 
 static void _discard_incoming(socketpool_socket_obj_t *socket, size_t amount) {
@@ -956,40 +1190,51 @@ static void _discard_incoming(socketpool_socket_obj_t *socket, size_t amount) {
     }
 }
 
-static void _write_file_and_reply(socketpool_socket_obj_t *socket, _request *request, fs_user_mount_t *fs_mount, const TCHAR *path) {
-    FIL active_file;
+static void _write_file_and_reply(socketpool_socket_obj_t *socket, _request *request, supervisor_vfs_t *fs_mount, const TCHAR *path) {
+    supervisor_vfs_file_t active_file;
 
     if (!filesystem_lock(fs_mount)) {
         _discard_incoming(socket, request->content_length);
         _reply_conflict(socket, request);
         return;
     }
-    if (request->timestamp_ms > 0) {
-        DWORD fattime;
-        truncate_time(request->timestamp_ms * 1000000, &fattime);
-        override_fattime(fattime);
-    }
 
-    FATFS *fs = &fs_mount->fatfs;
-    FRESULT result = f_open(fs, &active_file, path, FA_WRITE);
+    uint64_t mtime_ns = request->timestamp_ms > 0 ? (uint64_t)request->timestamp_ms * 1000000 : 0;
+
+    supervisor_fs_err_t result = supervisor_vfs_open_file(fs_mount, path, SUPERVISOR_FS_OPEN_WRITE, mtime_ns, &active_file);
     bool new_file = false;
     size_t old_length = 0;
-    if (result == FR_NO_FILE) {
+    if (result == SUPERVISOR_FS_NO_FILE) {
         new_file = true;
-        result = f_open(fs, &active_file, path, FA_WRITE | FA_OPEN_ALWAYS);
-    } else {
-        old_length = f_size(&active_file);
+        result = supervisor_vfs_open_file(fs_mount, path,
+            SUPERVISOR_FS_OPEN_WRITE | SUPERVISOR_FS_OPEN_CREATE, mtime_ns, &active_file);
+    } else if (result == SUPERVISOR_FS_OK) {
+        old_length = supervisor_vfs_file_size(&active_file);
     }
 
-    if (result == FR_NO_PATH) {
-        override_fattime(0);
+    if (result == SUPERVISOR_FS_BUSY) {
+        filesystem_unlock(fs_mount);
+        request->held = true;                   // the body stays unread until we try again
+        return;
+    }
+    if (result == SUPERVISOR_FS_NO_PATH) {
         filesystem_unlock(fs_mount);
         _discard_incoming(socket, request->content_length);
         _reply_missing(socket, request);
         return;
     }
-    if (result != FR_OK) {
-        override_fattime(0);
+    if (result == SUPERVISOR_FS_WRITE_PROTECTED) {
+        // The filesystem is held by something else with write access (most
+        // commonly USB-MSC: the host has CIRCUITPY mounted, so CircuitPython
+        // can't write through FatFS). Match the mkdir/move/delete paths and
+        // reply 409 Conflict so clients can show an actionable message
+        // ("eject CIRCUITPY / disable USB MSC") instead of a generic 500.
+        filesystem_unlock(fs_mount);
+        _discard_incoming(socket, request->content_length);
+        _reply_conflict(socket, request);
+        return;
+    }
+    if (result != SUPERVISOR_FS_OK) {
         filesystem_unlock(fs_mount);
         _discard_incoming(socket, request->content_length);
         _reply_server_error(socket, request);
@@ -997,19 +1242,18 @@ static void _write_file_and_reply(socketpool_socket_obj_t *socket, _request *req
     }
 
     // Change the file size to start.
-    f_lseek(&active_file, request->content_length);
-    if (f_tell(&active_file) < request->content_length) {
+    supervisor_vfs_seek_file(&active_file, request->content_length);
+    if (supervisor_vfs_tell_file(&active_file) < request->content_length) {
         if (!new_file) {
             // Truncate the file back to the old length.
-            f_lseek(&active_file, old_length);
-            f_truncate(&active_file);
+            supervisor_vfs_seek_file(&active_file, old_length);
+            supervisor_vfs_truncate_file(&active_file);
         }
-        f_close(&active_file);
+        supervisor_vfs_close_file(&active_file);
 
         if (new_file) {
-            f_unlink(fs, path);
+            supervisor_vfs_unlink(fs_mount, path);
         }
-        override_fattime(0);
         filesystem_unlock(fs_mount);
         // Too large.
         if (request->expect) {
@@ -1022,8 +1266,10 @@ static void _write_file_and_reply(socketpool_socket_obj_t *socket, _request *req
     } else if (request->expect) {
         _reply_continue(socket, request);
     }
-    f_truncate(&active_file);
-    f_rewind(&active_file);
+    // Truncate to content_length (current offset) and rewind so that the body
+    // overwrites the file from the start.
+    supervisor_vfs_truncate_file(&active_file);
+    supervisor_vfs_seek_file(&active_file, 0);
 
     size_t total_read = 0;
     bool error = false;
@@ -1039,18 +1285,17 @@ static void _write_file_and_reply(socketpool_socket_obj_t *socket, _request *req
             break;
         }
         total_read += len;
-        UINT actual;
-        f_write(&active_file, bytes, len, &actual);
-        if (actual < (UINT)len) {
+        size_t actual;
+        supervisor_fs_err_t write_result = supervisor_vfs_write_file(&active_file, bytes, len, &actual);
+        if (actual < (size_t)len || write_result != SUPERVISOR_FS_OK) {
             error = true;
             break;
         }
     }
 
-    f_close(&active_file);
+    supervisor_vfs_close_file(&active_file);
     filesystem_unlock(fs_mount);
 
-    override_fattime(0);
     if (error) {
         _discard_incoming(socket, request->content_length - total_read);
         _reply_server_error(socket, request);
@@ -1073,6 +1318,10 @@ STATIC_FILE(edit_js);
 STATIC_FILE(style_css);
 STATIC_FILE(serial_html);
 STATIC_FILE(serial_js);
+#if CIRCUITPY_DISPLAYIO
+STATIC_FILE(display_html);
+STATIC_FILE(display_js);
+#endif
 STATIC_FILE(blinka_32x32_ico);
 
 static void _reply_static(socketpool_socket_obj_t *socket, _request *request, const uint8_t *response, size_t response_len, const char *content_type) {
@@ -1085,6 +1334,10 @@ static void _reply_static(socketpool_socket_obj_t *socket, _request *request, co
         "Content-Encoding: gzip\r\n",
         "Content-Length: ", encoded_len, "\r\n",
         "Content-Type: ", content_type, "\r\n",
+        #if CIRCUITPY_DEBUG == 0
+        "Cache-Control: max-age=31536000\r\n", // Cache for a year.
+        "Vary: Accept\r\n",
+        #endif
         "\r\n", NULL);
     web_workflow_send_raw(socket, true, response, response_len);
 }
@@ -1102,6 +1355,7 @@ static void _reply_websocket_upgrade(socketpool_socket_obj_t *socket, _request *
     size_t encoded_size = (digest_size + 1) * 4 / 3 + 1;
     uint8_t encoded_accept[encoded_size];
     common_hal_hashlib_hash_digest(&hash, encoded_accept, sizeof(encoded_accept));
+    common_hal_hashlib_hash_deinit(&hash);
     _base64_in_place((char *)encoded_accept, digest_size, encoded_size);
 
     // Reply with upgrade
@@ -1110,6 +1364,12 @@ static void _reply_websocket_upgrade(socketpool_socket_obj_t *socket, _request *
         "Connection: Upgrade\r\n",
         "Sec-WebSocket-Accept: ", encoded_accept, "\r\n",
         "\r\n", NULL);
+    #if CIRCUITPY_DISPLAYIO
+    if (strcmp(request->path, "/cp/display/") == 0) {
+        display_stream_handoff(socket, true);
+        return;
+    }
+    #endif
     websocket_handoff(socket);
     // socket is now closed and "disconnected".
 }
@@ -1146,7 +1406,19 @@ static void _decode_percents(char *str) {
     }
 }
 
+// Parse leading decimal digits. Overflow is not checked.
+// Used instead of strtoul() and strtoull(), which would pull in libc code.
+static uint64_t _parse_decimal(const char *str) {
+    uint64_t value = 0;
+    while ('0' <= *str && *str <= '9') {
+        value = value * 10 + (*str - '0');
+        str++;
+    }
+    return value;
+}
+
 static bool _reply(socketpool_socket_obj_t *socket, _request *request) {
+    request->held = false;
     if (request->redirect) {
         #if CIRCUITPY_MDNS
         if (!common_hal_mdns_server_deinited(&mdns)) {
@@ -1192,12 +1464,14 @@ static bool _reply(socketpool_socket_obj_t *socket, _request *request) {
             // Delete is almost identical for files and directories so share the
             // implementation.
             if (strcasecmp(request->method, "DELETE") == 0) {
-                FRESULT result = supervisor_workflow_delete_recursive(path);
-                if (result == FR_WRITE_PROTECTED) {
+                supervisor_fs_err_t result = supervisor_workflow_delete_recursive(path);
+                if (result == SUPERVISOR_FS_BUSY) {
+                    request->held = true;
+                } else if (result == SUPERVISOR_FS_WRITE_PROTECTED) {
                     _reply_conflict(socket, request);
-                } else if (result == FR_NO_PATH || result == FR_NO_FILE) {
+                } else if (result == SUPERVISOR_FS_NO_PATH || result == SUPERVISOR_FS_NO_FILE) {
                     _reply_missing(socket, request);
-                } else if (result != FR_OK) {
+                } else if (result != SUPERVISOR_FS_OK) {
                     _reply_server_error(socket, request);
                 } else {
                     _reply_no_content(socket, request);
@@ -1212,14 +1486,14 @@ static bool _reply(socketpool_socket_obj_t *socket, _request *request) {
                     destination[destinationlen - 1] = '\0';
                 }
 
-                FRESULT result = supervisor_workflow_move(path, destination);
-                if (result == FR_WRITE_PROTECTED) {
+                supervisor_fs_err_t result = supervisor_workflow_move(path, destination);
+                if (result == SUPERVISOR_FS_WRITE_PROTECTED) {
                     _reply_conflict(socket, request);
-                } else if (result == FR_EXIST) { // File exists and won't be overwritten.
+                } else if (result == SUPERVISOR_FS_EXIST) { // File exists and won't be overwritten.
                     _reply_precondition_failed(socket, request);
-                } else if (result == FR_NO_PATH || result == FR_NO_FILE) { // Missing higher directories or target file.
+                } else if (result == SUPERVISOR_FS_NO_PATH || result == SUPERVISOR_FS_NO_FILE) { // Missing higher directories or target file.
                     _reply_missing(socket, request);
-                } else if (result != FR_OK) {
+                } else if (result != SUPERVISOR_FS_OK) {
                     _reply_server_error(socket, request);
                 } else {
                     _reply_created(socket, request);
@@ -1227,18 +1501,15 @@ static bool _reply(socketpool_socket_obj_t *socket, _request *request) {
                 }
                 return false;
             } else if (directory && strcasecmp(request->method, "PUT") == 0) {
-                DWORD fattime = 0;
-                if (request->timestamp_ms > 0) {
-                    truncate_time(request->timestamp_ms * 1000000, &fattime);
-                }
-                FRESULT result = supervisor_workflow_mkdir_parents(fattime, path);
-                if (result == FR_WRITE_PROTECTED) {
+                uint64_t mtime_ns = request->timestamp_ms > 0 ? (uint64_t)request->timestamp_ms * 1000000 : 0;
+                supervisor_fs_err_t result = supervisor_workflow_mkdir_parents(mtime_ns, path);
+                if (result == SUPERVISOR_FS_WRITE_PROTECTED) {
                     _reply_conflict(socket, request);
-                } else if (result == FR_EXIST) {
+                } else if (result == SUPERVISOR_FS_EXIST) {
                     _reply_no_content(socket, request);
-                } else if (result == FR_NO_PATH) {
+                } else if (result == SUPERVISOR_FS_NO_PATH) {
                     _reply_missing(socket, request);
-                } else if (result != FR_OK) {
+                } else if (result != SUPERVISOR_FS_OK) {
                     _reply_server_error(socket, request);
                 } else {
                     _reply_created(socket, request);
@@ -1248,43 +1519,28 @@ static bool _reply(socketpool_socket_obj_t *socket, _request *request) {
             }
 
             // These responses don't use helpers because they stream data in and
-            // out. So, share the mount lookup code.
+            // out. So, share the mount lookup code. filesystem_for_path handles
+            // both the root filesystem and additional mounts, whether they are
+            // FAT or littlefs.
             const char *path_out = NULL;
-            mp_vfs_mount_t *vfs = mp_vfs_lookup_path(path, &path_out);
-            if (vfs == MP_VFS_NONE) {
+            supervisor_vfs_t *fs_mount = filesystem_for_path(path, &path_out);
+            if (fs_mount == NULL || !supervisor_vfs_supported(fs_mount)) {
                 _reply_missing(socket, request);
                 return false;
             }
-            fs_user_mount_t *fs_mount;
-            if (vfs == MP_VFS_ROOT) {
-                fs_mount = filesystem_circuitpy();
-            } else {
-                fs_mount = MP_OBJ_TO_PTR(vfs->obj);
-                // Skip non-fat and non-native block file systems.
-                if (!filesystem_native_fatfs(fs_mount)) {
-                    _reply_missing(socket, request);
-                    return false;
-                }
-                // Check if the vfs name is one character long: it must be "/" in that case.
-                // If so don't remove the mount point name. We must use an absolute path
-                // because otherwise the path will be adjusted by os.getcwd() when it's looked up.
-                if (strlen(vfs->str) != 1) {
-                    // Remove the mount point directory name, such as "/sd".
-                    path += strlen(vfs->str);
-                }
-                pathlen = strlen(path);
+            path = (char *)path_out;
+            pathlen = strlen(path);
 
-            }
-            FATFS *fs = &fs_mount->fatfs;
             if (directory) {
                 if (strcasecmp(request->method, "GET") == 0) {
-                    FF_DIR dir;
-                    FRESULT res = f_opendir(fs, &dir, path);
+                    supervisor_vfs_dir_t dir;
+                    memset(&dir, 0, sizeof(dir));
+                    supervisor_fs_err_t res = supervisor_vfs_opendir(fs_mount, path, &dir);
                     // Put the / back for replies.
                     if (pathlen > 1) {
                         path[pathlen - 1] = '/';
                     }
-                    if (res != FR_OK) {
+                    if (res != SUPERVISOR_FS_OK) {
                         _reply_missing(socket, request);
                         return false;
                     }
@@ -1296,20 +1552,20 @@ static bool _reply(socketpool_socket_obj_t *socket, _request *request) {
                         _reply_missing(socket, request);
                     }
 
-                    f_closedir(&dir);
+                    supervisor_vfs_closedir(&dir);
                 }
             } else { // Dealing with a file.
                 if (strcasecmp(request->method, "GET") == 0) {
-                    FIL active_file;
-                    FRESULT result = f_open(fs, &active_file, path, FA_READ);
+                    supervisor_vfs_file_t active_file;
+                    supervisor_fs_err_t result = supervisor_vfs_open_file(fs_mount, path, SUPERVISOR_FS_OPEN_READ, 0, &active_file);
 
-                    if (result != FR_OK) {
+                    if (result != SUPERVISOR_FS_OK) {
                         _reply_missing(socket, request);
                     } else {
                         _reply_with_file(socket, request, path, &active_file);
                     }
 
-                    f_close(&active_file);
+                    supervisor_vfs_close_file(&active_file);
                 } else if (strcasecmp(request->method, "PUT") == 0) {
                     _write_file_and_reply(socket, request, fs_mount, path);
                     return true;
@@ -1353,6 +1609,20 @@ static bool _reply(socketpool_socket_obj_t *socket, _request *request) {
             } else {
                 _REPLY_STATIC(socket, request, serial_html);
             }
+        #if CIRCUITPY_DISPLAYIO
+        } else if (strcmp(path, "/display/") == 0) {
+            if (!request->authenticated) {
+                if (_api_password[0] != '\0') {
+                    _reply_unauthorized(socket, request);
+                } else {
+                    _reply_forbidden(socket, request);
+                }
+            } else if (request->websocket) {
+                _reply_websocket_upgrade(socket, request);
+            } else {
+                _REPLY_STATIC(socket, request, display_html);
+            }
+        #endif
         } else {
             _reply_missing(socket, request);
         }
@@ -1369,6 +1639,10 @@ static bool _reply(socketpool_socket_obj_t *socket, _request *request) {
             _REPLY_STATIC(socket, request, welcome_js);
         } else if (strcmp(request->path, "/serial.js") == 0) {
             _REPLY_STATIC(socket, request, serial_js);
+        #if CIRCUITPY_DISPLAYIO
+        } else if (strcmp(request->path, "/display.js") == 0) {
+            _REPLY_STATIC(socket, request, display_js);
+        #endif
         } else if (strcmp(request->path, "/edit.js") == 0) {
             _REPLY_STATIC(socket, request, edit_js);
         } else if (strcmp(request->path, "/style.css") == 0) {
@@ -1399,6 +1673,7 @@ static void _reset_request(_request *request) {
     request->expect = false;
     request->json = false;
     request->websocket = false;
+    request->held = false;
 }
 
 static void _process_request(socketpool_socket_obj_t *socket, _request *request) {
@@ -1406,7 +1681,7 @@ static void _process_request(socketpool_socket_obj_t *socket, _request *request)
     bool error = false;
     uint8_t c;
     // This code assumes header lines are terminated with \r\n
-    while (more && !error) {
+    while (more && !error && !request->done) {
 
         int len = socketpool_socket_recv_into(socket, &c, 1);
         if (len != 1) {
@@ -1499,7 +1774,7 @@ static void _process_request(socketpool_socket_obj_t *socket, _request *request)
                         strncpy(request->host, request->header_value, sizeof(request->host) - 1);
                         request->host[sizeof(request->host) - 1] = '\0';
                     } else if (strcasecmp(request->header_key, "Content-Length") == 0) {
-                        request->content_length = strtoul(request->header_value, NULL, 10);
+                        request->content_length = _parse_decimal(request->header_value);
                     } else if (strcasecmp(request->header_key, "Expect") == 0) {
                         request->expect = strcmp(request->header_value, "100-continue") == 0;
                     } else if (strcasecmp(request->header_key, "Accept") == 0) {
@@ -1508,11 +1783,9 @@ static void _process_request(socketpool_socket_obj_t *socket, _request *request)
                         strncpy(request->origin, request->header_value, sizeof(request->origin) - 1);
                         request->origin[sizeof(request->origin) - 1] = '\0';
                     } else if (strcasecmp(request->header_key, "X-Timestamp") == 0) {
-                        request->timestamp_ms = strtoull(request->header_value, NULL, 10);
+                        request->timestamp_ms = _parse_decimal(request->header_value);
                     } else if (strcasecmp(request->header_key, "Upgrade") == 0) {
                         request->websocket = strcmp(request->header_value, "websocket") == 0;
-                    } else if (strcasecmp(request->header_key, "Sec-WebSocket-Version") == 0) {
-                        request->websocket_version = strtoul(request->header_value, NULL, 10);
                     } else if (strcasecmp(request->header_key, "Sec-WebSocket-Key") == 0 &&
                                strlen(request->header_value) == 24) {
                         strcpy(request->websocket_key, request->header_value);
@@ -1545,6 +1818,9 @@ static void _process_request(socketpool_socket_obj_t *socket, _request *request)
         return;
     }
     bool reload = _reply(socket, request);
+    if (request->held) {
+        return;                                 // the VM is stopping; try again then
+    }
     _reset_request(request);
     common_hal_socketpool_socket_close(socket);
     autoreload_resume(AUTORELOAD_SUSPEND_WEB);
@@ -1560,13 +1836,9 @@ static bool supervisor_filesystem_access_could_block(void) {
         // Assume that the CIRCUITPY root is not sharing a SPI bus with the display SPI bus
         return false;
     }
-    // Check display 0 to see if it's on a fourwire (SPI) bus. If it is, blocking is possible
-    // in theory other displays could block but also in reality there's generally 0 or 1 displays
-    for (size_t i = 0; i < CIRCUITPY_DISPLAY_LIMIT; i++) {
-        if (display_buses[i].bus_base.type != &fourwire_fourwire_type) {
-            continue;
-        }
-        if (!common_hal_fourwire_fourwire_bus_free(MP_OBJ_FROM_PTR(&display_buses[i].bus_base))) {
+    for (mp_obj_t bus = displayio_bus_next(MP_OBJ_NULL); bus != MP_OBJ_NULL; bus = displayio_bus_next(bus)) {
+        if (mp_obj_get_type(bus) == &fourwire_fourwire_type &&
+            !common_hal_fourwire_fourwire_bus_free(bus)) {
             return true;
         }
     }
@@ -1575,6 +1847,16 @@ static bool supervisor_filesystem_access_could_block(void) {
 }
 
 void supervisor_web_workflow_background(void *data) {
+    #if CIRCUITPY_AIRLIFT
+    // Skip this pass while a command is in flight or the bus is in use, so
+    // nothing here waits for something that can't finish until it returns.
+    if (!airlift_socketpool_background()) {
+        socketpool_socket_poll_resume();
+        return;
+    }
+    _airlift_retry_listening();
+    #endif
+
     // If "/sd" is mounted AND shared with a display, access could block.
     // We don't have a good way to defer a filesystem action way down inside _process_request
     // when this happens, so just postpone if there's a chance of blocking. (#8980)
@@ -1614,10 +1896,20 @@ void supervisor_web_workflow_background(void *data) {
             }
             break;
         }
+        // Nothing to accept from, for example while the listening socket is
+        // closed. Without this the loop never ends.
+        break;
     }
 
     // Let the websocket code run.
     websocket_background();
+    #if CIRCUITPY_DISPLAYIO
+    display_stream_background();
+    #endif
+
+    #if CIRCUITPY_AIRLIFT
+    airlift_socketpool_background_done();
+    #endif
 
     // Resume polling
     socketpool_socket_poll_resume();

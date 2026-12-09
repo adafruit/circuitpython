@@ -14,6 +14,7 @@ extern const mp_obj_type_t is31fl3741_framebuffer_type;
 void common_hal_is31fl3741_framebuffer_construct(is31fl3741_framebuffer_obj_t *self, int width, int height, mp_obj_t framebuffer, is31fl3741_IS31FL3741_obj_t *is31, mp_obj_t mapping);
 
 void common_hal_is31fl3741_framebuffer_deinit(is31fl3741_framebuffer_obj_t *);
+bool common_hal_is31fl3741_framebuffer_is_deinited(is31fl3741_framebuffer_obj_t *self);
 
 int common_hal_is31fl3741_framebuffer_get_width(is31fl3741_framebuffer_obj_t *self);
 int common_hal_is31fl3741_framebuffer_get_height(is31fl3741_framebuffer_obj_t *self);

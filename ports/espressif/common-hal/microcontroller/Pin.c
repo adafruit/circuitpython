@@ -7,14 +7,13 @@
 
 #include "shared-bindings/microcontroller/Pin.h"
 #include "shared-bindings/digitalio/DigitalInOut.h"
+#include "shared-bindings/alarm/__init__.h"
 
 #include "py/mphal.h"
 
 #include "driver/gpio.h"
 #include "soc/gpio_periph.h"
 
-static uint64_t _never_reset_pin_mask;
-static uint64_t _skip_reset_once_pin_mask;
 static uint64_t _preserved_pin_mask;
 static uint64_t _in_use_pin_mask;
 
@@ -77,6 +76,23 @@ static uint64_t _in_use_pin_mask;
 #define GPIO_SEL_47             ((uint64_t)PIN_BIT(47))     /*!< Pin 47 selected */
 #define GPIO_SEL_48             ((uint64_t)PIN_BIT(48))     /*!< Pin 48 selected */
 #endif
+#if SOC_GPIO_PIN_COUNT > 49
+#define GPIO_SEL_49             ((uint64_t)PIN_BIT(49))     /*!< Pin 49 selected */
+#define GPIO_SEL_50             ((uint64_t)PIN_BIT(50))     /*!< Pin 50 selected */
+#define GPIO_SEL_51             ((uint64_t)PIN_BIT(51))     /*!< Pin 51 selected */
+#define GPIO_SEL_52             ((uint64_t)PIN_BIT(52))     /*!< Pin 52 selected */
+#define GPIO_SEL_53             ((uint64_t)PIN_BIT(53))     /*!< Pin 53 selected */
+#define GPIO_SEL_54             ((uint64_t)PIN_BIT(54))     /*!< Pin 54 selected */
+#define GPIO_SEL_55             ((uint64_t)PIN_BIT(55))     /*!< Pin 55 selected */
+#endif
+#if SOC_GPIO_PIN_COUNT > 56
+#define GPIO_SEL_56             ((uint64_t)PIN_BIT(56))     /*!< Pin 56 selected */
+#define GPIO_SEL_57             ((uint64_t)PIN_BIT(57))     /*!< Pin 57 selected */
+#define GPIO_SEL_58             ((uint64_t)PIN_BIT(58))     /*!< Pin 58 selected */
+#define GPIO_SEL_59             ((uint64_t)PIN_BIT(59))     /*!< Pin 59 selected */
+#define GPIO_SEL_60             ((uint64_t)PIN_BIT(60))     /*!< Pin 60 selected */
+#define GPIO_SEL_61             ((uint64_t)PIN_BIT(61))     /*!< Pin 61 selected */
+#endif
 
 // Bit mask of all pins that should never EVER be reset.
 // Typically these are SPI flash and PSRAM control pins, and communication pins.
@@ -126,6 +142,32 @@ static const uint64_t pin_mask_reset_forbidden =
     #endif
     #endif // ESP32C3
 
+    #if defined(CONFIG_IDF_TARGET_ESP32C5)
+    // Never ever reset pins used to communicate with SPI flash.
+    // ports/espressif/esp-idf/components/esp_hal_gpspi/esp32c5/include/soc/spi_pins.h
+    GPIO_SEL_16 |         // MSPI_IOMUX_PIN_NUM_CS0 (flash)
+    GPIO_SEL_17 |         // MSPI_IOMUX_PIN_NUM_MISO
+    GPIO_SEL_18 |         // MSPI_IOMUX_PIN_NUM_WP
+    GPIO_SEL_19 |         // VDD_SPI (powers the in-module flash)
+    GPIO_SEL_20 |         // MSPI_IOMUX_PIN_NUM_HD
+    GPIO_SEL_21 |         // MSPI_IOMUX_PIN_NUM_CLK
+    GPIO_SEL_22 |         // MSPI_IOMUX_PIN_NUM_MOSI
+    #if CIRCUITPY_ESP_USB_SERIAL_JTAG
+    // Never ever reset serial/JTAG communication pins. On C5, gpio_ll_func_sel()
+    // on either clears USB_SERIAL_JTAG.conf0.usb_pad_enable, killing the USB pads.
+    GPIO_SEL_13 |         // USB D- (USB_INT_PHY0_DM_GPIO_NUM)
+    GPIO_SEL_14 |         // USB D+ (USB_INT_PHY0_DP_GPIO_NUM)
+    #endif
+    #if defined(CONFIG_SPIRAM)
+    GPIO_SEL_15 |         // MSPI_IOMUX_PIN_NUM_CS1 (PSRAM); keep if PSRAM in use
+    #endif
+    #if defined(CONFIG_ESP_CONSOLE_UART_DEFAULT) && CONFIG_ESP_CONSOLE_UART_DEFAULT && CONFIG_ESP_CONSOLE_UART_NUM == 0
+    // Never reset debug UART/console pins.
+    GPIO_SEL_11 |
+    GPIO_SEL_12 |
+    #endif
+    #endif // ESP32C5
+
     #if defined(CONFIG_IDF_TARGET_ESP32C6)
     // Never ever reset pins used to communicate with SPI flash.
     GPIO_SEL_24 |         // SPICS0
@@ -143,6 +185,29 @@ static const uint64_t pin_mask_reset_forbidden =
     // Never reset debug UART/console pins.
     GPIO_SEL_16 |
     GPIO_SEL_17 |
+    #endif
+    #endif // ESP32C6
+
+    #if defined(CONFIG_IDF_TARGET_ESP32C61)
+    // Never ever reset pins used to communicate with SPI flash.
+    GPIO_SEL_15 |        // SPICS0  (flash CS#)
+    GPIO_SEL_16 |        // SPIQ    (MISO/SIO1)
+    GPIO_SEL_17 |        // SPIWP   (WP#/SIO2)
+    GPIO_SEL_19 |        // SPIHD   (HOLD#/SIO3)
+    GPIO_SEL_20 |        // SPICLK  (CLK)
+    GPIO_SEL_21 |        // SPID    (MOSI/SIO0)
+    #if CIRCUITPY_ESP_USB_SERIAL_JTAG
+    // Never ever reset serial/JTAG communication pins.
+    GPIO_SEL_12 |         // USB D-
+    GPIO_SEL_13 |         // USB D+
+    #endif
+    #if defined(CONFIG_SPIRAM)
+    GPIO_SEL_14 |        // SPICS1 (PSRAM CS#); keep if PSRAM in use
+    #endif
+    #if defined(CONFIG_ESP_CONSOLE_UART_DEFAULT) && CONFIG_ESP_CONSOLE_UART_DEFAULT && CONFIG_ESP_CONSOLE_UART_NUM == 0
+    // Never reset debug UART/console pins.
+    GPIO_SEL_10 |
+    GPIO_SEL_11 |
     #endif
     #endif // ESP32C6
 
@@ -171,8 +236,59 @@ static const uint64_t pin_mask_reset_forbidden =
     #endif
     #endif // ESP32H2
 
+    #if defined(CONFIG_IDF_TARGET_ESP32P4)
+    // SPI flash is on dedicated pins.
+
+    // USB is on the FS OTG, whose PHY is on 26 and 27 by default and on 24 and 25 when swapped.
+    #if CIRCUITPY_USB_DEVICE_INSTANCE == 0
+    #if CIRCUITPY_ESP32P4_SWAP_LSFS == 1
+    GPIO_SEL_24 |         // USB D-
+    GPIO_SEL_25 |         // USB D+
+    #else
+    GPIO_SEL_26 |         // USB D-
+    GPIO_SEL_27 |         // USB D+
+    #endif
+    #endif
+    #if CIRCUITPY_ESP_USB_SERIAL_JTAG || (defined(CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG) && CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG)
+    // Never ever reset serial/JTAG communication pins.
+    #if CIRCUITPY_ESP32P4_SWAP_LSFS == 1
+    GPIO_SEL_26 |         // USB D-
+    GPIO_SEL_27 |         // USB D+
+    #else
+    GPIO_SEL_24 |         // USB D-
+    GPIO_SEL_25 |         // USB D+
+    #endif
+    #endif
+    #if defined(CONFIG_ESP_CONSOLE_UART_DEFAULT) && CONFIG_ESP_CONSOLE_UART_DEFAULT && CONFIG_ESP_CONSOLE_UART_NUM == 0
+    // Never reset debug UART/console pins.
+    GPIO_SEL_37 |
+    GPIO_SEL_38 |
+    #endif
+    #endif // ESP32P4
+
+    #if defined(CONFIG_IDF_TARGET_ESP32S31)
+    // Never ever reset pins used to communicate with SPI flash.
+    // esp-idf/components/soc/esp32s31/register/soc/iomux_mspi_pin_reg.h
+    GPIO_SEL_26 |         // MSPI_IOMUX_PIN_NUM_CS0
+    GPIO_SEL_27 |         // MSPI_IOMUX_PIN_NUM_MISO
+    GPIO_SEL_28 |         // MSPI_IOMUX_PIN_NUM_WP
+    GPIO_SEL_30 |         // MSPI_IOMUX_PIN_NUM_HD
+    GPIO_SEL_31 |         // MSPI_IOMUX_PIN_NUM_CLK
+    GPIO_SEL_32 |         // MSPI_IOMUX_PIN_NUM_MOSI
+    #if CIRCUITPY_ESP_USB_SERIAL_JTAG || (defined(CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG) && CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG)
+    // Never ever reset serial/JTAG communication pins.
+    GPIO_SEL_33 |         // USB D-
+    GPIO_SEL_34 |         // USB D+
+    #endif
+    #if defined(CONFIG_ESP_CONSOLE_UART_DEFAULT) && CONFIG_ESP_CONSOLE_UART_DEFAULT && CONFIG_ESP_CONSOLE_UART_NUM == 0
+    // Never reset debug UART/console pins.
+    GPIO_SEL_58 |
+    GPIO_SEL_59 |
+    #endif
+    #endif // ESP32S31
+
     #if defined(CONFIG_IDF_TARGET_ESP32S2) || defined(CONFIG_IDF_TARGET_ESP32S3)
-    #if CIRCUITPY_USB_DEVICE
+    #if CIRCUITPY_USB_DEVICE || CIRCUITPY_USB_HOST
     // Never ever reset USB pins.
     GPIO_SEL_19 |         // USB D-
     GPIO_SEL_20 |         // USB D+
@@ -208,49 +324,12 @@ static const uint64_t pin_mask_reset_forbidden =
 
 
 
-void never_reset_pin_number(gpio_num_t pin_number) {
-    // Some CircuitPython APIs deal in uint8_t pin numbers, but NO_PIN is -1.
-    // Also allow pin 255 to be treated as NO_PIN to avoid crashes
-    if (pin_number == NO_PIN || pin_number == (uint8_t)NO_PIN) {
-        return;
-    }
-    _never_reset_pin_mask |= PIN_BIT(pin_number);
-}
-
-void skip_reset_once_pin_number(gpio_num_t pin_number) {
-    // Some CircuitPython APIs deal in uint8_t pin numbers, but NO_PIN is -1.
-    // Also allow pin 255 to be treated as NO_PIN to avoid crashes
-    if (pin_number == NO_PIN || pin_number == (uint8_t)NO_PIN) {
-        return;
-    }
-    _skip_reset_once_pin_mask |= PIN_BIT(pin_number);
-}
-
-void common_hal_never_reset_pin(const mcu_pin_obj_t *pin) {
-    if (pin == NULL) {
-        return;
-    }
-    never_reset_pin_number(pin->number);
-}
-
 MP_WEAK bool espressif_board_reset_pin_number(gpio_num_t pin_number) {
     return false;
 }
 
 static bool _reset_forbidden(gpio_num_t pin_number) {
     return pin_mask_reset_forbidden & PIN_BIT(pin_number);
-}
-
-static bool _never_reset(gpio_num_t pin_number) {
-    return _never_reset_pin_mask & PIN_BIT(pin_number);
-}
-
-static bool _skip_reset_once(gpio_num_t pin_number) {
-    return _skip_reset_once_pin_mask & PIN_BIT(pin_number);
-}
-
-static bool _preserved_pin(gpio_num_t pin_number) {
-    return _preserved_pin_mask & PIN_BIT(pin_number);
 }
 
 static void _reset_pin(gpio_num_t pin_number) {
@@ -306,7 +385,15 @@ void preserve_pin_number(gpio_num_t pin_number) {
     }
 }
 
-void clear_pin_preservations(void) {
+void common_hal_alarm_clear_pin_preservations(void) {
+    // Release any actual holds, not just the tracking mask. Without this the
+    // pins would stay held after a fake deep sleep ends.
+    uint64_t mask = _preserved_pin_mask;
+    for (int i = 0; i < 64; i++, mask >>= 1) {
+        if ((mask & 1) && GPIO_IS_VALID_OUTPUT_GPIO(i)) {
+            gpio_hold_dis(i);
+        }
+    }
     _preserved_pin_mask = 0;
 }
 
@@ -318,7 +405,6 @@ void reset_pin_number(gpio_num_t pin_number) {
     if (pin_number == NO_PIN || pin_number == (uint8_t)NO_PIN) {
         return;
     }
-    _never_reset_pin_mask &= ~PIN_BIT(pin_number);
     _in_use_pin_mask &= ~PIN_BIT(pin_number);
 
     _reset_pin(pin_number);
@@ -343,26 +429,16 @@ void common_hal_reset_pin(const mcu_pin_obj_t *pin) {
     reset_pin_number(pin->number);
 }
 
-void reset_all_pins(void) {
-    // Undo deep sleep holds in case we woke up from deep sleep.
-    // We still need to unhold individual pins, which is done by _reset_pin.
+void disable_deep_sleep_pin_hold(void) {
+    // preserve_pin_number() turns on the chip-wide deep sleep hold on chips that
+    // can't hold single pins in deep sleep. It stays on until turned off here.
     #if defined(SOC_GPIO_SUPPORT_HOLD_SINGLE_IO_IN_DSLP) && !SOC_GPIO_SUPPORT_HOLD_SINGLE_IO_IN_DSLP
     gpio_deep_sleep_hold_dis();
     #endif
+}
 
-    for (uint8_t i = 0; i < GPIO_PIN_COUNT; i++) {
-        uint32_t iomux_address = GPIO_PIN_MUX_REG[i];
-        if (iomux_address == 0 ||
-            _never_reset(i) ||
-            _skip_reset_once(i) ||
-            _preserved_pin(i)) {
-            continue;
-        }
-        _reset_pin(i);
-    }
-    _in_use_pin_mask = _never_reset_pin_mask | pin_mask_reset_forbidden;
-    // Don't continue to skip resetting these pins.
-    _skip_reset_once_pin_mask = 0;
+void claim_reset_forbidden_pins(void) {
+    _in_use_pin_mask |= pin_mask_reset_forbidden;
 }
 
 void claim_pin_number(gpio_num_t pin_number) {
@@ -383,7 +459,7 @@ void common_hal_mcu_pin_claim(const mcu_pin_obj_t *pin) {
 }
 
 bool pin_number_is_free(gpio_num_t pin_number) {
-    return !(_in_use_pin_mask & PIN_BIT(pin_number));
+    return GPIO_IS_VALID_GPIO(pin_number) && !(_in_use_pin_mask & PIN_BIT(pin_number));
 }
 
 bool common_hal_mcu_pin_is_free(const mcu_pin_obj_t *pin) {
@@ -392,4 +468,17 @@ bool common_hal_mcu_pin_is_free(const mcu_pin_obj_t *pin) {
 
 uint8_t common_hal_mcu_pin_number(const mcu_pin_obj_t *pin) {
     return pin ? pin->number : NO_PIN;
+}
+
+void config_pin_as_output_with_level(gpio_num_t pin_number, bool level) {
+    gpio_config_t cfg = {
+        .pin_bit_mask = BIT64(pin_number),
+        .mode = GPIO_MODE_OUTPUT,
+        .pull_up_en = false,
+        .pull_down_en = false,
+        .intr_type = GPIO_INTR_DISABLE,
+    };
+    gpio_config(&cfg);
+
+    gpio_set_level(pin_number, level);
 }

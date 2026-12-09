@@ -16,36 +16,103 @@
 #include "shared-bindings/_bleio/PacketBuffer.h"
 #include "shared-bindings/_bleio/Service.h"
 #include "shared-bindings/time/__init__.h"
+#include "supervisor/shared/safe_mode.h"
 
 #include "common-hal/_bleio/Adapter.h"
 #include "common-hal/_bleio/Service.h"
 
 static int characteristic_on_ble_gap_evt(struct ble_gap_event *event, void *param);
 
-static volatile int _completion_status;
-static uint64_t _timeout_start_time;
+// A local characteristic that can notify or indicate registers an event handler
+// whose storage is the characteristic object itself. NimBLE's GATT table
+// holds a pointer to the object as its access-callback arg. Both stay valid
+// because the characteristic's Service is retained while NimBLE knows about
+// it, and the Service holds its characteristics; see Service.c.
 
-static void _reset_completion_status(void) {
-    _completion_status = 0;
-}
-
-// Wait for a status change, recorded in a callback.
-// Try twice because sometimes we get a BLE_HS_EAGAIN.
-// Maybe we should try more than twice.
-static int _wait_for_completion(uint32_t timeout_msecs) {
-    for (int tries = 1; tries <= 2; tries++) {
-        _timeout_start_time = common_hal_time_monotonic_ms();
-        while ((_completion_status == 0) &&
-               (common_hal_time_monotonic_ms() < _timeout_start_time + timeout_msecs) &&
-               !mp_hal_is_interrupted()) {
-            RUN_BACKGROUND_TASKS;
+// Remember or forget a peer's subscription. NimBLE reports cur_notify and
+// cur_indicate both clear when the peer writes zero to the CCCD and when the
+// connection ends, so this handles disconnects too.
+static void characteristic_set_subscription(bleio_characteristic_obj_t *self,
+    uint16_t conn_handle, bool notify, bool indicate) {
+    size_t free_slot = BLEIO_TOTAL_CONNECTION_COUNT;
+    for (size_t i = 0; i < BLEIO_TOTAL_CONNECTION_COUNT; i++) {
+        if (self->subscribers[i].conn_handle == conn_handle) {
+            if (notify || indicate) {
+                self->subscribers[i].notify = notify;
+                self->subscribers[i].indicate = indicate;
+            } else {
+                self->subscribers[i].conn_handle = BLEIO_HANDLE_INVALID;
+            }
+            return;
         }
-        if (_completion_status != BLE_HS_EAGAIN) {
-            // Quit, because either the status is either zero (OK) or it's an error.
-            break;
+        if (free_slot == BLEIO_TOTAL_CONNECTION_COUNT &&
+            self->subscribers[i].conn_handle == BLEIO_HANDLE_INVALID) {
+            free_slot = i;
         }
     }
-    return _completion_status;
+    if ((notify || indicate) && free_slot < BLEIO_TOTAL_CONNECTION_COUNT) {
+        self->subscribers[free_slot].conn_handle = conn_handle;
+        self->subscribers[free_slot].notify = notify;
+        self->subscribers[free_slot].indicate = indicate;
+    }
+}
+
+// Send one notification or indication. The send may return BLE_HS_ENOMEM, which
+// could mean an empty mbuf pool or exhausted controller buffers.
+// Both are transient and go away once the radio finishes sending other
+// data, so wait them out instead of losing the value.
+// NimBLE consumes the mbuf even when the send fails, so we need to build
+// a fresh one for each attempt.
+// The retry makes progress even from a background callback,
+// because the draining is done by the nimble_host task, not by background callbacks.
+static void characteristic_notify_indicate(bleio_characteristic_obj_t *self,
+    uint16_t conn_handle, mp_buffer_info_t *bufinfo, bool indicate) {
+    while (!mp_hal_is_interrupted()) {
+        struct os_mbuf *om = ble_hs_mbuf_from_flat(bufinfo->buf, bufinfo->len);
+        if (om != NULL) {
+            bleio_connection_internal_t *connection = NULL;
+            if (indicate) {
+                // NimBLE allows only one outstanding indication per connection and
+                // does not check in ble_gatts_indicate_custom(): a second one
+                // trips BLE_HS_DBG_ASSERT and corrupts the acknowledgment
+                // bookkeeping, so don't send a second one.
+                // Wait for the previous acknowledgment.
+                connection = bleio_conn_handle_to_connection(conn_handle);
+                if (connection == NULL) {
+                    os_mbuf_free_chain(om);
+                    return;
+                }
+                while (connection->indicate_outstanding &&
+                       connection->conn_handle == conn_handle &&
+                       !mp_hal_is_interrupted()) {
+                    RUN_BACKGROUND_TASKS;
+                }
+                if (connection->conn_handle != conn_handle || mp_hal_is_interrupted()) {
+                    os_mbuf_free_chain(om);
+                    return;
+                }
+                // Set before submitting: the acknowledgment can preempt this
+                // task the moment the indication is on the air.
+                connection->indicate_outstanding = true;
+            }
+            const int rc = indicate
+                ? ble_gatts_indicate_custom(conn_handle, self->handle, om)
+                : ble_gatts_notify_custom(conn_handle, self->handle, om);
+            if (indicate && rc != NIMBLE_OK) {
+                // Never submitted, so no acknowledgment will clear it.
+                connection->indicate_outstanding = false;
+            }
+            if (rc == NIMBLE_OK) {
+                return;
+            }
+            if (rc != BLE_HS_ENOMEM) {
+                // Not a transient memory shortage. The peer is gone, or refused.
+                // These failures are not reported back to Python.
+                return;
+            }
+        }
+        RUN_BACKGROUND_TASKS;
+    }
 }
 
 void common_hal_bleio_characteristic_construct(bleio_characteristic_obj_t *self, bleio_service_obj_t *service,
@@ -58,6 +125,9 @@ void common_hal_bleio_characteristic_construct(bleio_characteristic_obj_t *self,
     self->handle = BLEIO_HANDLE_INVALID;
     self->cccd_handle = BLEIO_HANDLE_INVALID;
     self->sccd_handle = BLEIO_HANDLE_INVALID;
+    for (size_t i = 0; i < BLEIO_TOTAL_CONNECTION_COUNT; i++) {
+        self->subscribers[i].conn_handle = BLEIO_HANDLE_INVALID;
+    }
     self->props = props;
     self->read_perm = read_perm;
     self->write_perm = write_perm;
@@ -83,43 +153,57 @@ void common_hal_bleio_characteristic_construct(bleio_characteristic_obj_t *self,
     if ((props & CHAR_PROP_WRITE_NO_RESPONSE) != 0) {
         self->flags |= BLE_GATT_CHR_F_WRITE_NO_RSP;
     }
-    if (read_perm == SECURITY_MODE_ENC_WITH_MITM || write_perm == SECURITY_MODE_ENC_WITH_MITM ||
-        read_perm == SECURITY_MODE_SIGNED_WITH_MITM || write_perm == SECURITY_MODE_SIGNED_WITH_MITM) {
-        mp_raise_NotImplementedError(MP_ERROR_TEXT("MITM security not supported"));
-    }
+    // The BLE_GATT_CHR_F_NOTIFY_INDICATE_* flags are set below to require encryption or
+    // authentication when writing the auto-generated CCCD, if reading the
+    // characteristic requires it. This matches the nordic port behavior.
+    // Without the flags, NimBLE registers the CCCD as writable on an unencrypted link,
+    // so an unpaired central can subscribe and nothing ever requires it to pair.
+    //
+    // TODO: This behavior was fixed in NimBLE 1.10.0. ESP-IDF 6.0.1 uses a fork of NimBLE.
+    //
+    // NimBLE's GATT layer has no dedicated "LESC" or "signed" characteristic flag:
+    // ENC_WITH_MITM, LESC_ENC_WITH_MITM and the SIGNED modes all map to the _AUTHEN
+    // flags, i.e. "require a man-in-the-middle-protected link". A *_WITH_MITM permission
+    // additionally makes the adapter offer numeric-comparison pairing (below) so such a
+    // link can actually be established.
     if (read_perm == SECURITY_MODE_ENC_NO_MITM) {
-        self->flags |= BLE_GATT_CHR_F_READ_ENC;
+        self->flags |= BLE_GATT_CHR_F_READ_ENC | BLE_GATT_CHR_F_NOTIFY_INDICATE_ENC;
     }
-    if (read_perm == SECURITY_MODE_SIGNED_NO_MITM) {
-        self->flags |= BLE_GATT_CHR_F_READ_AUTHEN;
+    if (read_perm == SECURITY_MODE_ENC_WITH_MITM || read_perm == SECURITY_MODE_LESC_ENC_WITH_MITM ||
+        read_perm == SECURITY_MODE_SIGNED_NO_MITM || read_perm == SECURITY_MODE_SIGNED_WITH_MITM) {
+        self->flags |= BLE_GATT_CHR_F_READ_AUTHEN | BLE_GATT_CHR_F_NOTIFY_INDICATE_AUTHEN;
     }
     if (write_perm == SECURITY_MODE_ENC_NO_MITM) {
         self->flags |= BLE_GATT_CHR_F_WRITE_ENC;
     }
-    if (write_perm == SECURITY_MODE_SIGNED_NO_MITM) {
+    if (write_perm == SECURITY_MODE_ENC_WITH_MITM || write_perm == SECURITY_MODE_LESC_ENC_WITH_MITM ||
+        write_perm == SECURITY_MODE_SIGNED_NO_MITM || write_perm == SECURITY_MODE_SIGNED_WITH_MITM) {
         self->flags |= BLE_GATT_CHR_F_WRITE_AUTHEN;
     }
+    if (bleio_attribute_security_mode_requires_mitm(read_perm) ||
+        bleio_attribute_security_mode_requires_mitm(write_perm)) {
+        bleio_adapter_enable_mitm_pairing();
+    }
 
-    if (initial_value_bufinfo != NULL) {
-        // Copy the initial value if it's on the heap. Otherwise it's internal and we may not be able
-        // to allocate.
-        self->current_value_len = initial_value_bufinfo->len;
+    // If max_length is 0, then no storage is allocated.
+    if (max_length > 0) {
         if (gc_alloc_possible()) {
-            self->current_value = m_malloc(max_length);
-            self->current_value_alloc = max_length;
-            if (gc_nbytes(initial_value_bufinfo->buf) > 0) {
-                memcpy(self->current_value, initial_value_bufinfo->buf, self->current_value_len);
-            }
+            self->current_value = m_malloc_without_collect(max_length);
         } else {
-            self->current_value = initial_value_bufinfo->buf;
-            assert(self->current_value_len == max_length);
+            self->current_value = port_malloc(max_length, false);
+            if (self->current_value == NULL) {
+                reset_into_safe_mode(SAFE_MODE_NO_HEAP);
+            }
         }
-    } else {
-        self->current_value = port_malloc(max_length, false);
-        if (self->current_value != NULL) {
-            self->current_value_alloc = max_length;
-            self->current_value_len = 0;
-        }
+    }
+    self->current_value_alloc = max_length;
+    self->current_value_len = 0;
+
+    self->max_length = max_length;
+    self->fixed_length = fixed_length;
+
+    if (!service->is_remote && initial_value_bufinfo != NULL) {
+        common_hal_bleio_characteristic_set_value(self, initial_value_bufinfo);
     }
 
     if (gc_alloc_possible()) {
@@ -128,16 +212,46 @@ void common_hal_bleio_characteristic_construct(bleio_characteristic_obj_t *self,
         self->descriptor_list = NULL;
     }
 
-    self->max_length = max_length;
-    self->fixed_length = fixed_length;
-
     if (service->is_remote) {
         // If the service is remote, we're buffering incoming notifications and indications.
         self->handle = handle;
         ble_event_add_handler_entry(&self->event_handler_entry, characteristic_on_ble_gap_evt, self);
     } else {
         common_hal_bleio_service_add_characteristic(self->service, self, initial_value_bufinfo, user_description);
+        if ((props & (CHAR_PROP_NOTIFY | CHAR_PROP_INDICATE)) != 0) {
+            // Remember who subscribes: BLE_GAP_EVENT_SUBSCRIBE is the only report
+            // of that, and set_value() notifies subscribers and no one else.
+            ble_event_add_handler_entry(&self->event_handler_entry, characteristic_on_ble_gap_evt, self);
+        }
     }
+}
+
+bool common_hal_bleio_characteristic_deinited(bleio_characteristic_obj_t *self) {
+    return self->handle == BLEIO_HANDLE_INVALID;
+}
+
+void common_hal_bleio_characteristic_deinit(bleio_characteristic_obj_t *self) {
+    if (common_hal_bleio_characteristic_deinited(self)) {
+        return;
+    }
+    // Take the characteristic off the event list before cleaning up the object.
+    ble_event_remove_handler(characteristic_on_ble_gap_evt, self);
+    for (size_t i = 0; i < BLEIO_TOTAL_CONNECTION_COUNT; i++) {
+        self->subscribers[i].conn_handle = BLEIO_HANDLE_INVALID;
+    }
+
+    if (self->current_value != NULL) {
+        if (gc_ptr_on_heap(self->current_value)) {
+            m_free(self->current_value);
+        } else {
+            port_free(self->current_value);
+        }
+
+        self->current_value = NULL;
+    }
+
+    // Used to indicate deinit.
+    self->handle = BLEIO_HANDLE_INVALID;
 }
 
 mp_obj_tuple_t *common_hal_bleio_characteristic_get_descriptors(bleio_characteristic_obj_t *self) {
@@ -151,35 +265,7 @@ bleio_service_obj_t *common_hal_bleio_characteristic_get_service(bleio_character
     return self->service;
 }
 
-typedef struct {
-    uint8_t *buf;
-    uint16_t len;
-} _read_info_t;
 
-static int _read_cb(uint16_t conn_handle,
-    const struct ble_gatt_error *error,
-    struct ble_gatt_attr *attr,
-    void *arg) {
-    _read_info_t *read_info = (_read_info_t *)arg;
-    switch (error->status) {
-        case 0: {
-            int len = MIN(read_info->len, OS_MBUF_PKTLEN(attr->om));
-            os_mbuf_copydata(attr->om, attr->offset, len, read_info->buf);
-            read_info->len = len;
-        }
-            MP_FALLTHROUGH;
-
-        default:
-            #if CIRCUITPY_VERBOSE_BLE
-            // For debugging.
-            mp_printf(&mp_plat_print, "Read status: %d\n", error->status);
-            #endif
-            break;
-    }
-    _completion_status = error->status;
-
-    return 0;
-}
 
 size_t common_hal_bleio_characteristic_get_value(bleio_characteristic_obj_t *self, uint8_t *buf, size_t len) {
     // Do GATT operations only if this characteristic has been added to a registered service.
@@ -188,14 +274,7 @@ size_t common_hal_bleio_characteristic_get_value(bleio_characteristic_obj_t *sel
     }
     uint16_t conn_handle = bleio_connection_get_conn_handle(self->service->connection);
     if (common_hal_bleio_service_get_is_remote(self->service)) {
-        _read_info_t read_info = {
-            .buf = buf,
-            .len = len
-        };
-        _reset_completion_status();
-        CHECK_NIMBLE_ERROR(ble_gattc_read(conn_handle, self->handle, _read_cb, &read_info));
-        CHECK_NIMBLE_ERROR(_wait_for_completion(2000));
-        return read_info.len;
+        return bleio_gattc_read(conn_handle, self->handle, buf, len);
     } else {
         len = MIN(self->current_value_len, len);
         memcpy(buf, self->current_value, len);
@@ -209,28 +288,16 @@ size_t common_hal_bleio_characteristic_get_max_length(bleio_characteristic_obj_t
     return self->max_length;
 }
 
-static int _write_cb(uint16_t conn_handle,
-    const struct ble_gatt_error *error,
-    struct ble_gatt_attr *attr,
-    void *arg) {
-    _completion_status = error->status;
-
-    return 0;
-}
-
 void common_hal_bleio_characteristic_set_value(bleio_characteristic_obj_t *self, mp_buffer_info_t *bufinfo) {
     if (common_hal_bleio_service_get_is_remote(self->service)) {
         uint16_t conn_handle = bleio_connection_get_conn_handle(self->service->connection);
         if ((self->props & CHAR_PROP_WRITE_NO_RESPONSE) != 0) {
             CHECK_NIMBLE_ERROR(ble_gattc_write_no_rsp_flat(conn_handle, self->handle, bufinfo->buf, bufinfo->len));
         } else {
-            _reset_completion_status();
-            CHECK_NIMBLE_ERROR(ble_gattc_write_flat(conn_handle, self->handle, bufinfo->buf, bufinfo->len, _write_cb, NULL));
-            CHECK_NIMBLE_ERROR(_wait_for_completion(2000));
+            bleio_gattc_write(conn_handle, self->handle, bufinfo->buf, bufinfo->len);
         }
     } else {
         // Validate data length for local characteristics only.
-        // TODO: Test this once we can get servers going.
         if (self->fixed_length && bufinfo->len != self->max_length) {
             mp_raise_ValueError(MP_ERROR_TEXT("Value length != required fixed length"));
         }
@@ -245,23 +312,27 @@ void common_hal_bleio_characteristic_set_value(bleio_characteristic_obj_t *self,
         }
 
         self->current_value_len = bufinfo->len;
-        // If we've already allocated an internal buffer or the provided buffer
-        // is on the heap, then copy into the internal buffer.
-        if (self->current_value_alloc > 0 || gc_nbytes(bufinfo->buf) > 0) {
-            if (self->current_value_alloc < bufinfo->len) {
-                self->current_value = m_realloc(self->current_value, bufinfo->len);
-                // Get the number of bytes from the heap because it may be more
-                // than the len due to gc block size.
-                self->current_value_alloc = gc_nbytes(self->current_value);
-            }
-            memcpy(self->current_value, bufinfo->buf, bufinfo->len);
-        } else {
-            // Otherwise, use the provided buffer to delay any heap allocation.
-            self->current_value = bufinfo->buf;
-            self->current_value_alloc = 0;
-        }
+        memcpy(self->current_value, bufinfo->buf, self->current_value_len);
 
-        ble_gatts_chr_updated(self->handle);
+        // Notify and indicate subscribers here rather than by using
+        // ble_gatts_chr_updated(). That function cannot report a failed send,
+        // so we can't tell whether we succeeded or not.
+        //
+        // Unlike ble_gatts_chr_updated(), this does not persist a "changed"
+        // flag for bonded peers that are currently disconnected, so they are
+        // not notified on reconnect. This matches the nordic port.
+        for (size_t i = 0; i < BLEIO_TOTAL_CONNECTION_COUNT; i++) {
+            const uint16_t conn_handle = self->subscribers[i].conn_handle;
+            if (conn_handle == BLEIO_HANDLE_INVALID) {
+                continue;
+            }
+            if (self->subscribers[i].notify && (self->props & CHAR_PROP_NOTIFY) != 0) {
+                characteristic_notify_indicate(self, conn_handle, bufinfo, false);
+            }
+            if (self->subscribers[i].indicate && (self->props & CHAR_PROP_INDICATE) != 0) {
+                characteristic_notify_indicate(self, conn_handle, bufinfo, true);
+            }
+        }
     }
 }
 
@@ -293,7 +364,26 @@ static int characteristic_on_ble_gap_evt(struct ble_gap_event *event, void *para
             }
             break;
         }
+        case BLE_GAP_EVENT_NOTIFY_TX:
+            // For indications only: BLE_HS_EDONE is the peer's acknowledgment
+            // and BLE_HS_ETIMEOUT is the stack giving up on getting one. Either way,
+            // the connection's single indication slot is free again.
+            if (event->notify_tx.indication != 0 &&
+                event->notify_tx.attr_handle == self->handle &&
+                (event->notify_tx.status == BLE_HS_EDONE ||
+                 event->notify_tx.status == BLE_HS_ETIMEOUT)) {
+                bleio_connection_internal_t *connection =
+                    bleio_conn_handle_to_connection(event->notify_tx.conn_handle);
+                if (connection != NULL) {
+                    connection->indicate_outstanding = false;
+                }
+            }
+            break;
         case BLE_GAP_EVENT_SUBSCRIBE:
+            if (event->subscribe.attr_handle == self->handle) {
+                characteristic_set_subscription(self, event->subscribe.conn_handle,
+                    event->subscribe.cur_notify != 0, event->subscribe.cur_indicate != 0);
+            }
             break;
         default:
             return 0;
@@ -311,6 +401,17 @@ int bleio_characteristic_access_cb(uint16_t conn_handle, uint16_t attr_handle,
     switch (ctxt->op) {
         case BLE_GATT_ACCESS_OP_READ_CHR:
             if (attr_handle == self->handle) {
+                // NimBLE has no separate read permission for a characteristic: its READ flag
+                // both declares the READ property and allows reads. So refuse reads here
+                // when the read permission is NO_ACCESS. This matches nordic and zephyr-cp.
+                //
+                // NimBLE also calls this callback, with no connection, to get the value for
+                // some notifications and indications. Those must still be sent, so refuse
+                // only reads from a connected peer.
+                if (conn_handle != BLE_HS_CONN_HANDLE_NONE &&
+                    self->read_perm == SECURITY_MODE_NO_ACCESS) {
+                    return BLE_ATT_ERR_READ_NOT_PERMITTED;
+                }
                 rc = os_mbuf_append(ctxt->om,
                     self->current_value,
                     self->current_value_len);
@@ -320,6 +421,12 @@ int bleio_characteristic_access_cb(uint16_t conn_handle, uint16_t attr_handle,
 
         case BLE_GATT_ACCESS_OP_WRITE_CHR:
             if (attr_handle == self->handle) {
+                // NimBLE has no separate write permission for a characteristic: its WRITE flag
+                // both declares the WRITE property and allows writes. So refuse writes here
+                // when the write permission is NO_ACCESS. This matches nordic and zephyr-cp.
+                if (self->write_perm == SECURITY_MODE_NO_ACCESS) {
+                    return BLE_ATT_ERR_WRITE_NOT_PERMITTED;
+                }
                 uint16_t om_len = OS_MBUF_PKTLEN(ctxt->om);
                 if (om_len > self->max_length || (self->fixed_length && om_len != self->max_length)) {
                     return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
@@ -361,7 +468,7 @@ void common_hal_bleio_characteristic_add_descriptor(bleio_characteristic_obj_t *
     bleio_descriptor_obj_t *descriptor) {
     size_t i = self->descriptor_list->len;
     if (i >= MAX_DESCRIPTORS) {
-        mp_raise_bleio_BluetoothError(MP_ERROR_TEXT("Too many descriptors"));
+        mp_raise_bleio_BluetoothError(MP_ERROR_TEXT("Too many %q"), MP_QSTR_descriptors);
     }
 
     mp_obj_list_append(MP_OBJ_FROM_PTR(self->descriptor_list),
@@ -388,15 +495,13 @@ void common_hal_bleio_characteristic_set_cccd(bleio_characteristic_obj_t *self, 
     }
 
     const uint16_t conn_handle = bleio_connection_get_conn_handle(self->service->connection);
-    common_hal_bleio_check_connected(conn_handle);
+    bleio_check_connected(conn_handle);
 
     uint16_t cccd_value =
         (notify ? 1 << 0 : 0) |
         (indicate ? 1 << 1: 0);
 
-    _reset_completion_status();
-    CHECK_NIMBLE_ERROR(ble_gattc_write_flat(conn_handle, self->cccd_handle, &cccd_value, 2, _write_cb, NULL));
-    CHECK_NIMBLE_ERROR(_wait_for_completion(2000));
+    bleio_gattc_write(conn_handle, self->cccd_handle, (uint8_t *)&cccd_value, 2);
 }
 
 void bleio_characteristic_set_observer(bleio_characteristic_obj_t *self, mp_obj_t observer) {

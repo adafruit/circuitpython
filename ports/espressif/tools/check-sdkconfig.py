@@ -29,10 +29,21 @@ def validate(sdk_config, circuitpy_config):
         if circuitpy_config.get(var):
             with open(partition_table) as f:
                 content = f.read()
-                if not "ota_1" in content:
+                if "ota_1" not in content:
                     raise SystemExit(
                         f"{var} is incompatible with {partition_table=} (no ota_1 partition)"
                     )
+
+    # Native machine code executes from RAM; the PMS/PMP memory protection
+    # forbids that and makes MALLOC_CAP_EXEC allocations fail.
+    if (
+        circuitpy_config.get("CIRCUITPY_ENABLE_MPY_NATIVE")
+        or circuitpy_config.get("CIRCUITPY_LOAD_NATIVE")
+    ) and sdk_config.get("CONFIG_ESP_SYSTEM_MEMPROT"):
+        raise SystemExit(
+            "CIRCUITPY_ENABLE_MPY_NATIVE=1 / CIRCUITPY_LOAD_NATIVE=1 require CONFIG_ESP_SYSTEM_MEMPROT=n "
+            "(see esp-idf-config/sdkconfig-native.defaults)"
+        )
 
     # Add more checks here for other things we want to verify.
     return

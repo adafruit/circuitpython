@@ -9,7 +9,9 @@
 
 #include "py/obj.h"
 #include "py/binary.h"
+#include "py/cstack.h"
 #include "py/objarray.h"
+#include "py/objint.h"
 #include "py/objlist.h"
 #include "py/objstringio.h"
 #include "py/parsenum.h"
@@ -174,19 +176,51 @@ static mp_map_elem_t *dict_iter_next(mp_obj_dict_t *dict, size_t *cur) {
     return NULL;
 }
 
-static void pack_int(msgpack_stream_t *s, int32_t x) {
-    if (x > -32 && x < 128) {
-        write1(s, x);
-    } else if ((int8_t)x == x) {
-        write1(s, 0xd0);
-        write1(s, x);
-    } else if ((int16_t)x == x) {
-        write1(s, 0xd1);
-        write2(s, x);
-    } else {
-        write1(s, 0xd2);
-        write4(s, x);
+// Write x in the shortest format that holds it: unsigned formats for values >= 0, signed formats
+// for negative values. Return false, having written nothing, if x does not fit in 64 bits.
+static bool pack_int(msgpack_stream_t *s, mp_obj_t x) {
+    #if MICROPY_LONGINT_IMPL != MICROPY_LONGINT_IMPL_NONE
+    if (!mp_obj_is_small_int(x) && MP_OBJ_SMALL_INT_VALUE(mp_obj_int_bit_length_impl(x)) > 64) {
+        return false;
     }
+    #endif
+
+    bool negative = mp_obj_int_sign(x) < 0;
+    uint8_t buf[8];
+    mp_obj_int_to_bytes(x, sizeof(buf), buf, true, negative, false);
+    // Below -2**63 the truncated value loses its sign bit.
+    if (negative && !(buf[0] & 0x80)) {
+        return false;
+    }
+
+    // Skip the high bytes that only repeat the sign. A negative value keeps its top bit set.
+    uint8_t fill = negative ? 0xff : 0;
+    size_t skip = 0;
+    while (skip < sizeof(buf) - 1 && buf[skip] == fill) {
+        skip++;
+    }
+    if (negative && !(buf[skip] & 0x80)) {
+        skip--;
+    }
+    size_t needed = sizeof(buf) - skip;
+
+    uint8_t low = buf[sizeof(buf) - 1];
+    if (needed == 1 && (negative ? low >= 0xe0 : low < 0x80)) {
+        // positive or negative fixint
+        write1(s, low);
+        return true;
+    }
+
+    // Both families have consecutive codes for 8, 16, 32 and 64 bits.
+    uint8_t code = negative ? 0xd0 : 0xcc;
+    size_t len = 1;
+    while (len < needed) {
+        len *= 2;
+        code++;
+    }
+    write1(s, code);
+    write(s, buf + sizeof(buf) - len, len);
+    return true;
 }
 
 static void pack_bin(msgpack_stream_t *s, const uint8_t *data, size_t len) {
@@ -254,10 +288,9 @@ static void pack_dict(msgpack_stream_t *s, size_t len) {
 }
 
 static void pack(mp_obj_t obj, msgpack_stream_t *s, mp_obj_t default_handler) {
-    if (mp_obj_is_small_int(obj)) {
-        // int
-        int32_t x = MP_OBJ_SMALL_INT_VALUE(obj);
-        pack_int(s, x);
+    mp_cstack_check();
+    if (mp_obj_is_int(obj) && pack_int(s, obj)) {
+        // int that fits in 64 bits; a larger one falls through to default_handler
     } else if (mp_obj_is_str(obj)) {
         // string
         size_t len;
@@ -293,11 +326,11 @@ static void pack(mp_obj_t obj, msgpack_stream_t *s, mp_obj_t default_handler) {
             pack(next->value, s, default_handler);
         }
     } else if (mp_obj_is_float(obj)) {
-        union Float { mp_float_t f;
+        union Float { float f;
                       uint32_t u;
         };
         union Float data;
-        data.f = mp_obj_float_get(obj);
+        data.f = (float)mp_obj_float_get(obj);
         write1(s, 0xca);
         write4(s, data.u);
     } else if (obj == mp_const_none) {
@@ -326,7 +359,14 @@ static void pack(mp_obj_t obj, msgpack_stream_t *s, mp_obj_t default_handler) {
 
 static mp_obj_t unpack(msgpack_stream_t *s, mp_obj_t ext_hook, bool use_list);
 
+static void check_container_size(size_t count, size_t elem_size, qstr name) {
+    if (count > SIZE_MAX / elem_size) {
+        mp_raise_ValueError_varg(MP_ERROR_TEXT("%q too long"), name);
+    }
+}
+
 static mp_obj_t unpack_array_elements(msgpack_stream_t *s, size_t size, mp_obj_t ext_hook, bool use_list) {
+    check_container_size(size, sizeof(mp_obj_t), MP_QSTR_array);
     if (use_list) {
         mp_obj_list_t *t = MP_OBJ_TO_PTR(mp_obj_new_list(size, NULL));
         for (size_t i = 0; i < size; i++) {
@@ -372,6 +412,7 @@ static mp_obj_t unpack_ext(msgpack_stream_t *s, size_t size, mp_obj_t ext_hook) 
 }
 
 static mp_obj_t unpack(msgpack_stream_t *s, mp_obj_t ext_hook, bool use_list) {
+    mp_cstack_check();
     uint8_t code = read1(s);
     if (((code & 0b10000000) == 0) || ((code & 0b11100000) == 0b11100000)) {
         // int
@@ -394,7 +435,9 @@ static mp_obj_t unpack(msgpack_stream_t *s, mp_obj_t ext_hook, bool use_list) {
         size_t len = code & 0b1111;
         mp_obj_dict_t *d = MP_OBJ_TO_PTR(mp_obj_new_dict(len));
         for (size_t i = 0; i < len; i++) {
-            mp_obj_dict_store(d, unpack(s, ext_hook, use_list), unpack(s, ext_hook, use_list));
+            mp_obj_t key = unpack(s, ext_hook, use_list);
+            mp_obj_t value = unpack(s, ext_hook, use_list);
+            mp_obj_dict_store(d, key, value);
         }
         return MP_OBJ_FROM_PTR(d);
     }
@@ -429,12 +472,12 @@ static mp_obj_t unpack(msgpack_stream_t *s, mp_obj_t ext_hook, bool use_list) {
             return mp_obj_new_int_from_ll((int64_t)read8(s));
         case 0xca: { // float
             union Float {
-                mp_float_t f;
+                float f;
                 uint32_t u;
             };
             union Float data;
             data.u = read4(s);
-            return mp_obj_new_float(data.f);
+            return mp_obj_new_float((mp_float_t)data.f);
         }
         case 0xcb: { // double
             union Double {
@@ -460,9 +503,12 @@ static mp_obj_t unpack(msgpack_stream_t *s, mp_obj_t ext_hook, bool use_list) {
         case 0xdf: {
             // map 16 & 32
             size_t len = read_size(s, code - 0xde + 1);
+            check_container_size(len, sizeof(mp_map_elem_t), MP_QSTR_map);
             mp_obj_dict_t *d = MP_OBJ_TO_PTR(mp_obj_new_dict(len));
             for (size_t i = 0; i < len; i++) {
-                mp_obj_dict_store(d, unpack(s, ext_hook, use_list), unpack(s, ext_hook, use_list));
+                mp_obj_t key = unpack(s, ext_hook, use_list);
+                mp_obj_t value = unpack(s, ext_hook, use_list);
+                mp_obj_dict_store(d, key, value);
             }
             return MP_OBJ_FROM_PTR(d);
         }

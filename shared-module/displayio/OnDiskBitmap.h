@@ -6,28 +6,10 @@
 
 #pragma once
 
-#include <stdbool.h>
-#include <stdint.h>
-
-#include "py/obj.h"
-
-#include "extmod/vfs_fat.h"
-
-typedef struct {
-    mp_obj_base_t base;
-    uint16_t width;
-    uint16_t height;
-    uint16_t data_offset;
-    uint16_t stride;
-    uint32_t r_bitmask;
-    uint32_t g_bitmask;
-    uint32_t b_bitmask;
-    pyb_file_obj_t *file;
-    union {
-        mp_obj_base_t *pixel_shader_base;
-        struct displayio_palette *palette;
-        struct displayio_colorconverter *colorconverter;
-    };
-    bool bitfield_compressed;
-    uint8_t bits_per_pixel;
-} displayio_ondiskbitmap_t;
+// The BMP parser and pixel access have separate legacy and LVGL implementations. The LVGL
+// version also keeps decoder state for streaming pixels from the file.
+#if CIRCUITPY_DISPLAYIO_LVGL
+#include "shared-module/displayio/lvgl/OnDiskBitmap.h"
+#else
+#include "shared-module/displayio/legacy/OnDiskBitmap.h"
+#endif

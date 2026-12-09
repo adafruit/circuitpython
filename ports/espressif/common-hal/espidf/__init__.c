@@ -9,6 +9,7 @@
 
 #include "esp_now.h"
 #include "esp_log.h"
+#include "esp_wifi.h"
 
 #define TAG "espidf"
 
@@ -27,7 +28,12 @@
 static size_t psram_size_usable(void) {
     #ifdef CONFIG_SPIRAM
     /* PSRAM chip may be larger than the size we can map into address space */
+    #if defined(CONFIG_IDF_TARGET_ESP32P4) || defined(CONFIG_IDF_TARGET_ESP32C5) || defined(CONFIG_IDF_TARGET_ESP32S31)
+    // These targets don't define SOC_EXTRAM_DATA_SIZE.
+    size_t s = esp_psram_get_size();
+    #else
     size_t s = MIN(esp_psram_get_size(), SOC_EXTRAM_DATA_SIZE);
+    #endif
     return s - esp_himem_reserved_area_size();
     #else
     return 0;
@@ -93,6 +99,7 @@ void raise_esp_error(esp_err_t err) {
             msg = MP_ERROR_TEXT("Version was invalid");
             break;
         case ESP_ERR_INVALID_MAC:
+        case ESP_ERR_WIFI_MAC:
             msg = MP_ERROR_TEXT("MAC address was invalid");
             break;
     }

@@ -43,7 +43,24 @@
 //| refer to `this Learn guide
 //| <https://learn.adafruit.com/circuitpython-display-support-using-displayio>`_.
 //| """
+//|
 
+//| AnyDisplayBus = fourwire.FourWire | i2cdisplaybus.I2CDisplayBus | is31fl3741.IS31FL3741
+//| """Type-checking shorthand for any kind of display bus. Not actually defined in CircuitPython."""
+//|
+//| AnyFramebuffer = (
+//|     rgbmatrix.RGBMatrix
+//|     | is31fl3741.IS31FL3741_FrameBuffer
+//|     | sharpdisplay.SharpMemoryFramebuffer
+//|     | picodvi.Framebuffer
+//|     | aurora_epaper.AuroraMemoryFramebuffer
+//| )
+//| """Type-checking shorthand for any kind of framebuffer. Not actually defined in CircuitPython."""
+//|
+//| AnyDisplay = (
+//|     busdisplay.BusDisplay | epaperdisplay.EPaperDisplay | framebufferio.FramebufferDisplay
+//| )
+//| """Type-checking shorthand for any kind of display. Not actually defined in CircuitPython."""
 //| CIRCUITPYTHON_TERMINAL: Group
 //| """The `displayio.Group` that is the displayed serial terminal (REPL)."""
 //|
@@ -53,15 +70,32 @@
 //| from fourwire import FourWire
 //| from i2cdisplaybus import I2CDisplayBus as I2CDisplay
 //|
+//|
 
 //| def release_displays() -> None:
-//|     """Releases any actively used displays so their buses and pins can be used again. This will also
-//|     release the builtin display on boards that have one. You will need to reinitialize it yourself
-//|     afterwards. This may take seconds to complete if an active EPaperDisplay is refreshing.
+//|     """Release `supervisor.runtime.display <supervisor.Runtime.display>`, the built-in displays,
+//|     and their buses so the pins can be used again. Displays sharing those buses are also released.
+//|     Unrelated displays and buses are unaffected. You will need to reinitialize a released display
+//|     yourself afterwards. This may take seconds if an affected EPaperDisplay is refreshing.
 //|
-//|     Use this once in your code.py if you initialize a display. Place it right before the
-//|     initialization so the display is active as long as possible."""
+//|     .. deprecated:: 11.0.0
+//|        Call ``deinit()`` on the display instead. To release a built-in display or a display
+//|        kept from an earlier run, use ``supervisor.runtime.display.deinit()``.
+//|        ``release_displays()`` will be removed in a future major release.
+//|
+//|     Displays that are not `supervisor.runtime.display <supervisor.Runtime.display>` are released automatically when your code
+//|     finishes. Use this before initializing a display if one may still be active, such as a builtin
+//|     display or a display from an earlier run.
+//|
+//|     Once you release a builtin display (one that is initialized automatically, not by user code),
+//|     the display will remain released even if you restart the CircuitPython VM, for instance by typing ctrl-D.
+//|     The display is not re-initialized until you do a hard reset or manually initialize it again.
+//|
+//|     If an EPaperDisplay using ``lag_frames`` can't get its bus, this waits up to 30 seconds for the
+//|     panel and bus before continuing. It does not raise.
+//|     """
 //|     ...
+//|
 //|
 static mp_obj_t displayio_release_displays(void) {
     common_hal_displayio_release_displays();
@@ -80,21 +114,8 @@ static const mp_rom_map_elem_t displayio_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_Palette), MP_ROM_PTR(&displayio_palette_type) },
     { MP_ROM_QSTR(MP_QSTR_TileGrid), MP_ROM_PTR(&displayio_tilegrid_type) },
 
-    // Remove these in CircuitPython 10
-    #if CIRCUITPY_BUSDISPLAY
-    { MP_ROM_QSTR(MP_QSTR_Display), MP_ROM_PTR(&busdisplay_busdisplay_type) },
-    #endif
-    #if CIRCUITPY_EPAPERDISPLAY
-    { MP_ROM_QSTR(MP_QSTR_EPaperDisplay), MP_ROM_PTR(&epaperdisplay_epaperdisplay_type) },
-    #endif
-    #if CIRCUITPY_FOURWIRE
-    { MP_ROM_QSTR(MP_QSTR_FourWire), MP_ROM_PTR(&fourwire_fourwire_type) },
-    #endif
-    #if CIRCUITPY_I2CDISPLAYBUS
-    { MP_ROM_QSTR(MP_QSTR_I2CDisplay), MP_ROM_PTR(&i2cdisplaybus_i2cdisplaybus_type) },
-    #endif
-
     { MP_ROM_QSTR(MP_QSTR_release_displays), MP_ROM_PTR(&displayio_release_displays_obj) },
+
     { MP_ROM_QSTR(MP_QSTR_CIRCUITPYTHON_TERMINAL), MP_ROM_PTR(&circuitpython_splash) },
 };
 static MP_DEFINE_CONST_DICT(displayio_module_globals, displayio_module_globals_table);

@@ -5,6 +5,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "shared-bindings/wifi/Radio.h"
+#include "shared-bindings/wifi/__init__.h"
 #include "shared-bindings/wifi/Network.h"
 
 #include <string.h>
@@ -13,6 +14,7 @@
 #include "common-hal/wifi/__init__.h"
 #include "shared/runtime/interrupt_char.h"
 #include "py/gc.h"
+#include "py/mphal.h"
 #include "py/obj.h"
 #include "py/runtime.h"
 #include "shared-bindings/ipaddress/IPv4Address.h"
@@ -23,7 +25,8 @@
 #include "common-hal/socketpool/__init__.h"
 
 #include "components/esp_netif/include/esp_netif_net_stack.h"
-#include "components/esp_wifi/include/esp_wifi.h"
+#include "esp_wifi.h"
+#include "soc/soc_caps.h"
 #include "components/lwip/include/apps/ping/ping_sock.h"
 #include "lwip/sockets.h"
 
@@ -33,6 +36,10 @@
 
 #if CIRCUITPY_MDNS
 #include "common-hal/mdns/Server.h"
+#endif
+
+#ifdef CONFIG_ESP_HOSTED_ENABLED
+#include "esp_hosted.h"
 #endif
 
 #define MAC_ADDRESS_LENGTH 6
@@ -80,6 +87,11 @@ bool common_hal_wifi_radio_get_enabled(wifi_radio_obj_t *self) {
 }
 
 void common_hal_wifi_radio_set_enabled(wifi_radio_obj_t *self, bool enabled) {
+    if (self->netif == NULL) {
+        // Wi-Fi init failed, for example because the co-processor doesn't run ESP-Hosted.
+        // Leave the radio off so callers see that, rather than starting a driver that isn't there.
+        return;
+    }
     if (self->started && !enabled) {
         if (self->current_scan != NULL) {
             common_hal_wifi_radio_stop_scanning_networks(self);
@@ -93,10 +105,55 @@ void common_hal_wifi_radio_set_enabled(wifi_radio_obj_t *self, bool enabled) {
     }
     if (!self->started && enabled) {
         ESP_ERROR_CHECK(esp_wifi_start());
+        #if defined(SOC_WIFI_SUPPORT_5G) && SOC_WIFI_SUPPORT_5G
+        // Dual-band radios default to 2.4 GHz only. Enable both bands so that
+        // 5 GHz networks are visible to scans and can be connected to.
+        ESP_ERROR_CHECK(esp_wifi_set_band_mode(WIFI_BAND_MODE_AUTO));
+        #endif
         self->started = true;
         common_hal_wifi_radio_set_tx_power(self, CIRCUITPY_WIFI_DEFAULT_TX_POWER);
+        #ifdef CONFIG_ESP_HOSTED_ENABLED
+        // Temporary workaround: default to no power save on ESP-Hosted co-processors.
+        //
+        // With some APs, inbound traffic stalls in MIN_MODEM power save. A likely cause is
+        // the ESP32-C6 missing broadcast and ARP frames from the AP in power save.
+        // TODO: Remove when fixed upstream.
+        //   https://github.com/espressif/esp-idf/issues/16096
+        //   https://github.com/adafruit/circuitpython/issues/11682
+        esp_wifi_set_ps(WIFI_PS_NONE);
+        #endif
         return;
     }
+}
+
+mp_obj_t common_hal_wifi_radio_get_version(wifi_radio_obj_t *self) {
+    #ifdef CONFIG_ESP_HOSTED_ENABLED
+    // netif is NULL when the co-processor didn't answer as ESP-Hosted at Wi-Fi init.
+    if (self->netif == NULL) {
+        return mp_const_none;
+    }
+    esp_hosted_coprocessor_fwver_t ver;
+    if (esp_hosted_get_coprocessor_fwversion(&ver) != ESP_OK) {
+        return mp_const_none;
+    }
+
+    // Co-processor firmware that predates reporting its target name sends an empty one.
+    // Use the configured target then.
+    const char *target = CONFIG_ESP_HOSTED_IDF_SLAVE_TARGET;
+    char reported[32] = "";
+    if (esp_hosted_get_cp_info(NULL, reported, sizeof(reported)) == ESP_OK &&
+        reported[0] != '\0') {
+        target = reported;
+    }
+
+    vstr_t vstr;
+    vstr_init(&vstr, 32);
+    vstr_printf(&vstr, "%s ESP-Hosted %u.%u.%u", target,
+        (unsigned int)ver.major1, (unsigned int)ver.minor1, (unsigned int)ver.patch1);
+    return mp_obj_new_str_from_vstr(&vstr);
+    #else
+    return mp_const_none;
+    #endif
 }
 
 mp_obj_t common_hal_wifi_radio_get_hostname(wifi_radio_obj_t *self) {
@@ -113,9 +170,15 @@ void common_hal_wifi_radio_set_hostname(wifi_radio_obj_t *self, const char *host
     esp_netif_set_hostname(self->ap_netif, hostname);
 }
 
+const char *wifi_get_hostname_raw(void) {
+    const char *hostname = NULL;
+    esp_netif_get_hostname(common_hal_wifi_radio_obj.netif, &hostname);
+    return hostname == NULL ? "" : hostname;
+}
+
 mp_obj_t common_hal_wifi_radio_get_mac_address(wifi_radio_obj_t *self) {
     uint8_t mac[MAC_ADDRESS_LENGTH];
-    esp_wifi_get_mac(ESP_IF_WIFI_STA, mac);
+    esp_wifi_get_mac(WIFI_IF_STA, mac);
     return mp_obj_new_bytes(mac, MAC_ADDRESS_LENGTH);
 }
 
@@ -126,7 +189,7 @@ void common_hal_wifi_radio_set_mac_address(wifi_radio_obj_t *self, const uint8_t
     if ((mac[0] & 0b1) == 0b1) {
         mp_raise_RuntimeError(MP_ERROR_TEXT("Invalid multicast MAC address"));
     }
-    esp_wifi_set_mac(ESP_IF_WIFI_STA, mac);
+    CHECK_ESP_RESULT(esp_wifi_set_mac(WIFI_IF_STA, mac));
 }
 
 mp_float_t common_hal_wifi_radio_get_tx_power(wifi_radio_obj_t *self) {
@@ -139,28 +202,49 @@ void common_hal_wifi_radio_set_tx_power(wifi_radio_obj_t *self, const mp_float_t
     esp_wifi_set_max_tx_power(tx_power * 4.0f);
 }
 
-mp_int_t common_hal_wifi_radio_get_listen_interval(wifi_radio_obj_t *self) {
-    wifi_config_t *config = &self->sta_config;
-    return config->sta.listen_interval;
+wifi_power_management_t common_hal_wifi_radio_get_power_management(wifi_radio_obj_t *self) {
+    wifi_ps_type_t ps;
+    esp_err_t ret = esp_wifi_get_ps(&ps);
+    if (ret == ESP_OK) {
+        switch (ps) {
+            case WIFI_PS_MIN_MODEM:
+                return POWER_MANAGEMENT_MIN;
+            case WIFI_PS_MAX_MODEM:
+                return POWER_MANAGEMENT_MAX;
+            case WIFI_PS_NONE:
+                return POWER_MANAGEMENT_NONE;
+        }
+    }
+    return POWER_MANAGEMENT_MIN;
 }
 
-void common_hal_wifi_radio_set_listen_interval(wifi_radio_obj_t *self, const mp_int_t listen_interval) {
-    wifi_config_t *config = &self->sta_config;
-    config->sta.listen_interval = listen_interval;
-    if (listen_interval == 1) {
-        esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
-    } else if (listen_interval > 1) {
-        esp_wifi_set_ps(WIFI_PS_MAX_MODEM);
-    } else {
-        esp_wifi_set_ps(WIFI_PS_NONE);
-    }
 
-    esp_wifi_set_config(ESP_IF_WIFI_STA, config);
+void common_hal_wifi_radio_set_power_management(wifi_radio_obj_t *self, wifi_power_management_t power_management) {
+    switch (power_management) {
+        case POWER_MANAGEMENT_MIN:
+            esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
+            break;
+        case POWER_MANAGEMENT_MAX: {
+            // listen_interval is only used in this case.
+            wifi_config_t *config = &self->sta_config;
+            // This is a typical value seen in various examples.
+            config->sta.listen_interval = 3;
+            esp_wifi_set_ps(WIFI_PS_MAX_MODEM);
+            esp_wifi_set_config(WIFI_IF_STA, config);
+        }
+        break;
+        case POWER_MANAGEMENT_NONE:
+            esp_wifi_set_ps(WIFI_PS_NONE);
+            break;
+        case POWER_MANAGEMENT_UNKNOWN:
+            // This should be prevented in shared-bindings.
+            break;
+    }
 }
 
 mp_obj_t common_hal_wifi_radio_get_mac_address_ap(wifi_radio_obj_t *self) {
     uint8_t mac[MAC_ADDRESS_LENGTH];
-    esp_wifi_get_mac(ESP_IF_WIFI_AP, mac);
+    esp_wifi_get_mac(WIFI_IF_AP, mac);
     return mp_obj_new_bytes(mac, MAC_ADDRESS_LENGTH);
 }
 
@@ -171,7 +255,7 @@ void common_hal_wifi_radio_set_mac_address_ap(wifi_radio_obj_t *self, const uint
     if ((mac[0] & 0b1) == 0b1) {
         mp_raise_RuntimeError(MP_ERROR_TEXT("Invalid multicast MAC address"));
     }
-    esp_wifi_set_mac(ESP_IF_WIFI_AP, mac);
+    CHECK_ESP_RESULT(esp_wifi_set_mac(WIFI_IF_AP, mac));
 }
 
 mp_obj_t common_hal_wifi_radio_start_scanning_networks(wifi_radio_obj_t *self, uint8_t start_channel, uint8_t stop_channel) {
@@ -179,7 +263,7 @@ mp_obj_t common_hal_wifi_radio_start_scanning_networks(wifi_radio_obj_t *self, u
         mp_raise_RuntimeError(MP_ERROR_TEXT("Already scanning for wifi networks"));
     }
     if (!common_hal_wifi_radio_get_enabled(self)) {
-        mp_raise_RuntimeError(MP_ERROR_TEXT("wifi is not enabled"));
+        mp_raise_RuntimeError(MP_ERROR_TEXT("WiFi is not enabled"));
     }
     set_mode_station(self, true);
 
@@ -214,6 +298,7 @@ void common_hal_wifi_radio_stop_station(wifi_radio_obj_t *self) {
 }
 
 void common_hal_wifi_radio_start_ap(wifi_radio_obj_t *self, uint8_t *ssid, size_t ssid_len, uint8_t *password, size_t password_len, uint8_t channel, uint32_t authmode, uint8_t max_connections) {
+    bool was_ap = self->ap_mode;
     set_mode_ap(self, true);
 
     uint8_t esp_authmode = 0;
@@ -247,7 +332,25 @@ void common_hal_wifi_radio_start_ap(wifi_radio_obj_t *self, uint8_t *ssid, size_
 
     config->ap.max_connection = max_connections;
 
-    esp_wifi_set_config(WIFI_IF_AP, config);
+    esp_err_t result = esp_wifi_set_config(WIFI_IF_AP, config);
+    if (result != ESP_OK) {
+        if (!was_ap) {
+            set_mode_ap(self, false);
+        }
+        // The IDF returns ESP_ERR_INVALID_ARG for a channel this radio or its
+        // country setting cannot use (wifi_ap_config_t.channel).
+        if (result == ESP_ERR_INVALID_ARG) {
+            mp_arg_error_invalid(MP_QSTR_channel);
+        }
+        raise_esp_error(result);
+    }
+    // Wait a few ms for the AP to start. Empirically, this takes < 3ms on ESP32, and < 1ms on other chips.
+    for (size_t ms = 0; ms < 10; ms++) {
+        if (common_hal_wifi_radio_get_ap_active(self)) {
+            break;
+        }
+        mp_hal_delay_ms(1);
+    }
 }
 
 bool common_hal_wifi_radio_get_ap_active(wifi_radio_obj_t *self) {
@@ -298,7 +401,7 @@ mp_obj_t common_hal_wifi_radio_get_stations_ap(wifi_radio_obj_t *self) {
 
 wifi_radio_error_t common_hal_wifi_radio_connect(wifi_radio_obj_t *self, uint8_t *ssid, size_t ssid_len, uint8_t *password, size_t password_len, uint8_t channel, mp_float_t timeout, uint8_t *bssid, size_t bssid_len) {
     if (!common_hal_wifi_radio_get_enabled(self)) {
-        mp_raise_RuntimeError(MP_ERROR_TEXT("wifi is not enabled"));
+        mp_raise_RuntimeError(MP_ERROR_TEXT("WiFi is not enabled"));
     }
     wifi_config_t *config = &self->sta_config;
 
@@ -365,10 +468,15 @@ wifi_radio_error_t common_hal_wifi_radio_connect(wifi_radio_obj_t *self, uint8_t
     } else {
         config->sta.scan_method = WIFI_FAST_SCAN;
     }
-    esp_wifi_set_config(ESP_IF_WIFI_STA, config);
+    esp_wifi_set_config(WIFI_IF_STA, config);
     self->starting_retries = 5;
     self->retries_left = 5;
-    esp_wifi_connect();
+    // On failure no connected or disconnected event will come, and the loop below would never end.
+    // ESP_ERR_WIFI_STATE only means a scan was aborted; the connection attempt still goes ahead.
+    esp_err_t connect_result = esp_wifi_connect();
+    if (connect_result != ESP_OK && connect_result != ESP_ERR_WIFI_STATE) {
+        return WIFI_RADIO_ERROR_UNSPECIFIED;
+    }
 
     do {
         RUN_BACKGROUND_TASKS;

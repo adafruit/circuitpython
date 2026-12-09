@@ -69,6 +69,12 @@ SECTIONS
     .text :
     {
         . = ALIGN(4);
+        __property_getter_start = .;
+        *(.property_getter)
+        __property_getter_end = .;
+        __property_getset_start = .;
+        *(.property_getset)
+        __property_getset_end = .;
     *(EXCLUDE_FILE(
         *fsl_flexspi.o
         *cd_ci_hs.o
@@ -171,6 +177,18 @@ SECTIONS
     _ld_itcm_flash_copy = LOADADDR(.itcm);
     _ld_itcm_size = SIZEOF(.itcm);
 
+    /* First in DTCM, largest alignment first, so the 4 KiB aligned USB host data needs no padding. */
+    .dtcm_bss :
+    {
+        . = ALIGN(4);
+
+        *(SORT_BY_ALIGNMENT(.dtcm_bss.*))
+
+        . = ALIGN(4);
+    } > DTCM AT> DTCM
+    _ld_dtcm_bss_start = ADDR(.dtcm_bss);
+    _ld_dtcm_bss_size = SIZEOF(.dtcm_bss);
+
     .dtcm_data :
     {
         . = ALIGN(4);
@@ -188,17 +206,6 @@ SECTIONS
 
     _flashimagelen = _ld_dtcm_data_flash_copy + _ld_dtcm_data_size - flash_config_location;
 
-    .dtcm_bss :
-    {
-        . = ALIGN(4);
-
-        *(.dtcm_bss.*)
-
-        . = ALIGN(4);
-    } > DTCM AT> DTCM
-    _ld_dtcm_bss_start = ADDR(.dtcm_bss);
-    _ld_dtcm_bss_size = SIZEOF(.dtcm_bss);
-
     .stack (NOLOAD) :
     {
         . = ALIGN(8);
@@ -210,4 +217,9 @@ SECTIONS
     __StackTop = ORIGIN(DTCM) + LENGTH(DTCM);
 
     .ARM.attributes 0 : { *(.ARM.attributes) }
+
+    ASSERT((__property_getter_end - __property_getter_start) % 8 == 0,
+        "the .property_getter section must hold whole 8-byte objects")
+    ASSERT((__property_getset_end - __property_getset_start) % 12 == 0,
+        "the .property_getset section must hold whole 12-byte objects")
 }

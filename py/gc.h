@@ -38,6 +38,9 @@
 void gc_init(void *start, void *end);
 // CIRCUITPY-CHANGE
 void gc_deinit(void);
+// CIRCUITPY-CHANGE: run the finalisers of types marked MP_TYPE_FLAG_FINALISER_FIRST, for use
+// while the VM and the hardware those objects depend on are still running.
+void gc_run_finalisers_first(void);
 
 #if MICROPY_GC_SPLIT_HEAP
 // Used to add additional memory areas to the heap.
@@ -71,9 +74,25 @@ bool gc_alloc_possible(void);
 // Use this function to sweep the whole heap and run all finalisers
 void gc_sweep_all(void);
 
+// These functions are used to manage weakrefs.
+void gc_weakref_mark(void *ptr);
+void gc_weakref_about_to_be_freed(void *ptr);
+void gc_weakref_sweep(void);
+
 enum {
     GC_ALLOC_FLAG_HAS_FINALISER = 1,
+    // CIRCUITPY-CHANGE
+    #if MICROPY_ENABLE_SELECTIVE_COLLECT
+    GC_ALLOC_FLAG_DO_NOT_COLLECT = 2,
+    #endif
 };
+
+// CIRCUITPY-CHANGE
+#if MICROPY_GC_INTERNAL_AREAS
+// Between the two, allocations come from internal RAM or fail. Calls can nest.
+void gc_internal_memory_enter(void);
+void gc_internal_memory_exit(void);
+#endif
 
 void *gc_alloc(size_t n_bytes, unsigned int alloc_flags);
 void gc_free(void *ptr); // does not call finaliser
@@ -83,7 +102,7 @@ void *gc_realloc(void *ptr, size_t n_bytes, bool allow_move);
 // CIRCUITPY-CHANGE
 // True if the pointer is on the MP heap. Doesn't require that it is the start
 // of a block.
-bool gc_ptr_on_heap(void *ptr);
+bool gc_ptr_on_heap(const void *ptr);
 
 typedef struct _gc_info_t {
     size_t total;
@@ -99,6 +118,7 @@ typedef struct _gc_info_t {
 } gc_info_t;
 
 void gc_info(gc_info_t *info);
+void gc_info_fast(gc_info_t *info);
 void gc_dump_info(const mp_print_t *print);
 void gc_dump_alloc_table(const mp_print_t *print);
 

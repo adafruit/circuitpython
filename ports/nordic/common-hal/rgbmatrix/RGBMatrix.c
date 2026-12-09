@@ -14,7 +14,6 @@ extern void _PM_IRQ_HANDLER(void);
 
 void *common_hal_rgbmatrix_timer_allocate(rgbmatrix_rgbmatrix_obj_t *self) {
     nrfx_timer_t *timer = nrf_peripherals_allocate_timer_or_throw();
-    nrf_peripherals_timer_never_reset(timer);
     return timer->p_reg;
 }
 
@@ -36,6 +35,10 @@ void common_hal_rgbmatrix_timer_enable(void *ptr) {
 }
 
 void common_hal_rgbmatrix_timer_disable(void *ptr) {
+    // ptr is NULL when the timer allocation failed.
+    if (ptr == NULL) {
+        return;
+    }
     nrfx_timer_t *timer = nrf_peripherals_timer_from_reg(ptr);
     nrfx_timer_uninit(timer);
 }

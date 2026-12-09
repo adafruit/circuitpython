@@ -13,19 +13,17 @@
 #include "common-hal/rp2pio/StateMachine.h"
 #include "supervisor/port.h"
 
-#include "src/common/pico_stdlib_headers/include/pico/stdlib.h"
-#include "src/rp2040/hardware_structs/include/hardware/structs/mpu.h"
-#include "src/rp2_common/cmsis/stub/CMSIS/Device/RP2040/Include/RP2040.h"
-#include "src/rp2_common/hardware_clocks/include/hardware/clocks.h"
-#include "src/rp2_common/hardware_pwm/include/hardware/pwm.h"
-#include "src/rp2_common/hardware_vreg/include/hardware/vreg.h"
-#include "src/rp2_common/pico_multicore/include/pico/multicore.h"
+#include "pico/stdlib.h"
+#include "hardware/structs/mpu.h"
+#include "RP2040.h" // (cmsis)
+#include "hardware/clocks.h"
+#include "hardware/pwm.h"
+#include "hardware/vreg.h"
+#include "pico/multicore.h"
 
 #include "lib/PicoDVI/software/libdvi/tmds_encode.h"
 
 picodvi_framebuffer_obj_t *active_picodvi = NULL;
-
-static PIO pio_instances[2] = {pio0, pio1};
 
 static void __not_in_flash_func(core1_main)(void) {
     // The MPU is reset before this starts.
@@ -111,6 +109,11 @@ static void __not_in_flash_func(core1_scanline_callback)(void) {
 extern uint8_t dvi_vertical_repeat;
 extern bool dvi_monochrome_tmds;
 
+// Mark the object deinited. A zeroed object also reads as deinited.
+static void mark_deinit(picodvi_framebuffer_obj_t *self) {
+    self->framebuffer = NULL;
+}
+
 void common_hal_picodvi_framebuffer_construct(picodvi_framebuffer_obj_t *self,
     mp_uint_t width, mp_uint_t height,
     const mcu_pin_obj_t *clk_dp, const mcu_pin_obj_t *clk_dn,
@@ -118,6 +121,10 @@ void common_hal_picodvi_framebuffer_construct(picodvi_framebuffer_obj_t *self,
     const mcu_pin_obj_t *green_dp, const mcu_pin_obj_t *green_dn,
     const mcu_pin_obj_t *blue_dp, const mcu_pin_obj_t *blue_dn,
     mp_uint_t color_depth) {
+    // Ensure the object starts in its deinit state, so its finaliser does
+    // nothing if this raises before the framebuffer is allocated.
+    mark_deinit(self);
+
     if (active_picodvi != NULL) {
         mp_raise_msg_varg(&mp_type_RuntimeError, MP_ERROR_TEXT("%q in use"), MP_QSTR_picodvi);
     }
@@ -143,7 +150,7 @@ void common_hal_picodvi_framebuffer_construct(picodvi_framebuffer_obj_t *self,
 
     // If the width is > 400, then it must not be color frame buffer and vice
     // versa.
-    if ((width > 400) == color_framebuffer || color_depth == 4) {
+    if ((width > 400) == color_framebuffer || color_depth == 4 || color_depth == 32) {
         mp_raise_ValueError_varg(MP_ERROR_TEXT("Invalid %q"), MP_QSTR_color_depth);
     }
 
@@ -176,30 +183,21 @@ void common_hal_picodvi_framebuffer_construct(picodvi_framebuffer_obj_t *self,
     uint8_t slice = pwm_gpio_to_slice_num(self->pin_pair[0]);
 
 
-    pio_program_t program_struct = {
-        .instructions = NULL,
-        .length = 2,
-        .origin = -1
-    };
-    size_t pio_index = NUM_PIOS;
-    int free_state_machines[4]; // We may find all four free. We only use the first three.
-    for (size_t i = 0; i < NUM_PIOS; i++) {
-        PIO pio = pio_instances[i];
-        uint8_t free_count = 0;
-        for (size_t sm = 0; sm < NUM_PIO_STATE_MACHINES; sm++) {
-            if (!pio_sm_is_claimed(pio, sm)) {
-                free_state_machines[free_count] = sm;
-                free_count++;
-            }
-        }
-        if (free_count >= 3 && pio_can_add_program(pio, &program_struct)) {
-            pio_index = i;
-            break;
-        }
-    }
-
+    // We need a PIO with room for a 2-instruction program and 3 free state machines.
+    size_t pio_index = rp2pio_statemachine_find_pio(2, 3);
     if (pio_index == NUM_PIOS) {
         mp_raise_RuntimeError(MP_ERROR_TEXT("All state machines in use"));
+    }
+
+    // Collect the free state machines on the chosen PIO. We only use the first three.
+    int free_state_machines[4]; // We may find all four free.
+    uint8_t free_count = 0;
+    PIO pio = pio_get_instance(pio_index);
+    for (size_t sm = 0; sm < NUM_PIO_STATE_MACHINES; sm++) {
+        if (!pio_sm_is_claimed(pio, sm)) {
+            free_state_machines[free_count] = sm;
+            free_count++;
+        }
     }
 
     self->width = width;
@@ -226,26 +224,19 @@ void common_hal_picodvi_framebuffer_construct(picodvi_framebuffer_obj_t *self,
     size_t framebuffer_size = self->pitch * self->height;
     self->tmdsbuf_size = tmds_bufs_per_scanline * scanline_width / DVI_SYMBOLS_PER_WORD + 1;
     size_t total_allocation_size = sizeof(uint32_t) * (framebuffer_size + DVI_N_TMDS_BUFFERS * self->tmdsbuf_size);
-    self->framebuffer = (uint32_t *)port_malloc(total_allocation_size, true);
-    if (self->framebuffer == NULL) {
-        m_malloc_fail(total_allocation_size);
-        return;
-    }
-
-    // Do the pwmio check last because it claims the pwm slice.
+    // Claim the pwm slice before allocating the framebuffer. deinited() checks
+    // the framebuffer, so this object must not raise once it is set.
     if (!pwmio_claim_slice_ab_channels(slice)) {
         mp_raise_ValueError(MP_ERROR_TEXT("All timers for this pin are in use"));
     }
+    uint32_t *framebuffer = (uint32_t *)port_malloc(total_allocation_size, true);
+    if (framebuffer == NULL) {
+        pwmio_release_slice_ab_channels(slice);
+        m_malloc_fail(total_allocation_size);
+        return;
+    }
+    self->framebuffer = framebuffer;
     self->pwm_slice = slice;
-
-    for (size_t i = 0; i < 4; i++) {
-        never_reset_pin_number(self->pin_pair[i]);
-        never_reset_pin_number(self->pin_pair[i] + 1);
-    }
-
-    for (size_t i = 0; i < 3; i++) {
-        rp2pio_statemachine_never_reset(pio_instances[pio_index], free_state_machines[i]);
-    }
 
     // For the output.
     user_irq_claim(DMA_IRQ_1);
@@ -253,7 +244,7 @@ void common_hal_picodvi_framebuffer_construct(picodvi_framebuffer_obj_t *self,
     self->color_depth = color_depth;
 
     self->dvi.timing = timing;
-    self->dvi.ser_cfg.pio = pio_instances[pio_index];
+    self->dvi.ser_cfg.pio = pio_get_instance(pio_index);
     self->dvi.ser_cfg.sm_tmds[0] = free_state_machines[0];
     self->dvi.ser_cfg.sm_tmds[1] = free_state_machines[1];
     self->dvi.ser_cfg.sm_tmds[2] = free_state_machines[2];
@@ -299,6 +290,8 @@ void common_hal_picodvi_framebuffer_construct(picodvi_framebuffer_obj_t *self,
     // doesn't want us to.
     while (queue_get_level(&self->dvi.q_colour_valid) == 2) {
     }
+
+    displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 static void _turn_off_dma(uint8_t channel) {
@@ -352,7 +345,6 @@ void common_hal_picodvi_framebuffer_deinit(picodvi_framebuffer_obj_t *self) {
         int sm = self->dvi.ser_cfg.sm_tmds[i];
         pio_sm_set_enabled(pio, sm, false);
         pio_sm_unclaim(pio, sm);
-        rp2pio_statemachine_reset_ok(pio, sm);
     }
     pio_remove_program(pio, &program_struct, self->dvi.ser_cfg.prog_offs);
 
@@ -363,9 +355,7 @@ void common_hal_picodvi_framebuffer_deinit(picodvi_framebuffer_obj_t *self) {
     active_picodvi = NULL;
 
     port_free(self->framebuffer);
-    self->framebuffer = NULL;
-
-    self->base.type = &mp_type_NoneType;
+    mark_deinit(self);
 }
 
 bool common_hal_picodvi_framebuffer_deinited(picodvi_framebuffer_obj_t *self) {
@@ -373,6 +363,11 @@ bool common_hal_picodvi_framebuffer_deinited(picodvi_framebuffer_obj_t *self) {
 }
 
 void common_hal_picodvi_framebuffer_refresh(picodvi_framebuffer_obj_t *self) {
+}
+
+void common_hal_picodvi_framebuffer_wait_for_vblank(picodvi_framebuffer_obj_t *self) {
+    // No frame-boundary counter on the RP2040 PIO-DVI path; vblank sync is a no-op here (the
+    // tear-free full-repaint path is RP2350/HSTX, e.g. Fruit Jam). Present so the binding links.
 }
 
 int common_hal_picodvi_framebuffer_get_width(picodvi_framebuffer_obj_t *self) {
@@ -385,6 +380,10 @@ int common_hal_picodvi_framebuffer_get_height(picodvi_framebuffer_obj_t *self) {
 
 int common_hal_picodvi_framebuffer_get_color_depth(picodvi_framebuffer_obj_t *self) {
     return self->color_depth;
+}
+
+int common_hal_picodvi_framebuffer_get_native_frames_per_second(picodvi_framebuffer_obj_t *self) {
+    return 60;
 }
 
 bool common_hal_picodvi_framebuffer_get_grayscale(picodvi_framebuffer_obj_t *self) {

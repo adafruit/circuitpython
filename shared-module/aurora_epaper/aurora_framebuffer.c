@@ -39,6 +39,10 @@
 #define AURORA_EPAPER_WHITE_PIXEL (0x02)
 #define AURORA_EPAPER_BLACK_PIXEL (0x03)
 
+bool common_hal_aurora_epaper_framebuffer_is_deinited(aurora_epaper_framebuffer_obj_t *self) {
+    return self->deinited;
+}
+
 void common_hal_aurora_epaper_framebuffer_construct(
     aurora_epaper_framebuffer_obj_t *self,
     busio_spi_obj_t *spi,
@@ -51,6 +55,7 @@ void common_hal_aurora_epaper_framebuffer_construct(
     int height,
     bool free_bus) {
 
+    self->deinited = false;
     // Pervasive Displays only makes Aurora CoG drivers of specific size
     if (width == 128 && height == 96) {
         self->type = SMALL_1_44;
@@ -69,34 +74,28 @@ void common_hal_aurora_epaper_framebuffer_construct(
     // CS
     common_hal_digitalio_digitalinout_construct(&self->chip_select, chip_select);
     common_hal_digitalio_digitalinout_switch_to_output(&self->chip_select, true, DRIVE_MODE_PUSH_PULL);
-    common_hal_never_reset_pin(chip_select);
 
     // RST
     common_hal_digitalio_digitalinout_construct(&self->reset, reset);
     common_hal_digitalio_digitalinout_switch_to_output(&self->reset, true, DRIVE_MODE_PUSH_PULL);
-    common_hal_never_reset_pin(reset);
 
     // BUSY
     common_hal_digitalio_digitalinout_construct(&self->busy, busy);
     common_hal_digitalio_digitalinout_switch_to_input(&self->busy, PULL_NONE);
-    common_hal_never_reset_pin(busy);
 
     // DC
     common_hal_digitalio_digitalinout_construct(&self->discharge, discharge);
     common_hal_digitalio_digitalinout_switch_to_output(&self->discharge, true, DRIVE_MODE_PUSH_PULL);
-    common_hal_never_reset_pin(discharge);
 
     // Power pin (if set)
     if (power != NULL) {
         common_hal_digitalio_digitalinout_construct(&self->power, power);
         common_hal_digitalio_digitalinout_switch_to_output(&self->power, true, DRIVE_MODE_PUSH_PULL);
-        common_hal_never_reset_pin(power);
     } else {
         self->power.pin = NULL;
     }
 
     self->bus = spi;
-    common_hal_busio_spi_never_reset(self->bus);
 
     self->width = width;
     self->height = height;
@@ -109,6 +108,8 @@ void common_hal_aurora_epaper_framebuffer_construct(
 
     // By default free bus when deinit is called
     common_hal_aurora_epaper_framebuffer_set_free_bus(self, free_bus);
+
+    displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 int common_hal_aurora_epaper_framebuffer_get_width(aurora_epaper_framebuffer_obj_t *self) {
@@ -530,36 +531,94 @@ void common_hal_aurora_epaper_framebuffer_draw_line(aurora_epaper_framebuffer_ob
 
 void common_hal_aurora_epaper_framebuffer_deinit(aurora_epaper_framebuffer_obj_t *self) {
 
+    if (common_hal_aurora_epaper_framebuffer_is_deinited(self)) {
+        return;
+    }
     // Only deinit bus if it is static / or being used by other display
     if (self->free_bus) {
         common_hal_busio_spi_deinit(self->bus);
     }
 
-    common_hal_reset_pin(self->chip_select.pin);
-    common_hal_reset_pin(self->reset.pin);
-    common_hal_reset_pin(self->busy.pin);
-    common_hal_reset_pin(self->discharge.pin);
-    if (self->power.pin != NULL) {
-        common_hal_reset_pin(self->power.pin);
-    }
+    common_hal_digitalio_digitalinout_deinit(&self->chip_select);
+    common_hal_digitalio_digitalinout_deinit(&self->reset);
+    common_hal_digitalio_digitalinout_deinit(&self->busy);
+    common_hal_digitalio_digitalinout_deinit(&self->discharge);
+    common_hal_digitalio_digitalinout_deinit(&self->power);
 
     port_free(self->bufinfo.buf);
     port_free(self->pframe.buf);
+    self->bufinfo.buf = NULL;
+    self->pframe.buf = NULL;
+    self->deinited = true;
 }
 
 void common_hal_aurora_epaper_framebuffer_collect_ptrs(aurora_epaper_framebuffer_obj_t *self) {
     gc_collect_ptr(self->bus);
 }
 
+aurora_epaper_framebuffer_gc_heap_pointers_t *aurora_epaper_framebuffer_on_vm_start(aurora_epaper_framebuffer_obj_t *self) {
+    if (self->bus == &self->inline_bus) {
+        assert(self->bus->base.type == &busio_spi_type);
+        busio_spi_obj_t *heap_bus = mp_obj_malloc_with_finaliser(busio_spi_obj_t, &busio_spi_type);
+        if (!common_hal_busio_spi_move(self->bus, heap_bus)) {
+            m_free(heap_bus);
+            common_hal_aurora_epaper_framebuffer_deinit(self);
+            return NULL;
+        }
+        self->bus = heap_bus;
+    }
+    aurora_epaper_framebuffer_gc_heap_pointers_t *vm = m_new_obj(aurora_epaper_framebuffer_gc_heap_pointers_t);
+    vm->bus = MP_OBJ_FROM_PTR(self->bus);
+    return vm;
+}
+
+static void aurora_protocol_deinit(void *self) {
+    common_hal_aurora_epaper_framebuffer_deinit(self);
+}
+
+static bool aurora_protocol_is_deinited(void *self) {
+    return common_hal_aurora_epaper_framebuffer_is_deinited(self);
+}
+
+static void *aurora_protocol_on_vm_start(void *self) {
+    return aurora_epaper_framebuffer_on_vm_start(self);
+}
+
+#if CIRCUITPY_PERSIST_USER_DISPLAY
+static bool aurora_can_move(void *self_in) {
+    aurora_epaper_framebuffer_obj_t *self = self_in;
+    return !gc_ptr_on_heap(self->bus) || common_hal_busio_spi_is_moveable(self->bus);
+}
+
+static bool aurora_protocol_on_vm_stop(void *self_in) {
+    aurora_epaper_framebuffer_obj_t *self = self_in;
+    if (!aurora_can_move(self)) {
+        if (gc_ptr_on_heap(self->bus)) {
+            common_hal_busio_spi_deinit(self->bus);
+        }
+        return false;
+    }
+    if (gc_ptr_on_heap(self->bus)) {
+        if (!common_hal_busio_spi_move(self->bus, &self->inline_bus)) {
+            common_hal_busio_spi_deinit(self->bus);
+            return false;
+        }
+        self->bus = &self->inline_bus;
+        common_hal_aurora_epaper_framebuffer_set_free_bus(self, false);
+    }
+    return true;
+}
+#endif
+
 /* Protocol functions */
 
 static void aurora_epaper_framebuffer_deinit(mp_obj_t self_in) {
-    aurora_epaper_framebuffer_obj_t *self = self_in;
+    aurora_epaper_framebuffer_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_aurora_epaper_framebuffer_deinit(self);
 }
 
 static void aurora_epaper_framebuffer_get_bufinfo(mp_obj_t self_in, mp_buffer_info_t *bufinfo) {
-    aurora_epaper_framebuffer_obj_t *self = self_in;
+    aurora_epaper_framebuffer_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_aurora_epaper_framebuffer_get_bufinfo(self, bufinfo);
 }
 
@@ -572,17 +631,17 @@ static bool aurora_epaper_framebuffer_get_grayscale(mp_obj_t self_in) {
 }
 
 static int aurora_epaper_framebuffer_get_height(mp_obj_t self_in) {
-    aurora_epaper_framebuffer_obj_t *self = self_in;
+    aurora_epaper_framebuffer_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_aurora_epaper_framebuffer_get_height(self);
 }
 
 static int aurora_epaper_framebuffer_get_width(mp_obj_t self_in) {
-    aurora_epaper_framebuffer_obj_t *self = self_in;
+    aurora_epaper_framebuffer_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_aurora_epaper_framebuffer_get_width(self);
 }
 
 static void aurora_epaper_framebuffer_swapbuffers(mp_obj_t self_in, uint8_t *dirty_row_bitmask) {
-    aurora_epaper_framebuffer_obj_t *self = self_in;
+    aurora_epaper_framebuffer_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_aurora_epaper_framebuffer_swapbuffers(self, dirty_row_bitmask);
 }
 
@@ -591,22 +650,30 @@ static int aurora_epaper_framebuffer_get_first_pixel_offset(mp_obj_t self_in) {
 }
 
 static bool aurora_epaper_framebuffer_get_pixels_in_byte_share_row(mp_obj_t self_in) {
-    aurora_epaper_framebuffer_obj_t *self = self_in;
+    aurora_epaper_framebuffer_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_aurora_epaper_framebuffer_get_pixels_in_byte_share_row(self);
 }
 
 static bool aurora_epaper_framebuffer_get_reverse_pixels_in_byte(mp_obj_t self_in) {
-    aurora_epaper_framebuffer_obj_t *self = self_in;
+    aurora_epaper_framebuffer_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_aurora_epaper_framebuffer_get_reverse_pixels_in_byte(self);
 }
 
 static int aurora_epaper_framebuffer_get_row_stride(mp_obj_t self_in) {
-    aurora_epaper_framebuffer_obj_t *self = self_in;
+    aurora_epaper_framebuffer_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_aurora_epaper_framebuffer_get_row_stride(self);
 }
 
 const framebuffer_p_t aurora_epaper_framebuffer_proto = {
-    MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
+    .displayio = {
+        MP_PROTO_IMPLEMENT(MP_QSTR_protocol_framebuffer)
+        .deinit = aurora_protocol_deinit,
+        .is_deinited = aurora_protocol_is_deinited,
+        .on_vm_start = aurora_protocol_on_vm_start,
+        #if CIRCUITPY_PERSIST_USER_DISPLAY
+        .on_vm_stop = aurora_protocol_on_vm_stop,
+        #endif
+    },
     .deinit = aurora_epaper_framebuffer_deinit,
     .get_bufinfo = aurora_epaper_framebuffer_get_bufinfo,
     .get_color_depth = aurora_epaper_frambuffer_get_color_depth,

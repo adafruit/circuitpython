@@ -2,25 +2,46 @@
 -123 +123  123
 -0123
 123
-123
-1ABCDEF
+123f
+123F
+7fffffffffffffff
+7FFFFFFFFFFFFFFF
+18446744073709551615
+789f
+789F
 ab abc ' abc' ' True' 'Tru'
 
 false true
 (null)
 -2147483648
 2147483648
-80000000
-80000000
+8000000f
+8000000F
 abc
 %
+.a  .
+<%>
+<aaaa>
+<true>
+<43690>
+<43690>
+<43690>
+<test>
+<1000.000000>
+<True>
+<9223372036854775807>
 # GC
-0x0
-0x0
+0
+0
+1
+1
 # GC part 2
 pass
+# GC part 3
+1
+1
 # tracked allocation
-m_tracked_head = 0x0
+m_tracked_head = 0
 0 1
 1 1
 2 1
@@ -29,6 +50,7 @@ m_tracked_head = 0x0
 5 1
 6 1
 7 1
+1
 0 1
 1 1
 2 1
@@ -37,18 +59,25 @@ m_tracked_head = 0x0
 5 1
 6 1
 7 1
-m_tracked_head = 0x0
+m_tracked_head = 0
+# tracked realloc
+grow preserves data: 1
+shrink preserves data: 1
+realloc gc stable: 1
+realloc(NULL) ok: 1
+realloc(ptr, 0) returns NULL: 1
+m_tracked_head after cleanup: 0
 # vstr
 tests
 sts
 
 test
 tes
-RuntimeError: 
-RuntimeError: 
+RuntimeError: \$
+RuntimeError: \$
 # repl
 ame__
-port 
+port \$
 
 builtins        micropython     __future__      _asyncio
 _thread         aesio           array           audiocore
@@ -90,22 +119,36 @@ data
 1
 12345
 6
+-1
+0
+1
+0
+0.000000
+deadbeef
+c0ffee777c0ffee
+deadbeef
+0deadbeef
+c0ffee
+000c0ffee
+# list argument helpers
+TypeError: \$
+ValueError: \$
+mp_obj_list_ensure same list? 1
+mp_obj_list_optional_arg same list? 1
+mp_obj_list_optional_arg new list len 3
+mp_obj_list_optional_arg new list from NULL len 3
 # runtime utils
 TypeError: unsupported type for __abs__: 'str'
 TypeError: unsupported types for __divmod__: 'str', 'str'
+0
 1
 2
 OverflowError: overflow converting long int to machine word
 OverflowError: overflow converting long int to machine word
-ValueError: 
+TypeError: can't convert NoneType to int
+TypeError: can't convert NoneType to int
+ValueError: \$
 Warning: test
-# format float
-?
-+1e+00
-+1e+00
-# binary
-123
-456
 # VM
 2 1
 # scheduler
@@ -119,9 +162,16 @@ unlocked
 1
 2
 3
-KeyboardInterrupt: 
-KeyboardInterrupt: 
+KeyboardInterrupt: \$
+KeyboardInterrupt: \$
 10
+loop
+scheduled function
+loop
+scheduled function
+loop
+scheduled function
+scheduled function
 # ringbuf
 99 0
 98 1
@@ -144,6 +194,22 @@ cc99
 22ff
 -1
 -1
+20
+79 20
+79
+0 99
+0
+5
+94
+1
+99 0
+0
+0
+0
+0
+abc123
+-1
+-2
 # pairheap
 create: 0 0 0 0
 pop all: 0 1 2 3
@@ -164,6 +230,8 @@ pop all: 1 2 4 5
 1 1
 0 0
 1 1
+# stackctrl
+1 1
 # end coverage.c
 0123456789 b'0123456789'
 7300
@@ -176,11 +244,17 @@ None
 None
 None
 None
+None
 b'123'
 b'123'
 b'123'
 OSError
 0
+# stream.readinto
+OSError True
+bytearray(b'123\x00')
+3 bytearray(b'123\x00')
+# stream textio
 None
 None
 cpp None
@@ -203,8 +277,10 @@ ZeroDivisionError
 X
 '\x1b'
 b'\x00\xff'
+frzmpy4 1
+frzmpy4 2
 NULL
-uPy
+interned
 a long string that is not interned
 a string that has unicode αβγ chars
 b'bytes 1234\x01'

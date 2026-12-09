@@ -23,8 +23,28 @@
 #include "shared-module/displayio/__init__.h"
 #endif
 
+#if CIRCUITPY_DISPLAYIO && CIRCUITPY_DISPLAYIO_LVGL && CIRCUITPY_VIDEOCORE
+#include "shared-module/videocore/VideoBuffer.h"
+#endif
+
 #if CIRCUITPY_KEYPAD
 #include "shared-module/keypad/__init__.h"
+#endif
+
+#if CIRCUITPY_AUDIOFILEWRITER
+#include "shared-module/audiofilewriter/AudioFileWriter.h"
+#endif
+
+#if CIRCUITPY_AIRLIFT && CIRCUITPY_SOCKETPOOL
+#include "shared-module/_airlift/socketpool.h"
+#endif
+
+#if CIRCUITPY_VIDEOGIF
+#include "shared-module/videogif/GifDecoder.h"
+#endif
+
+#if CIRCUITPY_WEB_WORKFLOW
+#include "supervisor/shared/web_workflow/display_stream.h"
 #endif
 
 #include "shared-bindings/microcontroller/__init__.h"
@@ -53,11 +73,24 @@ static void supervisor_background_tick(void *unused) {
     bleio_hci_background();
     #endif
 
-    #if CIRCUITPY_DISPLAYIO
+    #if CIRCUITPY_DISPLAYIO && (!CIRCUITPY_DISPLAYIO_LVGL || CIRCUITPY_EPAPERDISPLAY)
     displayio_background();
+    #endif
+    #if CIRCUITPY_DISPLAYIO && CIRCUITPY_DISPLAYIO_LVGL && CIRCUITPY_VIDEOCORE
+    // Video frames land in interrupt context, so repaint them here, from a
+    // normal background context, for the next LVGL render.
+    displayio_lvgl_video_background();
     #endif
 
     filesystem_background();
+
+    #if CIRCUITPY_AUDIOFILEWRITER
+    audiofilewriter_background();
+    #endif
+
+    #if CIRCUITPY_VIDEOGIF
+    videogif_background();
+    #endif
 
     port_background_tick();
 
@@ -82,41 +115,65 @@ void supervisor_tick(void) {
     keypad_tick();
     #endif
 
+    #if CIRCUITPY_AIRLIFT && CIRCUITPY_SOCKETPOOL
+    airlift_socketpool_tick();
+    #endif
+
+    #if CIRCUITPY_WEB_WORKFLOW
+    display_stream_tick();
+    #endif
+
     background_callback_add(&tick_callback, supervisor_background_tick, NULL);
 }
 
-uint64_t supervisor_ticks_ms64() {
+static uint64_t _get_raw_subticks(void) {
+    uint64_t ticks;
+    uint8_t subticks;
+    ticks = port_get_raw_ticks(&subticks);
+    return (ticks << 5) | subticks;
+}
+
+uint64_t supervisor_ticks_ms64(void) {
     uint64_t result;
     result = port_get_raw_ticks(NULL);
     result = result * 1000 / 1024;
     return result;
 }
 
-uint32_t supervisor_ticks_ms32() {
+uint32_t supervisor_ticks_ms32(void) {
     return supervisor_ticks_ms64();
 }
 
 void mp_hal_delay_ms(mp_uint_t delay_ms) {
-    uint64_t start_tick = port_get_raw_ticks(NULL);
-    // Adjust the delay to ticks vs ms.
-    uint64_t delay_ticks = (delay_ms * (uint64_t)1024) / 1000;
-    uint64_t end_tick = start_tick + delay_ticks;
-    int64_t remaining = delay_ticks;
+    uint64_t start_subtick = _get_raw_subticks();
+    // Convert delay from ms to subticks
+    #ifdef SAMD21
+    // delay_ms * 4096 / 125 without a 64-bit division.
+    uint64_t delay_subticks = (uint64_t)(delay_ms / 125) * 4096 + (delay_ms % 125) * 4096 / 125;
+    #else
+    uint64_t delay_subticks = (delay_ms * (uint64_t)32768) / 1000;
+    #endif
+    uint64_t end_subtick = start_subtick + delay_subticks;
+    int64_t remaining = delay_subticks;
 
     // Loop until we've waited long enough or we've been CTRL-Ced by autoreload
     // or the user.
     while (remaining > 0 && !mp_hal_is_interrupted()) {
         RUN_BACKGROUND_TASKS;
-        remaining = end_tick - port_get_raw_ticks(NULL);
-        // We break a bit early so we don't risk setting the alarm before the time when we call
-        // sleep.
-        if (remaining < 1) {
+        // Exit if interrupted while running background tasks
+        if (mp_hal_is_interrupted()) {
             break;
         }
-        port_interrupt_after_ticks(remaining);
-        // Idle until an interrupt happens.
-        port_idle_until_interrupt();
-        remaining = end_tick - port_get_raw_ticks(NULL);
+        // Recalculate remaining delay after running background tasks
+        remaining = end_subtick - _get_raw_subticks();
+        // If remaining delay is less than 1 tick, idle loop until end of delay
+        int64_t remaining_ticks = remaining / 32;
+        if (remaining_ticks > 0) {
+            port_interrupt_after_ticks(remaining_ticks);
+            // Idle until an interrupt happens.
+            port_idle_until_interrupt();
+        }
+        remaining = end_subtick - _get_raw_subticks();
     }
 }
 

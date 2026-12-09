@@ -1,12 +1,14 @@
 """This script updates the sdkconfigs based on the menuconfig results in a given
-   build."""
+build."""
 
 import pathlib
+import subprocess
 import click
 import copy
 import kconfiglib
-import kconfiglib.core
 import os
+
+from flash_layout import sdkconfig_flash_filename
 
 OPT_SETTINGS = [
     "CONFIG_ESP_ERR_TO_NAME_LOOKUP",
@@ -76,9 +78,7 @@ FLASH_MODE_SETTINGS = [
     "CONFIG_ESPTOOLPY_FLASH_SAMBLE_MODE_",
 ]
 
-FLASH_FREQ_SETTINGS = [
-    "CONFIG_ESPTOOLPY_FLASHFREQ_",
-]
+FLASH_FREQ_SETTINGS = ["CONFIG_ESPTOOLPY_FLASHFREQ_", "CONFIG_SPI_FLASH_UNDER_HIGH_FREQ"]
 
 PSRAM_SETTINGS = ["CONFIG_SPIRAM"]
 
@@ -141,14 +141,29 @@ def sym_default(sym):
     # to n or the symbol to m in those cases).
     if (
         sym.choice
-        and not sym.choice.is_optional
         and sym.choice._selection_from_defaults() is sym
-        and sym.orig_type is kconfiglib.core.BOOL
-        and sym.tri_value == 2
+        and sym.orig_type == kconfiglib.core.BOOL
+        and sym.bool_value == 2
     ):
         return True
 
     return False
+
+
+def make_settings(board, names):
+    """Return the port Makefile's values for the given print-<name> targets."""
+    result = subprocess.run(
+        ["make", "-s", f"BOARD={board}", *(f"print-{name}" for name in names)],
+        stdout=subprocess.PIPE,
+        text=True,
+        check=True,
+    )
+    settings = {}
+    for line in result.stdout.splitlines():
+        name, separator, value = line.partition("=")
+        if separator and name.strip() in names:
+            settings[name.strip()] = value.strip()
+    return settings
 
 
 @click.command()
@@ -160,14 +175,15 @@ def sym_default(sym):
     default=False,
     help="Updates the sdkconfigs outside of the board directory.",
 )
-def update(debug, board, update_all):
+def update(debug, board, update_all):  # noqa: C901 too complex
     """Updates related sdkconfig files based on the build directory version that
     was likely modified by menuconfig."""
 
     board_make = pathlib.Path(f"boards/{board}/mpconfigboard.mk")
     psram_size = "0"
-    uf2_bootloader = None
     ble_enabled = None
+    load_native = True  # Matches the mpconfigport.mk default.
+    mpy_native = False
     for line in board_make.read_text().split("\n"):
         if "=" not in line or line.startswith("#"):
             continue
@@ -176,8 +192,6 @@ def update(debug, board, update_all):
         value = value.strip()
         if key == "IDF_TARGET":
             target = value
-            if uf2_bootloader is None:
-                uf2_bootloader = target in ("esp32s2", "esp32s3")
             if ble_enabled is None:
                 ble_enabled = target not in ("esp32s2",)  # S2 doesn't support it.
         elif key == "CIRCUITPY_ESP_FLASH_SIZE":
@@ -192,10 +206,12 @@ def update(debug, board, update_all):
             psram_mode = value
         elif key == "CIRCUITPY_ESP_PSRAM_FREQ":
             psram_freq = value
-        elif key == "UF2_BOOTLOADER":
-            uf2_bootloader = not (value == "0")
-        elif key == "CIRCUITPY_BLEIO":
+        elif key == "CIRCUITPY_BLEIO_NATIVE":
             ble_enabled = not (value == "0")
+        elif key == "CIRCUITPY_LOAD_NATIVE":
+            load_native = not (value == "0")
+        elif key == "CIRCUITPY_ENABLE_MPY_NATIVE":
+            mpy_native = value == "1"
 
     os.environ["IDF_TARGET"] = target
     os.environ["COMPONENT_KCONFIGS_PROJBUILD_SOURCE_FILE"] = (
@@ -205,8 +221,8 @@ def update(debug, board, update_all):
 
     kconfig_path = pathlib.Path(f"build-{board}/esp-idf/kconfigs.in")
 
-    kconfig_path = pathlib.Path(f"esp-idf/Kconfig")
-    kconfig = kconfiglib.Kconfig(kconfig_path)
+    kconfig_path = pathlib.Path("esp-idf/Kconfig")
+    kconfig = kconfiglib.Kconfig(str(kconfig_path))
 
     input_config = pathlib.Path(f"build-{board}/esp-idf/sdkconfig")
     kconfig.load_config(input_config)
@@ -219,21 +235,29 @@ def update(debug, board, update_all):
     else:
         opt_config = pathlib.Path("esp-idf-config/sdkconfig-opt.defaults")
     sdkconfigs.append(opt_config)
-    size_options = ""
-    if flash_size == "2MB":
-        size_options = "-no-ota-no-uf2"
-    elif not uf2_bootloader:
-        # These boards don't have native USB.
-        size_options = "-no-uf2"
+    # Ask the Makefile for the resolved values: it knows the board overrides
+    # and the port/target defaults that feed the layout decision.
+    layout_settings = make_settings(
+        board,
+        (
+            "UF2_BOOTLOADER",
+            "CIRCUITPY_4MB_FLASH_LARGE_USER_FS_LAYOUT",
+        ),
+    )
     flash_size_config = pathlib.Path(
-        f"esp-idf-config/sdkconfig-flash-{flash_size}{size_options}.defaults"
+        sdkconfig_flash_filename(
+            target,
+            flash_size,
+            layout_settings["UF2_BOOTLOADER"] == "1",
+            layout_settings["CIRCUITPY_4MB_FLASH_LARGE_USER_FS_LAYOUT"] == "1",
+        )
     )
     flash_mode_config = pathlib.Path(f"esp-idf-config/sdkconfig-flash-{flash_mode}.defaults")
     flash_freq_config = pathlib.Path(f"esp-idf-config/sdkconfig-flash-{flash_freq}.defaults")
     sdkconfigs.extend((flash_size_config, flash_mode_config, flash_freq_config))
 
     if psram_size != "0":
-        psram_config = pathlib.Path(f"esp-idf-config/sdkconfig-psram.defaults")
+        psram_config = pathlib.Path("esp-idf-config/sdkconfig-psram.defaults")
         psram_size_config = pathlib.Path(f"esp-idf-config/sdkconfig-psram-{psram_size}.defaults")
         psram_mode_config = pathlib.Path(f"esp-idf-config/sdkconfig-psram-{psram_mode}.defaults")
         psram_freq_config = pathlib.Path(f"esp-idf-config/sdkconfig-psram-{psram_freq}.defaults")
@@ -241,13 +265,16 @@ def update(debug, board, update_all):
     target_config = pathlib.Path(f"esp-idf-config/sdkconfig-{target}.defaults")
     sdkconfigs.append(target_config)
     if ble_enabled:
-        ble_config = pathlib.Path(f"esp-idf-config/sdkconfig-ble.defaults")
+        ble_config = pathlib.Path("esp-idf-config/sdkconfig-ble.defaults")
         sdkconfigs.append(ble_config)
+    if load_native or mpy_native:
+        native_config = pathlib.Path("esp-idf-config/sdkconfig-native.defaults")
+        sdkconfigs.append(native_config)
     board_config = pathlib.Path(f"boards/{board}/sdkconfig")
     # Don't include the board file in cp defaults. The board may have custom
     # overrides.
 
-    cp_kconfig_defaults = kconfiglib.Kconfig(kconfig_path)
+    cp_kconfig_defaults = kconfiglib.Kconfig(str(kconfig_path))
     for default_file in sdkconfigs:
         cp_kconfig_defaults.load_config(default_file, replace=False)
 
@@ -324,7 +351,7 @@ def update(debug, board, update_all):
             if print_debug:
                 print("  " * len(current_group), i, config_string.strip())
 
-            # Some files are `rsource`d into another kconfig with $IDF_TARGET as
+            # Some files are `rsource`d into another kconfig with $IDF_TARGET as  # codespell:ignore rsource
             # part of the path. kconfiglib doesn't show this as a reference so
             # we have to look ourselves.
             target_reference = target in item.name_and_loc
@@ -335,7 +362,7 @@ def update(debug, board, update_all):
                     shared_keys = {}
                     first = True
                     for path in pathlib.Path(".").glob(loc):
-                        kc = kconfiglib.Kconfig(path)
+                        kc = kconfiglib.Kconfig(str(path))
                         all_file_syms = set()
                         for sym in kc.unique_defined_syms:
                             all_file_syms.add(sym)
@@ -381,6 +408,8 @@ def update(debug, board, update_all):
                     all_references.update(rdep.referenced)
             psram_reference = False
             for referenced in all_references:
+                if not referenced.name:
+                    continue
                 if referenced.name.startswith("IDF_TARGET"):
                     target_reference = True
                 if referenced.name in target_symbols:

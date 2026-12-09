@@ -34,7 +34,7 @@ static const uint16_t triangle[] = {0, 32767, 0, -32767};
 //|     including indirectly via a `Note` or another intermediate LFO.
 //|
 //|     Using the same LFO as an input to multiple other LFOs or Notes is OK, but
-//|     the result if an LFO is tied to multiple Synthtesizer objects is undefined.
+//|     the result if an LFO is tied to multiple `Synthesizer` objects is undefined.
 //|
 //|     In the current implementation, LFOs are updated every 256 samples. This
 //|     should be considered an implementation detail, though it affects how LFOs
@@ -43,7 +43,7 @@ static const uint16_t triangle[] = {0, 32767, 0, -32767};
 //|     An LFO's ``value`` property is computed once when it is constructed, and then
 //|     when its associated synthesizer updates it.
 //|
-//|     This means that for instance an LFO **created** with ``offset=1`` has ```value==1``
+//|     This means that for instance an LFO **created** with ``offset=1`` has ``value==1``
 //|     immediately, but **updating** the ``offset`` property alone does not
 //|     change ``value``; it only updates through an association with an active synthesizer.
 //|
@@ -74,10 +74,11 @@ static const uint16_t triangle[] = {0, 32767, 0, -32767};
 //|         scale: BlockInput = 1.0,
 //|         offset: BlockInput = 0.0,
 //|         phase_offset: BlockInput = 0.0,
-//|         once=False,
-//|         interpolate=True
-//|     ):
+//|         once: bool = False,
+//|         interpolate: bool = True,
+//|     ) -> None:
 //|         pass
+//|
 static const mp_arg_t lfo_properties[] = {
     { MP_QSTR_waveform, MP_ARG_OBJ, {.u_obj = MP_ROM_NONE } },
     { MP_QSTR_rate, MP_ARG_OBJ | MP_ARG_KW_ONLY, {.u_obj = MP_ROM_INT(1) } },
@@ -102,17 +103,17 @@ static mp_obj_t synthio_lfo_make_new(const mp_obj_type_t *type_in, size_t n_args
     }
     self->waveform_obj = args[ARG_waveform].u_obj;
 
-    mp_obj_t result = MP_OBJ_FROM_PTR(self);
-    properties_construct_helper(result, lfo_properties + 1, args + 1, MP_ARRAY_SIZE(lfo_properties) - 1);
+    mp_obj_t self_obj = MP_OBJ_FROM_PTR(self);
+    properties_construct_helper(self_obj, lfo_properties + 1, args + 1, MP_ARRAY_SIZE(lfo_properties) - 1);
 
     // Force computation of the LFO's initial output
     synthio_global_rate_scale = 0;
     self->base.last_tick = synthio_global_tick - 1;
     synthio_block_slot_t slot;
-    synthio_block_assign_slot(MP_OBJ_FROM_PTR(result), &slot, MP_QSTR_self);
+    synthio_block_assign_slot(self_obj, &slot, MP_QSTR_self);
     (void)synthio_block_slot_get(&slot);
 
-    return result;
+    return self_obj;
 };
 
 //|     waveform: Optional[ReadableBuffer]
@@ -268,8 +269,9 @@ MP_PROPERTY_GETTER(synthio_lfo_value_obj,
 
 
 //|
-//|     def retrigger(self):
+//|     def retrigger(self) -> None:
 //|         """Reset the LFO's internal index to the start of the waveform. Most useful when it its `once` property is `True`."""
+//|
 //|
 static mp_obj_t synthio_lfo_retrigger(mp_obj_t self_in) {
     synthio_lfo_obj_t *self = MP_OBJ_TO_PTR(self_in);

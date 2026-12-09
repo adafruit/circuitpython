@@ -170,13 +170,13 @@ void mp_arg_parse_all_kw_array(size_t n_pos, size_t n_kw, const mp_obj_t *args, 
 }
 
 #if MICROPY_ERROR_REPORTING <= MICROPY_ERROR_REPORTING_TERSE
-NORETURN void mp_arg_error_terse_mismatch(void) {
+MP_NORETURN void mp_arg_error_terse_mismatch(void) {
     mp_raise_TypeError(MP_ERROR_TEXT("argument num/types mismatch"));
 }
 #endif
 
 #if MICROPY_CPYTHON_COMPAT
-NORETURN void mp_arg_error_unimpl_kw(void) {
+MP_NORETURN void mp_arg_error_unimpl_kw(void) {
     mp_raise_NotImplementedError(MP_ERROR_TEXT("keyword argument(s) not implemented - use normal args instead"));
 }
 #endif
@@ -218,14 +218,20 @@ mp_float_t mp_arg_validate_type_float(mp_obj_t obj, qstr arg_name) {
     return a_float;
 }
 
-mp_float_t mp_arg_validate_obj_float_range(mp_obj_t float_in, mp_int_t min, mp_int_t max, qstr arg_name) {
+mp_float_t mp_arg_validate_obj_float_range(mp_obj_t float_in, mp_float_t min, mp_float_t max, qstr arg_name) {
     const mp_float_t f = mp_arg_validate_type_float(float_in, arg_name);
     return mp_arg_validate_float_range(f, min, max, arg_name);
 }
 
-mp_float_t mp_arg_validate_float_range(mp_float_t f, mp_int_t min, mp_int_t max, qstr arg_name) {
-    if (f < (mp_float_t)min || f > (mp_float_t)max) {
-        mp_raise_ValueError_varg(MP_ERROR_TEXT("%q must be %d-%d"), arg_name, min, max);
+mp_float_t mp_arg_validate_float_range(mp_float_t f, mp_float_t min, mp_float_t max, qstr arg_name) {
+    if (f < min || f > max) {
+        #if MICROPY_PRINTF_FLOAT
+        mp_raise_ValueError_varg(MP_ERROR_TEXT("%q must be %g-%g"), arg_name,
+            float_to_double(min), float_to_double(max));
+        #else
+        // Not every build can format a float, so print the limits as integers.
+        mp_raise_ValueError_varg(MP_ERROR_TEXT("%q must be %d-%d"), arg_name, (mp_int_t)min, (mp_int_t)max);
+        #endif
     }
     return f;
 }
@@ -312,6 +318,6 @@ mp_int_t mp_arg_validate_type_int(mp_obj_t obj, qstr arg_name) {
     return an_int;
 }
 
-NORETURN void mp_arg_error_invalid(qstr arg_name) {
+MP_NORETURN void mp_arg_error_invalid(qstr arg_name) {
     mp_raise_ValueError_varg(MP_ERROR_TEXT("Invalid %q"), arg_name);
 }

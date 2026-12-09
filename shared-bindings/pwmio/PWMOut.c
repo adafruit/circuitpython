@@ -25,14 +25,8 @@ void common_hal_pwmio_pwmout_raise_error(pwmout_result_t result) {
         case PWMOUT_INVALID_FREQUENCY:
             mp_arg_error_invalid(MP_QSTR_frequency);
             break;
-        case PWMOUT_INVALID_FREQUENCY_ON_PIN:
-            mp_arg_error_invalid(MP_QSTR_frequency);
-            break;
-        case PWMOUT_VARIABLE_FREQUENCY_NOT_AVAILABLE:
-            mp_arg_error_invalid(MP_QSTR_variable_frequency);
-            break;
         case PWMOUT_INTERNAL_RESOURCES_IN_USE:
-            mp_raise_RuntimeError(MP_ERROR_TEXT("Internal resource(s) in use"));
+            mp_raise_RuntimeError(MP_ERROR_TEXT("Conflicting settings for shared resource"));
             break;
         default:
         case PWMOUT_INITIALIZATION_ERROR:
@@ -70,7 +64,7 @@ void common_hal_pwmio_pwmout_raise_error(pwmout_result_t result) {
 //|         *,
 //|         duty_cycle: int = 0,
 //|         frequency: int = 500,
-//|         variable_frequency: bool = False
+//|         variable_frequency: bool = False,
 //|     ) -> None:
 //|         """Create a PWM object associated with the given pin. This allows you to
 //|         write PWM signals out on the given pin. Frequency is fixed after init
@@ -131,6 +125,7 @@ void common_hal_pwmio_pwmout_raise_error(pwmout_result_t result) {
 //|
 //|         """
 //|         ...
+//|
 static mp_obj_t pwmio_pwmout_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *args) {
     enum { ARG_pin, ARG_duty_cycle, ARG_frequency, ARG_variable_frequency };
     static const mp_arg_t allowed_args[] = {
@@ -144,13 +139,13 @@ static mp_obj_t pwmio_pwmout_make_new(const mp_obj_type_t *type, size_t n_args, 
 
     const mcu_pin_obj_t *pin = validate_obj_is_free_pin(parsed_args[ARG_pin].u_obj, MP_QSTR_pin);
 
-    uint16_t duty_cycle = parsed_args[ARG_duty_cycle].u_int;
+    uint16_t duty_cycle = (uint16_t)mp_arg_validate_int_range(
+        parsed_args[ARG_duty_cycle].u_int, 0, 0xffff, MP_QSTR_duty_cycle);
     uint32_t frequency = parsed_args[ARG_frequency].u_int;
     bool variable_frequency = parsed_args[ARG_variable_frequency].u_bool;
 
     // create PWM object from the given pin
-    pwmio_pwmout_obj_t *self = m_new_obj_with_finaliser(pwmio_pwmout_obj_t);
-    self->base.type = &pwmio_pwmout_type;
+    pwmio_pwmout_obj_t *self = mp_obj_malloc_with_finaliser(pwmio_pwmout_obj_t, &pwmio_pwmout_type);
     pwmout_result_t result = common_hal_pwmio_pwmout_construct(self, pin, duty_cycle, frequency, variable_frequency);
     common_hal_pwmio_pwmout_raise_error(result);
 
@@ -160,6 +155,7 @@ static mp_obj_t pwmio_pwmout_make_new(const mp_obj_type_t *type, size_t n_args, 
 //|     def deinit(self) -> None:
 //|         """Deinitialises the PWMOut and releases any hardware resources for reuse."""
 //|         ...
+//|
 static mp_obj_t pwmio_pwmout_deinit(mp_obj_t self_in) {
     pwmio_pwmout_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_pwmio_pwmout_deinit(self);
@@ -176,18 +172,15 @@ static void check_for_deinit(pwmio_pwmout_obj_t *self) {
 //|     def __enter__(self) -> PWMOut:
 //|         """No-op used by Context Managers."""
 //|         ...
+//|
 //  Provided by context manager helper.
 
 //|     def __exit__(self) -> None:
 //|         """Automatically deinitializes the hardware when exiting a context. See
 //|         :ref:`lifetime-and-contextmanagers` for more info."""
 //|         ...
-static mp_obj_t pwmio_pwmout_obj___exit__(size_t n_args, const mp_obj_t *args) {
-    (void)n_args;
-    common_hal_pwmio_pwmout_deinit(args[0]);
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(pwmio_pwmout___exit___obj, 4, 4, pwmio_pwmout_obj___exit__);
+//|
+//  Provided by context manager helper.
 
 //|     duty_cycle: int
 //|     """16 bit value that dictates how much of one cycle is high (1) versus low
@@ -232,6 +225,7 @@ MP_PROPERTY_GETSET(pwmio_pwmout_duty_cycle_obj,
 //|     to manually re-set the duty cycle. However, an output glitch may occur during the adjustment.
 //|     """
 //|
+//|
 static mp_obj_t pwmio_pwmout_obj_get_frequency(mp_obj_t self_in) {
     pwmio_pwmout_obj_t *self = MP_OBJ_TO_PTR(self_in);
     check_for_deinit(self);
@@ -263,7 +257,7 @@ static const mp_rom_map_elem_t pwmio_pwmout_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_deinit), MP_ROM_PTR(&pwmio_pwmout_deinit_obj) },
     { MP_ROM_QSTR(MP_QSTR___del__), MP_ROM_PTR(&pwmio_pwmout_deinit_obj) },
     { MP_ROM_QSTR(MP_QSTR___enter__), MP_ROM_PTR(&default___enter___obj) },
-    { MP_ROM_QSTR(MP_QSTR___exit__), MP_ROM_PTR(&pwmio_pwmout___exit___obj) },
+    { MP_ROM_QSTR(MP_QSTR___exit__), MP_ROM_PTR(&default___exit___obj) },
 
     // Properties
     { MP_ROM_QSTR(MP_QSTR_duty_cycle), MP_ROM_PTR(&pwmio_pwmout_duty_cycle_obj) },

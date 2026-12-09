@@ -24,7 +24,12 @@ typedef struct {
     #endif
     const mcu_pin_obj_t *pin;
     uint8_t channel;
-    uint8_t dac_index : 1;
 } analogio_analogout_obj_t;
 
 void analogout_reset(void);
+
+// Shared DAC peripheral handle (defined in AnalogOut.c).
+// AudioOut reuses this handle for DMA-triggered DAC operation on channel 1.
+#if HAS_DAC
+extern DAC_HandleTypeDef handle;
+#endif

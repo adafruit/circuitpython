@@ -53,7 +53,16 @@ void common_hal_busio_i2c_construct(busio_i2c_obj_t *self,
     uint32_t sda_pinmux, scl_pinmux;
 
     // Ensure the object starts in its deinit state.
-    self->sda_pin = NO_PIN;
+    common_hal_busio_i2c_mark_deinit(self);
+
+    // Check the frequency before setting anything up, so there's nothing to undo.
+    // The maximum frequency divisor gives a clock rate of around 48MHz/2/255
+    // but set_baudrate does not diagnose this problem. (This is not the
+    // exact cutoff, but no frequency well under 100kHz is available)
+    if (frequency < 95000) {
+        mp_arg_error_invalid(MP_QSTR_frequency);
+    }
+
     Sercom *sercom = samd_i2c_get_sercom(scl, sda, &sercom_index, &sda_pinmux, &scl_pinmux);
     if (sercom == NULL) {
         raise_ValueError_invalid_pins();
@@ -96,31 +105,48 @@ void common_hal_busio_i2c_construct(busio_i2c_obj_t *self,
         mp_raise_OSError(MP_EIO);
     }
 
-    // clkrate is always 0. baud_rate is in kHz.
-
     // Frequency must be set before the I2C device is enabled.
-    // The maximum frequency divisor gives a clock rate of around 48MHz/2/255
-    // but set_baudrate does not diagnose this problem. (This is not the
-    // exact cutoff, but no frequency well under 100kHz is available)
-    if ((frequency < 95000) ||
-        (i2c_m_sync_set_baudrate(&self->i2c_desc, 0, frequency / 1000) != ERR_NONE)) {
-        common_hal_busio_i2c_deinit(self);
+    // clkrate is always 0. baud_rate is in kHz.
+    if (i2c_m_sync_set_baudrate(&self->i2c_desc, 0, frequency / 1000) != ERR_NONE) {
+        // The object is still marked deinited, so deinit() would do nothing.
+        i2c_m_sync_deinit(&self->i2c_desc);
+        reset_pin_number(sda->number);
+        reset_pin_number(scl->number);
         mp_arg_error_invalid(MP_QSTR_frequency);
+    }
+
+    if (i2c_m_sync_enable(&self->i2c_desc) != ERR_NONE) {
+        i2c_m_sync_deinit(&self->i2c_desc);
+        reset_pin_number(sda->number);
+        reset_pin_number(scl->number);
+        mp_raise_OSError(MP_EIO);
     }
 
     self->sda_pin = sda->number;
     self->scl_pin = scl->number;
     claim_pin(sda);
     claim_pin(scl);
-
-    if (i2c_m_sync_enable(&self->i2c_desc) != ERR_NONE) {
-        common_hal_busio_i2c_deinit(self);
-        mp_raise_OSError(MP_EIO);
-    }
 }
 
 bool common_hal_busio_i2c_deinited(busio_i2c_obj_t *self) {
     return self->sda_pin == NO_PIN;
+}
+
+void common_hal_busio_i2c_mark_deinit(busio_i2c_obj_t *self) {
+    self->sda_pin = NO_PIN;
+}
+
+bool common_hal_busio_i2c_is_moveable(busio_i2c_obj_t *self) {
+    return !common_hal_busio_i2c_deinited(self) && !self->has_lock;
+}
+
+bool common_hal_busio_i2c_move(busio_i2c_obj_t *self, busio_i2c_obj_t *destination) {
+    if (!common_hal_busio_i2c_is_moveable(self)) {
+        return false;
+    }
+    *destination = *self;
+    common_hal_busio_i2c_mark_deinit(self);
+    return true;
 }
 
 void common_hal_busio_i2c_deinit(busio_i2c_obj_t *self) {
@@ -133,8 +159,7 @@ void common_hal_busio_i2c_deinit(busio_i2c_obj_t *self) {
 
     reset_pin_number(self->sda_pin);
     reset_pin_number(self->scl_pin);
-    self->sda_pin = NO_PIN;
-    self->scl_pin = NO_PIN;
+    common_hal_busio_i2c_mark_deinit(self);
 }
 
 bool common_hal_busio_i2c_probe(busio_i2c_obj_t *self, uint8_t addr) {
@@ -147,6 +172,9 @@ bool common_hal_busio_i2c_probe(busio_i2c_obj_t *self, uint8_t addr) {
 }
 
 bool common_hal_busio_i2c_try_lock(busio_i2c_obj_t *self) {
+    if (common_hal_busio_i2c_deinited(self)) {
+        return false;
+    }
     bool grabbed_lock = false;
     CRITICAL_SECTION_ENTER()
     if (!self->has_lock) {
@@ -165,7 +193,7 @@ void common_hal_busio_i2c_unlock(busio_i2c_obj_t *self) {
     self->has_lock = false;
 }
 
-static uint8_t _common_hal_busio_i2c_write(busio_i2c_obj_t *self, uint16_t addr,
+static mp_negative_errno_t _common_hal_busio_i2c_write(busio_i2c_obj_t *self, uint16_t addr,
     const uint8_t *data, size_t len, bool transmit_stop_bit) {
 
     uint16_t attempts = ATTEMPTS;
@@ -186,17 +214,17 @@ static uint8_t _common_hal_busio_i2c_write(busio_i2c_obj_t *self, uint16_t addr,
     if (status == I2C_OK) {
         return 0;
     } else if (status == I2C_ERR_BAD_ADDRESS) {
-        return MP_ENODEV;
+        return -MP_ENODEV;
     }
-    return MP_EIO;
+    return -MP_EIO;
 }
 
-uint8_t common_hal_busio_i2c_write(busio_i2c_obj_t *self, uint16_t addr,
+mp_negative_errno_t common_hal_busio_i2c_write(busio_i2c_obj_t *self, uint16_t addr,
     const uint8_t *data, size_t len) {
     return _common_hal_busio_i2c_write(self, addr, data, len, true);
 }
 
-uint8_t common_hal_busio_i2c_read(busio_i2c_obj_t *self, uint16_t addr,
+mp_negative_errno_t common_hal_busio_i2c_read(busio_i2c_obj_t *self, uint16_t addr,
     uint8_t *data, size_t len) {
 
     uint16_t attempts = ATTEMPTS;
@@ -217,24 +245,17 @@ uint8_t common_hal_busio_i2c_read(busio_i2c_obj_t *self, uint16_t addr,
     if (status == ERR_NONE) {
         return 0;
     } else if (status == I2C_ERR_BAD_ADDRESS) {
-        return MP_ENODEV;
+        return -MP_ENODEV;
     }
-    return MP_EIO;
+    return -MP_EIO;
 }
 
-uint8_t common_hal_busio_i2c_write_read(busio_i2c_obj_t *self, uint16_t addr,
+mp_negative_errno_t common_hal_busio_i2c_write_read(busio_i2c_obj_t *self, uint16_t addr,
     uint8_t *out_data, size_t out_len, uint8_t *in_data, size_t in_len) {
-    uint8_t result = _common_hal_busio_i2c_write(self, addr, out_data, out_len, false);
+    mp_negative_errno_t result = _common_hal_busio_i2c_write(self, addr, out_data, out_len, false);
     if (result != 0) {
         return result;
     }
 
     return common_hal_busio_i2c_read(self, addr, in_data, in_len);
-}
-
-void common_hal_busio_i2c_never_reset(busio_i2c_obj_t *self) {
-    never_reset_sercom(self->i2c_desc.device.hw);
-
-    never_reset_pin_number(self->scl_pin);
-    never_reset_pin_number(self->sda_pin);
 }

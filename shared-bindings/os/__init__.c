@@ -26,29 +26,85 @@
 //|
 //| import typing
 //|
+//|
 
 //| def uname() -> _Uname:
 //|     """Returns a named tuple of operating specific and CircuitPython port
 //|     specific information."""
 //|     ...
 //|
+//|
 //| class _Uname(typing.NamedTuple):
 //|     """The type of values that :py:func:`.uname()` returns"""
 //|
 //|     sysname: str
+//|     """Always ``"CircuitPython"``."""
 //|     nodename: str
+//|     """The network hostname, read each time :py:func:`.uname()` is called.
+//|     Before Wi-Fi or Ethernet is set up, this is the hostname that the interface will use.
+//|     For Wi-Fi, that is ``CIRCUITPY_WIFI_HOSTNAME`` from ``settings.toml`` if it is set.
+//|     Otherwise it is the interface's default hostname.
+//|     On boards where Wi-Fi runs on a separate co-processor,
+//|     the hostname before Wi-Fi is set up may not exactly match the one it will use.
+//|     On boards without Wi-Fi or Ethernet, this is the microcontroller name, such as ``"nRF52840"``."""
 //|     release: str
+//|     """The CircuitPython version."""
 //|     version: str
+//|     """The CircuitPython build version and build date."""
 //|     machine: str
+//|     """The board name and microcontroller name."""
 //|
+//|
+static const qstr os_uname_info_fields[] = {
+    MP_QSTR_sysname, MP_QSTR_nodename,
+    MP_QSTR_release, MP_QSTR_version, MP_QSTR_machine
+};
+static const MP_DEFINE_STR_OBJ(os_uname_info_sysname_obj, "CircuitPython");
+static const MP_DEFINE_STR_OBJ(os_uname_info_release_obj, MICROPY_VERSION_STRING);
+static const MP_DEFINE_STR_OBJ(os_uname_info_version_obj, MICROPY_GIT_TAG " on " MICROPY_BUILD_DATE);
+static const MP_DEFINE_STR_OBJ(os_uname_info_machine_obj, MICROPY_HW_BOARD_NAME " with " MICROPY_HW_MCU_NAME);
+
+#if CIRCUITPY_WIFI || CIRCUITPY_MII
+// The hostname can change, so build a new tuple each time.
 static mp_obj_t os_uname(void) {
-    return common_hal_os_uname();
+    // A hostname has at most 63 characters.
+    char nodename[64];
+    common_hal_os_get_nodename(nodename, sizeof(nodename));
+    const mp_obj_t items[] = {
+        MP_OBJ_FROM_PTR(&os_uname_info_sysname_obj),
+        mp_obj_new_str(nodename, strlen(nodename)),
+        MP_OBJ_FROM_PTR(&os_uname_info_release_obj),
+        MP_OBJ_FROM_PTR(&os_uname_info_version_obj),
+        MP_OBJ_FROM_PTR(&os_uname_info_machine_obj),
+    };
+    return mp_obj_new_attrtuple(os_uname_info_fields, MP_ARRAY_SIZE(items), items);
 }
+#else
+// Without networking, nodename is always the microcontroller name, so the
+// tuple never changes.
+static const MP_DEFINE_STR_OBJ(os_uname_info_nodename_obj, MICROPY_HW_MCU_NAME);
+
+static MP_DEFINE_ATTRTUPLE(
+    os_uname_info_obj,
+    os_uname_info_fields,
+    5,
+    (mp_obj_t)&os_uname_info_sysname_obj,
+    (mp_obj_t)&os_uname_info_nodename_obj,
+    (mp_obj_t)&os_uname_info_release_obj,
+    (mp_obj_t)&os_uname_info_version_obj,
+    (mp_obj_t)&os_uname_info_machine_obj
+    );
+
+static mp_obj_t os_uname(void) {
+    return MP_OBJ_FROM_PTR(&os_uname_info_obj);
+}
+#endif
 static MP_DEFINE_CONST_FUN_OBJ_0(os_uname_obj, os_uname);
 
 //| def chdir(path: str) -> None:
 //|     """Change current directory."""
 //|     ...
+//|
 //|
 static mp_obj_t os_chdir(mp_obj_t path_in) {
     const char *path = mp_obj_str_get_str(path_in);
@@ -61,17 +117,27 @@ MP_DEFINE_CONST_FUN_OBJ_1(os_chdir_obj, os_chdir);
 //|     """Get the current directory."""
 //|     ...
 //|
+//|
 static mp_obj_t os_getcwd(void) {
     return common_hal_os_getcwd();
 }
 MP_DEFINE_CONST_FUN_OBJ_0(os_getcwd_obj, os_getcwd);
 
 //| def getenv(key: str, default: Optional[str] = None) -> Optional[str]:
-//|     """Get the environment variable value for the given key or return ``default``.
+//|     """Get the environment variable value for the given ``key`` from the
+//|     ``/settings.toml`` file.
+//|     If ``key`` is not present or the value is ill-formed, return the ``default`` value.
+//|     The value is returned as a string even if it can be parsed as an integer or boolean.
+//|     No errors are raised if the value is not a valid TOML value; instead the original
+//|     string is returned, or ``default`` if no value can be retrieved at all.
 //|
-//|     This may load values from disk so cache the result instead of calling this often.
+//|     If you want to retrieve the value as a ``str``, ``bool``, or ``int``, use `supervisor.get_setting()`.
 //|
-//|     On boards that do not support ``settings.toml`` reading in the core, this function will raise NotImplementedError.
+//|     The ``settings.toml`` file is re-scanned on every call,
+//|     so cache the result instead of calling `getenv()` frequently.
+//|
+//|     On boards that do not support ``settings.toml`` reading in the core,
+//|     this function will raise NotImplementedError.
 //|
 //|     .. raw:: html
 //|
@@ -89,8 +155,9 @@ MP_DEFINE_CONST_FUN_OBJ_0(os_getcwd_obj, os_getcwd);
 //|     """
 //|     ...
 //|
+//|
 static mp_obj_t os_getenv(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
-    #if CIRCUITPY_OS_GETENV
+    #if CIRCUITPY_SETTINGS_TOML
     enum { ARG_key, ARG_default };
     static const mp_arg_t allowed_args[] = {
         { MP_QSTR_key, MP_ARG_REQUIRED | MP_ARG_OBJ },
@@ -110,6 +177,7 @@ static MP_DEFINE_CONST_FUN_OBJ_KW(os_getenv_obj, 1, os_getenv);
 //|     """With no argument, list the current directory.  Otherwise list the given directory."""
 //|     ...
 //|
+//|
 static mp_obj_t os_listdir(size_t n_args, const mp_obj_t *args) {
     const char *path;
     if (n_args == 1) {
@@ -125,6 +193,7 @@ MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(os_listdir_obj, 0, 1, os_listdir);
 //|     """Create a new directory."""
 //|     ...
 //|
+//|
 static mp_obj_t os_mkdir(mp_obj_t path_in) {
     const char *path = mp_obj_str_get_str(path_in);
     common_hal_os_mkdir(path);
@@ -135,6 +204,7 @@ MP_DEFINE_CONST_FUN_OBJ_1(os_mkdir_obj, os_mkdir);
 //| def remove(path: str) -> None:
 //|     """Remove a file."""
 //|     ...
+//|
 //|
 static mp_obj_t os_remove(mp_obj_t path_in) {
     const char *path = mp_obj_str_get_str(path_in);
@@ -147,6 +217,7 @@ MP_DEFINE_CONST_FUN_OBJ_1(os_remove_obj, os_remove);
 //|     """Remove a directory."""
 //|     ...
 //|
+//|
 static mp_obj_t os_rename(mp_obj_t old_path_in, mp_obj_t new_path_in) {
     const char *old_path = mp_obj_str_get_str(old_path_in);
     const char *new_path = mp_obj_str_get_str(new_path_in);
@@ -158,6 +229,7 @@ MP_DEFINE_CONST_FUN_OBJ_2(os_rename_obj, os_rename);
 //| def rename(old_path: str, new_path: str) -> str:
 //|     """Rename a file."""
 //|     ...
+//|
 //|
 static mp_obj_t os_rmdir(mp_obj_t path_in) {
     const char *path = mp_obj_str_get_str(path_in);
@@ -189,6 +261,7 @@ MP_DEFINE_CONST_FUN_OBJ_1(os_rmdir_obj, os_rmdir);
 //|        which is the number of seconds corresponding to 1999-12-31."""
 //|     ...
 //|
+//|
 static mp_obj_t os_stat(mp_obj_t path_in) {
     const char *path = mp_obj_str_get_str(path_in);
     return common_hal_os_stat(path);
@@ -216,6 +289,7 @@ MP_DEFINE_CONST_FUN_OBJ_1(os_stat_obj, os_stat);
 //|     in a port-specific implementation."""
 //|     ...
 //|
+//|
 static mp_obj_t os_statvfs(mp_obj_t path_in) {
     const char *path = mp_obj_str_get_str(path_in);
     return common_hal_os_statvfs(path);
@@ -225,6 +299,7 @@ MP_DEFINE_CONST_FUN_OBJ_1(os_statvfs_obj, os_statvfs);
 //| def sync() -> None:
 //|     """Sync all filesystems."""
 //|     ...
+//|
 //|
 static mp_obj_t os_sync(void) {
     for (mp_vfs_mount_t *vfs = MP_STATE_VM(vfs_mount_table); vfs != NULL; vfs = vfs->next) {
@@ -243,8 +318,9 @@ MP_DEFINE_CONST_FUN_OBJ_0(os_sync_obj, os_sync);
 //|     """
 //|     ...
 //|
+//|
 static mp_obj_t os_urandom(mp_obj_t size_in) {
-    mp_int_t size = mp_obj_get_int(size_in);
+    mp_int_t size = mp_arg_validate_int_min(mp_obj_get_int(size_in), 0, MP_QSTR_size);
     mp_obj_str_t *result = MP_OBJ_TO_PTR(mp_obj_new_bytes_of_zeros(size));
     if (!common_hal_os_urandom((uint8_t *)result->data, size)) {
         mp_raise_NotImplementedError(MP_ERROR_TEXT("No hardware random available"));
@@ -256,6 +332,7 @@ MP_DEFINE_CONST_FUN_OBJ_1(os_urandom_obj, os_urandom);
 //| def utime(path: str, times: Tuple[int, int]) -> None:
 //|     """Change the timestamp of a file."""
 //|     ...
+//|
 //|
 static mp_obj_t os_utime(mp_obj_t path_in, mp_obj_t times_in) {
     const char *path = mp_obj_str_get_str(path_in);

@@ -143,26 +143,35 @@ static bool pmic_init(busio_i2c_obj_t *i2c) {
     return true;
 }
 
+static fourwire_fourwire_obj_t board_display_bus;
+busdisplay_busdisplay_obj_t board_display;
+
 static bool display_init(void) {
-    fourwire_fourwire_obj_t *bus = &allocate_display_bus()->fourwire_bus;
+    fourwire_fourwire_obj_t *bus = displayio_native_init(&board_display_bus, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
+    if (bus == NULL) {
+        return false;
+    }
     busio_spi_obj_t *spi = &bus->inline_bus;
     common_hal_busio_spi_construct(spi, &pin_GPIO13, &pin_GPIO15, NULL, false);
-    common_hal_busio_spi_never_reset(spi);
 
     bus->base.type = &fourwire_fourwire_type;
 
     common_hal_fourwire_fourwire_construct(
         bus,
         spi,
-        &pin_GPIO23,    // DC
-        &pin_GPIO5,     // CS
-        &pin_GPIO18,    // RST
+        MP_OBJ_FROM_PTR(&pin_GPIO23),    // DC
+        MP_OBJ_FROM_PTR(&pin_GPIO5),     // CS
+        MP_OBJ_FROM_PTR(&pin_GPIO18),    // RST
         10000000,       // baudrate
         0,              // polarity
         0               // phase
         );
 
-    busdisplay_busdisplay_obj_t *display = &allocate_display()->display;
+    busdisplay_busdisplay_obj_t *display = displayio_native_init(&board_display, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+
+    if (display == NULL) {
+        return false;
+    }
     display->base.type = &busdisplay_busdisplay_type;
 
     common_hal_busdisplay_busdisplay_construct(
@@ -195,11 +204,16 @@ static bool display_init(void) {
         false,          // SH1107_addressing
         50000           // backlight pwm frequency
         );
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 
     return true;
 }
 
 void board_init(void) {
+    // GPIO9 (IR_LED) drives the IR LED, which is on when the pin is low.
+    // Default to high (off), to save power.
+    espressif_board_reset_pin_number(9);
+
     busio_i2c_obj_t *internal_i2c = common_hal_board_create_i2c(0);
 
     if (!pmic_init(internal_i2c)) {
@@ -216,8 +230,7 @@ void board_init(void) {
 bool espressif_board_reset_pin_number(gpio_num_t pin_number) {
     // Set IR led gpio high to prevent power drain from the led
     if (pin_number == 9) {
-        gpio_set_direction(pin_number, GPIO_MODE_DEF_OUTPUT);
-        gpio_set_level(pin_number, true);
+        config_pin_as_output_with_level(pin_number, true);
         return true;
     }
     return false;

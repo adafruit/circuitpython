@@ -15,7 +15,16 @@
 #include "supervisor/shared/serial.h"
 #include "py/mpprint.h"
 #include "py/runtime.h"
+#if MICROPY_PERSISTENT_CODE_LOAD_NATIVE
+#include "py/persistentcode.h"
+#if defined(SOC_CACHE_INTERNAL_MEM_VIA_L1CACHE) && SOC_CACHE_INTERNAL_MEM_VIA_L1CACHE
+#include "esp_cache.h"
+#endif
+#endif
 
+#include "esp_mac.h"
+#include "esp_memory_utils.h"
+#include "soc/soc_caps.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -24,10 +33,15 @@
 #include "bindings/espulp/__init__.h"
 #include "common-hal/microcontroller/Pin.h"
 #include "common-hal/analogio/AnalogOut.h"
-#include "common-hal/busio/I2C.h"
+#if CIRCUITPY_AUDIOPWMIO
+#include "common-hal/audiopwmio/PWMAudioOut.h"
+#endif
 #include "common-hal/busio/SPI.h"
 #include "common-hal/busio/UART.h"
 #include "common-hal/dualbank/__init__.h"
+#if CIRCUITPY_HARDWAREKEY
+#include "common-hal/hardwarekey/__init__.h"
+#endif
 #include "common-hal/ps2io/Ps2.h"
 #include "common-hal/watchdog/WatchDogTimer.h"
 #include "common-hal/socketpool/Socket.h"
@@ -40,16 +54,20 @@
 #include "shared-bindings/socketpool/__init__.h"
 #include "shared-module/os/__init__.h"
 
+#if CIRCUITPY_SDIOIO
+#include "common-hal/sdioio/SDCard.h"
+#endif
+
 #if CIRCUITPY_TOUCHIO_USE_NATIVE
 #include "peripherals/touch.h"
 #endif
 
-#if CIRCUITPY_BLEIO
+#if CIRCUITPY_BLEIO_NATIVE
 #include "shared-bindings/_bleio/__init__.h"
 #endif
 
-#if CIRCUITPY_ESPCAMERA
-#include "esp_camera.h"
+#if CIRCUITPY_RCLCPY
+#include "common-hal/rclcpy/__init__.h"
 #endif
 
 #include "soc/efuse_reg.h"
@@ -57,9 +75,18 @@
 #include "soc/lp_aon_reg.h"
 #define CP_SAVED_WORD_REGISTER LP_AON_STORE0_REG
 #else
+#if defined(CONFIG_IDF_TARGET_ESP32P4) || defined(CONFIG_IDF_TARGET_ESP32S31)
+#include "soc/lp_system_reg.h"
+#define CP_SAVED_WORD_REGISTER LP_SYSTEM_REG_LP_STORE15_REG
+
+#else
+// To-do idf v5.0: remove following include
 #include "soc/rtc_cntl_reg.h"
 #define CP_SAVED_WORD_REGISTER RTC_CNTL_STORE0_REG
 #endif
+
+#endif
+
 #include "soc/spi_pins.h"
 
 #include "bootloader_flash_config.h"
@@ -69,6 +96,10 @@
 #include "esp_ipc.h"
 #include "esp_rom_efuse.h"
 #include "esp_timer.h"
+
+#if MICROPY_PERSISTENT_CODE_LOAD_NATIVE && defined(CONFIG_IDF_TARGET_ESP32S2)
+#include "esp_memory_utils.h"
+#endif
 
 #ifdef CONFIG_IDF_TARGET_ESP32
 #include "hal/efuse_hal.h"
@@ -87,7 +118,7 @@ static esp_timer_handle_t _sleep_timer;
 
 TaskHandle_t circuitpython_task = NULL;
 
-extern void esp_restart(void) NORETURN;
+extern void esp_restart(void) MP_NORETURN;
 
 static void tick_on_cp_core(void *arg) {
     supervisor_tick();
@@ -152,55 +183,57 @@ void sleep_timer_cb(void *arg);
 #define PICO_V3_02_PSRAM_CS_IO     9
 #endif // CONFIG_SPIRAM
 
-static void _never_reset_spi_ram_flash(void) {
-    #if defined(CONFIG_IDF_TARGET_ESP32)
+#if defined(CONFIG_IDF_TARGET_ESP32)
+// Claim the ESP32's flash and PSRAM pins so user code can't use them. They depend
+// on the chip package and efuses, so they can't be in the static reset-forbidden mask.
+static void _claim_spi_ram_flash_pins(void) {
     #if defined(CONFIG_SPIRAM)
     uint32_t pkg_ver = esp_efuse_get_pkg_ver();
     if (pkg_ver == EFUSE_RD_CHIP_VER_PKG_ESP32D2WDQ5) {
-        never_reset_pin_number(D2WD_PSRAM_CLK_IO);
-        never_reset_pin_number(D2WD_PSRAM_CS_IO);
+        claim_pin_number(D2WD_PSRAM_CLK_IO);
+        claim_pin_number(D2WD_PSRAM_CS_IO);
     } else if (pkg_ver == EFUSE_RD_CHIP_VER_PKG_ESP32PICOD4 && efuse_hal_get_major_chip_version() >= 3) {
         // This chip is ESP32-PICO-V3 and doesn't have PSRAM.
     } else if ((pkg_ver == EFUSE_RD_CHIP_VER_PKG_ESP32PICOD2) || (pkg_ver == EFUSE_RD_CHIP_VER_PKG_ESP32PICOD4)) {
-        never_reset_pin_number(PICO_PSRAM_CLK_IO);
-        never_reset_pin_number(PICO_PSRAM_CS_IO);
+        claim_pin_number(PICO_PSRAM_CLK_IO);
+        claim_pin_number(PICO_PSRAM_CS_IO);
     } else if (pkg_ver == EFUSE_RD_CHIP_VER_PKG_ESP32PICOV302) {
-        never_reset_pin_number(PICO_V3_02_PSRAM_CLK_IO);
-        never_reset_pin_number(PICO_V3_02_PSRAM_CS_IO);
+        claim_pin_number(PICO_V3_02_PSRAM_CLK_IO);
+        claim_pin_number(PICO_V3_02_PSRAM_CS_IO);
     } else if ((pkg_ver == EFUSE_RD_CHIP_VER_PKG_ESP32D0WDQ6) || (pkg_ver == EFUSE_RD_CHIP_VER_PKG_ESP32D0WDQ5)) {
-        never_reset_pin_number(D0WD_PSRAM_CLK_IO);
-        never_reset_pin_number(D0WD_PSRAM_CS_IO);
+        claim_pin_number(D0WD_PSRAM_CLK_IO);
+        claim_pin_number(D0WD_PSRAM_CS_IO);
     } else if (pkg_ver == EFUSE_RD_CHIP_VER_PKG_ESP32D0WDR2V3) {
-        never_reset_pin_number(D0WDR2_V3_PSRAM_CLK_IO);
-        never_reset_pin_number(D0WDR2_V3_PSRAM_CS_IO);
+        claim_pin_number(D0WDR2_V3_PSRAM_CLK_IO);
+        claim_pin_number(D0WDR2_V3_PSRAM_CS_IO);
     }
     #endif // CONFIG_SPIRAM
 
     const uint32_t spiconfig = esp_rom_efuse_get_flash_gpio_info();
     if (spiconfig == ESP_ROM_EFUSE_FLASH_DEFAULT_SPI) {
-        never_reset_pin_number(SPI_IOMUX_PIN_NUM_CLK);
-        never_reset_pin_number(SPI_IOMUX_PIN_NUM_CS);
-        never_reset_pin_number(PSRAM_SPIQ_SD0_IO);
-        never_reset_pin_number(PSRAM_SPID_SD1_IO);
-        never_reset_pin_number(PSRAM_SPIWP_SD3_IO);
-        never_reset_pin_number(PSRAM_SPIHD_SD2_IO);
+        claim_pin_number(MSPI_IOMUX_PIN_NUM_CLK);
+        claim_pin_number(MSPI_IOMUX_PIN_NUM_CS0);
+        claim_pin_number(PSRAM_SPIQ_SD0_IO);
+        claim_pin_number(PSRAM_SPID_SD1_IO);
+        claim_pin_number(PSRAM_SPIWP_SD3_IO);
+        claim_pin_number(PSRAM_SPIHD_SD2_IO);
     } else if (spiconfig == ESP_ROM_EFUSE_FLASH_DEFAULT_HSPI) {
-        never_reset_pin_number(FLASH_HSPI_CLK_IO);
-        never_reset_pin_number(FLASH_HSPI_CS_IO);
-        never_reset_pin_number(PSRAM_HSPI_SPIQ_SD0_IO);
-        never_reset_pin_number(PSRAM_HSPI_SPID_SD1_IO);
-        never_reset_pin_number(PSRAM_HSPI_SPIWP_SD3_IO);
-        never_reset_pin_number(PSRAM_HSPI_SPIHD_SD2_IO);
+        claim_pin_number(FLASH_HSPI_CLK_IO);
+        claim_pin_number(FLASH_HSPI_CS_IO);
+        claim_pin_number(PSRAM_HSPI_SPIQ_SD0_IO);
+        claim_pin_number(PSRAM_HSPI_SPID_SD1_IO);
+        claim_pin_number(PSRAM_HSPI_SPIWP_SD3_IO);
+        claim_pin_number(PSRAM_HSPI_SPIHD_SD2_IO);
     } else {
-        never_reset_pin_number(EFUSE_SPICONFIG_RET_SPICLK(spiconfig));
-        never_reset_pin_number(EFUSE_SPICONFIG_RET_SPICS0(spiconfig));
-        never_reset_pin_number(EFUSE_SPICONFIG_RET_SPIQ(spiconfig));
-        never_reset_pin_number(EFUSE_SPICONFIG_RET_SPID(spiconfig));
-        never_reset_pin_number(EFUSE_SPICONFIG_RET_SPIHD(spiconfig));
-        never_reset_pin_number(bootloader_flash_get_wp_pin());
+        claim_pin_number(EFUSE_SPICONFIG_RET_SPICLK(spiconfig));
+        claim_pin_number(EFUSE_SPICONFIG_RET_SPICS0(spiconfig));
+        claim_pin_number(EFUSE_SPICONFIG_RET_SPIQ(spiconfig));
+        claim_pin_number(EFUSE_SPICONFIG_RET_SPID(spiconfig));
+        claim_pin_number(EFUSE_SPICONFIG_RET_SPIHD(spiconfig));
+        claim_pin_number(bootloader_flash_get_wp_pin());
     }
-    #endif // CONFIG_IDF_TARGET_ESP32
 }
+#endif // CONFIG_IDF_TARGET_ESP32
 
 safe_mode_t port_init(void) {
     esp_timer_create_args_t args;
@@ -224,56 +257,51 @@ safe_mode_t port_init(void) {
     #endif
 
     // Send the ROM output out of the UART. This includes early logs.
-    #if DEBUG
+    #if DEBUG && (defined(CONFIG_ESP_CONSOLE_UART_DEFAULT) && CONFIG_ESP_CONSOLE_UART_DEFAULT)
     esp_rom_install_uart_printf();
     #endif
 
-    #define pin_GPIOn(n) pin_GPIO##n
-    #define pin_GPIOn_EXPAND(x) pin_GPIOn(x)
-
-    #ifdef CONFIG_CONSOLE_UART_TX_GPIO
-    common_hal_never_reset_pin(&pin_GPIOn_EXPAND(CONFIG_CONSOLE_UART_TX_GPIO));
+    claim_reset_forbidden_pins();
+    #if defined(CONFIG_IDF_TARGET_ESP32)
+    _claim_spi_ram_flash_pins();
     #endif
 
-    #ifdef CONFIG_CONSOLE_UART_RX_GPIO
-    common_hal_never_reset_pin(&pin_GPIOn_EXPAND(CONFIG_CONSOLE_UART_RX_GPIO));
-    #endif
-
-    #if DEBUG
-    // debug UART
-    #if defined(CONFIG_IDF_TARGET_ESP32C3)
-    common_hal_never_reset_pin(&pin_GPIO20);
-    common_hal_never_reset_pin(&pin_GPIO21);
-    #elif defined(CONFIG_IDF_TARGET_ESP32C6)
-    common_hal_never_reset_pin(&pin_GPIO16);
-    common_hal_never_reset_pin(&pin_GPIO17);
-    #elif defined(CONFIG_IDF_TARGET_ESP32S2) || defined(CONFIG_IDF_TARGET_ESP32S3)
-    common_hal_never_reset_pin(&pin_GPIO43);
-    common_hal_never_reset_pin(&pin_GPIO44);
-    #endif
-    #endif
-
-    #ifndef ENABLE_JTAG
-    #define ENABLE_JTAG (0)
-    #endif
-
-    #if ENABLE_JTAG
-    ESP_LOGI(TAG, "Marking JTAG pins never_reset");
-    // JTAG
+    #if defined(ENABLE_JTAG) && ENABLE_JTAG
+    // Keep user code off the JTAG pins in JTAG debug builds.
     #if defined(CONFIG_IDF_TARGET_ESP32C3) || defined(CONFIG_IDF_TARGET_ESP32C6)
-    common_hal_never_reset_pin(&pin_GPIO4);
-    common_hal_never_reset_pin(&pin_GPIO5);
-    common_hal_never_reset_pin(&pin_GPIO6);
-    common_hal_never_reset_pin(&pin_GPIO7);
+    claim_pin_number(4);  // MTMS
+    claim_pin_number(5);  // MTDI
+    claim_pin_number(6);  // MTCK
+    claim_pin_number(7);  // MTDO
+    #elif defined(CONFIG_IDF_TARGET_ESP32C61)
+    claim_pin_number(3);  // MTMS
+    claim_pin_number(4);  // MTDI
+    claim_pin_number(5);  // MTCK
+    claim_pin_number(6);  // MTDO
+    #elif defined(CONFIG_IDF_TARGET_ESP32P4)
+    claim_pin_number(2);  // MTCK
+    claim_pin_number(3);  // MTDI
+    claim_pin_number(4);  // MTMS
+    claim_pin_number(5);  // MTDO
     #elif defined(CONFIG_IDF_TARGET_ESP32S2) || defined(CONFIG_IDF_TARGET_ESP32S3)
-    common_hal_never_reset_pin(&pin_GPIO39);
-    common_hal_never_reset_pin(&pin_GPIO40);
-    common_hal_never_reset_pin(&pin_GPIO41);
-    common_hal_never_reset_pin(&pin_GPIO42);
+    claim_pin_number(39); // MTCK
+    claim_pin_number(40); // MTDO
+    claim_pin_number(41); // MTDI
+    claim_pin_number(42); // MTMS
     #endif
     #endif
 
-    _never_reset_spi_ram_flash();
+    #ifdef DOUBLE_TAP_PIN
+    // Pull the double-tap pin down at boot so that resets come back to
+    // CircuitPython. reset_pin_number() applies the pull-down.
+    reset_pin_number(DOUBLE_TAP_PIN->number);
+    #endif
+
+    #if CIRCUITPY_HARDWAREKEY
+    // Populate board.EFUSE_KEY* from the eFuse key blocks. eFuse reads and the
+    // PSA key import need no filesystem or VM, so this is safe here.
+    espressif_hardwarekey_init();
+    #endif
 
     esp_reset_reason_t reason = esp_reset_reason();
     switch (reason) {
@@ -290,6 +318,10 @@ safe_mode_t port_init(void) {
             break;
     }
 
+    if (board_requests_safe_mode()) {
+        return SAFE_MODE_USER;
+    }
+
     return SAFE_MODE_NONE;
 }
 
@@ -297,72 +329,198 @@ void port_heap_init(void) {
     // The IDF sets up the heap, so we don't need to.
 }
 
+static void port_heap_log_usage(size_t size, void *ptr);
+
 void *port_malloc(size_t size, bool dma_capable) {
-    size_t caps = MALLOC_CAP_8BIT;
     if (dma_capable) {
-        caps |= MALLOC_CAP_DMA;
+        // SPIRAM is not DMA-capable, so don't bother to ask for it.
+        #if defined(SOC_CACHE_INTERNAL_MEM_VIA_L1CACHE) && SOC_CACHE_INTERNAL_MEM_VIA_L1CACHE
+        // Cache maintenance must not touch memory outside this allocation.
+        size = (size + CONFIG_CACHE_L1_CACHE_LINE_SIZE - 1) & ~(CONFIG_CACHE_L1_CACHE_LINE_SIZE - 1);
+        return heap_caps_aligned_alloc(CONFIG_CACHE_L1_CACHE_LINE_SIZE, size, MALLOC_CAP_8BIT | MALLOC_CAP_DMA);
+        #else
+        return heap_caps_malloc(size, MALLOC_CAP_8BIT | MALLOC_CAP_DMA);
+        #endif
     }
 
     void *ptr = NULL;
-    // Try SPIRAM first when available.
+    // Try SPIRAM first if available. Aligned to the GC block size so heap
+    // areas (and with 64-byte GC blocks, every GC allocation in them) are
+    // cache-line aligned, which video DMA destinations require.
     #ifdef CONFIG_SPIRAM
-    ptr = heap_caps_malloc(size, caps | MALLOC_CAP_SPIRAM);
+    ptr = heap_caps_aligned_alloc(MICROPY_BYTES_PER_GC_BLOCK, size, MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
     #endif
     if (ptr == NULL) {
-        ptr = heap_caps_malloc(size, caps);
+        ptr = heap_caps_malloc(size, MALLOC_CAP_8BIT);
     }
+    port_heap_log_usage(size, ptr);
     return ptr;
 }
+
+// Debug aid for running out of PSRAM: a board that exhausts it takes the display stack (LVGL)
+// down with a hard fault, and the crash dump doesn't say what used the memory. Log the big
+// allocations (a GC heap split is at least megabytes) and, once the heap is nearly gone, the
+// small ones too, so the log shows which consumer took the last of it. Silent otherwise.
+static void port_heap_log_usage(size_t size, void *ptr) {
+    #ifdef CONFIG_SPIRAM
+    size_t psram_free = heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
+    const size_t big = 1024 * 1024;
+    const size_t low_water = 512 * 1024;
+    if (size < big && (psram_free >= low_water || size < 1024)) {
+        return;
+    }
+    ESP_LOGI(TAG, "port_malloc(%u) = %p: PSRAM %u free (%u largest), internal %u free",
+        (unsigned)size, ptr, (unsigned)psram_free,
+        (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM),
+        (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+    #else
+    (void)size;
+    (void)ptr;
+    #endif
+}
+
+#if !CIRCUITPY_ALL_MEMORY_DMA_CAPABLE
+bool port_buffer_is_dma_capable(const void *ptr, size_t len) {
+    if (len == 0 || !esp_ptr_dma_capable(ptr) ||
+        !esp_ptr_dma_capable((const uint8_t *)ptr + len - 1)) {
+        return false;
+    }
+    #if defined(SOC_CACHE_INTERNAL_MEM_VIA_L1CACHE) && SOC_CACHE_INTERNAL_MEM_VIA_L1CACHE
+    // Cache maintenance must stay inside the caller's buffer at both ends.
+    return ((uintptr_t)ptr % CONFIG_CACHE_L1_CACHE_LINE_SIZE) == 0 &&
+           (len % CONFIG_CACHE_L1_CACHE_LINE_SIZE) == 0;
+    #else
+    return true;
+    #endif
+}
+#endif
 
 void port_free(void *ptr) {
     heap_caps_free(ptr);
 }
 
-void *port_realloc(void *ptr, size_t size) {
-    return heap_caps_realloc(ptr, size, MALLOC_CAP_8BIT);
+void *port_realloc(void *ptr, size_t size, bool dma_capable) {
+    size_t caps = MALLOC_CAP_8BIT;
+    if (dma_capable) {
+        caps |= MALLOC_CAP_DMA;
+    }
+    return heap_caps_realloc(ptr, size, caps);
 }
 
 size_t port_heap_get_largest_free_size(void) {
-    size_t free_size = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
-    return free_size;
+    size_t largest = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
+    #if defined(CONFIG_SPIRAM) && CIRCUITPY_DISPLAYIO_LVGL
+    // The VM heap only ever grows, and gc_try_add_heap() takes up to the whole largest free block
+    // when it doesn't need the full doubling. Without a reserve a Python allocation can therefore
+    // swallow the last of PSRAM, and the next display/LVGL allocation (a framebuffer, a TileGrid
+    // compose buffer, a draw task) fails. LVGL doesn't check for NULL there, so the board hard
+    // faults in the renderer instead of the VM raising MemoryError. Keep up to a quarter of the
+    // heap (4 MB on a 16 MB board) for the port side; gc.mem_free() reports the reduced number,
+    // which is the honest one.
+    size_t total = heap_caps_get_total_size(MALLOC_CAP_8BIT);
+    size_t reserve = total / 4;
+    const size_t max_reserve = 4 * 1024 * 1024;
+    if (reserve > max_reserve) {
+        reserve = max_reserve;
+    }
+    if (largest <= reserve) {
+        return 0;
+    }
+    largest -= reserve;
+    #endif
+    return largest;
 }
 
-void reset_port(void) {
-    // TODO deinit for esp32-camera
-    #if CIRCUITPY_ESPCAMERA
-    esp_camera_deinit();
-    #endif
+#if CIRCUITPY_INTERNAL_MEMORY
+bool port_heap_ptr_is_internal(const void *ptr) {
+    return esp_ptr_internal(ptr);
+}
 
+// The IDF takes internal RAM at any time, for Wi-Fi and BLE. The heap leaves it this much.
+#define INTERNAL_RAM_RESERVE (64 * 1024)
+
+void *port_heap_grow_internal(size_t size) {
+    if (heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL) < size + INTERNAL_RAM_RESERVE) {
+        return NULL;
+    }
+    return port_malloc(size, true);
+}
+#endif
+
+#if MICROPY_PERSISTENT_CODE_LOAD_NATIVE
+// Loaded native code, kept outside the GC heap until port_gc_deinit().
+typedef struct _native_code_node_t {
+    struct _native_code_node_t *next;
+    uint32_t data[];
+} native_code_node_t;
+
+static native_code_node_t *native_code_head = NULL;
+
+void port_gc_deinit(void) {
+    while (native_code_head != NULL) {
+        native_code_node_t *next = native_code_head->next;
+        heap_caps_free(native_code_head);
+        native_code_head = next;
+    }
+}
+
+// Copy `len` bytes of machine code from `buf` into executable memory and return
+// the executable address, applying the relocations in `reloc` (if any) against
+// that address first. Raises MemoryError when no executable memory is available.
+void *esp_native_code_commit(void *buf, size_t len, void *reloc) {
+    len = (len + 3) & ~3;
+    size_t len_node = sizeof(native_code_node_t) + len;
+    #if defined(SOC_CACHE_INTERNAL_MEM_VIA_L1CACHE) && SOC_CACHE_INTERNAL_MEM_VIA_L1CACHE
+    // Internal RAM is reached through the L1 caches (ESP32-P4): the node is
+    // whole cache lines, so that it can be synced below.
+    len_node = (len_node + CONFIG_CACHE_L1_CACHE_LINE_SIZE - 1) & ~(CONFIG_CACHE_L1_CACHE_LINE_SIZE - 1);
+    native_code_node_t *node = heap_caps_aligned_alloc(CONFIG_CACHE_L1_CACHE_LINE_SIZE, len_node, MALLOC_CAP_EXEC);
+    #else
+    native_code_node_t *node = heap_caps_malloc(len_node, MALLOC_CAP_EXEC);
+    #endif
+    #if defined(CONFIG_IDF_TARGET_ESP32S2)
+    // The S2 can hand out MALLOC_CAP_EXEC memory that the CPU cannot fetch from.
+    if (node != NULL && !esp_ptr_executable(node)) {
+        heap_caps_free(node);
+        node = NULL;
+    }
+    #endif
+    if (node == NULL) {
+        m_malloc_fail(len_node);
+    }
+    node->next = native_code_head;
+    native_code_head = node;
+    void *p = node->data;
+    if (reloc) {
+        mp_native_relocate(reloc, buf, (uintptr_t)p);
+    }
+    // Word copy: Xtensa executable RAM is not byte-addressable.
+    const uint32_t *src = buf;
+    uint32_t *dst = p;
+    for (size_t i = 0; i < len / 4; i++) {
+        dst[i] = src[i];
+    }
+    #if defined(SOC_CACHE_INTERNAL_MEM_VIA_L1CACHE) && SOC_CACHE_INTERNAL_MEM_VIA_L1CACHE
+    // The code is still in the data cache, and the instruction cache may hold
+    // stale lines from the node's earlier use: write back, then invalidate.
+    esp_cache_msync(node, len_node, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_TYPE_DATA);
+    esp_cache_msync(node, len_node, ESP_CACHE_MSYNC_FLAG_DIR_M2C | ESP_CACHE_MSYNC_FLAG_TYPE_INST);
+    #endif
+    return p;
+}
+#endif
+
+void reset_port(void) {
     #if CIRCUITPY_SSL
     ssl_reset();
-    #endif
-
-    reset_all_pins();
-
-    #if CIRCUITPY_ANALOGIO
-    analogout_reset();
-    #endif
-
-    #if CIRCUITPY_BUSIO
-    i2c_reset();
-    spi_reset();
-    uart_reset();
     #endif
 
     #if CIRCUITPY_DUALBANK
     dualbank_reset();
     #endif
 
-    #if CIRCUITPY_ESPNOW
-    espnow_reset();
-    #endif
-
-    #if CIRCUITPY_ESPULP
-    espulp_reset();
-    #endif
-
-    #if CIRCUITPY_PS2IO
-    ps2_reset();
+    #if CIRCUITPY_RCLCPY
+    rclcpy_reset();
     #endif
 
     #if CIRCUITPY_RTC
@@ -373,16 +531,12 @@ void reset_port(void) {
     socketpool_user_reset();
     #endif
 
-    #if CIRCUITPY_TOUCHIO_USE_NATIVE
-    peripherals_touch_reset();
-    #endif
-
     #if CIRCUITPY_WATCHDOG
     watchdog_reset();
     #endif
 
-    // Yield so the idle task can run and do any IDF cleanup needed.
-    port_yield();
+    // Yield so the idle task, at priority 0, can run and do any IDF cleanup needed.
+    port_task_sleep_ms(4);
 }
 
 void reset_to_bootloader(void) {
@@ -448,11 +602,16 @@ void port_disable_tick(void) {
     esp_timer_stop(_tick_timer);
 }
 
-void port_wake_main_task() {
+void port_wake_main_task(void) {
+    // background_callback_add() may be called from an interrupt.
+    if (xPortInIsrContext()) {
+        port_wake_main_task_from_isr();
+        return;
+    }
     xTaskNotifyGive(circuitpython_task);
 }
 
-void port_wake_main_task_from_isr() {
+void port_wake_main_task_from_isr(void) {
     BaseType_t xHigherPriorityTaskWoken = pdFALSE;
     vTaskNotifyGiveFromISR(circuitpython_task, &xHigherPriorityTaskWoken);
     if (xHigherPriorityTaskWoken == pdTRUE) {
@@ -460,8 +619,13 @@ void port_wake_main_task_from_isr() {
     }
 }
 
-void port_yield() {
-    vTaskDelay(4);
+// Yield to other tasks at the same priority.
+void port_task_yield(void) {
+    vTaskDelay(0);
+}
+
+void port_task_sleep_ms(uint32_t msecs) {
+    vTaskDelay(pdMS_TO_TICKS(msecs));
 }
 
 void sleep_timer_cb(void *arg) {
@@ -484,19 +648,20 @@ void port_idle_until_interrupt(void) {
     }
 }
 
-void port_post_boot_py(bool heap_valid) {
-    if (!heap_valid && filesystem_present()) {
+#if CIRCUITPY_WIFI
+void port_boot_info(void) {
+    uint8_t mac[6];
+    // This runs before esp_wifi_init(), so esp_wifi_get_mac() fails with
+    // ESP_ERR_WIFI_NOT_INIT and leaves mac[] untouched. esp_read_mac() reads
+    // efuse directly and does not need the WiFi driver started.
+    if (esp_read_mac(mac, ESP_MAC_WIFI_STA) != ESP_OK) {
+        return;
     }
-}
-
-
-#if CIRCUITPY_CONSOLE_UART
-static int vprintf_adapter(const char *fmt, va_list ap) {
-    return mp_vprintf(&mp_plat_print, fmt, ap);
-}
-
-void port_serial_early_init(void) {
-    esp_log_set_vprintf(vprintf_adapter);
+    mp_printf(&mp_plat_print, "MAC");
+    for (int i = 0; i < 6; i++) {
+        mp_printf(&mp_plat_print, ":%02X", mac[i]);
+    }
+    mp_printf(&mp_plat_print, "\n");
 }
 #endif
 

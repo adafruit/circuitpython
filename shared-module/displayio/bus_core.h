@@ -11,17 +11,26 @@
 
 #include "shared-module/displayio/area.h"
 #include "shared-module/displayio/display_core.h"
+#include "shared-module/displayio/Palette.h"
 
 #define NO_COMMAND 0x100
 
 typedef struct {
-    mp_obj_t bus;
     display_bus_bus_reset bus_reset;
     display_bus_bus_free bus_free;
     display_bus_begin_transaction begin_transaction;
     display_bus_send send;
+    // Optional. Like send, but may return before the data is sent: the data must not change and
+    // the bus must not be used until flush returns. NULL when the bus has no such mode; only set
+    // and read when CIRCUITPY_BUSIO_SPI_ASYNC.
+    display_bus_send send_async;
     display_bus_end_transaction end_transaction;
-    display_bus_collect_ptrs collect_ptrs;
+    display_bus_flush flush;
+} displayio_bus_ops_t;
+
+typedef struct {
+    mp_obj_t bus;
+    const displayio_bus_ops_t *ops;
     uint16_t ram_width;
     uint16_t ram_height;
     int16_t colstart;
@@ -38,6 +47,12 @@ typedef struct {
     bool address_little_endian;
 } displayio_display_bus_t;
 
+// Resolve bus to the native object behind a Python subclass or the proxy of a
+// bus that survives a soft reload, raising ValueError if it isn't a supported
+// display bus type. Call it before allocating a display, so a bad bus doesn't
+// leave a partially constructed native display.
+mp_obj_t displayio_display_bus_validate(mp_obj_t bus);
+
 void displayio_display_bus_construct(displayio_display_bus_t *self,
     mp_obj_t bus, uint16_t ram_width, uint16_t ram_height, int16_t colstart, int16_t rowstart,
     uint16_t column_command, uint16_t row_command, uint16_t set_current_column_command, uint16_t set_current_row_command,
@@ -47,8 +62,15 @@ bool displayio_display_bus_is_free(displayio_display_bus_t *self);
 bool displayio_display_bus_begin_transaction(displayio_display_bus_t *self);
 void displayio_display_bus_end_transaction(displayio_display_bus_t *self);
 
-void displayio_display_bus_set_region_to_update(displayio_display_bus_t *self, displayio_display_core_t *display, displayio_area_t *area);
+void displayio_display_bus_set_region_to_update(displayio_display_bus_t *self, const _displayio_colorspace_t *colorspace, displayio_area_t *area);
+
+// Send a BusDisplay-style init sequence. Each command is command, length byte (with 0x80
+// marking a delay), data, optional delay in ms.
+void displayio_display_bus_send_init_sequence(displayio_display_bus_t *self,
+    const uint8_t *init_sequence, uint16_t init_sequence_len);
+
+// Drain any pending asynchronous transfers on the bus.
+// No-op for synchronous buses (FourWire, I2C, ParallelBus).
+void displayio_display_bus_flush(displayio_display_bus_t *self);
 
 void release_display_bus(displayio_display_bus_t *self);
-
-void displayio_display_bus_collect_ptrs(displayio_display_bus_t *self);

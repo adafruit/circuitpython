@@ -7,6 +7,7 @@
 #pragma once
 
 #include "py/obj.h"
+#include "py/mperrno.h"
 
 #include "common-hal/microcontroller/Pin.h"
 #include "common-hal/busio/I2C.h"
@@ -19,10 +20,18 @@ extern void common_hal_busio_i2c_construct(busio_i2c_obj_t *self,
     const mcu_pin_obj_t *scl,
     const mcu_pin_obj_t *sda,
     uint32_t frequency,
-    uint32_t timeout);
+    uint32_t timeout_ms);
 
 extern void common_hal_busio_i2c_deinit(busio_i2c_obj_t *self);
 extern bool common_hal_busio_i2c_deinited(busio_i2c_obj_t *self);
+// True when the live, idle bus can be relocated. move() returns false without
+// changing either object when relocation fails.
+extern bool common_hal_busio_i2c_is_moveable(busio_i2c_obj_t *self);
+extern bool common_hal_busio_i2c_move(busio_i2c_obj_t *self, busio_i2c_obj_t *destination);
+
+// Mark as deinit without deiniting. This is used by displayio after copying the
+// object elsewhere and prevents the heap from deiniting the object.
+extern void common_hal_busio_i2c_mark_deinit(busio_i2c_obj_t *self);
 
 extern bool common_hal_busio_i2c_try_lock(busio_i2c_obj_t *self);
 extern bool common_hal_busio_i2c_has_lock(busio_i2c_obj_t *self);
@@ -31,18 +40,15 @@ extern void common_hal_busio_i2c_unlock(busio_i2c_obj_t *self);
 // Probe the bus to see if a device acknowledges the given address.
 extern bool common_hal_busio_i2c_probe(busio_i2c_obj_t *self, uint8_t addr);
 
-// Write to the device and return 0 on success or an appropriate error code from mperrno.h
-extern uint8_t common_hal_busio_i2c_write(busio_i2c_obj_t *self, uint16_t address,
+// Write to the device and return 0 on success or a negative error code from mperrno.h
+extern mp_negative_errno_t common_hal_busio_i2c_write(busio_i2c_obj_t *self, uint16_t address,
     const uint8_t *data, size_t len);
 
 // Reads memory of the i2c device picking up where it left off and return 0 on
-// success or an appropriate error code from mperrno.h
-extern uint8_t common_hal_busio_i2c_read(busio_i2c_obj_t *self, uint16_t address,
+// success or a negative error code from mperrno.h
+extern mp_negative_errno_t common_hal_busio_i2c_read(busio_i2c_obj_t *self, uint16_t address,
     uint8_t *data, size_t len);
 
 // Do a write and then a read in the same I2C transaction.
-uint8_t common_hal_busio_i2c_write_read(busio_i2c_obj_t *self, uint16_t address,
+mp_negative_errno_t common_hal_busio_i2c_write_read(busio_i2c_obj_t *self, uint16_t address,
     uint8_t *out_data, size_t out_len, uint8_t *in_data, size_t in_len);
-
-// This is used by the supervisor to claim I2C devices indefinitely.
-extern void common_hal_busio_i2c_never_reset(busio_i2c_obj_t *self);

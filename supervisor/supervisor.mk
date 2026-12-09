@@ -1,6 +1,5 @@
 SRC_SUPERVISOR = \
 	main.c \
-	lib/tlsf/tlsf.c \
 	supervisor/port.c \
 	supervisor/shared/background_callback.c \
 	supervisor/shared/board.c \
@@ -19,7 +18,26 @@ SRC_SUPERVISOR = \
 	supervisor/shared/traceback.c \
 	supervisor/shared/translate/translate.c \
 	supervisor/shared/workflow.c \
-	supervisor/stub/misc.c \
+
+ifeq ($(CIRCUITPY_SETTINGS_TOML),1)
+SRC_SUPERVISOR += supervisor/shared/settings.c
+endif
+
+ifeq ($(CIRCUITPY_LIB_TLSF),1)
+SRC_SUPERVISOR += lib/tlsf/tlsf.c
+# TLSF forces all its helpers inline, which copies them into every caller. Let the compiler decide.
+$(BUILD)/lib/tlsf/tlsf.o: CFLAGS += -Dalways_inline=unused
+endif
+
+# Awaitable C functions, for the async_* modules.
+ifeq ($(CIRCUITPY_ASYNC_SPI),1)
+SRC_SUPERVISOR += supervisor/shared/awaitable.c
+endif
+
+# Networking code shared by wifi and mii.
+ifneq ($(filter 1,$(CIRCUITPY_WIFI) $(CIRCUITPY_MII)),)
+SRC_SUPERVISOR += supervisor/shared/network.c
+endif
 
 # For tlsf
 CFLAGS += -D_DEBUG=0
@@ -45,7 +63,7 @@ ifeq ($(CIRCUITPY_BLEIO),1)
   ifeq ($(CIRCUITPY_BLE_FILE_SERVICE),1)
     SRC_SUPERVISOR += supervisor/shared/bluetooth/file_transfer.c
   endif
-  ifeq ($(CIRCUITPY_SERIAL_BLE),1)
+  ifeq ($(CIRCUITPY_BLE_SERIAL_SERVICE),1)
     SRC_SUPERVISOR += supervisor/shared/bluetooth/serial.c
   endif
 endif
@@ -114,13 +132,13 @@ ifeq ($(CIRCUITPY_TINYUSB),1)
     lib/tinyusb/src/common/tusb_fifo.c \
     lib/tinyusb/src/tusb.c \
     supervisor/usb.c \
+    supervisor/shared/usb.c \
     supervisor/shared/usb/usb.c \
 
   ifeq ($(CIRCUITPY_USB_DEVICE),1)
   SRC_SUPERVISOR += \
     lib/tinyusb/src/class/cdc/cdc_device.c \
     lib/tinyusb/src/device/usbd.c \
-    lib/tinyusb/src/device/usbd_control.c \
     supervisor/shared/usb/usb_desc.c \
     supervisor/shared/usb/usb_device.c \
 
@@ -142,6 +160,7 @@ ifeq ($(CIRCUITPY_TINYUSB),1)
       shared-bindings/usb_hid/Device.c \
       shared-module/usb_hid/__init__.c \
       shared-module/usb_hid/Device.c \
+      shared-module/usb_hid/report_descriptors.c \
 
   endif
 
@@ -173,6 +192,20 @@ ifeq ($(CIRCUITPY_TINYUSB),1)
       lib/tinyusb/src/class/video/video_device.c \
 
     CFLAGS += -DCFG_TUD_VIDEO=1 -DCFG_TUD_VIDEO_STREAMING=1 -DCFG_TUD_VIDEO_STREAMING_EP_BUFSIZE=256 -DCFG_TUD_VIDEO_STREAMING_BULK=1
+  endif
+
+  ifeq ($(CIRCUITPY_USB_AUDIO), 1)
+    SRC_SUPERVISOR += \
+      shared-bindings/usb_audio/__init__.c \
+      shared-module/usb_audio/__init__.c \
+      shared-bindings/usb_audio/USBMicrophone.c \
+      shared-module/usb_audio/USBMicrophone.c \
+      shared-bindings/usb_audio/USBSpeaker.c \
+      shared-module/usb_audio/USBSpeaker.c \
+      lib/tinyusb/src/class/audio/audio_device.c \
+
+    # The CFG_TUD_AUDIO_* class driver settings are defined in
+    # supervisor/shared/usb/tusb_config.h, gated on CIRCUITPY_USB_AUDIO.
   endif
 
 
@@ -213,7 +246,8 @@ $(BUILD)/autogen_web_workflow_static.c: ../../tools/gen_web_workflow_static.py $
 
 ifeq ($(CIRCUITPY_WEB_WORKFLOW),1)
   SRC_SUPERVISOR += supervisor/shared/web_workflow/web_workflow.c \
-                    supervisor/shared/web_workflow/websocket.c
+                    supervisor/shared/web_workflow/websocket.c \
+                    supervisor/shared/web_workflow/display_stream.c
   SRC_SUPERVISOR += $(BUILD)/autogen_web_workflow_static.c
 endif
 
@@ -257,12 +291,14 @@ ifeq ($(CIRCUITPY_USB_CDC),1)
 CFLAGS += -DCFG_TUD_CDC=2
 endif
 
-USB_HIGHSPEED ?= 0
-CFLAGS += -DUSB_HIGHSPEED=$(USB_HIGHSPEED)
-
 $(BUILD)/supervisor/shared/translate/translate.o: $(HEADER_BUILD)/qstrdefs.generated.h $(HEADER_BUILD)/compressed_translations.generated.h
 
 CIRCUITPY_DISPLAY_FONT ?= "../../tools/fonts/ter-u12n.bdf"
+CIRCUITPY_FONT_EXTRA_CHARACTERS ?= ""
+
+ifeq ($(CIRCUITPY_DISPLAYIO_LVGL),1)
+CIRCUITPY_GEN_DISPLAY_RESOURCES_LVGL = --lvgl-tilegrid
+endif
 
 $(BUILD)/autogen_display_resources-$(TRANSLATION).c: ../../tools/gen_display_resources.py $(TOP)/locale/$(TRANSLATION).po Makefile | $(HEADER_BUILD)
 	$(STEPECHO) "GEN $@"
@@ -270,4 +306,6 @@ $(BUILD)/autogen_display_resources-$(TRANSLATION).c: ../../tools/gen_display_res
 	$(Q)$(PYTHON) ../../tools/gen_display_resources.py \
 		--font $(CIRCUITPY_DISPLAY_FONT) \
 		--sample_file $(TOP)/locale/$(TRANSLATION).po \
-		--output_c_file $@
+		--extra_characters $(CIRCUITPY_FONT_EXTRA_CHARACTERS) \
+		--output_c_file $@ \
+		$(CIRCUITPY_GEN_DISPLAY_RESOURCES_LVGL)

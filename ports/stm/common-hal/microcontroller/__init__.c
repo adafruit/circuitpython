@@ -31,12 +31,14 @@ void common_hal_mcu_delay_us(uint32_t delay) {
     SysTick->CTRL = 0UL;
 }
 
-volatile uint32_t nesting_count = 0;
+static volatile uint32_t nesting_count = 0;
 
+// 32-bit increments
 void common_hal_mcu_disable_interrupts(void) {
-    __disable_irq();
-    __DMB();
-    nesting_count++;
+    if (++nesting_count == 1) {
+        __disable_irq();
+        __DMB();
+    }
 }
 
 void common_hal_mcu_enable_interrupts(void) {
@@ -44,12 +46,10 @@ void common_hal_mcu_enable_interrupts(void) {
         // This is very very bad because it means there was mismatched disable/enables.
         reset_into_safe_mode(SAFE_MODE_INTERRUPT_ERROR);
     }
-    nesting_count--;
-    if (nesting_count > 0) {
-        return;
+    if (--nesting_count == 0) {
+        __DMB();
+        __enable_irq();
     }
-    __DMB();
-    __enable_irq();
 }
 
 static bool next_reset_to_bootloader = false;
@@ -61,6 +61,11 @@ void common_hal_mcu_on_next_reset(mcu_runmode_t runmode) {
     if (runmode == RUNMODE_BOOTLOADER) {
         next_reset_to_bootloader = true;
     }
+    #if BOARD_UF2_STM32F_BOOTLOADER
+    if (runmode == RUNMODE_UF2) {
+        next_reset_to_bootloader = true;
+    }
+    #endif
 }
 
 void common_hal_mcu_reset(void) {
@@ -69,7 +74,7 @@ void common_hal_mcu_reset(void) {
     if (next_reset_to_bootloader) {
         reset_to_bootloader();
     } else {
-        NVIC_SystemReset();
+        reset_cpu();
     }
 }
 

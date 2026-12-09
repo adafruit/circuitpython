@@ -34,19 +34,9 @@
 // Note that any bugs introduced in this file can cause crashes
 // at startupfor chips using external SPI flash.
 
-STATIC SPIDRV_HandleData_t spidrv_eusart_handle;
-STATIC SPIDRV_Init_t spidrv_eusart_init = SPIDRV_MASTER_EUSART1;
-STATIC bool in_used = false;
-STATIC bool never_reset = false;
-
-// Reset SPI when reload
-void spi_reset(void) {
-    if (!never_reset && in_used) {
-        SPIDRV_DeInit(&spidrv_eusart_handle);
-        in_used = false;
-    }
-    return;
-}
+static SPIDRV_HandleData_t spidrv_eusart_handle;
+static SPIDRV_Init_t spidrv_eusart_init = SPIDRV_MASTER_EUSART1;
+static bool in_used = false;
 
 // Construct SPI protocol, this function init SPI peripheral
 void common_hal_busio_spi_construct(busio_spi_obj_t *self,
@@ -60,6 +50,9 @@ void common_hal_busio_spi_construct(busio_spi_obj_t *self,
         mp_raise_NotImplementedError(
             MP_ERROR_TEXT("Half duplex SPI is not implemented"));
     }
+
+    // Ensure the object starts in its deinit state.
+    common_hal_busio_spi_mark_deinit(self);
 
     if ((sck != NULL) && (mosi != NULL) && (miso != NULL)) {
         if (sck->function_list[FN_EUSART1_SCLK] == 1
@@ -106,17 +99,26 @@ void common_hal_busio_spi_construct(busio_spi_obj_t *self,
     common_hal_mcu_pin_claim(miso);
 }
 
-// Never reset SPI when reload
-void common_hal_busio_spi_never_reset(busio_spi_obj_t *self) {
-    never_reset = true;
-    common_hal_never_reset_pin(self->mosi);
-    common_hal_never_reset_pin(self->miso);
-    common_hal_never_reset_pin(self->sck);
-}
-
 // Check SPI status, deinited or not
 bool common_hal_busio_spi_deinited(busio_spi_obj_t *self) {
     return self->sck == NULL;
+}
+
+void common_hal_busio_spi_mark_deinit(busio_spi_obj_t *self) {
+    self->sck = NULL;
+}
+
+bool common_hal_busio_spi_is_moveable(busio_spi_obj_t *self) {
+    return !common_hal_busio_spi_deinited(self) && !self->has_lock;
+}
+
+bool common_hal_busio_spi_move(busio_spi_obj_t *self, busio_spi_obj_t *destination) {
+    if (!common_hal_busio_spi_is_moveable(self)) {
+        return false;
+    }
+    *destination = *self;
+    common_hal_busio_spi_mark_deinit(self);
+    return true;
 }
 
 // Deinit SPI obj
@@ -126,19 +128,18 @@ void common_hal_busio_spi_deinit(busio_spi_obj_t *self) {
         return;
     }
 
-    Ecode_t sc = SPIDRV_DeInit(self->handle);
-    if (sc != ECODE_EMDRV_SPIDRV_OK) {
-        mp_raise_RuntimeError(MP_ERROR_TEXT("SPI re-init"));
-    }
-
-    in_used = false;
-    self->sck = NULL;
-    self->mosi = NULL;
-    self->miso = NULL;
-    self->handle = NULL;
     common_hal_reset_pin(self->mosi);
     common_hal_reset_pin(self->miso);
     common_hal_reset_pin(self->sck);
+
+    Ecode_t sc = SPIDRV_DeInit(self->handle);
+    (void)sc;  // Ignore errors: deinit must not raise when run from __del__.
+
+    in_used = false;
+    self->mosi = NULL;
+    self->miso = NULL;
+    self->handle = NULL;
+    common_hal_busio_spi_mark_deinit(self);
 }
 
 // Configures the SPI bus. The SPI object must be locked.
@@ -186,6 +187,9 @@ bool common_hal_busio_spi_configure(busio_spi_obj_t *self,
 
 // Lock SPI bus
 bool common_hal_busio_spi_try_lock(busio_spi_obj_t *self) {
+    if (common_hal_busio_spi_deinited(self)) {
+        return false;
+    }
     bool grabbed_lock = false;
     if (!self->has_lock) {
         grabbed_lock = true;

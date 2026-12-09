@@ -20,12 +20,25 @@ typedef enum displayio_colorspace {
     DISPLAYIO_COLORSPACE_BGR565_SWAPPED,
     DISPLAYIO_COLORSPACE_BGR555_SWAPPED,
     DISPLAYIO_COLORSPACE_L8,
+    DISPLAYIO_COLORSPACE_L1,
 } displayio_colorspace_t;
 
 void common_hal_displayio_release_displays(void);
 
+// Release one display and its bus.
+//
+// display is the native display object (not a Python subclass instance).
+// - Does nothing if display is not an active display.
+// - The bus is not released if another display still uses it.
+// - If display is the primary display, the primary display is cleared
+//   and the terminal is stopped.
+//
+// If an EPaperDisplay using lag_frames can't get its bus, this waits up to
+// 30 seconds for the panel and bus before continuing. It does not raise.
+
 extern const mp_obj_type_t displayio_colorspace_type;
 extern const cp_enum_obj_t displayio_colorspace_RGB888_obj;
+extern const cp_enum_obj_t displayio_colorspace_RGB565_obj;
 
 
 // Used in the various bus displays: BusDisplay, EPaperDisplay and ParallelDisplay
@@ -46,4 +59,4 @@ typedef bool (*display_bus_begin_transaction)(mp_obj_t bus);
 typedef void (*display_bus_send)(mp_obj_t bus, display_byte_type_t byte_type,
     display_chip_select_behavior_t chip_select, const uint8_t *data, uint32_t data_length);
 typedef void (*display_bus_end_transaction)(mp_obj_t bus);
-typedef void (*display_bus_collect_ptrs)(mp_obj_t bus);
+typedef void (*display_bus_flush)(mp_obj_t bus);

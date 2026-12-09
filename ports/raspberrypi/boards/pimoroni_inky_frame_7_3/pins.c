@@ -6,6 +6,8 @@
 
 #include "shared-bindings/board/__init__.h"
 
+#include "board.h"
+
 #include "supervisor/board.h"
 #include "shared-module/displayio/__init__.h"
 #include "py/objtuple.h"
@@ -14,16 +16,16 @@
 #include "inky-shared.h"
 
 // For use with keypad.ShiftRegisterKeys(): maps keycodes (bit-number)
-// to logical names such as board.KEYCODES.BUTTON_A etc.
+// to logical names such as board.KEYCODES.SW_A etc.
 // N.B.: labels and bit-numbers in the schematic are reversed, i.e.
-//       BUTTON_A on D0 has bit-number 7
+//       SW_A on D0 has bit-number 7
 
 static const qstr board_keycodes_fields[] = {
-    MP_QSTR_BUTTON_A,
-    MP_QSTR_BUTTON_B,
-    MP_QSTR_BUTTON_C,
-    MP_QSTR_BUTTON_D,
-    MP_QSTR_BUTTON_E,
+    MP_QSTR_SW_A,
+    MP_QSTR_SW_B,
+    MP_QSTR_SW_C,
+    MP_QSTR_SW_D,
+    MP_QSTR_SW_E,
     MP_QSTR_RTC_ALARM,
     MP_QSTR_EXT_TRIGGER,
     MP_QSTR_INKY_BUS
@@ -59,9 +61,9 @@ static const mp_rom_map_elem_t board_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_LED), MP_ROM_PTR(&pin_GPIO6) },
     { MP_ROM_QSTR(MP_QSTR_LED_CONN), MP_ROM_PTR(&pin_GPIO7) },
 
-    { MP_ROM_QSTR(MP_QSTR_BUTTON_CLK), MP_ROM_PTR(&pin_GPIO8) },
-    { MP_ROM_QSTR(MP_QSTR_BUTTON_LATCH), MP_ROM_PTR(&pin_GPIO9) },
-    { MP_ROM_QSTR(MP_QSTR_BUTTON_OUT), MP_ROM_PTR(&pin_GPIO10) },
+    { MP_ROM_QSTR(MP_QSTR_SWITCH_CLK), MP_ROM_PTR(&pin_GPIO8) },
+    { MP_ROM_QSTR(MP_QSTR_SWITCH_LATCH), MP_ROM_PTR(&pin_GPIO9) },
+    { MP_ROM_QSTR(MP_QSTR_SWITCH_OUT), MP_ROM_PTR(&pin_GPIO10) },
 
     { MP_ROM_QSTR(MP_QSTR_LED_A), MP_ROM_PTR(&pin_GPIO11) },
     { MP_ROM_QSTR(MP_QSTR_LED_B), MP_ROM_PTR(&pin_GPIO12) },
@@ -83,6 +85,9 @@ static const mp_rom_map_elem_t board_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_INKY_RES), MP_ROM_PTR(&pin_GPIO27) },
     { MP_ROM_QSTR(MP_QSTR_INKY_DC), MP_ROM_PTR(&pin_GPIO28) },
 
+    { MP_ROM_QSTR(MP_QSTR_VOLTAGE_MONITOR), MP_ROM_PTR(&pin_GPIO29) },
+    { MP_ROM_QSTR(MP_QSTR_A3), MP_ROM_PTR(&pin_GPIO29) },
+
     { MP_ROM_QSTR(MP_QSTR_PICO_LED), MP_ROM_PTR(&pin_CYW0) },
     { MP_ROM_QSTR(MP_QSTR_SMPS_MODE), MP_ROM_PTR(&pin_CYW1) },
     { MP_ROM_QSTR(MP_QSTR_VBUS_SENSE), MP_ROM_PTR(&pin_CYW2) },
@@ -92,8 +97,21 @@ static const mp_rom_map_elem_t board_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_SPI), MP_ROM_PTR(&board_spi_obj) },
     { MP_ROM_QSTR(MP_QSTR_UART), MP_ROM_PTR(&board_uart_obj) },
 
-    { MP_ROM_QSTR(MP_QSTR_DISPLAY), MP_ROM_PTR(&displays[0].epaper_display)},
     { MP_ROM_QSTR(MP_QSTR_ENABLE_DIO), MP_ROM_PTR(&enable_pin_obj)},   // GP2
     { MP_ROM_QSTR(MP_QSTR_KEYCODES), MP_ROM_PTR(&board_keycodes_obj)},
+
+    // turn power off. This only works if running from batteries
+    { MP_ROM_QSTR(MP_QSTR_POWER_OFF), (mp_obj_t)&power_off_obj },
+
+    // button-state on reset
+    // Use `board.RESET_STATE()` to query the state of all buttons at reset.
+    // To detect individual key-presses, `board.ON_RESET_PRESSED()`
+    // is simpler.
+    { MP_ROM_QSTR(MP_QSTR_RESET_STATE), (mp_obj_t)&get_reset_state_obj },
+
+    // Use `board.ON_RESET_PRESSED(board.KEYCODES.SW_A)`
+    // to check if `SW_A` was pressed during reset.
+    { MP_ROM_QSTR(MP_QSTR_ON_RESET_PRESSED), (mp_obj_t)&on_reset_pressed_obj },
+    { MP_ROM_QSTR(MP_QSTR_DISPLAY), MP_ROM_PTR(&board_display) },
 };
 MP_DEFINE_CONST_DICT(board_module_globals, board_module_globals_table);

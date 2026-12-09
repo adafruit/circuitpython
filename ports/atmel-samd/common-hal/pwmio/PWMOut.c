@@ -31,17 +31,10 @@ uint32_t target_tcc_frequencies[TCC_INST_NUM];
 uint8_t tcc_refcount[TCC_INST_NUM];
 
 // This bitmask keeps track of which channels of a TCC are currently claimed.
-#ifdef SAMD21
-uint8_t tcc_channels[3];   // Set by pwmout_reset() to {0xf0, 0xfc, 0xfc} initially.
-#endif
-#ifdef SAM_D5X_E5X
-uint8_t tcc_channels[5];   // Set by pwmout_reset() to {0xc0, 0xf0, 0xf8, 0xfc, 0xfc} initially.
-#endif
+// A variable-frequency PWMOut claims all of them (0xff).
+uint8_t tcc_channels[TCC_INST_NUM];
 
 
-void common_hal_pwmio_pwmout_never_reset(pwmio_pwmout_obj_t *self) {
-    never_reset_pin_number(self->pin->number);
-}
 
 static uint8_t tcc_channel(const pin_timer_t *t) {
     // For the SAMD51 this hardcodes the use of OTMX == 0x0, the output matrix mapping, which uses
@@ -53,6 +46,22 @@ static bool channel_ok(const pin_timer_t *t) {
     uint8_t channel_bit = 1 << tcc_channel(t);
     return (!t->is_tc && ((tcc_channels[t->index] & channel_bit) == 0)) ||
            t->is_tc;
+}
+
+// Find the divisor that gets the highest resolution: the smallest prescaler for which
+// the period fits in the timer. Sets *top to the period.
+static uint8_t compute_divisor(const pin_timer_t *t, uint32_t system_clock, uint32_t frequency,
+    uint32_t *top) {
+    // TCC resolution varies so look it up.
+    uint8_t resolution = t->is_tc ? 16 : tcc_sizes[t->index];
+    uint8_t divisor;
+    for (divisor = 0; divisor < 8; divisor++) {
+        *top = (system_clock / prescaler[divisor] / frequency) - 1;
+        if (*top < (1u << resolution)) {
+            break;
+        }
+    }
+    return divisor;
 }
 
 pwmout_result_t common_hal_pwmio_pwmout_construct(pwmio_pwmout_obj_t *self,
@@ -141,22 +150,8 @@ pwmout_result_t common_hal_pwmio_pwmout_construct(pwmio_pwmout_obj_t *self,
             return PWMOUT_INTERNAL_RESOURCES_IN_USE;
         }
 
-        uint8_t resolution = 0;
-        if (timer->is_tc) {
-            resolution = 16;
-        } else {
-            // TCC resolution varies so look it up.
-            resolution = tcc_sizes[timer->index];
-        }
-        // First determine the divisor that gets us the highest resolution.
         uint32_t top;
-        uint8_t divisor;
-        for (divisor = 0; divisor < 8; divisor++) {
-            top = (system_clock / prescaler[divisor] / frequency) - 1;
-            if (top < (1u << resolution)) {
-                break;
-            }
-        }
+        uint8_t divisor = compute_divisor(timer, system_clock, frequency, &top);
 
         set_timer_handler(timer->is_tc, timer->index, TC_HANDLER_NO_INTERRUPT);
         // We use the zeroeth clock on either port to go full speed.
@@ -207,6 +202,7 @@ pwmout_result_t common_hal_pwmio_pwmout_construct(pwmio_pwmout_obj_t *self,
     self->pin = pin;
 
     gpio_set_pin_function(pin->number, GPIO_PIN_FUNCTION_E + mux_position);
+    claim_pin(pin);
 
     common_hal_pwmio_pwmout_set_duty_cycle(self, duty);
     return PWMOUT_OK;
@@ -214,6 +210,19 @@ pwmout_result_t common_hal_pwmio_pwmout_construct(pwmio_pwmout_obj_t *self,
 
 bool common_hal_pwmio_pwmout_deinited(pwmio_pwmout_obj_t *self) {
     return self->pin == NULL;
+}
+
+bool common_hal_pwmio_pwmout_is_moveable(pwmio_pwmout_obj_t *self) {
+    return !common_hal_pwmio_pwmout_deinited(self);
+}
+
+bool common_hal_pwmio_pwmout_move(pwmio_pwmout_obj_t *self, pwmio_pwmout_obj_t *destination) {
+    if (!common_hal_pwmio_pwmout_is_moveable(self)) {
+        return false;
+    }
+    *destination = *self;
+    self->pin = NULL;
+    return true;
 }
 
 void common_hal_pwmio_pwmout_deinit(pwmio_pwmout_obj_t *self) {
@@ -226,10 +235,13 @@ void common_hal_pwmio_pwmout_deinit(pwmio_pwmout_obj_t *self) {
         tc_set_enable(tc, false);
         tc->COUNT16.CTRLA.bit.SWRST = true;
         tc_wait_for_sync(tc);
+        turn_off_clocks(TIMER_TYPE_TC, t->index);
     } else {
         tcc_refcount[t->index]--;
         tcc_channels[t->index] &= ~(1 << tcc_channel(t));
         if (tcc_refcount[t->index] == 0) {
+            // A variable-frequency PWMOut claimed every channel, not just its own.
+            tcc_channels[t->index] = 0;
             target_tcc_frequencies[t->index] = 0;
             Tcc *tcc = tcc_insts[t->index];
             tcc_set_enable(tcc, false);
@@ -237,14 +249,53 @@ void common_hal_pwmio_pwmout_deinit(pwmio_pwmout_obj_t *self) {
             while (tcc->SYNCBUSY.bit.SWRST != 0) {
                 /* Wait for sync */
             }
+            turn_off_clocks(TIMER_TYPE_TCC, t->index);
         }
     }
     reset_pin_number(self->pin->number);
     self->pin = NULL;
 }
 
+// TCC periods can be 24 bits. On SAMD21, avoid 64-bit division.
+#ifdef SAMD21
+// Returns period * duty / 0xffff.
+static uint32_t tcc_duty_to_cv(uint32_t period, uint16_t duty) {
+    return (period / 0xffff) * duty + (period % 0xffff) * duty / 0xffff;
+}
+
+// Returns cv * 0xffff / period.
+static uint32_t tcc_cv_to_duty(uint32_t cv, uint32_t period) {
+    uint32_t whole = cv / period;
+    uint32_t start_rem = cv % period;
+    uint32_t rem = start_rem;
+    // rem * 0x10000 / period, one bit at a time.
+    uint32_t frac = 0;
+    for (int i = 0; i < 16; i++) {
+        rem <<= 1;
+        frac <<= 1;
+        if (rem >= period) {
+            rem -= period;
+            frac |= 1;
+        }
+    }
+    // Correct to start_rem * 0xffff / period.
+    if (rem < start_rem) {
+        frac--;
+    }
+    return whole * 0xffff + frac;
+}
+#else
+static uint32_t tcc_duty_to_cv(uint32_t period, uint16_t duty) {
+    return ((uint64_t)period) * duty / 0xffff;
+}
+
+static uint32_t tcc_cv_to_duty(uint32_t cv, uint32_t period) {
+    return ((uint64_t)cv) * 0xffff / period;
+}
+#endif
+
 extern void common_hal_pwmio_pwmout_set_duty_cycle(pwmio_pwmout_obj_t *self, uint16_t duty) {
-    // Store the unadjusted duty cycle. It turns out the the process of adjusting and calculating
+    // Store the unadjusted duty cycle. It turns out the process of adjusting and calculating
     // the duty cycle here and reading it back is lossy - the value will decay over time.
     // Track it here so that if frequency is changed we can use this value to recalculate the
     // proper duty cycle.
@@ -264,7 +315,7 @@ extern void common_hal_pwmio_pwmout_set_duty_cycle(pwmio_pwmout_obj_t *self, uin
         tc->COUNT16.CCBUF[1].reg = adjusted_duty;
         #endif
     } else {
-        uint32_t adjusted_duty = ((uint64_t)tcc_periods[t->index]) * duty / 0xffff;
+        uint32_t adjusted_duty = tcc_duty_to_cv(tcc_periods[t->index], duty);
         uint8_t channel = tcc_channel(t);
         Tcc *tcc = tcc_insts[t->index];
 
@@ -319,7 +370,7 @@ uint16_t common_hal_pwmio_pwmout_get_duty_cycle(pwmio_pwmout_obj_t *self) {
         }
         #endif
 
-        uint32_t duty_cycle = ((uint64_t)cv) * 0xffff / tcc_periods[t->index];
+        uint32_t duty_cycle = tcc_cv_to_duty(cv, tcc_periods[t->index]);
 
         return duty_cycle;
     }
@@ -333,21 +384,8 @@ void common_hal_pwmio_pwmout_set_frequency(pwmio_pwmout_obj_t *self,
         mp_arg_error_invalid(MP_QSTR_frequency);
     }
     const pin_timer_t *t = self->timer;
-    uint8_t resolution;
-    if (t->is_tc) {
-        resolution = 16;
-    } else {
-        // TCC resolution varies so look it up.
-        resolution = tcc_sizes[t->index];
-    }
     uint32_t new_top;
-    uint8_t new_divisor;
-    for (new_divisor = 0; new_divisor < 8; new_divisor++) {
-        new_top = (system_clock / prescaler[new_divisor] / frequency) - 1;
-        if (new_top < (1u << resolution)) {
-            break;
-        }
-    }
+    uint8_t new_divisor = compute_divisor(t, system_clock, frequency, &new_top);
     if (t->is_tc) {
         Tc *tc = tc_insts[t->index];
         uint8_t old_divisor = tc->COUNT16.CTRLA.bit.PRESCALER;

@@ -95,6 +95,8 @@ else
     ifeq ($(CHIP_FAMILY), samd21)
       # max-inline-insns-auto increases the size of SAMD51 builds.
       CFLAGS += -finline-limit=45 --param max-inline-insns-auto=110
+    else ifeq ($(HAS_1MB_FLASH),0)
+      CFLAGS += -finline-limit=45
     endif
   endif
 
@@ -107,7 +109,7 @@ else
   endif
 endif
 
-CFLAGS += $(INC) -Wall -Werror -std=gnu11 -nostdlib -fshort-enums $(BASE_CFLAGS) $(CFLAGS_MOD) $(COPT) -Werror=missing-prototypes
+CFLAGS += $(INC) -Wall -Werror -std=gnu11 -nostdlib -fshort-enums $(BASE_CFLAGS) $(CFLAGS_MOD) $(COPT) -Werror=missing-prototypes -Werror=old-style-definition
 
 ifeq ($(CHIP_FAMILY), samd21)
 CFLAGS += \
@@ -117,9 +119,15 @@ CFLAGS += \
 	-msoft-float \
 	-mfloat-abi=soft \
 	-DSAMD21
-LIBS := libs/libgcc-12.1.0-Os-v6-m-nofp.a -lc
+LIBS := libs/libgcc-14.2.0-Os-v6-m-nofp.a -lc
+# Fail the build if libgcc's 64-bit division is linked in.
+CHECK_DIV64_LIBCALLS ?= 1
 else
 LIBS := -lgcc -lc
+# CircuitPython has smaller replacements for libgcc's routines that convert
+# to and from double. Fail the build if any libgcc double routines are
+# linked in. See tools/check_unwanted_libcalls.py.
+CHECK_DOUBLE_LIBCALLS ?= 1
 endif
 ifeq ($(CHIP_FAMILY), samd51)
 CFLAGS += \
@@ -169,7 +177,7 @@ LIBS += -lm
 endif
 
 ifeq ($(CHIP_FAMILY), samd21)
-LDFLAGS += -mthumb -mcpu=cortex-m0plus -Lasf/thirdparty/CMSIS/Lib/GCC/
+LDFLAGS += -mthumb -mcpu=cortex-m0plus -Lasf/thirdparty/CMSIS/Lib/GCC/ # codespell:ignore thirdparty
 BOOTLOADER_SIZE := 0x2000
 else ifeq ($(CHIP_FAMILY), samd51)
 LDFLAGS += -mthumb -mcpu=cortex-m4
@@ -266,6 +274,7 @@ SRC_PERIPHERALS := \
 	peripherals/samd/$(PERIPHERALS_CHIP_FAMILY)/pins.c \
 	peripherals/samd/$(PERIPHERALS_CHIP_FAMILY)/sercom.c \
 	peripherals/samd/$(PERIPHERALS_CHIP_FAMILY)/timers.c \
+	peripherals/samd/adc.c \
 	peripherals/samd/clocks.c \
 	peripherals/samd/dma.c \
 	peripherals/samd/events.c \
@@ -284,12 +293,18 @@ SRC_C += \
 	lib/tinyusb/src/portable/microchip/samd/dcd_samd.c \
 	mphalport.c \
 	reset.c \
+	shared/runtime/gchelper_native.c \
 	timer_handler.c \
 	$(SRC_PERIPHERALS) \
 
 $(BUILD)/lib/tlsf/tlsf.o: CFLAGS += -Wno-cast-align
 
 $(BUILD)/lib/tinyusb/src/portable/microchip/samd/dcd_samd.o: CFLAGS += -Wno-missing-prototypes
+
+ifeq ($(CHIP_FAMILY), samd21)
+# Let GCC decide what to inline in TinyUSB, which saves flash.
+$(patsubst %.c,$(BUILD)/%.o,$(SRC_TINYUSB) lib/tinyusb/src/portable/microchip/samd/dcd_samd.c): CFLAGS += -DTU_ATTR_ALWAYS_INLINE=
+endif
 
 ifeq ($(CIRCUITPY_SAMD),1)
 SRC_C += bindings/samd/Clock.c bindings/samd/__init__.c
@@ -308,20 +323,12 @@ ifeq ($(CIRCUITPY_AUDIOBUSIO),1)
 SRC_C += peripherals/samd/i2s.c peripherals/samd/$(PERIPHERALS_CHIP_FAMILY)/i2s.c
 endif
 
-SRC_COMMON_HAL_EXPANDED = $(addprefix shared-bindings/, $(SRC_COMMON_HAL)) \
-                          $(addprefix shared-bindings/, $(SRC_BINDINGS_ENUMS)) \
-                          $(addprefix common-hal/, $(SRC_COMMON_HAL))
-
-SRC_SHARED_MODULE_EXPANDED = $(addprefix shared-bindings/, $(SRC_SHARED_MODULE)) \
-                             $(addprefix shared-module/, $(SRC_SHARED_MODULE)) \
-                             $(addprefix shared-module/, $(SRC_SHARED_MODULE_INTERNAL))
-
-# There may be duplicates between SRC_COMMON_HAL_EXPANDED and SRC_SHARED_MODULE_EXPANDED,
-# because a few modules have files both in common-hal/ and shared-module/.
-# Doing a $(sort ...) removes duplicates as part of sorting.
-SRC_COMMON_HAL_SHARED_MODULE_EXPANDED = $(sort $(SRC_COMMON_HAL_EXPANDED) $(SRC_SHARED_MODULE_EXPANDED))
-
-SRC_S = supervisor/$(CHIP_FAMILY)_cpu.s
+ifeq ($(CHIP_FAMILY), samd21)
+SRC_S += shared/runtime/gchelper_thumb1.s
+SRC_S += libgcc_thumb1.s
+else
+SRC_S += shared/runtime/gchelper_thumb2.s
+endif
 
 OBJ = $(PY_O) $(SUPERVISOR_O) $(addprefix $(BUILD)/, $(SRC_C:.c=.o))
 OBJ += $(addprefix $(BUILD)/, $(SRC_ASF:.c=.o))
@@ -343,7 +350,7 @@ OBJ_EXTRA_ORDER_DEPS += $(HEADER_BUILD)/candata.h
 $(HEADER_BUILD)/candata.h: tools/mkcandata.py | $(HEADER_BUILD)
 	$(Q)$(PYTHON) $< > $@
 
-SRC_QSTR += $(SRC_C) $(SRC_SUPERVISOR) $(SRC_COMMON_HAL_EXPANDED) $(SRC_SHARED_MODULE_EXPANDED) $(SRC_CIRCUITPY_COMMON)
+SRC_QSTR += $(SRC_C) $(SRC_SUPERVISOR) $(SRC_COMMON_HAL_SHARED_MODULE_EXPANDED) $(SRC_CIRCUITPY_COMMON)
 # Sources that only hold QSTRs after pre-processing.
 SRC_QSTR_PREPROCESSOR += peripherals/samd/$(PERIPHERALS_CHIP_FAMILY)/clocks.c
 
@@ -356,7 +363,15 @@ $(BUILD)/firmware.elf: $(OBJ) $(GENERATED_LD_FILE)
 	$(STEPECHO) "LINK $@"
 	$(Q)echo $(OBJ) > $(BUILD)/firmware.objs
 	$(Q)$(CC) -o $@ $(LDFLAGS) @$(BUILD)/firmware.objs -Wl,--print-memory-usage -Wl,--start-group $(LIBS) -Wl,--end-group
-	$(Q)$(SIZE) $@ | $(PYTHON) $(TOP)/tools/build_memory_info.py $(GENERATED_LD_FILE) $(BUILD)
+	$(Q)$(PYTHON) $(TOP)/tools/build_memory_info.py $@.map $(BUILD) --elf $@
+ifeq ($(CHECK_DOUBLE_LIBCALLS),1)
+	$(STEPECHO) "CHECK double libcalls"
+	$(Q)$(PYTHON) $(TOP)/tools/check_unwanted_libcalls.py --double $@
+endif
+ifeq ($(CHECK_DIV64_LIBCALLS),1)
+	$(STEPECHO) "CHECK 64-bit division libcalls"
+	$(Q)$(PYTHON) $(TOP)/tools/check_unwanted_libcalls.py --div64 $@
+endif
 endif
 
 $(BUILD)/firmware.bin: $(BUILD)/firmware.elf

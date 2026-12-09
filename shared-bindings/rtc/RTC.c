@@ -23,6 +23,7 @@ const rtc_rtc_obj_t rtc_rtc_obj = {{&rtc_rtc_type}};
 //|     def __init__(self) -> None:
 //|         """This class represents the onboard Real Time Clock. It is a singleton and will always return the same instance."""
 //|         ...
+//|
 static mp_obj_t rtc_rtc_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *args) {
     // No arguments
     mp_arg_check_num(n_args, n_kw, 0, 0, false);
@@ -42,13 +43,19 @@ static mp_obj_t rtc_rtc_make_new(const mp_obj_type_t *type, size_t n_args, size_
 //|       r = rtc.RTC()
 //|       r.datetime = time.struct_time((2019, 5, 29, 15, 14, 15, 0, -1, -1))
 //|
+//|     Setting an impossible date or time, such as February 30, raises `ValueError`. Some boards'
+//|     clocks hold less: on STM32 boards, only the years 2000 to 2099 and no leap second.
 //|
 //|     Once set, the RTC will automatically update this value as time passes. You can read this
 //|     property to get a snapshot of the current time::
 //|
 //|       current_time = r.datetime
 //|       print(current_time)
-//|       # struct_time(tm_year=2019, tm_month=5, ...)"""
+//|       # struct_time(tm_year=2019, tm_month=5, ...)
+//|
+//|     The RTC does not store ``tm_isdst``: it is ignored when setting the time, and it reads back
+//|     as -1 (unknown). CircuitPython has no time zone or daylight saving time information, so the
+//|     RTC never adjusts for daylight saving time: it keeps counting from the time you set."""
 static mp_obj_t rtc_rtc_obj_get_datetime(mp_obj_t self_in) {
     timeutils_struct_time_t tm;
     common_hal_rtc_get_time(&tm);
@@ -73,7 +80,7 @@ MP_PROPERTY_GETSET(rtc_rtc_datetime_obj,
 //|
 //|     A positive value speeds up the clock and a negative value slows it down.
 //|
-//|     **Limitations:** Calibration not supported on SAMD, Nordic, RP240, Spresense, and STM.
+//|     **Limitations:** Calibration is supported only on SAMD. On other ports, setting it raises `NotImplementedError`.
 //|
 //|     Range and value is hardware specific, but one step is often approximately 1 ppm::
 //|
@@ -82,6 +89,7 @@ MP_PROPERTY_GETSET(rtc_rtc_datetime_obj,
 //|
 //|       r = rtc.RTC()
 //|       r.calibration = 1"""
+//|
 //|
 static mp_obj_t rtc_rtc_obj_get_calibration(mp_obj_t self_in) {
     int calibration = common_hal_rtc_get_calibration();

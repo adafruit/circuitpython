@@ -11,7 +11,13 @@
 #include "shared-bindings/digitalio/DigitalInOut.h"
 #include "shared-bindings/microcontroller/Pin.h"
 
+static void mark_deinit(digitalio_digitalinout_obj_t *self) {
+    self->pin = NULL;
+}
+
 digitalinout_result_t common_hal_digitalio_digitalinout_construct(digitalio_digitalinout_obj_t *self, const mcu_pin_obj_t *pin) {
+    mark_deinit(self);
+
     if (pin->analog) {
         raise_ValueError_invalid_pin();
     }
@@ -37,11 +43,24 @@ void common_hal_digitalio_digitalinout_deinit(digitalio_digitalinout_obj_t *self
     board_gpio_config(self->pin->number, 0, false, true, PIN_FLOAT);
 
     reset_pin_number(self->pin->number);
-    self->pin = NULL;
+    mark_deinit(self);
 }
 
 bool common_hal_digitalio_digitalinout_deinited(digitalio_digitalinout_obj_t *self) {
     return self->pin == NULL;
+}
+
+bool common_hal_digitalio_digitalinout_is_moveable(digitalio_digitalinout_obj_t *self) {
+    return !common_hal_digitalio_digitalinout_deinited(self);
+}
+
+bool common_hal_digitalio_digitalinout_move(digitalio_digitalinout_obj_t *self, digitalio_digitalinout_obj_t *destination) {
+    if (!common_hal_digitalio_digitalinout_is_moveable(self)) {
+        return false;
+    }
+    *destination = *self;
+    self->pin = NULL;
+    return true;
 }
 
 digitalinout_result_t common_hal_digitalio_digitalinout_switch_to_input(digitalio_digitalinout_obj_t *self, digitalio_pull_t pull) {
@@ -114,8 +133,4 @@ digitalinout_result_t common_hal_digitalio_digitalinout_set_pull(digitalio_digit
 
 digitalio_pull_t common_hal_digitalio_digitalinout_get_pull(digitalio_digitalinout_obj_t *self) {
     return self->pull;
-}
-
-void common_hal_digitalio_digitalinout_never_reset(digitalio_digitalinout_obj_t *self) {
-    never_reset_pin_number(self->pin->number);
 }

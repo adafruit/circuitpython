@@ -44,6 +44,9 @@
 #define MICROPY_NLR_NUM_REGS_MIPS           (13)
 #define MICROPY_NLR_NUM_REGS_XTENSA         (10)
 #define MICROPY_NLR_NUM_REGS_XTENSAWIN      (17)
+#define MICROPY_NLR_NUM_REGS_RV32I          (14)
+#define MICROPY_NLR_NUM_REGS_RV64I          (14)
+#define MICROPY_NLR_NUM_REGS_LOONG64        (13)
 
 // *FORMAT-OFF*
 
@@ -99,16 +102,76 @@
 #elif defined(__mips__)
     #define MICROPY_NLR_MIPS (1)
     #define MICROPY_NLR_NUM_REGS (MICROPY_NLR_NUM_REGS_MIPS)
+#elif defined(__riscv)
+    #if __riscv_xlen == 32
+        #define MICROPY_NLR_NUM_REGS (MICROPY_NLR_NUM_REGS_RV32I)
+        #define MICROPY_NLR_RV32I (1)
+    #elif __riscv_xlen == 64
+        #define MICROPY_NLR_NUM_REGS (MICROPY_NLR_NUM_REGS_RV64I)
+        #define MICROPY_NLR_RV64I (1)
+    #else
+        #error Unsupported RISC-V variant.
+    #endif
+#elif defined(__loongarch__)
+    #if defined(__loongarch64)
+        #define MICROPY_NLR_LOONG64 (1)
+        #define MICROPY_NLR_NUM_REGS (MICROPY_NLR_NUM_REGS_LOONG64)
+    #else
+        #error Unsupported Loongarch variant.
+    #endif
 #else
     #define MICROPY_NLR_SETJMP (1)
     //#warning "No native NLR support for this arch, using setjmp implementation"
 #endif
 #endif
 
-// CIRCUITPY-CHANGE
-// If MICROPY_NLR_SETJMP is not defined above -  define/disable it here
-#if !defined(MICROPY_NLR_SETJMP)
-    #define MICROPY_NLR_SETJMP (0)
+// CIRCUITPY-CHANGE: Avoid warnings by defining all these MICROPY_PY_NLR_* macros
+#ifndef MICROPY_NLR_AARCH64
+#define MICROPY_NLR_AARCH64 (0)
+#endif
+
+#ifndef MICROPY_NLR_LOONG64
+#define MICROPY_NLR_LOONG64 (0)
+#endif
+
+#ifndef MICROPY_NLR_MIPS
+#define MICROPY_NLR_MIPS (0)
+#endif
+
+#ifndef MICROPY_NLR_OS_WINDOWS
+#define MICROPY_NLR_OS_WINDOWS (0)
+#endif
+
+#ifndef MICROPY_NLR_POWERPC
+#define MICROPY_NLR_POWERPC (0)
+#endif
+
+#ifndef MICROPY_NLR_RV32I
+#define MICROPY_NLR_RV32I (0)
+#endif
+
+#ifndef MICROPY_NLR_RV64I
+#define MICROPY_NLR_RV64I (0)
+#endif
+
+#ifndef MICROPY_NLR_SETJMP
+#define MICROPY_NLR_SETJMP (0)
+#endif
+
+#ifndef MICROPY_NLR_THUMB
+#define MICROPY_NLR_THUMB (0)
+#endif
+
+#ifndef MICROPY_NLR_X64
+#define MICROPY_NLR_X64 (0)
+#endif
+
+#ifndef MICROPY_NLR_X86
+#define MICROPY_NLR_X86 (0)
+#endif
+
+#ifndef MICROPY_NLR_XTENSA
+#define MICROPY_NLR_XTENSA (0)
 #endif
 
 // *FORMAT-ON*
@@ -182,18 +245,18 @@ unsigned int nlr_push(nlr_buf_t *);
 
 unsigned int nlr_push_tail(nlr_buf_t *top);
 void nlr_pop(void);
-NORETURN void nlr_jump(void *val);
+MP_NORETURN void nlr_jump(void *val);
 
 #if MICROPY_ENABLE_VM_ABORT
 #define nlr_set_abort(buf) MP_STATE_VM(nlr_abort) = buf
 #define nlr_get_abort() MP_STATE_VM(nlr_abort)
-NORETURN void nlr_jump_abort(void);
+MP_NORETURN void nlr_jump_abort(void);
 #endif
 
 // This must be implemented by a port.  It's called by nlr_jump
 // if no nlr buf has been pushed.  It must not return, but rather
 // should bail out with a fatal error.
-NORETURN void nlr_jump_fail(void *val);
+MP_NORETURN void nlr_jump_fail(void *val);
 
 // use nlr_raise instead of nlr_jump so that debugging is easier
 #ifndef MICROPY_DEBUG_NLR

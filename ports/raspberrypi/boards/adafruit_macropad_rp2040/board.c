@@ -10,7 +10,7 @@
 #include "shared-module/displayio/mipi_constants.h"
 #include "shared-bindings/busio/SPI.h"
 #include "shared-bindings/microcontroller/Pin.h"
-#include "src/rp2_common/hardware_gpio/include/hardware/gpio.h"
+#include "hardware/gpio.h"
 #include "supervisor/board.h"
 #include "supervisor/shared/board.h"
 
@@ -29,7 +29,7 @@ uint8_t display_init_sequence[] = {
     0xda, 1, 0x12, // com pins
     0x81, 1, 0xff, // contrast 255
     0xd9, 1, 0x1f, // pre/dis-charge 2DCLKs/2CLKs
-    0xdb, 1, 0x20, // VCOM deslect 0.770
+    0xdb, 1, 0x20, // VCOM select 0.770
     0x20, 1, 0x20,
     0x33, 0, // VPP 9V
     0xa6, 0, // not inverted
@@ -37,23 +37,32 @@ uint8_t display_init_sequence[] = {
     0xaf, 0, // on
 };
 
+static fourwire_fourwire_obj_t board_display_bus;
+busdisplay_busdisplay_obj_t board_display;
+
 void board_init(void) {
-    fourwire_fourwire_obj_t *bus = &allocate_display_bus()->fourwire_bus;
+    fourwire_fourwire_obj_t *bus = displayio_native_init(&board_display_bus, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
+    if (bus == NULL) {
+        return;
+    }
     busio_spi_obj_t *spi = &bus->inline_bus;
     common_hal_busio_spi_construct(spi, &pin_GPIO26, &pin_GPIO27, NULL, false);
-    common_hal_busio_spi_never_reset(spi);
 
     bus->base.type = &fourwire_fourwire_type;
     common_hal_fourwire_fourwire_construct(bus,
         spi,
-        &pin_GPIO24, // Command or data
-        &pin_GPIO22, // Chip select
-        &pin_GPIO23, // Reset
+        MP_OBJ_FROM_PTR(&pin_GPIO24), // Command or data
+        MP_OBJ_FROM_PTR(&pin_GPIO22), // Chip select
+        MP_OBJ_FROM_PTR(&pin_GPIO23), // Reset
         10000000, // Baudrate
         0, // Polarity
         0); // Phase
 
-    busdisplay_busdisplay_obj_t *display = &allocate_display()->display;
+    busdisplay_busdisplay_obj_t *display = displayio_native_init(&board_display, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+
+    if (display == NULL) {
+        return;
+    }
     display->base.type = &busdisplay_busdisplay_type;
     common_hal_busdisplay_busdisplay_construct(display,
         bus,
@@ -83,6 +92,7 @@ void board_init(void) {
         true, // backlight_on_high
         true, // SH1107_addressing
         50000); // backlight pwm frequency
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 }
 
 void reset_board(void) {

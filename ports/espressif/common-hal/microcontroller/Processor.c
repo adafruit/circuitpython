@@ -15,11 +15,10 @@
 #include "shared-bindings/microcontroller/Processor.h"
 #include "shared-bindings/microcontroller/ResetReason.h"
 
+#include "esp_mac.h"
 #include "esp_sleep.h"
 #include "esp_system.h"
 #include "esp_pm.h"
-
-#include "soc/efuse_reg.h"
 
 #if !defined(CONFIG_IDF_TARGET_ESP32)
 #include "driver/temperature_sensor.h"
@@ -59,12 +58,18 @@ uint32_t common_hal_mcu_processor_get_frequency(void) {
 // If the requested frequency is not supported by the hardware, return the next lower supported frequency
 static uint32_t get_valid_cpu_frequency(uint32_t requested_freq_mhz) {
 
-    #if defined(CONFIG_IDF_TARGET_ESP32C3) || defined(CONFIG_IDF_TARGET_ESP32C6)
+    #if defined(CONFIG_IDF_TARGET_ESP32C3) || defined(CONFIG_IDF_TARGET_ESP32C6) || defined(CONFIG_IDF_TARGET_ESP32C61)
     uint32_t valid_cpu_frequencies[] = {20, 40, 80, 160};
     #elif defined(CONFIG_IDF_TARGET_ESP32C2)
     uint32_t valid_cpu_frequencies[] = {20, 40, 80, 120};
     #elif defined(CONFIG_IDF_TARGET_ESP32H2)
     uint32_t valid_cpu_frequencies[] = {32, 48, 64, 96};
+    #elif defined(CONFIG_IDF_TARGET_ESP32C5)
+    // C5's 48 MHz crystal does not divide evenly to 20 or 24 MHz, both of
+    // which esp_pm_configure() rejects.
+    uint32_t valid_cpu_frequencies[] = {40, 80, 160, 240};
+    #elif defined(CONFIG_IDF_TARGET_ESP32S31)
+    uint32_t valid_cpu_frequencies[] = {20, 40, 80, 160, 240, 320};
     #else
     uint32_t valid_cpu_frequencies[] = {20, 40, 80, 160, 240};
     #endif
@@ -107,88 +112,52 @@ void common_hal_mcu_processor_set_frequency(mcu_processor_obj_t *self, uint32_t 
 }
 #endif
 
-static uint8_t swap_nibbles(uint8_t v) {
-    return ((v << 4) | (v >> 4)) & 0xff;
-}
-
 void common_hal_mcu_processor_get_uid(uint8_t raw_id[]) {
-    memset(raw_id, 0, COMMON_HAL_MCU_PROCESSOR_UID_LENGTH);
-
-    uint8_t *ptr = &raw_id[COMMON_HAL_MCU_PROCESSOR_UID_LENGTH - 1];
-    // MAC address contains 48 bits (6 bytes), 32 in the low order word
-
-    #if defined(CONFIG_IDF_TARGET_ESP32)
-    uint32_t mac_address_part = REG_READ(EFUSE_BLK0_RDATA1_REG);
-    #elif defined(CONFIG_IDF_TARGET_ESP32H2)
-    uint32_t mac_address_part = REG_READ(EFUSE_RD_MAC_SYS_0_REG);
-    #elif defined(CONFIG_IDF_TARGET_ESP32C2)
-    uint32_t mac_address_part = REG_READ(EFUSE_RD_BLK2_DATA0_REG);
-    #else
-    uint32_t mac_address_part = REG_READ(EFUSE_RD_MAC_SPI_SYS_0_REG);
-    #endif
-
-    *ptr-- = swap_nibbles(mac_address_part & 0xff);
-    mac_address_part >>= 8;
-    *ptr-- = swap_nibbles(mac_address_part & 0xff);
-    mac_address_part >>= 8;
-    *ptr-- = swap_nibbles(mac_address_part & 0xff);
-    mac_address_part >>= 8;
-    *ptr-- = swap_nibbles(mac_address_part & 0xff);
-
-    // and 16 in the high order word
-    #if defined(CONFIG_IDF_TARGET_ESP32)
-    mac_address_part = REG_READ(EFUSE_BLK0_RDATA2_REG);
-    #elif defined(CONFIG_IDF_TARGET_ESP32H2)
-    mac_address_part = REG_READ(EFUSE_RD_MAC_SYS_1_REG);
-    #elif defined(CONFIG_IDF_TARGET_ESP32C2)
-    mac_address_part = REG_READ(EFUSE_RD_BLK2_DATA1_REG);
-    #else
-    mac_address_part = REG_READ(EFUSE_RD_MAC_SPI_SYS_1_REG);
-    #endif
-
-    *ptr-- = swap_nibbles(mac_address_part & 0xff);
-    mac_address_part >>= 8;
-    *ptr-- = swap_nibbles(mac_address_part & 0xff);
+    // The factory MAC is six bytes even on IEEE 802.15.4 chips.
+    // USB descriptor setup also calls this outside the VM, so do not raise.
+    if (esp_read_mac(raw_id, ESP_MAC_EFUSE_FACTORY) != ESP_OK) {
+        memset(raw_id, 0, COMMON_HAL_MCU_PROCESSOR_UID_LENGTH);
+    }
 }
 
 mcu_reset_reason_t common_hal_mcu_processor_get_reset_reason(void) {
     switch (esp_reset_reason()) {
         case ESP_RST_POWERON:
-            return RESET_REASON_POWER_ON;
+            return MCU_RESET_REASON_POWER_ON;
 
         case ESP_RST_SW:
         case ESP_RST_PANIC:
-            return RESET_REASON_SOFTWARE;
+            return MCU_RESET_REASON_SOFTWARE;
 
         case ESP_RST_INT_WDT:
         case ESP_RST_TASK_WDT:
         case ESP_RST_WDT:
-            return RESET_REASON_WATCHDOG;
+            return MCU_RESET_REASON_WATCHDOG;
 
         case ESP_RST_BROWNOUT:
-            return RESET_REASON_BROWNOUT;
+            return MCU_RESET_REASON_BROWNOUT;
 
         case ESP_RST_SDIO:
         case ESP_RST_EXT:
-            return RESET_REASON_RESET_PIN;
+            return MCU_RESET_REASON_RESET_PIN;
 
-        case ESP_RST_DEEPSLEEP:
-            switch (esp_sleep_get_wakeup_cause()) {
-                case ESP_SLEEP_WAKEUP_TIMER:
-                case ESP_SLEEP_WAKEUP_EXT0:
-                case ESP_SLEEP_WAKEUP_EXT1:
-                case ESP_SLEEP_WAKEUP_TOUCHPAD:
-                case ESP_SLEEP_WAKEUP_ULP:
-                    return RESET_REASON_DEEP_SLEEP_ALARM;
-
-                case ESP_SLEEP_WAKEUP_UNDEFINED:
-                default:
-                    return RESET_REASON_UNKNOWN;
+        case ESP_RST_DEEPSLEEP: {
+            uint32_t wakeup_causes = esp_sleep_get_wakeup_causes();
+            uint32_t alarm_causes =
+                BIT(ESP_SLEEP_WAKEUP_TIMER) |
+                BIT(ESP_SLEEP_WAKEUP_EXT0) |
+                BIT(ESP_SLEEP_WAKEUP_EXT1) |
+                BIT(ESP_SLEEP_WAKEUP_TOUCHPAD) |
+                BIT(ESP_SLEEP_WAKEUP_ULP);
+            if (wakeup_causes & alarm_causes) {
+                return MCU_RESET_REASON_DEEP_SLEEP_ALARM;
             }
+            return MCU_RESET_REASON_UNKNOWN;
+        }
 
         case ESP_RST_UNKNOWN:
         default:
-            return RESET_REASON_UNKNOWN;
+            return MCU_RESET_REASON_UNKNOWN;
 
     }
 }

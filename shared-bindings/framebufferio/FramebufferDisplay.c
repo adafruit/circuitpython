@@ -11,35 +11,45 @@
 
 #include "shared/runtime/context_manager_helpers.h"
 #include "py/binary.h"
+#include "py/gc.h"
 #include "py/objproperty.h"
 #include "py/objtype.h"
+#include "py/proto.h"
 #include "py/runtime.h"
+#include "shared-bindings/displayio/__init__.h"
 #include "shared-bindings/displayio/Group.h"
 #include "shared-bindings/microcontroller/Pin.h"
 #include "shared-bindings/util.h"
+#if CIRCUITPY_VIDEOCORE
+#include "shared-module/videocore/__init__.h"
+#endif
 #include "shared-module/displayio/__init__.h"
 
 //| class FramebufferDisplay:
 //|     """Manage updating a display with framebuffer in RAM
 //|
 //|     This initializes a display and connects it into CircuitPython. Unlike other
-//|     objects in CircuitPython, Display objects live until `displayio.release_displays()`
-//|     is called. This is done so that CircuitPython can use the display itself."""
+//|     objects in CircuitPython, a FramebufferDisplay stays active after your code finishes if it is
+//|     `supervisor.runtime.display <supervisor.Runtime.display>`, so that CircuitPython can use it. Otherwise, it is released
+//|     when your code finishes."""
 //|
 //|     def __init__(
 //|         self,
 //|         framebuffer: circuitpython_typing.FrameBuffer,
 //|         *,
 //|         rotation: int = 0,
-//|         auto_refresh: bool = True
+//|         auto_refresh: bool = True,
 //|     ) -> None:
 //|         """Create a Display object with the given framebuffer (a buffer, array, ulab.array, etc)
 //|
-//|         :param ~circuitpython_typing.FrameBuffer framebuffer: The framebuffer that the display is connected to
+//|         :param ~circuitpython_typing.FrameBuffer framebuffer: The framebuffer that the display is connected to.
+//|             If it is an instance of a Python subclass of a native framebuffer type, the
+//|             display uses the native object and does not keep the subclass instance.
 //|         :param bool auto_refresh: Automatically refresh the screen
 //|         :param int rotation: The rotation of the display in degrees clockwise. Must be in 90 degree increments (0, 90, 180, 270)
 //|         """
 //|         ...
+//|
 static mp_obj_t framebufferio_framebufferdisplay_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *all_args) {
     enum { ARG_framebuffer, ARG_rotation, ARG_auto_refresh, NUM_ARGS };
     static const mp_arg_t allowed_args[] = {
@@ -52,31 +62,135 @@ static mp_obj_t framebufferio_framebufferdisplay_make_new(const mp_obj_type_t *t
     mp_arg_parse_all_kw_array(n_args, n_kw, all_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
 
     mp_obj_t framebuffer = args[ARG_framebuffer].u_obj;
+    // Use the native object behind a Python subclass. The framebuffer protocol
+    // functions expect it, and the native object (not the heap instance) is
+    // what stays alive with the display after the VM ends.
+    // Instances only inherit the protocol from a native base, so subobj[0]
+    // exists when the protocol does.
+    if (mp_obj_is_instance_type(mp_obj_get_type(framebuffer)) &&
+        mp_proto_get(MP_QSTR_protocol_framebuffer, framebuffer) != NULL) {
+        mp_obj_instance_t *instance = MP_OBJ_TO_PTR(framebuffer);
+        framebuffer = instance->subobj[0];
+        mp_obj_assert_native_inited(framebuffer);
+    }
 
     mp_int_t rotation = args[ARG_rotation].u_int;
     if (rotation % 90 != 0) {
         mp_raise_ValueError(MP_ERROR_TEXT("Display rotation must be in 90 degree increments"));
     }
 
-    primary_display_t *disp = allocate_display_or_raise();
-    framebufferio_framebufferdisplay_obj_t *self = &disp->framebuffer_display;
-    self->base.type = &framebufferio_framebufferdisplay_type;
+    mp_proto_get_or_throw(MP_QSTR_protocol_framebuffer, framebuffer);
+    if (!mp_obj_is_true(framebuffer)) {
+        raise_deinited_error();
+    }
+    // Some framebuffers, such as USBFramebuffer, are owned by another
+    // subsystem. Use their framebuffer protocol without adding a bus link.
+    mp_obj_t native_bus = displayio_find_registered_bus(framebuffer);
+    mp_obj_t construct_framebuffer = native_bus == MP_OBJ_NULL ? framebuffer : native_bus;
+    framebufferio_framebufferdisplay_obj_t *self = displayio_native_init(NULL, &framebufferio_framebufferdisplay_type, sizeof(*self), native_bus, false);
+
     common_hal_framebufferio_framebufferdisplay_construct(
         self,
-        framebuffer,
+        construct_framebuffer,
         rotation,
         args[ARG_auto_refresh].u_bool
         );
-
-    return self;
+    return displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 // Helper to ensure we have the native super class instead of a subclass.
+// Raises if the display has been released.
 static framebufferio_framebufferdisplay_obj_t *native_display(mp_obj_t display_obj) {
-    mp_obj_t native_display = mp_obj_cast_to_native_base(display_obj, &framebufferio_framebufferdisplay_type);
-    mp_obj_assert_native_inited(native_display);
-    return MP_OBJ_TO_PTR(native_display);
+    return displayio_proxy_native(display_obj, &framebufferio_framebufferdisplay_type);
 }
+
+static void check_for_deinit(framebufferio_framebufferdisplay_obj_t *self) {
+    if (common_hal_framebufferio_framebufferdisplay_is_deinited(self)) {
+        raise_deinited_error();
+    }
+}
+
+//|     def deinit(self) -> None:
+//|         """Release the display and deinitialize its framebuffer, so their pins can be used again.
+//|
+//|         To release a built-in display, or a display kept from an earlier run,
+//|         use ``supervisor.runtime.display.deinit()``.
+//|         """
+//|         ...
+//|
+static mp_obj_t framebufferio_framebufferdisplay_obj_deinit(mp_obj_t self_in) {
+    mp_obj_t native = displayio_native_obj(self_in, &framebufferio_framebufferdisplay_type);
+    if (native != MP_OBJ_NULL) {
+        displayio_display_deinit(native);
+    }
+    return mp_const_none;
+}
+MP_DEFINE_CONST_FUN_OBJ_1(framebufferio_framebufferdisplay_deinit_obj, framebufferio_framebufferdisplay_obj_deinit);
+
+static mp_obj_t framebufferio_framebufferdisplay_obj___del__(mp_obj_t self_in) {
+    displayio_display_finalise(MP_OBJ_TO_PTR(self_in));
+    return mp_const_none;
+}
+MP_DEFINE_CONST_FUN_OBJ_1(framebufferio_framebufferdisplay___del___obj, framebufferio_framebufferdisplay_obj___del__);
+
+static void framebuffer_protocol_deinit(void *self_in) {
+    framebufferio_framebufferdisplay_obj_t *self = self_in;
+    release_framebufferdisplay(self);
+    if (self->link.bus == MP_OBJ_NULL && self->framebuffer_protocol != NULL &&
+        self->framebuffer_protocol->deinit != NULL) {
+        self->framebuffer_protocol->deinit(self->framebuffer);
+    }
+}
+
+static bool framebuffer_protocol_is_deinited(void *self) {
+    return common_hal_framebufferio_framebufferdisplay_is_deinited(self);
+}
+
+static void *framebuffer_protocol_on_vm_start(void *self) {
+    return framebufferio_framebufferdisplay_on_vm_start(self);
+}
+
+static bool framebuffer_protocol_on_vm_stop(void *self_in) {
+    framebufferio_framebufferdisplay_obj_t *self = self_in;
+    if (self->link.bus == MP_OBJ_NULL && gc_ptr_on_heap(MP_OBJ_TO_PTR(self->framebuffer))) {
+        return false;
+    }
+    framebufferio_framebufferdisplay_reset(self);
+    displayio_display_core_on_vm_stop(&self->core);
+    return true;
+}
+
+#if !CIRCUITPY_DISPLAYIO_LVGL
+static void framebuffer_protocol_background(void *self) {
+    framebufferio_framebufferdisplay_background(self);
+}
+#endif
+
+
+static mp_obj_t framebuffer_protocol_get_root_group(void *self) {
+    return common_hal_framebufferio_framebufferdisplay_get_root_group(self);
+}
+
+static bool framebuffer_protocol_set_root_group(void *self, displayio_group_t *root_group) {
+    common_hal_framebufferio_framebufferdisplay_set_root_group(self, root_group);
+    return true;
+}
+
+
+const displayio_protocol_t framebufferio_framebufferdisplay_protocol = {
+    MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
+    .deinit = framebuffer_protocol_deinit,
+    .is_deinited = framebuffer_protocol_is_deinited,
+    .on_vm_start = framebuffer_protocol_on_vm_start,
+    .on_vm_stop = framebuffer_protocol_on_vm_stop,
+    .get_root_group = framebuffer_protocol_get_root_group,
+    .set_root_group = framebuffer_protocol_set_root_group,
+    #if !CIRCUITPY_DISPLAYIO_LVGL
+    .background = framebuffer_protocol_background,
+    #else
+    .background = displayio_display_background_noop,
+    #endif
+};
 
 // Undocumented show() implementation with a friendly error message.
 static mp_obj_t framebufferio_framebufferdisplay_obj_show(mp_obj_t self_in, mp_obj_t group_in) {
@@ -89,7 +203,7 @@ MP_DEFINE_CONST_FUN_OBJ_2(framebufferio_framebufferdisplay_show_obj, framebuffer
 //|         self,
 //|         *,
 //|         target_frames_per_second: Optional[int] = None,
-//|         minimum_frames_per_second: int = 0
+//|         minimum_frames_per_second: int = 0,
 //|     ) -> bool:
 //|         """When auto_refresh is off, and :py:attr:`target_frames_per_second` is not `None` this waits
 //|         for the target frame rate and then refreshes the display,
@@ -111,6 +225,7 @@ MP_DEFINE_CONST_FUN_OBJ_2(framebufferio_framebufferdisplay_show_obj, framebuffer
 //|         :param int minimum_frames_per_second: The minimum number of times the screen should be updated per second.
 //|         """
 //|         ...
+//|
 static mp_obj_t framebufferio_framebufferdisplay_obj_refresh(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     enum { ARG_target_frames_per_second, ARG_minimum_frames_per_second };
     static const mp_arg_t allowed_args[] = {
@@ -122,6 +237,7 @@ static mp_obj_t framebufferio_framebufferdisplay_obj_refresh(size_t n_args, cons
     mp_arg_parse_all(n_args - 1, pos_args + 1, kw_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
 
     framebufferio_framebufferdisplay_obj_t *self = native_display(pos_args[0]);
+    check_for_deinit(self);
     uint32_t maximum_ms_per_real_frame = NO_FPS_LIMIT;
     mp_int_t minimum_frames_per_second = args[ARG_minimum_frames_per_second].u_int;
     if (minimum_frames_per_second > 0) {
@@ -142,6 +258,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(framebufferio_framebufferdisplay_refresh_obj, 1, fram
 //|     """True when the display is refreshed automatically."""
 static mp_obj_t framebufferio_framebufferdisplay_obj_get_auto_refresh(mp_obj_t self_in) {
     framebufferio_framebufferdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     return mp_obj_new_bool(common_hal_framebufferio_framebufferdisplay_get_auto_refresh(self));
 }
 MP_DEFINE_CONST_FUN_OBJ_1(framebufferio_framebufferdisplay_get_auto_refresh_obj, framebufferio_framebufferdisplay_obj_get_auto_refresh);
@@ -149,6 +266,7 @@ MP_DEFINE_CONST_FUN_OBJ_1(framebufferio_framebufferdisplay_get_auto_refresh_obj,
 static mp_obj_t framebufferio_framebufferdisplay_obj_set_auto_refresh(mp_obj_t self_in, mp_obj_t auto_refresh) {
     framebufferio_framebufferdisplay_obj_t *self = native_display(self_in);
 
+    check_for_deinit(self);
     common_hal_framebufferio_framebufferdisplay_set_auto_refresh(self, mp_obj_is_true(auto_refresh));
 
     return mp_const_none;
@@ -163,6 +281,7 @@ MP_PROPERTY_GETSET(framebufferio_framebufferdisplay_auto_refresh_obj,
 //|     """The brightness of the display as a float. 0.0 is off and 1.0 is full brightness."""
 static mp_obj_t framebufferio_framebufferdisplay_obj_get_brightness(mp_obj_t self_in) {
     framebufferio_framebufferdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     mp_float_t brightness = common_hal_framebufferio_framebufferdisplay_get_brightness(self);
     if (brightness < 0) {
         mp_raise_RuntimeError(MP_ERROR_TEXT("Brightness not adjustable"));
@@ -173,6 +292,7 @@ MP_DEFINE_CONST_FUN_OBJ_1(framebufferio_framebufferdisplay_get_brightness_obj, f
 
 static mp_obj_t framebufferio_framebufferdisplay_obj_set_brightness(mp_obj_t self_in, mp_obj_t brightness_obj) {
     framebufferio_framebufferdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     mp_float_t brightness = mp_obj_get_float(brightness_obj);
     if (brightness < 0.0f || brightness > 1.0f) {
         mp_raise_ValueError_varg(MP_ERROR_TEXT("%q must be %d-%d"), MP_QSTR_brightness, 0, 1);
@@ -193,6 +313,7 @@ MP_PROPERTY_GETSET(framebufferio_framebufferdisplay_brightness_obj,
 //|     """Gets the width of the framebuffer"""
 static mp_obj_t framebufferio_framebufferdisplay_obj_get_width(mp_obj_t self_in) {
     framebufferio_framebufferdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_framebufferio_framebufferdisplay_get_width(self));
 }
 MP_DEFINE_CONST_FUN_OBJ_1(framebufferio_framebufferdisplay_get_width_obj, framebufferio_framebufferdisplay_obj_get_width);
@@ -204,6 +325,7 @@ MP_PROPERTY_GETTER(framebufferio_framebufferdisplay_width_obj,
 //|     """Gets the height of the framebuffer"""
 static mp_obj_t framebufferio_framebufferdisplay_obj_get_height(mp_obj_t self_in) {
     framebufferio_framebufferdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_framebufferio_framebufferdisplay_get_height(self));
 }
 MP_DEFINE_CONST_FUN_OBJ_1(framebufferio_framebufferdisplay_get_height_obj, framebufferio_framebufferdisplay_obj_get_height);
@@ -215,11 +337,13 @@ MP_PROPERTY_GETTER(framebufferio_framebufferdisplay_height_obj,
 //|     """The rotation of the display as an int in degrees."""
 static mp_obj_t framebufferio_framebufferdisplay_obj_get_rotation(mp_obj_t self_in) {
     framebufferio_framebufferdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_framebufferio_framebufferdisplay_get_rotation(self));
 }
 MP_DEFINE_CONST_FUN_OBJ_1(framebufferio_framebufferdisplay_get_rotation_obj, framebufferio_framebufferdisplay_obj_get_rotation);
 static mp_obj_t framebufferio_framebufferdisplay_obj_set_rotation(mp_obj_t self_in, mp_obj_t value) {
     framebufferio_framebufferdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     common_hal_framebufferio_framebufferdisplay_set_rotation(self, mp_obj_get_int(value));
     return mp_const_none;
 }
@@ -232,8 +356,10 @@ MP_PROPERTY_GETSET(framebufferio_framebufferdisplay_rotation_obj,
 
 //|     framebuffer: circuitpython_typing.FrameBuffer
 //|     """The framebuffer being used by the display"""
+//|
 static mp_obj_t framebufferio_framebufferdisplay_obj_get_framebuffer(mp_obj_t self_in) {
     framebufferio_framebufferdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     return common_hal_framebufferio_framebufferdisplay_get_framebuffer(self);
 }
 MP_DEFINE_CONST_FUN_OBJ_1(framebufferio_framebufferdisplay_get_framebuffer_obj, framebufferio_framebufferdisplay_obj_get_framebuffer);
@@ -249,6 +375,7 @@ MP_PROPERTY_GETTER(framebufferio_framebufferframebuffer_obj,
 //|         :param ~circuitpython_typing.WriteableBuffer buffer: The buffer in which to place the pixel data
 //|         """
 //|         ...
+//|
 static mp_obj_t framebufferio_framebufferdisplay_obj_fill_row(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     enum { ARG_y, ARG_buffer };
     static const mp_arg_t allowed_args[] = {
@@ -258,8 +385,18 @@ static mp_obj_t framebufferio_framebufferdisplay_obj_fill_row(size_t n_args, con
     mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
     mp_arg_parse_all(n_args - 1, pos_args + 1, kw_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
     framebufferio_framebufferdisplay_obj_t *self = native_display(pos_args[0]);
+    check_for_deinit(self);
     mp_int_t y = args[ARG_y].u_int;
     mp_obj_t *result = args[ARG_buffer].u_obj;
+
+    #if CIRCUITPY_DISPLAYIO_LVGL
+    // LVGL renders into its own draw buffers, so there is no CPU-readable row to
+    // return. Keep the API available and report that this backend can't do it.
+    (void)self;
+    (void)y;
+    (void)result;
+    mp_raise_NotImplementedError(MP_ERROR_TEXT("Operation or feature not supported"));
+    #else
 
     mp_buffer_info_t bufinfo;
     mp_get_buffer_raise(result, &bufinfo, MP_BUFFER_WRITE);
@@ -300,6 +437,7 @@ static mp_obj_t framebufferio_framebufferdisplay_obj_fill_row(size_t n_args, con
     } else {
         mp_raise_ValueError(MP_ERROR_TEXT("Buffer too small"));
     }
+    #endif
 }
 MP_DEFINE_CONST_FUN_OBJ_KW(framebufferio_framebufferdisplay_fill_row_obj, 1, framebufferio_framebufferdisplay_obj_fill_row);
 
@@ -309,17 +447,26 @@ MP_DEFINE_CONST_FUN_OBJ_KW(framebufferio_framebufferdisplay_fill_row_obj, 1, fra
 //|     If the root group is set to ``None``, no output will be shown.
 //|     """
 //|
+//|
 static mp_obj_t framebufferio_framebufferdisplay_obj_get_root_group(mp_obj_t self_in) {
     framebufferio_framebufferdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     return common_hal_framebufferio_framebufferdisplay_get_root_group(self);
 }
 MP_DEFINE_CONST_FUN_OBJ_1(framebufferio_framebufferdisplay_get_root_group_obj, framebufferio_framebufferdisplay_obj_get_root_group);
 
 static mp_obj_t framebufferio_framebufferdisplay_obj_set_root_group(mp_obj_t self_in, mp_obj_t group_in) {
     framebufferio_framebufferdisplay_obj_t *self = native_display(self_in);
+    check_for_deinit(self);
     displayio_group_t *group = NULL;
     if (group_in != mp_const_none) {
         group = MP_OBJ_TO_PTR(native_group(group_in));
+        #if CIRCUITPY_VIDEOCORE
+        // Validate that draw protocol layers (e.g. a VideoBuffer) fit the
+        // display they will render on.
+        videocore_validate_root_group(group_in, self_in,
+            common_hal_framebufferio_framebufferdisplay_get_rotation(self));
+        #endif
     }
 
     bool ok = common_hal_framebufferio_framebufferdisplay_set_root_group(self, group);
@@ -335,6 +482,8 @@ MP_PROPERTY_GETSET(framebufferio_framebufferdisplay_root_group_obj,
     (mp_obj_t)&framebufferio_framebufferdisplay_set_root_group_obj);
 
 static const mp_rom_map_elem_t framebufferio_framebufferdisplay_locals_dict_table[] = {
+    { MP_ROM_QSTR(MP_QSTR_deinit), MP_ROM_PTR(&framebufferio_framebufferdisplay_deinit_obj) },
+    { MP_ROM_QSTR(MP_QSTR___del__), MP_ROM_PTR(&framebufferio_framebufferdisplay___del___obj) },
     { MP_ROM_QSTR(MP_QSTR_show), MP_ROM_PTR(&framebufferio_framebufferdisplay_show_obj) },
     { MP_ROM_QSTR(MP_QSTR_refresh), MP_ROM_PTR(&framebufferio_framebufferdisplay_refresh_obj) },
     { MP_ROM_QSTR(MP_QSTR_fill_row), MP_ROM_PTR(&framebufferio_framebufferdisplay_fill_row_obj) },
@@ -356,5 +505,7 @@ MP_DEFINE_CONST_OBJ_TYPE(
     MP_QSTR_FramebufferDisplay,
     MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS,
     make_new, framebufferio_framebufferdisplay_make_new,
-    locals_dict, &framebufferio_framebufferdisplay_locals_dict
+    unary_op, displayio_unary_op,
+    locals_dict, &framebufferio_framebufferdisplay_locals_dict,
+    protocol, &framebufferio_framebufferdisplay_protocol
     );

@@ -37,6 +37,14 @@ static void usart_async_rxc_callback(const struct usart_async_descriptor *const 
     // Nothing needs to be done by us.
 }
 
+// Mark the object deinited: deinited() is true and deinit() does nothing.
+static void mark_deinit(busio_uart_obj_t *self) {
+    self->rx_pin = NO_PIN;
+    self->tx_pin = NO_PIN;
+    self->rts_pin = NO_PIN;
+    self->cts_pin = NO_PIN;
+}
+
 // shared-bindings validates that the tx and rx are not both missing,
 // and that the pins are distinct.
 void common_hal_busio_uart_construct(busio_uart_obj_t *self,
@@ -56,11 +64,8 @@ void common_hal_busio_uart_construct(busio_uart_obj_t *self,
     uint32_t rts_pinmux = 0;
     uint32_t cts_pinmux = 0;
 
-    // Set state so the object is deinited to start.
-    self->rx_pin = NO_PIN;
-    self->tx_pin = NO_PIN;
-    self->rts_pin = NO_PIN;
-    self->cts_pin = NO_PIN;
+    // Ensure the object starts in its deinit state.
+    mark_deinit(self);
 
     if ((rs485_dir != NULL) || (rs485_invert)) {
         mp_raise_NotImplementedError(MP_ERROR_TEXT("RS485"));
@@ -284,64 +289,24 @@ void common_hal_busio_uart_construct(busio_uart_obj_t *self,
 
 
     if (have_tx) {
-        gpio_set_pin_direction(tx->number, GPIO_DIRECTION_OUT);
-        gpio_set_pin_pull_mode(tx->number, GPIO_PULL_OFF);
-        gpio_set_pin_function(tx->number, tx_pinmux);
-        self->tx_pin = tx->number;
-        claim_pin(tx);
-    } else {
-        self->tx_pin = NO_PIN;
+        self->tx_pin = sercom_setup_pin(tx, tx_pinmux, GPIO_DIRECTION_OUT, false);
     }
 
     if (have_rx) {
-        gpio_set_pin_direction(rx->number, GPIO_DIRECTION_IN);
-        gpio_set_pin_pull_mode(rx->number, GPIO_PULL_OFF);
-        gpio_set_pin_function(rx->number, rx_pinmux);
-        self->rx_pin = rx->number;
-        claim_pin(rx);
-    } else {
-        self->rx_pin = NO_PIN;
+        self->rx_pin = sercom_setup_pin(rx, rx_pinmux, GPIO_DIRECTION_IN, false);
     }
 
     if (have_rts) {
-        gpio_set_pin_direction(rts->number, GPIO_DIRECTION_OUT);
-        gpio_set_pin_pull_mode(rts->number, GPIO_PULL_OFF);
-        gpio_set_pin_function(rts->number, rts_pinmux);
-        self->rts_pin = rts->number;
-        claim_pin(rts);
-    } else {
-        self->rts_pin = NO_PIN;
+        self->rts_pin = sercom_setup_pin(rts, rts_pinmux, GPIO_DIRECTION_OUT, false);
     }
 
     if (have_cts) {
-        gpio_set_pin_direction(cts->number, GPIO_DIRECTION_IN);
-        gpio_set_pin_pull_mode(cts->number, GPIO_PULL_OFF);
-        gpio_set_pin_function(cts->number, cts_pinmux);
-        self->cts_pin = cts->number;
-        claim_pin(cts);
-    } else {
-        self->cts_pin = NO_PIN;
+        self->cts_pin = sercom_setup_pin(cts, cts_pinmux, GPIO_DIRECTION_IN, false);
     }
 
     usart_async_enable(usart_desc_p);
 }
 
-void common_hal_busio_uart_never_reset(busio_uart_obj_t *self) {
-    for (size_t i = 0; i < MP_ARRAY_SIZE(sercom_insts); i++) {
-        const Sercom *sercom = sercom_insts[i];
-        Sercom *hw = (Sercom *)(self->usart_desc.device.hw);
-
-        // Reserve pins for active UART only
-        if (sercom == hw) {
-            never_reset_sercom(hw);
-            never_reset_pin_number(self->rx_pin);
-            never_reset_pin_number(self->tx_pin);
-            never_reset_pin_number(self->rts_pin);
-            never_reset_pin_number(self->cts_pin);
-        }
-    }
-    return;
-}
 
 bool common_hal_busio_uart_deinited(busio_uart_obj_t *self) {
     return self->rx_pin == NO_PIN && self->tx_pin == NO_PIN;
@@ -359,10 +324,7 @@ void common_hal_busio_uart_deinit(busio_uart_obj_t *self) {
     reset_pin_number(self->tx_pin);
     reset_pin_number(self->rts_pin);
     reset_pin_number(self->cts_pin);
-    self->rx_pin = NO_PIN;
-    self->tx_pin = NO_PIN;
-    self->rts_pin = NO_PIN;
-    self->cts_pin = NO_PIN;
+    mark_deinit(self);
 }
 
 // Read characters.
@@ -458,10 +420,37 @@ uint32_t common_hal_busio_uart_get_baudrate(busio_uart_obj_t *self) {
     return self->baudrate;
 }
 
+#ifdef SAMD21
+// Same as _usart_async_calculate_baud_rate() in USART_BAUDRATE_ASYNCH_ARITHMETIC mode,
+// without a 64-bit division. Returns 65536 - 65536 * samples * baud / clock_rate.
+//
+// Exact while clock_rate * samples fits in 32 bits.
+static uint16_t usart_arith_baud_reg(uint32_t baud, uint32_t clock_rate, uint8_t samples) {
+    // Only the fraction of samples * baud / clock_rate matters: the whole part,
+    // times 65536, is 0 mod 2^16.
+    uint32_t rem = (baud % clock_rate) * samples % clock_rate;
+    // frac = rem * 65536 / clock_rate, one bit at a time.
+    uint32_t frac = 0;
+    for (int i = 0; i < 16; i++) {
+        rem <<= 1;
+        frac <<= 1;
+        if (rem >= clock_rate) {
+            rem -= clock_rate;
+            frac |= 1;
+        }
+    }
+    return 65536 - frac;
+}
+#endif
+
 void common_hal_busio_uart_set_baudrate(busio_uart_obj_t *self, uint32_t baudrate) {
     // This assignment is only here because the usart_async routines take a *const argument.
     struct usart_async_descriptor *const usart_desc_p = (struct usart_async_descriptor *const)&self->usart_desc;
-    usart_async_set_baud_rate(usart_desc_p,
+    #ifdef SAMD21
+    // 16 samples: must correspond to USART_SAMPR in hpl_sercom_config.h.
+    uint16_t baud_reg = usart_arith_baud_reg(baudrate, PROTOTYPE_SERCOM_USART_ASYNC_CLOCK_FREQUENCY, 16);
+    #else
+    uint16_t baud_reg =
         // Samples and ARITHMETIC vs FRACTIONAL must correspond to USART_SAMPR in
         // hpl_sercom_config.h.
         _usart_async_calculate_baud_rate(baudrate,                        // e.g. 9600 baud
@@ -469,7 +458,9 @@ void common_hal_busio_uart_set_baudrate(busio_uart_obj_t *self, uint32_t baudrat
             16,                                                      // samples
             USART_BAUDRATE_ASYNCH_ARITHMETIC,
             0                                                     // fraction - not used for ARITHMETIC
-            ));
+            );
+    #endif
+    usart_async_set_baud_rate(usart_desc_p, baud_reg);
     self->baudrate = baudrate;
 }
 

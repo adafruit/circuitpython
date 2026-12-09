@@ -31,8 +31,9 @@
 #include "nimble/nimble_port.h"
 #include "nimble/nimble_port_freertos.h"
 #include "host/ble_gap.h"
+#include "host/ble_gatt.h"
+#include "host/ble_sm.h"
 #include "host/util/util.h"
-#include "services/ans/ble_svc_ans.h"
 #include "services/gap/ble_svc_gap.h"
 #include "services/gatt/ble_svc_gatt.h"
 
@@ -43,10 +44,6 @@
 #include "esp_mac.h"
 #include "esp_nimble_hci.h"
 #include "nvs_flash.h"
-
-#if CIRCUITPY_OS_GETENV
-#include "shared-module/os/__init__.h"
-#endif
 
 // Status variables used while busy-waiting for events.
 static volatile bool _nimble_sync;
@@ -61,7 +58,7 @@ static void nimble_host_task(void *param) {
 
 
 static void _on_sync(void) {
-    int rc = ble_hs_util_ensure_addr(false);
+    int rc __attribute__((unused)) = ble_hs_util_ensure_addr(false);
     assert(rc == 0);
 
     _nimble_sync = true;
@@ -70,7 +67,60 @@ static void _on_sync(void) {
 // All examples have this. It'd make sense in a header.
 void ble_store_config_init(void);
 
-char default_ble_name[] = { 'C', 'I', 'R', 'C', 'U', 'I', 'T', 'P', 'Y', 0, 0, 0, 0, 0, 0, 0};
+// NimBLE sizes its client characteristic configuration (CCCD) pool once, in
+// ble_gatts_start(), from the services counted by ble_gatts_count_cfg().
+// But every CircuitPython service is registered afterwards, using
+// ble_gatts_add_dynamic_svcs(), which does not do its own counting,
+// and does not resize the CCCD pool.
+//
+// So services added at runtime get no CCCDs of their own added to the pool.
+// The CCCDs themselves can allocate on the NimBLE heap if needed,
+// but ble_gatts_conn_can_alloc() still tests the CCCD pool size, and NimBLE refuses
+// connectable advertising once the pool is empty. This is an oversight in the API.
+// NimBLE returns BLE_HS_ENOMEM, which is reported as a MemoryError from
+// start_advertising() as soon as the BLE workflow, a user service, and a
+// connection together need more CCCDs than the built-in services reserved.
+//
+// To get around this, we'll make the CCCD pool larger, by calling ble_gatts_count_cfg()
+// on a bulky dummy service that is never registered, just to force the pool to a
+// good size. Two of the reserved CCCDs cover the BLE workflow's own notifying
+// characteristics; the rest are for user services.
+#define RESERVED_CCCD_COUNT (18)
+
+// Never called: the definition below is counted, not registered. NimBLE only
+// requires that the callback not be NULL.
+static int _reserved_cccd_access_cb(uint16_t conn_handle, uint16_t attr_handle,
+    struct ble_gatt_access_ctxt *ctxt, void *arg) {
+    return BLE_ATT_ERR_UNLIKELY;
+}
+
+// Likewise unused, but must not be NULL.
+static const ble_uuid16_t _reserved_cccd_uuid = BLE_UUID16_INIT(0xffff);
+
+// Reserve CCCDs for the services registered at runtime. NimBLE needs one CCCD
+// per subscribable characteristic per connection, plus one for its cache;
+// ble_gatts_count_cfg() applies that multiplier itself.
+//
+// Call this before nimble_port_freertos_init(): ble_gatts_start() sizes the pool
+// on the nimble_host task, and counting afterwards is too late.
+static void _reserve_cccds(void) {
+    // ble_gatts_count_cfg() only reads these definitions and keeps no pointers
+    // into them, so they can live on the stack and then be discarded.
+    struct ble_gatt_chr_def chr_defs[RESERVED_CCCD_COUNT + 1] = { 0 };
+    for (size_t i = 0; i < RESERVED_CCCD_COUNT; i++) {
+        chr_defs[i].uuid = &_reserved_cccd_uuid.u;
+        chr_defs[i].access_cb = _reserved_cccd_access_cb;
+        // Only NOTIFY or INDICATE characteristics get a CCCD.
+        chr_defs[i].flags = BLE_GATT_CHR_F_NOTIFY;
+    }
+
+    struct ble_gatt_svc_def svc_defs[2] = { 0 };
+    svc_defs[0].type = BLE_GATT_SVC_TYPE_PRIMARY;
+    svc_defs[0].uuid = &_reserved_cccd_uuid.u;
+    svc_defs[0].characteristics = chr_defs;
+
+    CHECK_NIMBLE_ERROR(ble_gatts_count_cfg(svc_defs));
+}
 
 void common_hal_bleio_adapter_set_enabled(bleio_adapter_obj_t *self, bool enabled) {
     const bool is_enabled = common_hal_bleio_adapter_get_enabled(self);
@@ -85,7 +135,7 @@ void common_hal_bleio_adapter_set_enabled(bleio_adapter_obj_t *self, bool enable
 
         // ble_hs_cfg.reset_cb = blecent_on_reset;
         ble_hs_cfg.sync_cb = _on_sync;
-        // ble_hs_cfg.store_status_cb = ble_store_util_status_rr;
+        ble_hs_cfg.store_status_cb = ble_store_util_status_rr;
 
         ble_hs_cfg.sm_io_cap = BLE_SM_IO_CAP_NO_IO;
         ble_hs_cfg.sm_bonding = 1;
@@ -96,35 +146,21 @@ void common_hal_bleio_adapter_set_enabled(bleio_adapter_obj_t *self, bool enable
         ble_hs_cfg.sm_their_key_dist |= BLE_SM_PAIR_KEY_DIST_ENC;
 
         ble_hs_cfg.sm_mitm = 0;
-        ble_hs_cfg.sm_sc = 0;
+        // LE Secure Connections is always offered. It's negotiated per pairing (a peer
+        // that only does legacy pairing still works) and is strictly better crypto, so
+        // there's no downside for existing "Just Works" users. Numeric-comparison pairing
+        // needs it. IO capability and the MITM requirement stay at the legacy defaults
+        // above until an attribute is constructed with a *_WITH_MITM permission, which
+        // raises them - see bleio_adapter_enable_mitm_pairing().
+        ble_hs_cfg.sm_sc = 1;
         /* Stores the IRK */
         ble_hs_cfg.sm_our_key_dist |= BLE_SM_PAIR_KEY_DIST_ID;
         ble_hs_cfg.sm_their_key_dist |= BLE_SM_PAIR_KEY_DIST_ID;
 
         ble_svc_gap_init();
         ble_svc_gatt_init();
-        ble_svc_ans_init();
-
-        #if CIRCUITPY_OS_GETENV
-        char ble_name[1 + MYNEWT_VAL_BLE_SVC_GAP_DEVICE_NAME_MAX_LENGTH];
-        os_getenv_err_t result = common_hal_os_getenv_str("CIRCUITPY_BLE_NAME", ble_name, sizeof(ble_name));
-        if (result == GETENV_OK) {
-            ble_svc_gap_device_name_set(ble_name);
-        } else
-        #endif
-        {
-            uint8_t mac[6];
-            esp_read_mac(mac, ESP_MAC_BT);
-            mp_int_t len = sizeof(default_ble_name) - 1;
-            default_ble_name[len - 6] = nibble_to_hex_lower[mac[3] >> 4 & 0xf];
-            default_ble_name[len - 5] = nibble_to_hex_lower[mac[3] & 0xf];
-            default_ble_name[len - 4] = nibble_to_hex_lower[mac[4] >> 4 & 0xf];
-            default_ble_name[len - 3] = nibble_to_hex_lower[mac[4] & 0xf];
-            default_ble_name[len - 2] = nibble_to_hex_lower[mac[5] >> 4 & 0xf];
-            default_ble_name[len - 1] = nibble_to_hex_lower[mac[5] & 0xf];
-            default_ble_name[len] = '\0'; // for now we add null for compatibility with C ASCIIZ strings
-            ble_svc_gap_device_name_set(default_ble_name);
-        }
+        // Grow the CCCD pool so it's not too small.
+        _reserve_cccds();
 
         // Clear all of the internal connection objects.
         for (size_t i = 0; i < BLEIO_TOTAL_CONNECTION_COUNT; i++) {
@@ -150,6 +186,8 @@ void common_hal_bleio_adapter_set_enabled(bleio_adapter_obj_t *self, bool enable
         if (!_nimble_sync) {
             mp_raise_RuntimeError(MP_ERROR_TEXT("Update failed"));
         }
+
+        bleio_adapter_reset_name(self);
     } else {
         int ret = nimble_port_stop();
         while (xTaskGetHandle("nimble_host") != NULL && !mp_hal_is_interrupted()) {
@@ -166,6 +204,15 @@ bool common_hal_bleio_adapter_get_enabled(bleio_adapter_obj_t *self) {
     return xTaskGetHandle("nimble_host") != NULL;
 }
 
+void bleio_adapter_enable_mitm_pairing(void) {
+    // ble_hs_cfg is a plain global read by the SM code at pairing time, so bumping it
+    // here (from Characteristic / Descriptor construction, after the adapter is up) takes
+    // effect for every subsequent pairing. Idempotent and one-way for the lifetime of
+    // the adapter - a characteristic that needs authentication doesn't stop needing it.
+    ble_hs_cfg.sm_io_cap = BLE_SM_IO_CAP_DISP_YES_NO;
+    ble_hs_cfg.sm_mitm = 1;
+}
+
 bleio_address_obj_t *common_hal_bleio_adapter_get_address(bleio_adapter_obj_t *self) {
     uint8_t address_bytes[6];
     uint8_t address_type = BLE_ADDR_RANDOM;
@@ -175,20 +222,17 @@ bleio_address_obj_t *common_hal_bleio_adapter_get_address(bleio_adapter_obj_t *s
         return NULL;
     }
 
-    bleio_address_obj_t *address = mp_obj_malloc(bleio_address_obj_t, &bleio_address_type);
-    common_hal_bleio_address_construct(address, address_bytes, BLEIO_ADDRESS_TYPE_RANDOM_STATIC);
-    return address;
+    // The cached address is refreshed on every call.
+    common_hal_bleio_address_construct(&self->address, address_bytes, BLEIO_ADDRESS_TYPE_RANDOM_STATIC);
+    self->address.base.type = &bleio_address_type;
+    return &self->address;
 }
 
 bool common_hal_bleio_adapter_set_address(bleio_adapter_obj_t *self, bleio_address_obj_t *address) {
     if (address->type != BLEIO_ADDRESS_TYPE_RANDOM_STATIC) {
         return false;
     }
-    mp_buffer_info_t bufinfo;
-    if (!mp_get_buffer(address->bytes, &bufinfo, MP_BUFFER_READ)) {
-        return false;
-    }
-    int result = ble_hs_id_set_rnd(bufinfo.buf);
+    int result = ble_hs_id_set_rnd(address->bytes);
     return result == 0;
 }
 
@@ -246,7 +290,7 @@ static int _scan_event(struct ble_gap_event *event, void *scan_results_in) {
         shared_module_bleio_scanresults_append(scan_results,
             supervisor_ticks_ms64(),
             (disc->props & BLE_HCI_ADV_CONN_MASK) != 0,
-            (disc->props & BLE_HCI_ADV_SCAN_MASK) != 0,
+            (disc->props & BLE_HCI_ADV_SCAN_RSP_MASK) != 0,
             disc->rssi,
             disc->addr.val,
             disc->addr.type,
@@ -272,18 +316,21 @@ mp_obj_t common_hal_bleio_adapter_start_scan(bleio_adapter_obj_t *self, uint8_t 
     // size_t max_packet_size = extended ? BLE_HCI_MAX_EXT_ADV_DATA_LEN : BLE_HCI_MAX_ADV_DATA_LEN;
 
     uint8_t own_addr_type;
-    struct ble_gap_disc_params disc_params;
+    struct ble_gap_disc_params disc_params = {
+        .itvl = interval / 0.625,
+        .window = window / 0.625,
+        .filter_policy = 0,
+        .limited = 0,
+        .passive = !active,
+        .filter_duplicates = 0,
+        // Report all advertisements. When this is 1, NimBLE drops any advertisement
+        // whose Flags don't say it is discoverable.
+        .disable_observer_mode = 0,
+    };
 
     /* Figure out address to use while advertising (no privacy for now) */
     int privacy = 0;
     CHECK_NIMBLE_ERROR(ble_hs_id_infer_auto(privacy, &own_addr_type));
-
-    disc_params.filter_duplicates = 0;
-    disc_params.passive = !active;
-    disc_params.itvl = interval / 0.625;
-    disc_params.window = window / 0.625;
-    disc_params.filter_policy = 0;
-    disc_params.limited = 0;
 
     size_t duration_ms = timeout * 1000;
     if (duration_ms == 0) {
@@ -318,9 +365,7 @@ void common_hal_bleio_adapter_stop_scan(bleio_adapter_obj_t *self) {
 
 static void _convert_address(const bleio_address_obj_t *address, ble_addr_t *nimble_address) {
     nimble_address->type = address->type;
-    mp_buffer_info_t address_buf_info;
-    mp_get_buffer_raise(address->bytes, &address_buf_info, MP_BUFFER_READ);
-    memcpy(nimble_address->val, (uint8_t *)address_buf_info.buf, NUM_BLEIO_ADDRESS_BYTES);
+    memcpy(nimble_address->val, address->bytes, NUM_BLEIO_ADDRESS_BYTES);
 }
 
 static int _mtu_reply(uint16_t conn_handle,
@@ -339,7 +384,7 @@ static int _mtu_reply(uint16_t conn_handle,
     return 0;
 }
 
-static void _new_connection(uint16_t conn_handle) {
+static bleio_connection_internal_t *_new_connection(uint16_t conn_handle, bool user_owned) {
     // Set the tx_power for the connection higher than the advertisement.
     esp_ble_tx_power_set(conn_handle, ESP_PWR_LVL_N0);
 
@@ -355,18 +400,23 @@ static void _new_connection(uint16_t conn_handle) {
 
     // Shouldn't happen, but just return if no connection available.
     if (!connection) {
-        return;
+        return NULL;
     }
 
     connection->conn_handle = conn_handle;
     connection->connection_obj = mp_const_none;
     connection->pair_status = PAIR_NOT_PAIRED;
-    connection->mtu = 0;
-
-    ble_gattc_exchange_mtu(conn_handle, _mtu_reply, connection);
+    connection->indicate_outstanding = false;
+    // The peer may have started the MTU exchange already: NimBLE answers it before this runs,
+    // and its BLE_GAP_EVENT_MTU went to the old callback, which drops it. Get the MTU now.
+    // A peripheral leaves the exchange to the central: an unrequested one collides with
+    // Chrome on Android's own requestMtu().
+    connection->mtu = ble_att_mtu(conn_handle);
+    connection->user_owned = user_owned;
 
     // Change the callback for the connection.
     ble_gap_set_event_cb(conn_handle, bleio_connection_event_cb, connection);
+    return connection;
 }
 
 static int _connect_event(struct ble_gap_event *event, void *self_in) {
@@ -378,16 +428,50 @@ static int _connect_event(struct ble_gap_event *event, void *self_in) {
     switch (event->type) {
         case BLE_GAP_EVENT_CONNECT:
             if (event->connect.status == 0) {
-                // This triggers an MTU exchange. Its reply will exit the loop waiting for a connection.
-                _new_connection(event->connect.conn_handle);
+                // Only user code connects in the central role.
+                // The MTU exchange's reply will exit the loop waiting for a connection.
+                bleio_connection_internal_t *connection =
+                    _new_connection(event->connect.conn_handle, true);
+                if (connection != NULL &&
+                    ble_gattc_exchange_mtu(event->connect.conn_handle,
+                        _mtu_reply, connection) != 0) {
+                    // _mtu_reply() won't be called, so end the wait here.
+                    // This is the usual case with a peer that starts the MTU exchange itself,
+                    // such as Zephyr: NimBLE refuses to start a second exchange.
+                    // _new_connection() already got the MTU.
+                    _connection_status = event->connect.conn_handle;
+                }
                 // Set connections objs back to NULL since we have a new
                 // connection and need a new tuple.
                 self->connection_objs = NULL;
             } else {
-                // The loop waiting for the connection to be comnpleted will stop when _connection_status changes.
+                // The loop waiting for the connection to be completed will stop when _connection_status changes.
                 _connection_status = -event->connect.status;
             }
             break;
+
+        case BLE_GAP_EVENT_DISCONNECT:
+            // The link failed before NimBLE reported the connection, e.g. with 0x3E (connection
+            // failed to be established) once its automatic reattempts were used up. No
+            // BLE_GAP_EVENT_CONNECT follows, so end the wait here. No connection slot was
+            // taken yet: that only happens on BLE_GAP_EVENT_CONNECT.
+            #if CIRCUITPY_VERBOSE_BLE
+            mp_printf(&mp_plat_print, "Disconnected while connecting: reason 0x%04x\n",
+                event->disconnect.reason);
+            #endif
+            _connection_status = event->disconnect.reason > 0
+                ? -event->disconnect.reason
+                : -BLE_HS_ENOTCONN;
+            break;
+
+        #if MYNEWT_VAL(BLE_ENABLE_CONN_REATTEMPT)
+        case BLE_GAP_EVENT_REATTEMPT_COUNT:
+            // NimBLE is retrying a link that failed to be established. Keep waiting.
+            #if CIRCUITPY_VERBOSE_BLE
+            mp_printf(&mp_plat_print, "Connect reattempt %d\n", event->reattempt_cnt.count);
+            #endif
+            break;
+        #endif
 
         default:
             #if CIRCUITPY_VERBOSE_BLE
@@ -423,6 +507,10 @@ mp_obj_t common_hal_bleio_adapter_connect(bleio_adapter_obj_t *self, bleio_addre
     ble_addr_t addr;
     _convert_address(address, &addr);
 
+    // _connection_status gets set to either a positive connection handle or a negative error code.
+    // Reset it before connecting, so an early event isn't lost.
+    _connection_status = BLEIO_HANDLE_INVALID;
+
     const int timeout_ms = SEC_TO_UNITS(timeout, UNIT_1_MS) + 0.5f;
     CHECK_NIMBLE_ERROR(
         ble_gap_connect(own_addr_type, &addr,
@@ -430,20 +518,29 @@ mp_obj_t common_hal_bleio_adapter_connect(bleio_adapter_obj_t *self, bleio_addre
             &conn_params,
             _connect_event, self));
 
-    // Wait an extra 50 ms to give the connect method the opportunity to time out.
-
-    const uint64_t timeout_time_ms = common_hal_time_monotonic_ms() + timeout_ms;
-    // _connection_status gets set to either a positive connection handle or a negative error code.
-    _connection_status = BLEIO_HANDLE_INVALID;
-    while (_connection_status == BLEIO_HANDLE_INVALID && (common_hal_time_monotonic_ms() < timeout_time_ms)) {
+    // NimBLE ends a connection attempt with a BLE_GAP_EVENT_CONNECT, including when timeout_ms
+    // expires, or with a BLE_GAP_EVENT_DISCONNECT if the link fails before the connection is
+    // reported. Wait for one of those instead of keeping a separate deadline here.
+    // If we stopped waiting first, NimBLE would still be connecting, and the next connect()
+    // would fail.
+    while (_connection_status == BLEIO_HANDLE_INVALID) {
         RUN_BACKGROUND_TASKS;
         if (mp_hal_is_interrupted()) {
-            // Return prematurely. Then the interrupt exception  will be raised.
+            // Stop connecting, and wait for the cancellation event, so NimBLE is ready
+            // for the next connect(). The interrupt exception is raised after we return.
+            if (ble_gap_conn_cancel() == 0) {
+                while (_connection_status == BLEIO_HANDLE_INVALID) {
+                    RUN_BACKGROUND_TASKS;
+                }
+            }
             return mp_const_none;
         }
     }
 
     // Negative values are error codes, connection handle otherwise.
+    if (_connection_status == -BLE_HS_ETIMEOUT) {
+        mp_raise_bleio_BluetoothError(MP_ERROR_TEXT("Failed to connect: timeout"));
+    }
     if (_connection_status < 0) {
         CHECK_BLE_ERROR(-_connection_status);
     }
@@ -498,7 +595,8 @@ static int _advertising_event(struct ble_gap_event *event, void *self_in) {
 
             #if !MYNEWT_VAL(BLE_EXT_ADV)
             if (event->connect.status == NIMBLE_OK) {
-                _new_connection(event->connect.conn_handle);
+                // The connection belongs to whoever started the advertising it answered.
+                _new_connection(event->connect.conn_handle, self->user_advertising);
                 // Set connections objs back to NULL since we have a new
                 // connection and need a new tuple.
                 self->connection_objs = NULL;
@@ -511,7 +609,8 @@ static int _advertising_event(struct ble_gap_event *event, void *self_in) {
         case BLE_GAP_EVENT_ADV_COMPLETE:
             #if MYNEWT_VAL(BLE_EXT_ADV)
             if (event->adv_complete.reason == NIMBLE_OK) {
-                _new_connection(event->adv_complete.conn_handle);
+                // The connection belongs to whoever started the advertising it answered.
+                _new_connection(event->adv_complete.conn_handle, self->user_advertising);
                 // Set connections objs back to NULL since we have a new
                 // connection and need a new tuple.
                 self->connection_objs = NULL;
@@ -561,10 +660,6 @@ uint32_t _common_hal_bleio_adapter_start_advertising(bleio_adapter_obj_t *self,
     bool high_duty_directed = directed_to != NULL && interval <= 3.5 && timeout <= 1; // Really 1.3, but it's an int
 
     uint32_t timeout_ms = timeout * 1000;
-    if (timeout_ms == 0) {
-        timeout_ms = BLE_HS_FOREVER;
-    }
-
 
     #if MYNEWT_VAL(BLE_EXT_ADV)
     bool extended = advertising_data_len > BLE_ADV_LEGACY_DATA_MAX_LEN ||
@@ -593,10 +688,21 @@ uint32_t _common_hal_bleio_adapter_start_advertising(bleio_adapter_obj_t *self,
         .peer = peer,
         .filter_policy = BLE_HCI_CONN_FILT_NO_WL,
         .primary_phy = BLE_HCI_LE_PHY_1M,
-        .secondary_phy = BLE_HCI_LE_PHY_1M,
+        // An extended advertisement sends its data in a second part, on the
+        // secondary PHY. Use 2M there, because iOS doesn't receive the data on 1M.
+        // Legacy advertisements have no second part.
+        .secondary_phy = extended ? BLE_HCI_LE_PHY_2M : BLE_HCI_LE_PHY_1M,
         .tx_power = tx_power,
         .sid = 0,
     };
+
+    // Remove advertising set 0 so that the next configuration starts with no
+    // data. The ESP32-C6 controller rejects legacy parameters while the set
+    // still holds more than 31 bytes of data from an earlier advertisement.
+    rc = ble_gap_ext_adv_remove(0);
+    if (rc != NIMBLE_OK && rc != BLE_HS_EALREADY) {
+        return rc;
+    }
 
     // Configure must come before setting payloads.
     rc = ble_gap_ext_adv_configure(0,
@@ -626,8 +732,12 @@ uint32_t _common_hal_bleio_adapter_start_advertising(bleio_adapter_obj_t *self,
         }
     }
 
+    // If timeout_ms is zero, it means advertise forever. This is different than ble_gap_adv_start().
     rc = ble_gap_ext_adv_start(0, timeout_ms, 0);
+
     #else
+    // Extended advertising not enabled.
+
     uint8_t conn_mode = connectable ? BLE_GAP_CONN_MODE_UND : BLE_GAP_CONN_MODE_NON;
     if (directed_to != NULL) {
         conn_mode = BLE_GAP_CONN_MODE_DIR;
@@ -654,8 +764,10 @@ uint32_t _common_hal_bleio_adapter_start_advertising(bleio_adapter_obj_t *self,
             return rc;
         }
     }
-    rc = ble_gap_adv_start(own_addr_type, directed_to != NULL ? &peer: NULL,
-        timeout_ms,
+    // If timeout_ms is BLE_HS_FOREVER, it means advertise forever. This is different than ble_gap_ext_adv_start().
+    rc = ble_gap_adv_start(own_addr_type,
+        directed_to != NULL ? &peer: NULL,
+        timeout_ms == 0 ? BLE_HS_FOREVER : timeout_ms,
         &adv_params,
         _advertising_event, self);
     #endif
@@ -733,13 +845,13 @@ void common_hal_bleio_adapter_stop_advertising(bleio_adapter_obj_t *self) {
 }
 
 bool common_hal_bleio_adapter_get_advertising(bleio_adapter_obj_t *self) {
-    return ble_gap_adv_active();
+    return common_hal_bleio_adapter_get_enabled(self) && ble_gap_adv_active();
 }
 
 bool common_hal_bleio_adapter_get_connected(bleio_adapter_obj_t *self) {
     for (size_t i = 0; i < BLEIO_TOTAL_CONNECTION_COUNT; i++) {
         bleio_connection_internal_t *connection = &bleio_connections[i];
-        if (connection->conn_handle != BLEIO_HANDLE_INVALID && connection->mtu != 0) {
+        if (connection->conn_handle != BLEIO_HANDLE_INVALID) {
             return true;
         }
     }
@@ -754,7 +866,7 @@ mp_obj_t common_hal_bleio_adapter_get_connections(bleio_adapter_obj_t *self) {
     mp_obj_t items[BLEIO_TOTAL_CONNECTION_COUNT];
     for (size_t i = 0; i < BLEIO_TOTAL_CONNECTION_COUNT; i++) {
         bleio_connection_internal_t *connection = &bleio_connections[i];
-        if (connection->conn_handle != BLEIO_HANDLE_INVALID && connection->mtu != 0) {
+        if (connection->conn_handle != BLEIO_HANDLE_INVALID) {
             if (connection->connection_obj == mp_const_none) {
                 connection->connection_obj = bleio_connection_new_from_internal(connection);
             }
@@ -817,10 +929,11 @@ void bleio_adapter_gc_collect(bleio_adapter_obj_t *adapter) {
 }
 
 void bleio_adapter_reset(bleio_adapter_obj_t *adapter) {
-    common_hal_bleio_adapter_stop_scan(adapter);
-    if (common_hal_bleio_adapter_get_advertising(adapter)) {
-        common_hal_bleio_adapter_stop_advertising(adapter);
+    if (!common_hal_bleio_adapter_get_enabled(&common_hal_bleio_adapter_obj)) {
+        return;
     }
+    common_hal_bleio_adapter_stop_scan(adapter);
+    common_hal_bleio_adapter_stop_advertising(adapter);
 
     adapter->connection_objs = NULL;
     for (size_t i = 0; i < BLEIO_TOTAL_CONNECTION_COUNT; i++) {
@@ -834,13 +947,13 @@ void bleio_adapter_reset(bleio_adapter_obj_t *adapter) {
 
     // Wait up to 125 ms (128 ticks) for disconnect to complete. This should be
     // greater than most connection intervals.
-    bool any_connected = false;
+    bool any_connected;
     uint64_t start_ticks = supervisor_ticks_ms64();
-    while (any_connected && supervisor_ticks_ms64() - start_ticks < 128) {
+    do {
         any_connected = false;
         for (size_t i = 0; i < BLEIO_TOTAL_CONNECTION_COUNT; i++) {
             bleio_connection_internal_t *connection = &bleio_connections[i];
             any_connected |= connection->conn_handle != BLEIO_HANDLE_INVALID;
         }
-    }
+    } while (any_connected && supervisor_ticks_ms64() - start_ticks < 128);
 }

@@ -8,7 +8,8 @@
 
 Supported format codes: ``b``, ``B``, ``h``, ``H``, ``i``, ``I``, ``l``,
 ``L``, ``q``, ``Q``, ``f``, ``d`` (the latter 2 depending on the
-floating-point support).
+floating-point support). ``d`` is not available on non-full builds, such as
+most SAMD21 boards.
 
 Classes
 -------
@@ -18,6 +19,10 @@ Classes
     Create array with elements of given type. Initial contents of the
     array are given by an `iterable`. If it is not provided, an empty
     array is created.
+
+    In addition to the methods below, array objects also implement the buffer
+    protocol. This means the contents of the entire array can be accessed as raw
+    bytes via a `memoryview` or other interfaces which use this protocol.
 
     .. method:: append(val)
 

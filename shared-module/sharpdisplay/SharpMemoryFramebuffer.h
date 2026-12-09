@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include "shared-module/displayio/lifetime.h"
+
 #include "py/obj.h"
 #include "shared-bindings/busio/SPI.h"
 #include "shared-bindings/digitalio/DigitalInOut.h"
@@ -13,6 +15,7 @@
 
 typedef struct {
     mp_obj_base_t base;
+    displayio_bus_lifetime_t bus_lifetime;
     busio_spi_obj_t *bus;
     busio_spi_obj_t inline_bus;
     digitalio_digitalinout_obj_t chip_select;
@@ -25,6 +28,12 @@ typedef struct {
     bool jdi_display;
 } sharpdisplay_framebuffer_obj_t;
 
+typedef struct {
+    mp_obj_t bus;
+} sharpdisplay_framebuffer_gc_heap_pointers_t;
+
 extern const framebuffer_p_t sharpdisplay_framebuffer_proto;
+
+sharpdisplay_framebuffer_gc_heap_pointers_t *sharpdisplay_framebuffer_on_vm_start(sharpdisplay_framebuffer_obj_t *self);
 
 void common_hal_sharpdisplay_framebuffer_collect_ptrs(sharpdisplay_framebuffer_obj_t *);

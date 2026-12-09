@@ -39,7 +39,7 @@
 //|            # Pad control register is updated using an MP-safe atomic XOR
 //|            pad_ctrl ^= (d << 4)
 //|            pad_ctrl &= 0x00000030
-//|            pads_bank0[p*4+0x3004:p*4+0x3008] = pad_ctrl.to_bytes(4, "little")
+//|            pads_bank0[p*4+0x1004:p*4+0x1008] = pad_ctrl.to_bytes(4, "little")
 //|
 //|        def rp2040_get_pad_drive(p):
 //|            pads_bank0 = memorymap.AddressRange(start=0x4001C000, length=0x4000)
@@ -51,14 +51,19 @@
 //|
 //|        # print GPIO16 pad drive strength
 //|        print(rp2040_get_pad_drive(16))
+//|
+//|     Note that the above example does **not** work on RP2350 because base
+//|     address and  organization of the "pads0" registers changed compared
+//|     to the RP2040.
 //|     """
 //|
 
-//|     def __init__(self, *, start, length) -> None:
+//|     def __init__(self, *, start: int, length: int) -> None:
 //|         """Constructs an address range starting at ``start`` and ending at
 //|         ``start + length``. An exception will be raised if any of the
 //|         addresses are invalid or protected."""
 //|         ...
+//|
 static mp_obj_t memorymap_addressrange_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *all_args) {
     enum { ARG_start, ARG_length };
     static const mp_arg_t allowed_args[] = {
@@ -87,7 +92,6 @@ static mp_obj_t memorymap_addressrange_make_new(const mp_obj_type_t *type, size_
     }
 
     memorymap_addressrange_obj_t *self = mp_obj_malloc(memorymap_addressrange_obj_t, &memorymap_addressrange_type);
-
     common_hal_memorymap_addressrange_construct(self, (uint8_t *)start, length);
 
     return MP_OBJ_FROM_PTR(self);
@@ -97,6 +101,7 @@ static mp_obj_t memorymap_addressrange_make_new(const mp_obj_type_t *type, size_
 //|     def __len__(self) -> int:
 //|         """Return the length. This is used by (`len`)"""
 //|         ...
+//|
 static mp_obj_t memorymap_addressrange_unary_op(mp_unary_op_t op, mp_obj_t self_in) {
     memorymap_addressrange_obj_t *self = MP_OBJ_TO_PTR(self_in);
     uint16_t len = common_hal_memorymap_addressrange_get_length(self);
@@ -128,6 +133,7 @@ static MP_DEFINE_CONST_DICT(memorymap_addressrange_locals_dict, memorymap_addres
 //|
 //|     @overload
 //|     def __setitem__(self, index: slice, value: ReadableBuffer) -> None: ...
+//|
 //|     @overload
 //|     def __setitem__(self, index: int, value: int) -> None:
 //|         """Set the value(s) at the given index.
@@ -136,6 +142,7 @@ static MP_DEFINE_CONST_DICT(memorymap_addressrange_locals_dict, memorymap_addres
 //|         when possible.
 //|         All others may use multiple transactions."""
 //|         ...
+//|
 //|
 static mp_obj_t memorymap_addressrange_subscr(mp_obj_t self_in, mp_obj_t index_in, mp_obj_t value) {
     if (value == MP_OBJ_NULL) {

@@ -42,7 +42,11 @@
 // A qstr is an index into the qstr pool.
 // The data for a qstr is \0 terminated (so they can be printed using printf)
 
+#if MICROPY_QSTR_BYTES_IN_HASH
 #define Q_HASH_MASK ((1 << (8 * MICROPY_QSTR_BYTES_IN_HASH)) - 1)
+#else
+#define Q_HASH_MASK (0xffff)
+#endif
 
 #if MICROPY_PY_THREAD && !MICROPY_PY_THREAD_GIL
 #define QSTR_ENTER() mp_thread_mutex_lock(&MP_STATE_VM(qstr_mutex), 1)
@@ -75,12 +79,14 @@ size_t qstr_compute_hash(const byte *data, size_t len) {
 // it is part of the .mpy ABI. See the top of py/persistentcode.c and
 // static_qstr_list in makeqstrdata.py. This pool is unsorted (although in a
 // future .mpy version we could re-order them and make it sorted). It also
-// contains additional qstrs that must have IDs <256, see operator_qstr_list
+// contains additional qstrs that must have IDs <256, see unsorted_qstr_list
 // in makeqstrdata.py.
+#if MICROPY_QSTR_BYTES_IN_HASH
 const qstr_hash_t mp_qstr_const_hashes_static[] = {
     #ifndef NO_QSTR
-#define QDEF0(id, hash, len, str) hash,
-#define QDEF1(id, hash, len, str)
+// CIRCUITPY-CHANGE: QDEF has an offset argument
+#define QDEF0(id, hash, len, offset, str) hash,
+#define QDEF1(id, hash, len, offset, str)
 // CIRCUITPY-CHANGE: translations
 #define TRANSLATION(id, length, compressed ...)
     #include "genhdr/qstrdefs.generated.h"
@@ -90,19 +96,40 @@ const qstr_hash_t mp_qstr_const_hashes_static[] = {
 #undef TRANSLATION
     #endif
 };
+#endif
 
-const qstr_len_t mp_qstr_const_lengths_static[] = {
+// CIRCUITPY-CHANGE: The ROM pools store their strings in one NUL-separated blob
+// per pool instead of a pointer array plus a length array. The blob is built by
+// the preprocessor concatenating each QDEF's string literal followed by "\0", in
+// file order; makeqstrdata.py computes the matching offsets, which are emitted as
+// the QDEF offset argument. The offsets array has one extra trailing entry, the
+// total blob length, so that qstr_len() is a difference of adjacent offsets. The
+// string literal's own implicit NUL accounts for the "- 1" in sizeof() below.
+const char mp_qstr_const_blob_static[] =
     #ifndef NO_QSTR
-#define QDEF0(id, hash, len, str) len,
-#define QDEF1(id, hash, len, str)
-// CIRCUITPY-CHANGE: translations
+#define QDEF0(id, hash, len, offset, str) str "\0"
+#define QDEF1(id, hash, len, offset, str)
 #define TRANSLATION(id, length, compressed ...)
     #include "genhdr/qstrdefs.generated.h"
 #undef QDEF0
 #undef QDEF1
-// CIRCUITPY-CHANGE: translations
+#undef TRANSLATION
+    #else
+    ""
+    #endif
+;
+
+const qstr_offset_t mp_qstr_const_offsets_static[] = {
+    #ifndef NO_QSTR
+#define QDEF0(id, hash, len, offset, str) offset,
+#define QDEF1(id, hash, len, offset, str)
+#define TRANSLATION(id, length, compressed ...)
+    #include "genhdr/qstrdefs.generated.h"
+#undef QDEF0
+#undef QDEF1
 #undef TRANSLATION
     #endif
+    sizeof(mp_qstr_const_blob_static) - 1,
 };
 
 const qstr_pool_t mp_qstr_const_pool_static = {
@@ -110,30 +137,24 @@ const qstr_pool_t mp_qstr_const_pool_static = {
     0,                  // no previous pool
     false,              // is_sorted
     MICROPY_ALLOC_QSTR_ENTRIES_INIT,
-    MP_QSTRnumber_of_static,   // corresponds to number of strings in array just below
+    MP_QSTRnumber_of_static,   // corresponds to number of strings in the blob
+    #if MICROPY_QSTR_BYTES_IN_HASH
     (qstr_hash_t *)mp_qstr_const_hashes_static,
-    (qstr_len_t *)mp_qstr_const_lengths_static,
-    {
-        #ifndef NO_QSTR
-#define QDEF0(id, hash, len, str) str,
-#define QDEF1(id, hash, len, str)
-// CIRCUITPY-CHANGE: translations
-#define TRANSLATION(id, length, compressed ...)
-        #include "genhdr/qstrdefs.generated.h"
-#undef QDEF0
-#undef QDEF1
-// CIRCUITPY-CHANGE: translations
-#undef TRANSLATION
-        #endif
-    },
+    #endif
+    // CIRCUITPY-CHANGE: strings live in the blob; no lengths array or qstrs[]
+    NULL,               // lengths
+    mp_qstr_const_blob_static,
+    mp_qstr_const_offsets_static,
 };
 
 // The next pool is the remainder of the qstrs defined in the firmware. This
 // is sorted.
+#if MICROPY_QSTR_BYTES_IN_HASH
 const qstr_hash_t mp_qstr_const_hashes[] = {
     #ifndef NO_QSTR
-#define QDEF0(id, hash, len, str)
-#define QDEF1(id, hash, len, str) hash,
+// CIRCUITPY-CHANGE: QDEF has an offset argument
+#define QDEF0(id, hash, len, offset, str)
+#define QDEF1(id, hash, len, offset, str) hash,
 // CIRCUITPY-CHANGE: translations
 #define TRANSLATION(id, length, compressed ...)
     #include "genhdr/qstrdefs.generated.h"
@@ -143,19 +164,34 @@ const qstr_hash_t mp_qstr_const_hashes[] = {
 #undef TRANSLATION
     #endif
 };
+#endif
 
-const qstr_len_t mp_qstr_const_lengths[] = {
+// CIRCUITPY-CHANGE: blob and offsets, see above
+const char mp_qstr_const_blob[] =
     #ifndef NO_QSTR
-#define QDEF0(id, hash, len, str)
-#define QDEF1(id, hash, len, str) len,
-// CIRCUITPY-CHANGE: translations
+#define QDEF0(id, hash, len, offset, str)
+#define QDEF1(id, hash, len, offset, str) str "\0"
 #define TRANSLATION(id, length, compressed ...)
     #include "genhdr/qstrdefs.generated.h"
 #undef QDEF0
 #undef QDEF1
-// CIRCUITPY-CHANGE: translations
+#undef TRANSLATION
+    #else
+    ""
+    #endif
+;
+
+const qstr_offset_t mp_qstr_const_offsets[] = {
+    #ifndef NO_QSTR
+#define QDEF0(id, hash, len, offset, str)
+#define QDEF1(id, hash, len, offset, str) offset,
+#define TRANSLATION(id, length, compressed ...)
+    #include "genhdr/qstrdefs.generated.h"
+#undef QDEF0
+#undef QDEF1
 #undef TRANSLATION
     #endif
+    sizeof(mp_qstr_const_blob) - 1,
 };
 
 const qstr_pool_t mp_qstr_const_pool = {
@@ -163,24 +199,18 @@ const qstr_pool_t mp_qstr_const_pool = {
     MP_QSTRnumber_of_static,
     true,               // is_sorted
     MICROPY_ALLOC_QSTR_ENTRIES_INIT,
-    MP_QSTRnumber_of - MP_QSTRnumber_of_static,   // corresponds to number of strings in array just below
+    MP_QSTRnumber_of - MP_QSTRnumber_of_static,   // corresponds to number of strings in the blob
+    #if MICROPY_QSTR_BYTES_IN_HASH
     (qstr_hash_t *)mp_qstr_const_hashes,
-    (qstr_len_t *)mp_qstr_const_lengths,
-    {
-        #ifndef NO_QSTR
-#define QDEF0(id, hash, len, str)
-#define QDEF1(id, hash, len, str) str,
-// CIRCUITPY-CHANGE: translations
-#define TRANSLATION(id, length, compressed ...)
-        #include "genhdr/qstrdefs.generated.h"
-#undef QDEF0
-#undef QDEF1
-// CIRCUITPY-CHANGE: translations
-#undef TRANSLATION
-        #endif
-    },
+    #endif
+    // CIRCUITPY-CHANGE: strings live in the blob; no lengths array or qstrs[]
+    NULL,               // lengths
+    mp_qstr_const_blob,
+    mp_qstr_const_offsets,
 };
 
+// If frozen code is enabled, then there is an additional, sorted, ROM pool
+// containing additional qstrs required by the frozen code.
 #ifdef MICROPY_QSTR_EXTRA_POOL
 extern const qstr_pool_t MICROPY_QSTR_EXTRA_POOL;
 #define CONST_POOL MICROPY_QSTR_EXTRA_POOL
@@ -202,7 +232,7 @@ void qstr_init(void) {
     #endif
 }
 
-STATIC const qstr_pool_t *find_qstr(qstr *q) {
+static const qstr_pool_t *find_qstr(qstr *q) {
     // search pool for this qstr
     // total_prev_len==0 in the final pool, so the loop will always terminate
     const qstr_pool_t *pool = MP_STATE_VM(last_pool);
@@ -214,9 +244,30 @@ STATIC const qstr_pool_t *find_qstr(qstr *q) {
     return pool;
 }
 
+// CIRCUITPY-CHANGE: ROM pools keep their strings in a blob addressed by offsets;
+// runtime pools keep a pointer array and a length array. See qstr_pool_t.
+static inline const char *pool_str(const qstr_pool_t *pool, size_t at) {
+    if (pool->blob != NULL) {
+        return pool->blob + pool->offsets[at];
+    }
+    return pool->qstrs[at];
+}
+
+static inline size_t pool_len(const qstr_pool_t *pool, size_t at) {
+    if (pool->blob != NULL) {
+        return pool->offsets[at + 1] - pool->offsets[at] - 1;
+    }
+    return pool->lengths[at];
+}
+
 // qstr_mutex must be taken while in this function
-STATIC qstr qstr_add(mp_uint_t hash, mp_uint_t len, const char *q_ptr) {
+static qstr qstr_add(mp_uint_t len, const char *q_ptr) {
+    #if MICROPY_QSTR_BYTES_IN_HASH
+    mp_uint_t hash = qstr_compute_hash((const byte *)q_ptr, len);
     DEBUG_printf("QSTR: add hash=%d len=%d data=%.*s\n", hash, len, len, q_ptr);
+    #else
+    DEBUG_printf("QSTR: add len=%d data=%.*s\n", len, len, q_ptr);
+    #endif
 
     // make sure we have room in the pool for a new qstr
     if (MP_STATE_VM(last_pool)->len >= MP_STATE_VM(last_pool)->alloc) {
@@ -226,7 +277,11 @@ STATIC qstr qstr_add(mp_uint_t hash, mp_uint_t len, const char *q_ptr) {
         new_alloc = MAX(MICROPY_ALLOC_QSTR_ENTRIES_INIT, new_alloc);
         #endif
         mp_uint_t pool_size = sizeof(qstr_pool_t)
-            + (sizeof(const char *) + sizeof(qstr_hash_t) + sizeof(qstr_len_t)) * new_alloc;
+            + (sizeof(const char *)
+                #if MICROPY_QSTR_BYTES_IN_HASH
+                + sizeof(qstr_hash_t)
+                #endif
+                + sizeof(qstr_len_t)) * new_alloc;
         qstr_pool_t *pool = (qstr_pool_t *)m_malloc_maybe(pool_size);
         if (pool == NULL) {
             // Keep qstr_last_chunk consistent with qstr_pool_t: qstr_last_chunk is not scanned
@@ -238,8 +293,15 @@ STATIC qstr qstr_add(mp_uint_t hash, mp_uint_t len, const char *q_ptr) {
             QSTR_EXIT();
             m_malloc_fail(new_alloc);
         }
+        #if MICROPY_QSTR_BYTES_IN_HASH
         pool->hashes = (qstr_hash_t *)(pool->qstrs + new_alloc);
         pool->lengths = (qstr_len_t *)(pool->hashes + new_alloc);
+        #else
+        pool->lengths = (qstr_len_t *)(pool->qstrs + new_alloc);
+        #endif
+        // CIRCUITPY-CHANGE: runtime pools use qstrs[] and lengths, not a blob
+        pool->blob = NULL;
+        pool->offsets = NULL;
         pool->prev = MP_STATE_VM(last_pool);
         pool->total_prev_len = MP_STATE_VM(last_pool)->total_prev_len + MP_STATE_VM(last_pool)->len;
         pool->alloc = new_alloc;
@@ -250,7 +312,9 @@ STATIC qstr qstr_add(mp_uint_t hash, mp_uint_t len, const char *q_ptr) {
 
     // add the new qstr
     mp_uint_t at = MP_STATE_VM(last_pool)->len;
+    #if MICROPY_QSTR_BYTES_IN_HASH
     MP_STATE_VM(last_pool)->hashes[at] = hash;
+    #endif
     MP_STATE_VM(last_pool)->lengths[at] = len;
     MP_STATE_VM(last_pool)->qstrs[at] = q_ptr;
     MP_STATE_VM(last_pool)->len++;
@@ -265,8 +329,10 @@ qstr qstr_find_strn(const char *str, size_t str_len) {
         return MP_QSTR_;
     }
 
+    #if MICROPY_QSTR_BYTES_IN_HASH
     // work out hash of str
     size_t str_hash = qstr_compute_hash((const byte *)str, str_len);
+    #endif
 
     // search pools for the data
     for (const qstr_pool_t *pool = MP_STATE_VM(last_pool); pool != NULL; pool = pool->prev) {
@@ -277,7 +343,8 @@ qstr qstr_find_strn(const char *str, size_t str_len) {
         if (pool->is_sorted) {
             while (high - low > 1) {
                 size_t mid = (low + high) / 2;
-                int cmp = strncmp(str, pool->qstrs[mid], str_len);
+                // CIRCUITPY-CHANGE: pool accessor
+                int cmp = strncmp(str, pool_str(pool, mid), str_len);
                 if (cmp <= 0) {
                     high = mid;
                 } else {
@@ -288,8 +355,13 @@ qstr qstr_find_strn(const char *str, size_t str_len) {
 
         // sequential search for the remaining strings
         for (mp_uint_t at = low; at < high + 1; at++) {
-            if (pool->hashes[at] == str_hash && pool->lengths[at] == str_len
-                && memcmp(pool->qstrs[at], str, str_len) == 0) {
+            if (
+                #if MICROPY_QSTR_BYTES_IN_HASH
+                pool->hashes[at] == str_hash &&
+                #endif
+                // CIRCUITPY-CHANGE: pool accessors
+                pool_len(pool, at) == str_len
+                && memcmp(pool_str(pool, at), str, str_len) == 0) {
                 return pool->total_prev_len + at;
             }
         }
@@ -303,7 +375,7 @@ qstr qstr_from_str(const char *str) {
     return qstr_from_strn(str, strlen(str));
 }
 
-qstr qstr_from_strn(const char *str, size_t len) {
+static qstr qstr_from_strn_helper(const char *str, size_t len, bool data_is_static) {
     QSTR_ENTER();
     qstr q = qstr_find_strn(str, len);
     if (q == 0) {
@@ -313,6 +385,12 @@ qstr qstr_from_strn(const char *str, size_t len) {
         if (len >= (1 << (8 * MICROPY_QSTR_BYTES_IN_LEN))) {
             QSTR_EXIT();
             mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("name too long"));
+        }
+
+        if (data_is_static) {
+            // Given string data will be forever available so use it directly.
+            assert(str[len] == '\0');
+            goto add;
         }
 
         // compute number of bytes needed to intern this string
@@ -337,10 +415,11 @@ qstr qstr_from_strn(const char *str, size_t len) {
             if (al < MICROPY_ALLOC_QSTR_CHUNK_INIT) {
                 al = MICROPY_ALLOC_QSTR_CHUNK_INIT;
             }
-            MP_STATE_VM(qstr_last_chunk) = m_new_maybe(char, al);
+            // CIRCUITPY-CHANGE: Don't collect the QSTR blocks that only contain a chunk of a string
+            MP_STATE_VM(qstr_last_chunk) = m_malloc_maybe_without_collect(sizeof(char) * al);
             if (MP_STATE_VM(qstr_last_chunk) == NULL) {
                 // failed to allocate a large chunk so try with exact size
-                MP_STATE_VM(qstr_last_chunk) = m_new_maybe(char, n_bytes);
+                MP_STATE_VM(qstr_last_chunk) = m_malloc_maybe_without_collect(sizeof(char) * n_bytes);
                 if (MP_STATE_VM(qstr_last_chunk) == NULL) {
                     QSTR_EXIT();
                     m_malloc_fail(n_bytes);
@@ -356,34 +435,55 @@ qstr qstr_from_strn(const char *str, size_t len) {
         MP_STATE_VM(qstr_last_used) += n_bytes;
 
         // store the interned strings' data
-        size_t hash = qstr_compute_hash((const byte *)str, len);
         memcpy(q_ptr, str, len);
         q_ptr[len] = '\0';
-        q = qstr_add(hash, len, q_ptr);
+        str = q_ptr;
+
+    add:
+        q = qstr_add(len, str);
     }
     QSTR_EXIT();
     return q;
 }
 
+qstr qstr_from_strn(const char *str, size_t len) {
+    return qstr_from_strn_helper(str, len, false);
+}
+
+#if MICROPY_VFS_ROM
+// Create a new qstr that can forever reference the given string data.
+qstr qstr_from_strn_static(const char *str, size_t len) {
+    return qstr_from_strn_helper(str, len, true);
+}
+#endif
+
 mp_uint_t qstr_hash(qstr q) {
     const qstr_pool_t *pool = find_qstr(&q);
+    #if MICROPY_QSTR_BYTES_IN_HASH
     return pool->hashes[q];
+    #else
+    // CIRCUITPY-CHANGE: pool accessors
+    return qstr_compute_hash((byte *)pool_str(pool, q), pool_len(pool, q));
+    #endif
 }
 
 size_t qstr_len(qstr q) {
     const qstr_pool_t *pool = find_qstr(&q);
-    return pool->lengths[q];
+    // CIRCUITPY-CHANGE: pool accessor
+    return pool_len(pool, q);
 }
 
 const char *qstr_str(qstr q) {
     const qstr_pool_t *pool = find_qstr(&q);
-    return pool->qstrs[q];
+    // CIRCUITPY-CHANGE: pool accessor
+    return pool_str(pool, q);
 }
 
 const byte *qstr_data(qstr q, size_t *len) {
     const qstr_pool_t *pool = find_qstr(&q);
-    *len = pool->lengths[q];
-    return (byte *)pool->qstrs[q];
+    // CIRCUITPY-CHANGE: pool accessors
+    *len = pool_len(pool, q);
+    return (byte *)pool_str(pool, q);
 }
 
 void qstr_pool_info(size_t *n_pool, size_t *n_qstr, size_t *n_str_data_bytes, size_t *n_total_bytes) {
@@ -402,7 +502,11 @@ void qstr_pool_info(size_t *n_pool, size_t *n_qstr, size_t *n_str_data_bytes, si
         *n_total_bytes += gc_nbytes(pool); // this counts actual bytes used in heap
         #else
         *n_total_bytes += sizeof(qstr_pool_t)
-            + (sizeof(const char *) + sizeof(qstr_hash_t) + sizeof(qstr_len_t)) * pool->alloc;
+            + (sizeof(const char *)
+                #if MICROPY_QSTR_BYTES_IN_HASH
+                + sizeof(qstr_hash_t)
+                #endif
+                + sizeof(qstr_len_t)) * pool->alloc;
         #endif
     }
     *n_total_bytes += *n_str_data_bytes;
@@ -431,7 +535,7 @@ void qstr_dump_data(void) {
 #else
 
 // Emit the compressed_string_data string.
-#define MP_COMPRESSED_DATA(x) STATIC const char *compressed_string_data = x;
+#define MP_COMPRESSED_DATA(x) static const char *compressed_string_data = x;
 #define MP_MATCH_COMPRESSED(a, b)
 #include "genhdr/compressed.data.h"
 #undef MP_COMPRESSED_DATA
@@ -445,7 +549,7 @@ void qstr_dump_data(void) {
 // The compressed string data is delimited by setting high bit in the final char of each word.
 // e.g. aaaa<0x80|a>bbbbbb<0x80|b>....
 // This method finds the n'th string.
-STATIC const byte *find_uncompressed_string(uint8_t n) {
+static const byte *find_uncompressed_string(uint8_t n) {
     const byte *c = (byte *)compressed_string_data;
     while (n > 0) {
         while ((*c & 0x80) == 0) {

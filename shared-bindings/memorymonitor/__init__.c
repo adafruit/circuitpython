@@ -15,15 +15,17 @@
 
 //| """Memory monitoring helpers"""
 //|
+//|
 
 //| class AllocationError(Exception):
 //|     """Catchall exception for allocation related errors."""
 //|
 //|     ...
 //|
+//|
 MP_DEFINE_MEMORYMONITOR_EXCEPTION(AllocationError, Exception)
 
-NORETURN void mp_raise_memorymonitor_AllocationError(mp_rom_error_text_t fmt, ...) {
+MP_NORETURN void mp_raise_memorymonitor_AllocationError(mp_rom_error_text_t fmt, ...) {
     va_list argptr;
     va_start(argptr, fmt);
     mp_obj_t exception = mp_obj_new_exception_msg_vlist(&mp_type_memorymonitor_AllocationError, fmt, argptr);

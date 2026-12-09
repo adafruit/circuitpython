@@ -14,7 +14,7 @@
 #include "shared-bindings/microcontroller/Pin.h"
 #include "shared-bindings/digitalio/DigitalInOut.h"
 
-#include "src/rp2_common/hardware_gpio/include/hardware/gpio.h"
+#include "hardware/gpio.h"
 
 #if CIRCUITPY_CYW43
 #include "pico/cyw43_arch.h"
@@ -41,16 +41,27 @@ digitalinout_result_t common_hal_digitalio_digitalinout_construct(
 
     // Set to input. No output value.
     gpio_init(pin->number);
+    // Start with no pull. A pin that has not been reset since power-on
+    // still has the pad's reset default, which is a pull-down.
+    gpio_disable_pulls(pin->number);
     return DIGITALINOUT_OK;
-}
-
-void common_hal_digitalio_digitalinout_never_reset(
-    digitalio_digitalinout_obj_t *self) {
-    never_reset_pin_number(self->pin->number);
 }
 
 bool common_hal_digitalio_digitalinout_deinited(digitalio_digitalinout_obj_t *self) {
     return self->pin == NULL;
+}
+
+bool common_hal_digitalio_digitalinout_is_moveable(digitalio_digitalinout_obj_t *self) {
+    return !common_hal_digitalio_digitalinout_deinited(self);
+}
+
+bool common_hal_digitalio_digitalinout_move(digitalio_digitalinout_obj_t *self, digitalio_digitalinout_obj_t *destination) {
+    if (!common_hal_digitalio_digitalinout_is_moveable(self)) {
+        return false;
+    }
+    *destination = *self;
+    self->pin = NULL;
+    return true;
 }
 
 void common_hal_digitalio_digitalinout_deinit(digitalio_digitalinout_obj_t *self) {
@@ -114,7 +125,7 @@ void common_hal_digitalio_digitalinout_set_value(
     #endif
     if (self->open_drain && value) {
         // If true and open-drain, set the direction -before- setting
-        // the pin value, to to avoid a high glitch on the pin before
+        // the pin value, to avoid a high glitch on the pin before
         // switching from output to input for open-drain.
         gpio_set_dir(pin, GPIO_IN);
         gpio_put(pin, value);
@@ -213,19 +224,26 @@ volatile uint32_t *common_hal_digitalio_digitalinout_get_reg(digitalio_digitalin
     #endif
     const uint8_t pin = self->pin->number;
 
-    *mask = 1u << pin;
+    // GPIO32 and up are in the separate SIO "hi" registers.
+    #if NUM_BANK0_GPIOS > 32
+    const bool hi = pin >= 32;
+    #else
+    const bool hi = false;
+    #endif
+
+    *mask = 1u << (pin & 0x1fu);
 
     switch (op) {
         case DIGITALINOUT_REG_READ:
-            return (volatile uint32_t *)&sio_hw->gpio_in;
+            return (volatile uint32_t *)(hi ? &sio_hw->gpio_hi_in : &sio_hw->gpio_in);
         case DIGITALINOUT_REG_WRITE:
-            return &sio_hw->gpio_out;
+            return hi ? &sio_hw->gpio_hi_out : &sio_hw->gpio_out;
         case DIGITALINOUT_REG_SET:
-            return &sio_hw->gpio_set;
+            return hi ? &sio_hw->gpio_hi_set : &sio_hw->gpio_set;
         case DIGITALINOUT_REG_RESET:
-            return &sio_hw->gpio_clr;
+            return hi ? &sio_hw->gpio_hi_clr : &sio_hw->gpio_clr;
         case DIGITALINOUT_REG_TOGGLE:
-            return &sio_hw->gpio_togl;
+            return hi ? &sio_hw->gpio_hi_togl : &sio_hw->gpio_togl;
         default:
             return NULL;
     }

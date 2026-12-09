@@ -46,7 +46,18 @@ void common_hal_max3421e_max3421e_construct(max3421e_max3421e_obj_t *self,
 
     common_hal_digitalio_digitalinout_construct(&self->irq, irq);
 
-    common_hal_max3421e_max3421e_init_irq(self);
+    // init_irq() can raise, for example on an irq pin without an external
+    // interrupt. bus is still NULL, so the object reads as deinited and its
+    // finaliser won't release the pins: release them here.
+    nlr_buf_t nlr;
+    if (nlr_push(&nlr) == 0) {
+        common_hal_max3421e_max3421e_init_irq(self);
+        nlr_pop();
+    } else {
+        common_hal_digitalio_digitalinout_deinit(&self->chip_select);
+        common_hal_digitalio_digitalinout_deinit(&self->irq);
+        nlr_jump(nlr.ret_val);
+    }
 
     self->bus = spi;
     self->baudrate = baudrate;
@@ -83,7 +94,7 @@ void common_hal_max3421e_max3421e_deinit(max3421e_max3421e_obj_t *self) {
 // anyway. Don't run background tasks because this function is used by
 // tuh_task() which is run as a background task.
 #if CFG_TUSB_OS == OPT_OS_NONE
-void osal_task_delay(uint32_t msec) {
+void tusb_time_delay_ms_api(uint32_t msec) {
     uint32_t end_time = common_hal_time_monotonic_ms() + msec;
     while (common_hal_time_monotonic_ms() < end_time) {
         if (tuh_callback.prev != NULL) {
@@ -120,6 +131,25 @@ void max3421e_interrupt_handler(max3421e_max3421e_obj_t *arg) {
     // Schedule the CP background callback.
     background_callback_add(&tuh_callback, tuh_interrupt_callback, (void *)self);
     common_hal_max3421e_max3421e_irq_enabled(self, false);
+}
+
+// tuh_max3421_spi_cs_api() can't wait for a bus that other code holds (Python
+// code, a display refresh or an SD card read can all run background tasks while
+// holding it), so it skips the transfer. TinyUSB then acts on register values it
+// never read, and a dropped transfer start leaves busy_lock set with no
+// transfer-done interrupt to clear it, so the host stalls until reset.
+// usb_background() asks this first and runs tuh_task() later instead.
+bool max3421e_spi_busy(void) {
+    max3421e_max3421e_obj_t *self = _active;
+    if (self == NULL || common_hal_max3421e_max3421e_deinited(self) ||
+        common_hal_busio_spi_deinited(self->bus)) {
+        return false;
+    }
+    if (!common_hal_busio_spi_try_lock(self->bus)) {
+        return true;
+    }
+    common_hal_busio_spi_unlock(self->bus);
+    return false;
 }
 
 // API to control MAX3421 SPI CS

@@ -6,21 +6,28 @@
 //
 // SPDX-License-Identifier: MIT
 
+// Needed to reach mbedtls_pk_context's private pub_raw/pub_raw_len fields --
+// see the mbedtls_pk_wrap_psa() workaround in
+// common_hal_ssl_sslcontext_wrap_socket() below.
+#define MBEDTLS_ALLOW_PRIVATE_ACCESS
+
+#include <string.h>
+
 #include "shared-bindings/ssl/SSLSocket.h"
 #include "shared-bindings/ssl/SSLContext.h"
 
 #include "shared/runtime/interrupt_char.h"
 #include "shared/netutils/netutils.h"
+#include "mbedtls/version.h"
+#include "psa/crypto.h"
 #include "py/mperrno.h"
 #include "py/mphal.h"
-#include "py/objstr.h"
+#include "py/objarray.h"
 #include "py/runtime.h"
 #include "py/stream.h"
 #include "supervisor/shared/tick.h"
 
 #include "shared-bindings/socketpool/enum.h"
-
-#include "mbedtls/version.h"
 
 #define MP_STREAM_POLL_RDWR (MP_STREAM_POLL_RD | MP_STREAM_POLL_WR)
 
@@ -28,23 +35,66 @@
 #include "../../lib/mbedtls_errors/mp_mbedtls_errors.c"
 #endif
 
-#if MBEDTLS_VERSION_MAJOR >= 3
-#include "shared-bindings/os/__init__.h"
-#endif
-
 #ifdef MBEDTLS_DEBUG_C
 #include "mbedtls/debug.h"
 static void mbedtls_debug(void *ctx, int level, const char *file, int line, const char *str) {
     (void)ctx;
     (void)level;
-    mp_printf(&mp_plat_print, "DBG:%s:%04d: %s\n", file, line, str);
+    mp_printf(&mp_plat_print, "DBG:%s:%04d: %s", file, line, str);
 }
 #define DEBUG_PRINT(fmt, ...) mp_printf(&mp_plat_print, "DBG:%s:%04d: " fmt "\n", __FILE__, __LINE__,##__VA_ARGS__)
 #else
 #define DEBUG_PRINT(...) do {} while (0)
 #endif
 
-static NORETURN void mbedtls_raise_error(int err) {
+// Raise an OSError for an mbedtls error code.
+// `flags` is a bitmask from mbedtls_ssl_get_verify_result(), or 0 if not a verify error.
+static MP_NORETURN void mbedtls_raise_error_flags(int err, uint32_t flags) {
+    // In mbedtls 4.x with TF-PSA-Crypto 1.x, the legacy mbedtls error constants
+    // were renumbered into the PSA status space (mbedtls/compat-3-crypto.h), so
+    // crypto-layer failures surface from the TLS layer as PSA statuses
+    // (-132 .. -153). These collide both with legacy mbedtls codes and with the
+    // socket errno passthrough below, so translate them to conventional POSIX
+    // errnos first.
+    switch (err) {
+        case PSA_ERROR_GENERIC_ERROR:
+        case PSA_ERROR_COMMUNICATION_FAILURE:
+        case PSA_ERROR_STORAGE_FAILURE:
+        case PSA_ERROR_HARDWARE_FAILURE:
+        case PSA_ERROR_INSUFFICIENT_ENTROPY:
+        case PSA_ERROR_INSUFFICIENT_DATA:
+        case PSA_ERROR_SERVICE_FAILURE:
+        case PSA_ERROR_CORRUPTION_DETECTED:
+        case PSA_ERROR_DATA_CORRUPT:
+            mp_raise_OSError(MP_EIO);
+        case PSA_ERROR_NOT_PERMITTED:
+        case PSA_ERROR_BAD_STATE:
+            mp_raise_OSError(MP_EPERM);
+        case PSA_ERROR_NOT_SUPPORTED:
+            mp_raise_OSError(MP_EOPNOTSUPP);
+        case PSA_ERROR_BUFFER_TOO_SMALL:
+            mp_raise_OSError(MP_ENOBUFS);
+        case PSA_ERROR_ALREADY_EXISTS:
+            mp_raise_OSError(MP_EEXIST);
+        case PSA_ERROR_DOES_NOT_EXIST:
+            mp_raise_OSError(MP_ENOENT);
+        case PSA_ERROR_INVALID_HANDLE:
+            mp_raise_OSError(MP_EBADF);
+        case PSA_ERROR_INSUFFICIENT_MEMORY:
+            mp_raise_OSError(MP_ENOMEM);
+        case PSA_ERROR_INSUFFICIENT_STORAGE:
+            mp_raise_OSError(MP_ENOSPC);
+        case PSA_ERROR_INVALID_SIGNATURE:
+        case PSA_ERROR_INVALID_PADDING:
+        case PSA_ERROR_INVALID_ARGUMENT:
+        case PSA_ERROR_DATA_INVALID:
+        default:
+            if (err >= -153 && err <= -132) {
+                mp_raise_OSError(MP_EINVAL);
+            }
+            break;
+    }
+
     // _mbedtls_ssl_send and _mbedtls_ssl_recv (below) turn positive error codes from the
     // underlying socket into negative codes to pass them through mbedtls. Here we turn them
     // positive again so they get interpreted as the OSError they really are. The
@@ -57,35 +107,76 @@ static NORETURN void mbedtls_raise_error(int err) {
         mp_raise_OSError(MP_EWOULDBLOCK);
     }
 
+    // All ones means mbedtls says it has nothing to report: it set to all ones
+    // when a verify callback fails, and mbedtls_ssl_get_verify_result() returns
+    // this when there is no session at all.
+    if (flags == UINT32_MAX) {
+        flags = 0;
+    }
+
     #if defined(MBEDTLS_ERROR_C)
     // Including mbedtls_strerror takes about 1.5KB due to the error strings.
     // MBEDTLS_ERROR_C is the define used by mbedtls to conditionally include mbedtls_strerror.
     // It is set/unset in the MBEDTLS_CONFIG_FILE which is defined in the Makefile.
 
-    // Try to allocate memory for the message
-    #define ERR_STR_MAX 80  // mbedtls_strerror truncates if it doesn't fit
-    mp_obj_str_t *o_str = m_new_obj_maybe(mp_obj_str_t);
-    byte *o_str_buf = m_new_maybe(byte, ERR_STR_MAX);
-    if (o_str == NULL || o_str_buf == NULL) {
+    // Large enough for the longest mbedtls_strerror() output, which is about 100
+    // characters when it joins a high-level and a low-level name with '+', and for
+    // the longest certificate verification failure name, which is 81 characters.
+    #define ERR_STR_MAX 128  // mbedtls_strerror truncates if it doesn't fit
+    // One byte larger than the bound passed to mbedtls_strerror(), so that the
+    // strncpy() inside it has a bound smaller than the size of buf. Truncation
+    // there is safe and deliberate, but an equal bound trips -Wstringop-truncation.
+    char buf[ERR_STR_MAX + 1];
+
+    // Assemble the error message in a vstr.
+    // If we run out of heap, catch the MemoryError and fall back to just the error number.
+    mp_obj_t exc;
+    nlr_buf_t nlr;
+    if (nlr_push(&nlr) == 0) {
+        vstr_t vstr;
+        vstr_init(&vstr, ERR_STR_MAX);
+
+        mbedtls_strerror(err, buf, ERR_STR_MAX);
+        vstr_add_str(&vstr, buf);
+
+        #if !defined(MBEDTLS_X509_REMOVE_INFO)
+        // Call mbedtls_x509_crt_verify_info() to get the error string
+        // for each individual verify error bit.
+        // This allows for easier string management.
+        // Several verify errorbits are often set at once:
+        // mbedtls or's together the error flags of every certificate in the chain.
+        // For instance, a cert served under the wrong name and signed by an
+        // unknown CA reports CN_MISMATCH and NOT_TRUSTED together.
+        for (uint32_t bit = 1; bit != 0; bit <<= 1) {
+            if ((flags & bit) == 0) {
+                continue;
+            }
+            // The prefix is added to the beginning of the message.
+            // We drop the supplied trailing newline.
+            int info_len = mbedtls_x509_crt_verify_info(buf, ERR_STR_MAX, "; ", bit);
+            if (info_len > 1) {
+                // -1 to drop the newline.
+                vstr_add_strn(&vstr, buf, info_len - 1);
+            }
+        }
+        #endif
+
+        mp_obj_t args[2] = { MP_OBJ_NEW_SMALL_INT(err), mp_obj_new_str_from_utf8_vstr(&vstr) };
+        exc = mp_obj_exception_make_new(&mp_type_OSError, 2, 0, args);
+        nlr_pop();
+    } else {
+        // Could not build the message, so report the number by itself.
         mp_raise_OSError(err);
     }
-
-    // print the error message into the allocated buffer
-    mbedtls_strerror(err, (char *)o_str_buf, ERR_STR_MAX);
-    size_t len = strlen((char *)o_str_buf);
-
-    // Put the exception object together
-    o_str->base.type = &mp_type_str;
-    o_str->data = o_str_buf;
-    o_str->len = len;
-    o_str->hash = qstr_compute_hash(o_str->data, o_str->len);
-    // raise
-    mp_obj_t args[2] = { MP_OBJ_NEW_SMALL_INT(err), MP_OBJ_FROM_PTR(o_str)};
-    nlr_raise(mp_obj_exception_make_new(&mp_type_OSError, 2, 0, args));
+    nlr_raise(exc);
     #else
-    // mbedtls is compiled without error strings so we simply return the err number
+    // mbedtls is compiled without error strings, so just return the err number
     mp_raise_OSError(err); // err is typically a large negative number
     #endif
+}
+
+static MP_NORETURN void mbedtls_raise_error(int err) {
+    mbedtls_raise_error_flags(err, 0);
 }
 
 // Because ssl_socket_send and ssl_socket_recv_into are callbacks from mbedtls code,
@@ -144,8 +235,6 @@ static void ssl_socket_close(ssl_sslsocket_obj_t *self) {
     if (nlr_push(&nlr) == 0) {
         mp_call_method_n_kw(0, 0, self->close_args);
         nlr_pop();
-    } else {
-        nlr_pop();
     }
 }
 
@@ -200,16 +289,6 @@ static int _mbedtls_ssl_recv(void *ctx, byte *buf, size_t len) {
 }
 
 
-#if MBEDTLS_VERSION_MAJOR >= 3
-static int urandom_adapter(void *unused, unsigned char *buf, size_t n) {
-    int result = common_hal_os_urandom(buf, n);
-    if (result) {
-        return 0;
-    }
-    return MBEDTLS_ERR_SSL_INTERNAL_ERROR;
-}
-#endif
-
 ssl_sslsocket_obj_t *common_hal_ssl_sslcontext_wrap_socket(ssl_sslcontext_obj_t *self,
     mp_obj_t socket, bool server_side, const char *server_hostname) {
 
@@ -218,11 +297,12 @@ ssl_sslsocket_obj_t *common_hal_ssl_sslcontext_wrap_socket(ssl_sslcontext_obj_t 
         mp_raise_RuntimeError(MP_ERROR_TEXT("Invalid socket for TLS"));
     }
 
-    ssl_sslsocket_obj_t *o = m_new_obj_with_finaliser(ssl_sslsocket_obj_t);
-    o->base.type = &ssl_sslsocket_type;
+    ssl_sslsocket_obj_t *o = mp_obj_malloc_with_finaliser(ssl_sslsocket_obj_t, &ssl_sslsocket_type);
     o->ssl_context = self;
     o->sock_obj = socket;
     o->poll_mask = 0;
+    // A missing method raises below. Keep the finaliser away until the object is complete.
+    o->closed = true;
 
     mp_load_method(socket, MP_QSTR_accept, o->accept_args);
     mp_load_method(socket, MP_QSTR_bind, o->bind_args);
@@ -233,26 +313,19 @@ ssl_sslsocket_obj_t *common_hal_ssl_sslcontext_wrap_socket(ssl_sslcontext_obj_t 
     mp_load_method(socket, MP_QSTR_send, o->send_args);
     mp_load_method(socket, MP_QSTR_settimeout, o->settimeout_args);
     mp_load_method(socket, MP_QSTR_setsockopt, o->setsockopt_args);
+    o->closed = false;
 
     mbedtls_ssl_init(&o->ssl);
     mbedtls_ssl_config_init(&o->conf);
     mbedtls_x509_crt_init(&o->cacert);
     mbedtls_x509_crt_init(&o->cert);
     mbedtls_pk_init(&o->pkey);
-    mbedtls_ctr_drbg_init(&o->ctr_drbg);
     #ifdef MBEDTLS_DEBUG_C
     // Debug level (0-4) 1=warning, 2=info, 3=debug, 4=verbose
     mbedtls_debug_set_threshold(4);
     #endif
 
-    mbedtls_entropy_init(&o->entropy);
-    const byte seed[] = "upy";
-    int ret = mbedtls_ctr_drbg_seed(&o->ctr_drbg, mbedtls_entropy_func, &o->entropy, seed, sizeof(seed));
-    if (ret != 0) {
-        goto cleanup;
-    }
-
-    ret = mbedtls_ssl_config_defaults(&o->conf,
+    int ret = mbedtls_ssl_config_defaults(&o->conf,
         server_side ? MBEDTLS_SSL_IS_SERVER : MBEDTLS_SSL_IS_CLIENT,
         MBEDTLS_SSL_TRANSPORT_STREAM,
         MBEDTLS_SSL_PRESET_DEFAULT);
@@ -260,7 +333,9 @@ ssl_sslsocket_obj_t *common_hal_ssl_sslcontext_wrap_socket(ssl_sslcontext_obj_t 
         goto cleanup;
     }
 
-    if (self->crt_bundle_attach != NULL) {
+    if (self->crt_bundle_attach != NULL && !server_side) {
+        // The root bundle checks servers. A server checks clients only
+        // against a CA loaded with load_verify_locations().
         mbedtls_ssl_conf_authmode(&o->conf, MBEDTLS_SSL_VERIFY_REQUIRED);
         self->crt_bundle_attach(&o->conf);
     } else if (self->cacert_buf && self->cacert_bytes) {
@@ -274,7 +349,6 @@ ssl_sslsocket_obj_t *common_hal_ssl_sslcontext_wrap_socket(ssl_sslcontext_obj_t 
     } else {
         mbedtls_ssl_conf_authmode(&o->conf, MBEDTLS_SSL_VERIFY_NONE);
     }
-    mbedtls_ssl_conf_rng(&o->conf, mbedtls_ctr_drbg_random, &o->ctr_drbg);
     #ifdef MBEDTLS_DEBUG_C
     mbedtls_ssl_conf_dbg(&o->conf, mbedtls_debug, NULL);
     #endif
@@ -294,15 +368,31 @@ ssl_sslsocket_obj_t *common_hal_ssl_sslcontext_wrap_socket(ssl_sslcontext_obj_t 
     mbedtls_ssl_set_bio(&o->ssl, o, _mbedtls_ssl_send, _mbedtls_ssl_recv, NULL);
 
     if (self->cert_buf.buf != NULL) {
-        #if MBEDTLS_VERSION_MAJOR >= 3
-        ret = mbedtls_pk_parse_key(&o->pkey, self->key_buf.buf, self->key_buf.len + 1, NULL, 0, urandom_adapter, NULL);
-        #else
-        ret = mbedtls_pk_parse_key(&o->pkey, self->key_buf.buf, self->key_buf.len + 1, NULL, 0);
-        #endif
+        // Parsed first so its public key is available for the
+        // mbedtls_pk_wrap_psa() workaround below.
+        ret = mbedtls_x509_crt_parse(&o->cert, self->cert_buf.buf, self->cert_buf.len + 1);
         if (ret != 0) {
             goto cleanup;
         }
-        ret = mbedtls_x509_crt_parse(&o->cert, self->cert_buf.buf, self->cert_buf.len + 1);
+
+        if (self->hw_key_id != 0) {
+            // mbedtls_pk_wrap_psa() unconditionally calls
+            // psa_export_public_key() on the handle as part of wrapping it,
+            // but the DS peripheral's PSA driver has no export_public_key
+            // entry point (the private key, and anything derivable from it,
+            // never leaves the peripheral by design), so that call fails
+            // before the wrap can complete. It skips the export once
+            // pub_raw_len is already set, so pre-populate it from the
+            // certificate's own public key -- the public half of this same
+            // key, by construction. (mbedtls_pk_write_pubkey_psa() would do
+            // this copy too, but it needs MBEDTLS_PK_WRITE_C, which not every
+            // port enables, so copy the field directly instead.)
+            memcpy(o->pkey.pub_raw, o->cert.pk.pub_raw, o->cert.pk.pub_raw_len);
+            o->pkey.pub_raw_len = o->cert.pk.pub_raw_len;
+            ret = mbedtls_pk_wrap_psa(&o->pkey, self->hw_key_id);
+        } else {
+            ret = mbedtls_pk_parse_key(&o->pkey, self->key_buf.buf, self->key_buf.len + 1, NULL, 0);
+        }
         if (ret != 0) {
             goto cleanup;
         }
@@ -314,18 +404,16 @@ ssl_sslsocket_obj_t *common_hal_ssl_sslcontext_wrap_socket(ssl_sslcontext_obj_t 
     }
     return o;
 cleanup:
+    o->closed = true;
+    ssl_socket_close(o);
     mbedtls_pk_free(&o->pkey);
     mbedtls_x509_crt_free(&o->cert);
     mbedtls_x509_crt_free(&o->cacert);
     mbedtls_ssl_free(&o->ssl);
     mbedtls_ssl_config_free(&o->conf);
-    mbedtls_ctr_drbg_free(&o->ctr_drbg);
-    mbedtls_entropy_free(&o->entropy);
 
     if (ret == MBEDTLS_ERR_SSL_ALLOC_FAILED) {
         mp_raise_type(&mp_type_MemoryError);
-    } else if (ret == MBEDTLS_ERR_PK_BAD_INPUT_DATA) {
-        mp_raise_ValueError(MP_ERROR_TEXT("invalid key"));
     } else if (ret == MBEDTLS_ERR_X509_BAD_INPUT_DATA) {
         mp_raise_ValueError(MP_ERROR_TEXT("invalid cert"));
     } else {
@@ -383,8 +471,6 @@ void common_hal_ssl_sslsocket_close(ssl_sslsocket_obj_t *self) {
     mbedtls_x509_crt_free(&self->cacert);
     mbedtls_ssl_free(&self->ssl);
     mbedtls_ssl_config_free(&self->conf);
-    mbedtls_ctr_drbg_free(&self->ctr_drbg);
-    mbedtls_entropy_free(&self->entropy);
 }
 
 static void do_handshake(ssl_sslsocket_obj_t *self) {
@@ -404,22 +490,28 @@ static void do_handshake(ssl_sslsocket_obj_t *self) {
 
 cleanup:
     self->closed = true;
+    ssl_socket_close(self);
+
+    // Verification flags are only valid for CERT_VERIFY_FAILED.
+    // Read them before mbedtls_ssl_free() below: they live in the ssl context's
+    // session_negotiate and are gone once it is freed.
+    uint32_t verify_flags = 0;
+    if (ret == MBEDTLS_ERR_X509_CERT_VERIFY_FAILED) {
+        verify_flags = mbedtls_ssl_get_verify_result(&self->ssl);
+    }
+
     mbedtls_pk_free(&self->pkey);
     mbedtls_x509_crt_free(&self->cert);
     mbedtls_x509_crt_free(&self->cacert);
     mbedtls_ssl_free(&self->ssl);
     mbedtls_ssl_config_free(&self->conf);
-    mbedtls_ctr_drbg_free(&self->ctr_drbg);
-    mbedtls_entropy_free(&self->entropy);
 
     if (ret == MBEDTLS_ERR_SSL_ALLOC_FAILED) {
         mp_raise_type(&mp_type_MemoryError);
-    } else if (ret == MBEDTLS_ERR_PK_BAD_INPUT_DATA) {
-        mp_raise_ValueError(MP_ERROR_TEXT("invalid key"));
     } else if (ret == MBEDTLS_ERR_X509_BAD_INPUT_DATA) {
         mp_raise_ValueError(MP_ERROR_TEXT("invalid cert"));
     } else {
-        mbedtls_raise_error(ret);
+        mbedtls_raise_error_flags(ret, verify_flags);
     }
 }
 

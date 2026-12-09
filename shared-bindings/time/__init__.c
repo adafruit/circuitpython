@@ -20,13 +20,14 @@
 //| |see_cpython_module| :mod:`cpython:time`.
 //| """
 //|
+//|
 //| def monotonic() -> float:
-//|     """Returns an always increasing value of time with an unknown reference
+//|     """Returns an always increasing value of time, in fractional seconds, with an unknown reference
 //|     point. Only use it to compare against other values from `time.monotonic()`
 //|     during the same code run.
 //|
 //|     On most boards, `time.monotonic()` converts a 64-bit millisecond tick counter
-//|     to a float. Floats on most boards are encoded in 30 bits internally, with
+//|     to seconds, as a float. Floats on most boards are encoded in 30 bits internally, with
 //|     effectively 22 bits of precision. The float returned by `time.monotonic()` will
 //|     accurately represent time to millisecond precision only up to 2**22 milliseconds
 //|     (about 1.165 hours).
@@ -43,6 +44,7 @@
 //|     :rtype: float"""
 //|     ...
 //|
+//|
 static mp_obj_t time_monotonic(void) {
     uint64_t ticks_ms = common_hal_time_monotonic_ms();
     return mp_obj_new_float(uint64_to_float(ticks_ms) / MICROPY_FLOAT_CONST(1000.0));
@@ -54,6 +56,7 @@ MP_DEFINE_CONST_FUN_OBJ_0(time_monotonic_obj, time_monotonic);
 //|
 //|     :param float seconds: the time to sleep in fractional seconds"""
 //|     ...
+//|
 //|
 static mp_obj_t time_sleep(mp_obj_t seconds_o) {
     #if MICROPY_PY_BUILTINS_FLOAT
@@ -80,6 +83,16 @@ static mp_obj_t struct_time_make_new(const mp_obj_type_t *type, size_t n_args, s
 }
 
 //| class struct_time:
+//|     tm_year: int
+//|     tm_mon: int
+//|     tm_mday: int
+//|     tm_hour: int
+//|     tm_min: int
+//|     tm_sec: int
+//|     tm_wday: int
+//|     tm_yday: int
+//|     tm_isdst: int
+//|
 //|     def __init__(self, time_tuple: Sequence[int]) -> None:
 //|         """Structure used to capture a date and time.  Can be constructed from a `struct_time`, `tuple`, `list`, or `namedtuple` with 9 elements.
 //|
@@ -95,6 +108,7 @@ static mp_obj_t struct_time_make_new(const mp_obj_type_t *type, size_t n_args, s
 //|           * ``tm_yday``: the day of the year, range [1, 366], -1 indicates not known
 //|           * ``tm_isdst``: 1 when in daylight savings, 0 when not, -1 if unknown."""
 //|         ...
+//|
 //|
 const mp_obj_namedtuple_type_t struct_time_type_obj = {
     NAMEDTUPLE_TYPE_BASE_AND_SLOTS_MAKE_NEW(MP_QSTR_struct_time, struct_time_make_new),
@@ -135,6 +149,19 @@ mp_obj_t struct_time_from_tm(timeutils_struct_time_t *tm) {
     return namedtuple_make_new((const mp_obj_type_t *)&struct_time_type_obj, 9, 0, elems);
 };
 
+// Raises ValueError unless the fields are a real date and time in the years the time functions
+// handle on 32-bit boards: 1970 to 2099 (see py/mpconfig.h). A second may be 60 or 61, as
+// struct_time documents. A port whose clock holds less should check the rest itself.
+void struct_time_validate(mp_int_t year, mp_int_t mon, mp_int_t mday, mp_int_t hour,
+    mp_int_t min, mp_int_t sec) {
+    mp_arg_validate_int_range(year, 1970, 2099, MP_QSTR_tm_year);
+    mp_arg_validate_int_range(mon, 1, 12, MP_QSTR_tm_mon);
+    mp_arg_validate_int_range(mday, 1, timeutils_days_in_month(year, mon), MP_QSTR_tm_mday);
+    mp_arg_validate_int_range(hour, 0, 23, MP_QSTR_tm_hour);
+    mp_arg_validate_int_range(min, 0, 59, MP_QSTR_tm_min);
+    mp_arg_validate_int_range(sec, 0, 61, MP_QSTR_tm_sec);
+}
+
 void struct_time_to_tm(mp_obj_t t, timeutils_struct_time_t *tm) {
     mp_obj_t *elems;
     size_t len;
@@ -148,12 +175,22 @@ void struct_time_to_tm(mp_obj_t t, timeutils_struct_time_t *tm) {
         mp_raise_TypeError_varg(MP_ERROR_TEXT("function takes %d positional arguments but %d were given"), 9, len);
     }
 
-    tm->tm_year = mp_obj_get_int(elems[0]);
-    tm->tm_mon = mp_obj_get_int(elems[1]);
-    tm->tm_mday = mp_obj_get_int(elems[2]);
-    tm->tm_hour = mp_obj_get_int(elems[3]);
-    tm->tm_min = mp_obj_get_int(elems[4]);
-    tm->tm_sec = mp_obj_get_int(elems[5]);
+    mp_int_t year = mp_obj_get_int(elems[0]);
+    mp_int_t mon = mp_obj_get_int(elems[1]);
+    mp_int_t mday = mp_obj_get_int(elems[2]);
+    mp_int_t hour = mp_obj_get_int(elems[3]);
+    mp_int_t min = mp_obj_get_int(elems[4]);
+    mp_int_t sec = mp_obj_get_int(elems[5]);
+    // Check before the fields are narrowed into tm, where a month of 257 would become 1.
+    struct_time_validate(year, mon, mday, hour, min, sec);
+    tm->tm_year = year;
+    tm->tm_mon = mon;
+    tm->tm_mday = mday;
+    tm->tm_hour = hour;
+    tm->tm_min = min;
+    tm->tm_sec = sec;
+    // tm_wday and tm_yday aren't checked: nothing that sets a clock uses them, and code often
+    // passes -1 or 0 for them.
     tm->tm_wday = mp_obj_get_int(elems[6]);
     tm->tm_yday = mp_obj_get_int(elems[7]);
     // elems[8] tm_isdst is not supported
@@ -173,11 +210,12 @@ mp_obj_t MP_WEAK rtc_get_time_source_time(void) {
 }
 
 //| def time() -> int:
-//|     """Return the current time in seconds since since Jan 1, 1970.
+//|     """Return the current time in seconds since Jan 1, 1970.
 //|
 //|     :return: the current time
 //|     :rtype: int"""
 //|     ...
+//|
 //|
 static mp_obj_t time_time(void) {
     timeutils_struct_time_t tm;
@@ -191,12 +229,13 @@ MP_DEFINE_CONST_FUN_OBJ_0(time_time_obj, time_time);
 //| def monotonic_ns() -> int:
 //|     """Return the time of the monotonic clock, which cannot go backward, in nanoseconds.
 //|     Not available on boards without long integer support.
-//|     Only use it to compare against other values from `time.monotonic()`
+//|     Only use it to compare against other values from `time.monotonic_ns()`
 //|     during a single code run.
 //|
 //|     :return: the current time
 //|     :rtype: int"""
 //|     ...
+//|
 //|
 static mp_obj_t time_monotonic_ns(void) {
     uint64_t time64 = common_hal_time_monotonic_ns();
@@ -204,15 +243,18 @@ static mp_obj_t time_monotonic_ns(void) {
 }
 MP_DEFINE_CONST_FUN_OBJ_0(time_monotonic_ns_obj, time_monotonic_ns);
 
-//| def localtime(secs: int) -> struct_time:
+//| def localtime(secs: Optional[int] = None) -> struct_time:
 //|     """Convert a time expressed in seconds since Jan 1, 1970 to a struct_time in
 //|     local time. If secs is not provided or None, the current time as returned
 //|     by time() is used.
 //|     The earliest date for which it can generate a time is Jan 1, 2000.
+//|     The latest possible date time is 2038-01-19 03:14:07, which is the largest number of seconds that fits in a
+//|     signed 32-bit integer. Larger values raise `OverflowError`.
 //|
 //|     :return: the current time
 //|     :rtype: time.struct_time"""
 //|     ...
+//|
 //|
 static mp_obj_t time_localtime(size_t n_args, const mp_obj_t *args) {
     if (n_args == 0 || args[0] == mp_const_none) {
@@ -250,6 +292,7 @@ MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(time_localtime_obj, 0, 1, time_localtime);
 //|     :return: seconds
 //|     :rtype: int"""
 //|     ...
+//|
 //|
 static mp_obj_t time_mktime(mp_obj_t t) {
     mp_obj_t *elem;

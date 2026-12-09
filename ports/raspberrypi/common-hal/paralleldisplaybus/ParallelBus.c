@@ -27,6 +27,7 @@ void common_hal_paralleldisplaybus_parallelbus_construct(paralleldisplaybus_para
     const mcu_pin_obj_t *data0, const mcu_pin_obj_t *command, const mcu_pin_obj_t *chip_select,
     const mcu_pin_obj_t *write, const mcu_pin_obj_t *read, const mcu_pin_obj_t *reset, uint32_t frequency) {
 
+    self->deinited = false;
     uint8_t data_pin = data0->number;
     for (uint8_t i = 0; i < 8; i++) {
         if (!pin_number_is_free(data_pin + i)) {
@@ -52,7 +53,6 @@ void common_hal_paralleldisplaybus_parallelbus_construct(paralleldisplaybus_para
         self->read.base.type = &digitalio_digitalinout_type;
         common_hal_digitalio_digitalinout_construct(&self->read, read);
         common_hal_digitalio_digitalinout_switch_to_output(&self->read, true, DRIVE_MODE_PUSH_PULL);
-        never_reset_pin_number(read->number);
     }
 
     self->data0_pin = data_pin;
@@ -63,15 +63,7 @@ void common_hal_paralleldisplaybus_parallelbus_construct(paralleldisplaybus_para
         self->reset.base.type = &digitalio_digitalinout_type;
         common_hal_digitalio_digitalinout_construct(&self->reset, reset);
         common_hal_digitalio_digitalinout_switch_to_output(&self->reset, true, DRIVE_MODE_PUSH_PULL);
-        never_reset_pin_number(reset->number);
         common_hal_paralleldisplaybus_parallelbus_reset(self);
-    }
-
-    never_reset_pin_number(command->number);
-    never_reset_pin_number(chip_select->number);
-    never_reset_pin_number(write_pin);
-    for (uint8_t i = 0; i < 8; i++) {
-        never_reset_pin_number(data_pin + i);
     }
 
     common_hal_rp2pio_statemachine_construct(&self->state_machine,
@@ -79,25 +71,30 @@ void common_hal_paralleldisplaybus_parallelbus_construct(paralleldisplaybus_para
         frequency * 2, // frequency multiplied by 2 as 2 PIO instructions
         NULL, 0, // init
         NULL, 0, // may_exec
-        data0, 8, 0, 255, // first out pin, # out pins
-        NULL, 0, 0, 0, // first in pin, # in pins
-        NULL, 0, 0, 0, // first set pin
-        write, 1, 0, 1, // first sideset pin
+        data0, 8, PIO_PINMASK32_NONE, PIO_PINMASK32_FROM_VALUE(255), // first out pin, # out pins
+        NULL, 0, PIO_PINMASK32_NONE, PIO_PINMASK32_NONE, // first in pin, # in pins
+        NULL, 0, PIO_PINMASK32_NONE, PIO_PINMASK32_NONE, // first set pin
+        write, 1, false, PIO_PINMASK32_NONE, PIO_PINMASK32_FROM_VALUE(1), // first sideset pin
         false, // No sideset enable
         NULL, PULL_NONE, // jump pin
-        0, // wait gpio pins
+        PIO_PINMASK_NONE, // wait gpio pins
         true, // exclusive pin usage
         true, 8, true, // TX, auto pull every 8 bits. shift left to output msb first
         false, // wait for TX stall
         false, 32, true, // RX setting we don't use
         false, // Not user-interruptible.
         0, -1, // wrap settings
-        PIO_ANY_OFFSET);
+        PIO_ANY_OFFSET,
+        PIO_FIFO_TYPE_DEFAULT,
+        PIO_MOV_STATUS_DEFAULT, PIO_MOV_N_DEFAULT);
 
-    common_hal_rp2pio_statemachine_never_reset(&self->state_machine);
+    displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 void common_hal_paralleldisplaybus_parallelbus_deinit(paralleldisplaybus_parallelbus_obj_t *self) {
+    if (common_hal_paralleldisplaybus_parallelbus_is_deinited(self)) {
+        return;
+    }
     common_hal_rp2pio_statemachine_deinit(&self->state_machine);
 
     for (uint8_t i = 0; i < 8; i++) {
@@ -113,6 +110,7 @@ void common_hal_paralleldisplaybus_parallelbus_deinit(paralleldisplaybus_paralle
     if (self->reset.base.type != &mp_type_NoneType) {
         reset_pin_number(self->reset.pin->number);
     }
+    self->deinited = true;
 }
 
 bool common_hal_paralleldisplaybus_parallelbus_reset(mp_obj_t obj) {

@@ -5,7 +5,9 @@
 // SPDX-License-Identifier: MIT
 
 #include "supervisor/port.h"
+#include "shared-bindings/wifi/PowerManagement.h"
 #include "shared-bindings/wifi/Radio.h"
+#include "shared-bindings/wifi/__init__.h"
 #include "shared-bindings/wifi/Network.h"
 
 #include <math.h>
@@ -47,7 +49,7 @@ static inline void nw_put_le32(uint8_t *buf, uint32_t x) {
     buf[3] = x >> 24;
 }
 
-NORETURN static void ro_attribute(qstr attr) {
+MP_NORETURN static void ro_attribute(qstr attr) {
     mp_raise_NotImplementedError_varg(MP_ERROR_TEXT("%q is read-only for this board"), attr);
 }
 
@@ -65,6 +67,11 @@ void common_hal_wifi_radio_set_enabled(wifi_radio_obj_t *self, bool enabled) {
 
 }
 
+mp_obj_t common_hal_wifi_radio_get_version(wifi_radio_obj_t *self) {
+    // The CYW43 firmware is loaded by CircuitPython, so it doesn't vary independently.
+    return mp_const_none;
+}
+
 mp_obj_t common_hal_wifi_radio_get_hostname(wifi_radio_obj_t *self) {
     if (!NETIF_STA->hostname) {
         return mp_const_none;
@@ -77,6 +84,10 @@ void common_hal_wifi_radio_set_hostname(wifi_radio_obj_t *self, const char *host
     strncpy(self->hostname, hostname, MP_ARRAY_SIZE(self->hostname) - 1);
     netif_set_hostname(NETIF_STA, self->hostname);
     netif_set_hostname(NETIF_AP, self->hostname);
+}
+
+const char *wifi_get_hostname_raw(void) {
+    return NETIF_STA->hostname == NULL ? "" : NETIF_STA->hostname;
 }
 
 void wifi_radio_get_mac_address(wifi_radio_obj_t *self, uint8_t *mac) {
@@ -107,6 +118,41 @@ void common_hal_wifi_radio_set_tx_power(wifi_radio_obj_t *self, const mp_float_t
     cyw43_ioctl(&cyw43_state, CYW43_IOCTL_SET_VAR, 9 + 4, buf, CYW43_ITF_AP);
 }
 
+wifi_power_management_t common_hal_wifi_radio_get_power_management(wifi_radio_obj_t *self) {
+    uint32_t pm_value = cyw43_get_power_management_value();
+
+    switch (pm_value) {
+        case CONST_CYW43_PERFORMANCE_PM:
+            return POWER_MANAGEMENT_MIN;
+        case CONST_CYW43_AGGRESSIVE_PM:
+            return POWER_MANAGEMENT_MAX;
+        case CONST_CYW43_NONE_PM:
+            return POWER_MANAGEMENT_NONE;
+        default:
+            return POWER_MANAGEMENT_UNKNOWN;
+    }
+}
+
+
+void common_hal_wifi_radio_set_power_management(wifi_radio_obj_t *self, wifi_power_management_t power_management) {
+    uint32_t pm_setting = CONST_CYW43_DEFAULT_PM;
+    switch (power_management) {
+        case POWER_MANAGEMENT_MIN:
+            pm_setting = CONST_CYW43_PERFORMANCE_PM;
+            break;
+        case POWER_MANAGEMENT_MAX:
+            pm_setting = CONST_CYW43_AGGRESSIVE_PM;
+            break;
+        case POWER_MANAGEMENT_NONE:
+            pm_setting = CONST_CYW43_NONE_PM;
+            break;
+        default:
+            // Should not get here.
+            break;
+    }
+    cyw43_set_power_management_value(pm_setting);
+}
+
 mp_obj_t common_hal_wifi_radio_get_mac_address_ap(wifi_radio_obj_t *self) {
     return common_hal_wifi_radio_get_mac_address(self);
 }
@@ -121,7 +167,7 @@ mp_obj_t common_hal_wifi_radio_start_scanning_networks(wifi_radio_obj_t *self, u
         mp_raise_RuntimeError(MP_ERROR_TEXT("Already scanning for wifi networks"));
     }
     if (!common_hal_wifi_radio_get_enabled(self)) {
-        mp_raise_RuntimeError(MP_ERROR_TEXT("Wifi is not enabled"));
+        mp_raise_RuntimeError(MP_ERROR_TEXT("WiFi is not enabled"));
     }
     wifi_scannednetworks_obj_t *scan = mp_obj_malloc(wifi_scannednetworks_obj_t, &wifi_scannednetworks_type);
     mp_obj_t args[] = { mp_const_empty_tuple, MP_OBJ_NEW_SMALL_INT(16) };
@@ -152,16 +198,25 @@ void common_hal_wifi_radio_stop_station(wifi_radio_obj_t *self) {
             break;
         }
     }
+    // Drop the DHCP address so the next connect() waits for a lease from the new network.
+    MICROPY_PY_LWIP_ENTER
+    if (dhcp_supplied_address(NETIF_STA)) {
+        netif_set_ipaddr(NETIF_STA, IP4_ADDR_ANY4);
+    }
+    MICROPY_PY_LWIP_EXIT
     bindings_cyw43_wifi_enforce_pm();
 }
 
 void common_hal_wifi_radio_start_ap(wifi_radio_obj_t *self, uint8_t *ssid, size_t ssid_len, uint8_t *password, size_t password_len, uint8_t channel, uint32_t authmode, uint8_t max_connections) {
     if (!common_hal_wifi_radio_get_enabled(self)) {
-        mp_raise_RuntimeError(MP_ERROR_TEXT("Wifi is not enabled"));
+        mp_raise_RuntimeError(MP_ERROR_TEXT("WiFi is not enabled"));
     }
 
+    // The CYW43 is 2.4 GHz only.
+    mp_arg_validate_int_max(channel, 13, MP_QSTR_channel);
+
     /* TODO: If the AP is stopped once it cannot be restarted.
-     * This means that if if the user does:
+     * This means that if the user does:
      *
      * wifi.radio.start_ap(...)
      * wifi.radio.stop_ap()
@@ -207,7 +262,7 @@ bool common_hal_wifi_radio_get_ap_active(wifi_radio_obj_t *self) {
 
 void common_hal_wifi_radio_stop_ap(wifi_radio_obj_t *self) {
     if (!common_hal_wifi_radio_get_enabled(self)) {
-        mp_raise_RuntimeError(MP_ERROR_TEXT("wifi is not enabled"));
+        mp_raise_RuntimeError(MP_ERROR_TEXT("WiFi is not enabled"));
     }
 
     cyw43_arch_disable_ap_mode();
@@ -283,9 +338,44 @@ static bool connection_unchanged(wifi_radio_obj_t *self, const uint8_t *ssid, si
     return true;
 }
 
+// Static, not on the stack: results can arrive after scan_for_auth() gives up.
+static uint32_t scan_auth;
+static uint8_t scan_ssid[32];
+static size_t scan_ssid_len;
+
+static int scan_for_auth_cb(void *env, const cyw43_ev_scan_result_t *result) {
+    // Only count results for the SSID being joined.
+    if (result->ssid_len == scan_ssid_len && memcmp(result->ssid, scan_ssid, scan_ssid_len) == 0) {
+        scan_auth |= result->auth_mode;
+    }
+    return 0;
+}
+
+// Scan for one SSID. Returns its scan result auth flags, or 0 if not seen.
+static uint32_t scan_for_auth(wifi_radio_obj_t *self, const uint8_t *ssid, size_t ssid_len, uint64_t deadline) {
+    // A user scan owns the driver's scan callback.
+    if (self->current_scan != NULL) {
+        return 0;
+    }
+    cyw43_wifi_scan_options_t opts = {0};
+    opts.ssid_len = ssid_len;
+    memcpy(opts.ssid, ssid, ssid_len);
+    memcpy(scan_ssid, ssid, ssid_len);
+    scan_ssid_len = ssid_len;
+    scan_auth = 0;
+    if (cyw43_wifi_scan(&cyw43_state, &opts, NULL, scan_for_auth_cb) != 0) {
+        return 0;
+    }
+    while (cyw43_wifi_scan_active(&cyw43_state) && port_get_raw_ticks(NULL) < deadline &&
+           !mp_hal_is_interrupted()) {
+        RUN_BACKGROUND_TASKS;
+    }
+    return scan_auth;
+}
+
 wifi_radio_error_t common_hal_wifi_radio_connect(wifi_radio_obj_t *self, uint8_t *ssid, size_t ssid_len, uint8_t *password, size_t password_len, uint8_t channel, mp_float_t timeout, uint8_t *bssid, size_t bssid_len) {
     if (!common_hal_wifi_radio_get_enabled(self)) {
-        mp_raise_RuntimeError(MP_ERROR_TEXT("Wifi is not enabled"));
+        mp_raise_RuntimeError(MP_ERROR_TEXT("WiFi is not enabled"));
     }
 
     if (ssid_len > 32) {
@@ -303,10 +393,20 @@ wifi_radio_error_t common_hal_wifi_radio_connect(wifi_radio_obj_t *self, uint8_t
     // disconnect
     common_hal_wifi_radio_stop_station(self);
 
-    // connect
-    int auth_mode = password_len ? CYW43_AUTH_WPA2_AES_PSK : CYW43_AUTH_OPEN;
+    // Joining with WPA3 SAE fails on a WPA2-only network, so scan for the
+    // network first and use WPA3 only if it advertises it.
+    uint32_t auth_mode = CYW43_AUTH_OPEN;
+    if (password_len) {
+        uint32_t ap_auth = scan_for_auth(self, ssid, ssid_len, deadline);
+        auth_mode = (ap_auth & CYW43_AUTH_FLAG_WPA3_SECURITY) ?
+            CYW43_AUTH_WPA3_SAE_AES_PSK : CYW43_AUTH_WPA2_AES_PSK;
+    }
+
+    // connect. Record the network now: the join carries on after a timeout.
+    memcpy(self->connected_ssid, ssid, ssid_len);
+    self->connected_ssid_len = ssid_len;
+    self->connected_auth_mode = auth_mode;
     cyw43_arch_wifi_connect_async((const char *)ssid, (const char *)password, auth_mode);
-    // TODO: Implement authmode check like in espressif
 
     while (port_get_raw_ticks(NULL) < deadline) {
         RUN_BACKGROUND_TASKS;
@@ -318,8 +418,6 @@ wifi_radio_error_t common_hal_wifi_radio_connect(wifi_radio_obj_t *self, uint8_t
 
         switch (result) {
             case CYW43_LINK_UP:
-                memcpy(self->connected_ssid, ssid, ssid_len);
-                self->connected_ssid_len = ssid_len;
                 bindings_cyw43_wifi_enforce_pm();
                 return WIFI_RADIO_ERROR_NONE;
             case CYW43_LINK_FAIL:
@@ -340,7 +438,33 @@ bool common_hal_wifi_radio_get_connected(wifi_radio_obj_t *self) {
 }
 
 mp_obj_t common_hal_wifi_radio_get_ap_info(wifi_radio_obj_t *self) {
-    mp_raise_NotImplementedError(NULL);
+    if (cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA) != CYW43_LINK_UP) {
+        return mp_const_none;
+    }
+
+    cyw43_ev_scan_result_t record = {0};
+    memcpy(record.ssid, self->connected_ssid, self->connected_ssid_len);
+    record.ssid_len = self->connected_ssid_len;
+
+    // channel_info_t: hardware channel, target channel, scan channel
+    uint32_t channel_info[3];
+    if (cyw43_ioctl(&cyw43_state, CYW43_IOCTL_GET_CHANNEL, sizeof(channel_info), (uint8_t *)channel_info, CYW43_ITF_STA) == 0) {
+        record.channel = channel_info[0];
+    }
+
+    int32_t rssi;
+    if (cyw43_wifi_get_rssi(&cyw43_state, &rssi) == 0) {
+        record.rssi = rssi;
+    }
+
+    cyw43_wifi_get_bssid(&cyw43_state, record.bssid);
+
+    // CYW43_AUTH_* values use the same flags as a scan result's auth_mode.
+    record.auth_mode = self->connected_auth_mode;
+
+    wifi_network_obj_t *ap_info = mp_obj_malloc(wifi_network_obj_t, &wifi_network_type);
+    ap_info->record = record;
+    return MP_OBJ_FROM_PTR(ap_info);
 }
 
 mp_obj_t common_hal_wifi_radio_get_ipv4_gateway(wifi_radio_obj_t *self) {
@@ -504,10 +628,10 @@ mp_int_t common_hal_wifi_radio_ping(wifi_radio_obj_t *self, mp_obj_t ip_address,
     }
     raw_recv(ping_pcb, ping_recv, NULL);
     raw_bind(ping_pcb, IP_ADDR_ANY);
-    MICROPY_PY_LWIP_EXIT
-
-        ping_received = false;
+    ping_received = false;
     ping_send(ping_pcb, &ping_addr);
+    MICROPY_PY_LWIP_EXIT;
+
     size_t timeout_ms = (size_t)MICROPY_FLOAT_C_FUN(ceil)(timeout * 1000);
     uint64_t start = port_get_raw_ticks(NULL);
     uint64_t deadline = start + timeout_ms;
@@ -574,7 +698,7 @@ void common_hal_wifi_radio_set_dns(wifi_radio_obj_t *self, mp_obj_t dns_addrs_ob
         addr.addr = IPADDR_NONE;
     } else {
         mp_obj_t dns_addr_obj = mp_obj_subscr(dns_addrs_obj, MP_OBJ_NEW_SMALL_INT(0), MP_OBJ_SENTINEL);
-        socketpool_resolve_host_raise(dns_addr_obj, &addr);
+        socketpool_resolve_host_raise(mp_obj_str_get_str(dns_addr_obj), &addr);
     }
     dns_setserver(0, &addr);
 }

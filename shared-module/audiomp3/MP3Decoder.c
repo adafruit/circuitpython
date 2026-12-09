@@ -6,6 +6,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "shared-bindings/audiomp3/MP3Decoder.h"
+#include "shared-bindings/audiocore/__init__.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -20,6 +21,7 @@
 #include "shared-module/audiomp3/MP3Decoder.h"
 #include "supervisor/background_callback.h"
 #include "lib/mp3/src/mp3common.h"
+#include "lib/mp3/src/coder.h"
 
 #define MAX_BUFFER_LEN (MAX_NSAMP * MAX_NGRAN * MAX_NCHAN * sizeof(int16_t))
 
@@ -113,13 +115,21 @@ static void stream_set_blocking(audiomp3_mp3file_obj_t *self, bool block_ok) {
  * false otherwise.  (The input buffer will be padded to the end with
  * 0 bytes, which do not interfere with MP3 decoding)
  *
- * Raises OSError if stream_read fails.
+ * Sets self->read_error and self->eof if stream_read fails, instead of raising, because this also
+ * runs where nothing can catch an exception (a port's audio fill task).
  *
  * Sets self->eof if any read of the file returns 0 bytes
  */
 static bool mp3file_update_inbuf_always(audiomp3_mp3file_obj_t *self, bool block_ok) {
+    // Every return from this function must be preceded by background_callback_allow();
+    background_callback_prevent();
+    audiocore_lock();
+
     if (self->eof || INPUT_BUFFER_SPACE(self->inbuf) == 0) {
-        return INPUT_BUFFER_AVAILABLE(self->inbuf) > 0;
+        bool result = INPUT_BUFFER_AVAILABLE(self->inbuf) > 0;
+        audiocore_unlock();
+        background_callback_allow();
+        return result;
     }
 
     stream_set_blocking(self, block_ok);
@@ -133,7 +143,8 @@ static bool mp3file_update_inbuf_always(audiomp3_mp3file_obj_t *self, bool block
         self->inbuf.read_off = 0;
     }
 
-    for (size_t to_read; !self->eof && (to_read = INPUT_BUFFER_SPACE(self->inbuf)) > 0;) {
+    for (size_t to_read; !self->eof && INPUT_BUFFER_SPACE(self->inbuf) > 0 &&
+         (to_read = (size_t)INPUT_BUFFER_SPACE(self->inbuf)) > 0;) {
         uint8_t *write_ptr = self->inbuf.buf + self->inbuf.write_off;
         ssize_t n_read = stream_read(self->stream, write_ptr, to_read);
 
@@ -143,7 +154,8 @@ static bool mp3file_update_inbuf_always(audiomp3_mp3file_obj_t *self, bool block
                 break;
             }
             self->eof = true;
-            mp_raise_OSError(errcode);
+            self->read_error = errcode;
+            break;
         }
 
         if (n_read == 0) {
@@ -158,7 +170,11 @@ static bool mp3file_update_inbuf_always(audiomp3_mp3file_obj_t *self, bool block
     }
 
     // Return true iff there are at least some useful bytes in the buffer
-    return INPUT_BUFFER_AVAILABLE(self->inbuf) > 0;
+    bool result = INPUT_BUFFER_AVAILABLE(self->inbuf) > 0;
+
+    audiocore_unlock();
+    background_callback_allow();
+    return result;
 }
 
 /** Update the inbuf from a background callback.
@@ -167,7 +183,7 @@ static bool mp3file_update_inbuf_always(audiomp3_mp3file_obj_t *self, bool block
  */
 static void mp3file_update_inbuf_cb(void *self_in) {
     audiomp3_mp3file_obj_t *self = self_in;
-    if (common_hal_audiomp3_mp3file_deinited(self_in)) {
+    if (audiosample_deinited(&self->base)) {
         return;
     }
     if (!self->eof && stream_readable(self->stream)) {
@@ -232,7 +248,8 @@ static void mp3file_skip_id3v2(audiomp3_mp3file_obj_t *self, bool block_ok) {
     size -= to_consume;
 
     // Next, seek in the file after the header
-    if (stream_lseek(self->stream, SEEK_CUR, size) == 0) {
+    off_t before = stream_lseek(self->stream, 0, SEEK_CUR);
+    if (before >= 0 && stream_lseek(self->stream, size, SEEK_CUR) == before + size) {
         return;
     }
 
@@ -303,7 +320,7 @@ void common_hal_audiomp3_mp3file_construct(audiomp3_mp3file_obj_t *self,
         self->inbuf.size = buffer_size - 2 * MAX_BUFFER_LEN;
     } else {
         self->inbuf.size = DEFAULT_INPUT_BUFFER_SIZE;
-        self->inbuf.buf = m_malloc(DEFAULT_INPUT_BUFFER_SIZE);
+        self->inbuf.buf = m_malloc_without_collect(DEFAULT_INPUT_BUFFER_SIZE);
         if (self->inbuf.buf == NULL) {
             common_hal_audiomp3_mp3file_deinit(self);
             m_malloc_fail(DEFAULT_INPUT_BUFFER_SIZE);
@@ -313,13 +330,13 @@ void common_hal_audiomp3_mp3file_construct(audiomp3_mp3file_obj_t *self,
             self->pcm_buffer[0] = (int16_t *)(void *)buffer;
             self->pcm_buffer[1] = (int16_t *)(void *)(buffer + MAX_BUFFER_LEN);
         } else {
-            self->pcm_buffer[0] = m_malloc(MAX_BUFFER_LEN);
+            self->pcm_buffer[0] = m_malloc_without_collect(MAX_BUFFER_LEN);
             if (self->pcm_buffer[0] == NULL) {
                 common_hal_audiomp3_mp3file_deinit(self);
                 m_malloc_fail(MAX_BUFFER_LEN);
             }
 
-            self->pcm_buffer[1] = m_malloc(MAX_BUFFER_LEN);
+            self->pcm_buffer[1] = m_malloc_without_collect(MAX_BUFFER_LEN);
             if (self->pcm_buffer[1] == NULL) {
                 common_hal_audiomp3_mp3file_deinit(self);
                 m_malloc_fail(MAX_BUFFER_LEN);
@@ -338,14 +355,14 @@ void common_hal_audiomp3_mp3file_construct(audiomp3_mp3file_obj_t *self,
     common_hal_audiomp3_mp3file_set_file(self, stream);
 }
 
-void common_hal_audiomp3_mp3file_set_file(audiomp3_mp3file_obj_t *self, mp_obj_t stream) {
-    background_callback_prevent();
-
+// Call with background callbacks prevented.
+static bool mp3file_set_file_and_get_frame_info(audiomp3_mp3file_obj_t *self, mp_obj_t stream, MP3FrameInfo *fi) {
     self->stream = stream;
     mp_load_method_maybe(stream, MP_QSTR_settimeout, self->settimeout_args);
 
     INPUT_BUFFER_CLEAR(self->inbuf);
     self->eof = 0;
+    self->read_error = 0;
 
     self->block_ok = false;
     stream_set_blocking(self, true);
@@ -360,22 +377,73 @@ void common_hal_audiomp3_mp3file_set_file(audiomp3_mp3file_obj_t *self, mp_obj_t
     // get_buffer() that I didn't understand.
     memset(self->pcm_buffer[0], 0, MAX_BUFFER_LEN);
     memset(self->pcm_buffer[1], 0, MAX_BUFFER_LEN);
+
+    // Reset the decoder's state for a new stream.
+    //
+    // The allocator may not have zeroed it, and a previous file may have left
+    // state behind. MP3Decode() reads these MP3DecInfo fields before writing
+    // them, so they must start at zero:
+    //   bitrate          - not written for free-bitrate frames
+    //   freeBitrateFlag  - set on the first free-bitrate frame
+    //   freeBitrateSlots - goes with freeBitrateFlag
+    //   mainDataBytes    - bytes in the bit reservoir, mainBuf
+    // The other fields are written for each frame before they are read.
+    //
+    // DSP primitives expect the substructures to start at zero too.
+    struct _MP3DecInfo *decoder = self->decoder;
+    decoder->bitrate = 0;
+    decoder->freeBitrateFlag = 0;
+    decoder->freeBitrateSlots = 0;
+    decoder->mainDataBytes = 0;
+    memset(decoder->FrameHeaderPS, 0, sizeof(FrameHeader));
+    memset(decoder->SideInfoPS, 0, sizeof(SideInfo));
+    memset(decoder->ScaleFactorInfoPS, 0, sizeof(ScaleFactorInfo));
+    memset(decoder->HuffmanInfoPS, 0, sizeof(HuffmanInfo));
+    memset(decoder->DequantInfoPS, 0, sizeof(DequantInfo));
+    memset(decoder->IMDCTInfoPS, 0, sizeof(IMDCTInfo));
+    memset(decoder->SubbandInfoPS, 0, sizeof(SubbandInfo));
+
+    return mp3file_get_next_frame_info(self, fi, true);
+}
+
+void common_hal_audiomp3_mp3file_set_file(audiomp3_mp3file_obj_t *self, mp_obj_t stream) {
+    background_callback_prevent();
+    audiocore_lock();
+
     MP3FrameInfo fi;
-    bool result = mp3file_get_next_frame_info(self, &fi, true);
+    bool result;
+    nlr_buf_t nlr;
+    if (nlr_push(&nlr) == 0) {
+        result = mp3file_set_file_and_get_frame_info(self, stream, &fi);
+        nlr_pop();
+    } else {
+        audiocore_unlock();
+        background_callback_allow();
+        nlr_jump(nlr.ret_val);
+    }
+    audiocore_unlock();
     background_callback_allow();
+    if (self->read_error) {
+        mp_raise_OSError(self->read_error);
+    }
     if (!result) {
         mp_raise_msg(&mp_type_RuntimeError,
             MP_ERROR_TEXT("Failed to parse MP3 file"));
     }
 
-    self->sample_rate = fi.samprate;
-    self->channel_count = fi.nChans;
-    self->frame_buffer_size = fi.outputSamps * sizeof(int16_t);
-    self->len = 2 * self->frame_buffer_size;
+    self->base.sample_rate = fi.samprate;
+    self->base.channel_count = fi.nChans;
+    self->base.single_buffer = false;
+    self->base.bits_per_sample = 16;
+    self->base.samples_signed = true;
+    self->base.max_buffer_length = fi.outputSamps * sizeof(int16_t);
+    self->len = 2 * self->base.max_buffer_length;
     self->samples_decoded = 0;
 }
 
 void common_hal_audiomp3_mp3file_deinit(audiomp3_mp3file_obj_t *self) {
+    audiocore_lock();
+    audiosample_mark_deinit(&self->base);
     if (self->decoder) {
         MP3FreeDecoder(self->decoder);
     }
@@ -386,27 +454,7 @@ void common_hal_audiomp3_mp3file_deinit(audiomp3_mp3file_obj_t *self) {
     self->stream = mp_const_none;
     self->settimeout_args[0] = MP_OBJ_NULL;
     self->samples_decoded = 0;
-}
-
-bool common_hal_audiomp3_mp3file_deinited(audiomp3_mp3file_obj_t *self) {
-    return self->pcm_buffer[0] == NULL;
-}
-
-uint32_t common_hal_audiomp3_mp3file_get_sample_rate(audiomp3_mp3file_obj_t *self) {
-    return self->sample_rate;
-}
-
-void common_hal_audiomp3_mp3file_set_sample_rate(audiomp3_mp3file_obj_t *self,
-    uint32_t sample_rate) {
-    self->sample_rate = sample_rate;
-}
-
-uint8_t common_hal_audiomp3_mp3file_get_bits_per_sample(audiomp3_mp3file_obj_t *self) {
-    return 16;
-}
-
-uint8_t common_hal_audiomp3_mp3file_get_channel_count(audiomp3_mp3file_obj_t *self) {
-    return self->channel_count;
+    audiocore_unlock();
 }
 
 void audiomp3_mp3file_reset_buffer(audiomp3_mp3file_obj_t *self,
@@ -418,14 +466,17 @@ void audiomp3_mp3file_reset_buffer(audiomp3_mp3file_obj_t *self,
     // We don't reset the buffer index in case we're looping and we have an odd number of buffer
     // loads
     background_callback_prevent();
-    if (self->eof && stream_lseek(self->stream, SEEK_SET, 0) == 0) {
+    audiocore_lock();
+    if (self->eof && stream_lseek(self->stream, 0, SEEK_SET) == 0) {
         INPUT_BUFFER_CLEAR(self->inbuf);
         self->eof = 0;
+        self->read_error = 0;
         self->samples_decoded = 0;
         self->other_channel = -1;
         mp3file_skip_id3v2(self, false);
         mp3file_find_sync_word(self, false);
     }
+    audiocore_unlock();
     background_callback_allow();
 }
 
@@ -441,11 +492,15 @@ audioio_get_buffer_result_t audiomp3_mp3file_get_buffer(audiomp3_mp3file_obj_t *
         }
         return GET_BUFFER_ERROR;
     }
+    if (self->read_error) {
+        *buffer_length = 0;
+        return GET_BUFFER_ERROR;
+    }
     if (!single_channel_output) {
         channel = 0;
     }
 
-    size_t frame_buffer_size_bytes = self->frame_buffer_size;
+    size_t frame_buffer_size_bytes = self->base.max_buffer_length;
     *buffer_length = frame_buffer_size_bytes;
 
     if (channel == self->other_channel) {
@@ -467,9 +522,9 @@ audioio_get_buffer_result_t audiomp3_mp3file_get_buffer(audiomp3_mp3file_obj_t *
 
     mp3file_skip_id3v2(self, false);
     if (!mp3file_find_sync_word(self, false)) {
-        memset(buffer, 0, self->frame_buffer_size);
+        memset(buffer, 0, self->base.max_buffer_length);
         *buffer_length = 0;
-        return self->eof ? GET_BUFFER_DONE : GET_BUFFER_ERROR;
+        return self->eof && !self->read_error ? GET_BUFFER_DONE : GET_BUFFER_ERROR;
     }
     int bytes_left = BYTES_LEFT(self);
     uint8_t *inbuf = READ_PTR(self);
@@ -482,11 +537,12 @@ audioio_get_buffer_result_t audiomp3_mp3file_get_buffer(audiomp3_mp3file_obj_t *
         if (DO_DEBUG) {
             mp_printf(&mp_plat_print, "%s:%d err=%d\n", __FILE__, __LINE__, err);
         }
-        if (err != ERR_MP3_INDATA_UNDERFLOW && err != ERR_MP3_MAINDATA_UNDERFLOW) {
-            memset(buffer, 0, self->frame_buffer_size);
+        if (self->eof || (err != ERR_MP3_INDATA_UNDERFLOW && err != ERR_MP3_MAINDATA_UNDERFLOW)) {
+            memset(buffer, 0, self->base.max_buffer_length);
             *buffer_length = 0;
+            bool underflow = (err == ERR_MP3_INDATA_UNDERFLOW || err == ERR_MP3_MAINDATA_UNDERFLOW);
             self->eof = true;
-            return GET_BUFFER_ERROR;
+            return underflow ? GET_BUFFER_DONE : GET_BUFFER_ERROR;
         }
     }
 
@@ -511,27 +567,14 @@ audioio_get_buffer_result_t audiomp3_mp3file_get_buffer(audiomp3_mp3file_obj_t *
     return result;
 }
 
-void audiomp3_mp3file_get_buffer_structure(audiomp3_mp3file_obj_t *self, bool single_channel_output,
-    bool *single_buffer, bool *samples_signed,
-    uint32_t *max_buffer_length, uint8_t *spacing) {
-    *single_buffer = false;
-    *samples_signed = true;
-    *max_buffer_length = self->frame_buffer_size;
-    if (single_channel_output) {
-        *spacing = self->channel_count;
-    } else {
-        *spacing = 1;
-    }
-}
-
-float common_hal_audiomp3_mp3file_get_rms_level(audiomp3_mp3file_obj_t *self) {
-    float sumsq = 0.f;
+mp_float_t common_hal_audiomp3_mp3file_get_rms_level(audiomp3_mp3file_obj_t *self) {
+    mp_float_t sumsq = MICROPY_FLOAT_CONST(0.0);
     // Assumes no DC component to the audio.  Is that a safe assumption?
     int16_t *buffer = (int16_t *)(void *)self->pcm_buffer[self->buffer_index];
-    for (size_t i = 0; i < self->frame_buffer_size / sizeof(int16_t); i++) {
-        sumsq += (float)buffer[i] * buffer[i];
+    for (size_t i = 0; i < self->base.max_buffer_length / sizeof(int16_t); i++) {
+        sumsq += (mp_float_t)buffer[i] * buffer[i];
     }
-    return sqrtf(sumsq) / (self->frame_buffer_size / sizeof(int16_t));
+    return MICROPY_FLOAT_C_FUN(sqrt)(sumsq) / (self->base.max_buffer_length / sizeof(int16_t));
 }
 
 uint32_t common_hal_audiomp3_mp3file_get_samples_decoded(audiomp3_mp3file_obj_t *self) {

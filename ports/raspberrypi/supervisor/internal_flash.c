@@ -20,15 +20,16 @@
 #include "shared-bindings/microcontroller/__init__.h"
 
 #include "audio_dma.h"
+#include "common-hal/microcontroller/Processor.h"
 #include "supervisor/flash.h"
 #include "supervisor/usb.h"
 
-#ifdef PICO_RP2350
-#include "src/rp2350/hardware_structs/include/hardware/structs/qmi.h"
+#if PICO_RP2350
+#include "hardware/structs/qmi.h"
 #endif
-#include "src/rp2040/hardware_structs/include/hardware/structs/sio.h"
-#include "src/rp2_common/hardware_flash/include/hardware/flash.h"
-#include "src/common/pico_binary_info/include/pico/binary_info.h"
+#include "hardware/structs/sio.h"
+#include "hardware/flash.h"
+#include "pico/binary_info.h"
 
 #if !defined(TOTAL_FLASH_MINIMUM)
 #define TOTAL_FLASH_MINIMUM (2 * 1024 * 1024)
@@ -40,30 +41,29 @@
 static uint8_t _cache[SECTOR_SIZE];
 static uint32_t _cache_lba = NO_CACHE;
 static uint32_t _flash_size = 0;
-
-#ifdef PICO_RP2350
-static uint32_t m1_rfmt;
-static uint32_t m1_timing;
+#if CIRCUITPY_AUDIOCORE
+static uint32_t _audio_channel_mask;
 #endif
 
-static void save_psram_settings(void) {
-    #ifdef PICO_RP2350
-    // We're about to invalidate the XIP cache, clean it first to commit any dirty writes to PSRAM
-    uint8_t *maintenance_ptr = (uint8_t *)XIP_MAINTENANCE_BASE;
-    for (int i = 1; i < 16 * 1024; i += 8) {
-        maintenance_ptr[i] = 0;
-    }
-
-    m1_timing = qmi_hw->m[1].timing;
-    m1_rfmt = qmi_hw->m[1].rfmt;
+void supervisor_flash_pre_write(void) {
+    // Disable interrupts. XIP accesses will fault during flash writes.
+    common_hal_mcu_disable_interrupts();
+    #if CIRCUITPY_AUDIOCORE
+    // Pause audio DMA to avoid noise while interrupts are disabled.
+    _audio_channel_mask = audio_dma_pause_all();
     #endif
 }
 
-static void restore_psram_settings(void) {
-    #ifdef PICO_RP2350
-    qmi_hw->m[1].timing = m1_timing;
-    qmi_hw->m[1].rfmt = m1_rfmt;
+void supervisor_flash_post_write(void) {
+    // The flash erase, program or command left stage 2's slow timing in place.
+    // Restore the timing for the current system clock.
+    mcu_processor_restore_flash_timing();
+    #if CIRCUITPY_AUDIOCORE
+    // Unpause audio DMA.
+    audio_dma_unpause_mask(_audio_channel_mask);
     #endif
+    // Re-enable interrupts.
+    common_hal_mcu_enable_interrupts();
 }
 
 void supervisor_flash_init(void) {
@@ -80,9 +80,9 @@ void supervisor_flash_init(void) {
     // Read the RDID register to get the flash capacity.
     uint8_t cmd[] = {0x9f, 0, 0, 0};
     uint8_t data[4];
-    save_psram_settings();
+    supervisor_flash_pre_write();
     flash_do_cmd(cmd, data, 4);
-    restore_psram_settings();
+    supervisor_flash_post_write();
     uint8_t power_of_two = FLASH_DEFAULT_POWER_OF_TWO;
     // Flash must be at least 2MB (1 << 21) because we use the first 1MB for the
     // CircuitPython core. We validate the range because Adesto Tech flash chips
@@ -106,21 +106,11 @@ void port_internal_flash_flush(void) {
     if (_cache_lba == NO_CACHE) {
         return;
     }
-    // Make sure we don't have an interrupt while we do flash operations.
-    common_hal_mcu_disable_interrupts();
-    // and audio DMA must be paused as well
-    #if CIRCUITPY_AUDIOCORE
-    uint32_t channel_mask = audio_dma_pause_all();
-    #endif
-    save_psram_settings();
+    supervisor_flash_pre_write();
     flash_range_erase(CIRCUITPY_CIRCUITPY_DRIVE_START_ADDR + _cache_lba, SECTOR_SIZE);
     flash_range_program(CIRCUITPY_CIRCUITPY_DRIVE_START_ADDR + _cache_lba, _cache, SECTOR_SIZE);
-    restore_psram_settings();
     _cache_lba = NO_CACHE;
-    #if CIRCUITPY_AUDIOCORE
-    audio_dma_unpause_mask(channel_mask);
-    #endif
-    common_hal_mcu_enable_interrupts();
+    supervisor_flash_post_write();
 }
 
 mp_uint_t supervisor_flash_read_blocks(uint8_t *dest, uint32_t block, uint32_t num_blocks) {
@@ -163,3 +153,11 @@ mp_uint_t supervisor_flash_write_blocks(const uint8_t *src, uint32_t lba, uint32
 
 void supervisor_flash_release_cache(void) {
 }
+
+#if CIRCUITPY_STORAGE_MAP_FILE
+// storage.map_file: the CIRCUITPY drive is execute-in-place on every RP2 board.
+const uint8_t *port_internal_flash_xip_address(uint32_t block, uint32_t *contiguous) {
+    *contiguous = supervisor_flash_get_block_count() - block;
+    return (const uint8_t *)(XIP_BASE + CIRCUITPY_CIRCUITPY_DRIVE_START_ADDR + block * FILESYSTEM_BLOCK_SIZE);
+}
+#endif

@@ -65,10 +65,6 @@ static uint16_t _outen_mask(pwm_submodule_t submodule, pwm_channels_t channel) {
     return outen_mask;
 }
 
-void common_hal_pwmio_pwmout_never_reset(pwmio_pwmout_obj_t *self) {
-    common_hal_never_reset_pin(self->pin);
-}
-
 static void _maybe_disable_clock(uint8_t instance) {
     if ((_flexpwms[instance]->MCTRL & PWM_MCTRL_RUN_MASK) == 0) {
         CLOCK_DisableClock(_flexpwm_clocks[instance][0]);
@@ -92,14 +88,19 @@ static int calculate_pulse_count(uint32_t frequency, uint8_t *prescaler) {
     return 0;
 }
 
+static void mark_deinit(pwmio_pwmout_obj_t *self) {
+    self->pin = NULL;
+}
+
 pwmout_result_t common_hal_pwmio_pwmout_construct(pwmio_pwmout_obj_t *self,
     const mcu_pin_obj_t *pin,
     uint16_t duty,
     uint32_t frequency,
     bool variable_frequency) {
-    self->pin = pin;
+    mark_deinit(self);
     self->variable_frequency = variable_frequency;
 
+    self->pwm = NULL;
     for (uint32_t i = 0; i < MP_ARRAY_SIZE(mcu_pwm_list); ++i) {
         if (mcu_pwm_list[i].pin != pin) {
             continue;
@@ -112,6 +113,11 @@ pwmout_result_t common_hal_pwmio_pwmout_construct(pwmio_pwmout_obj_t *self,
 
     if (self->pwm == NULL) {
         return PWMOUT_INVALID_PIN;
+    }
+
+    // X channels can't do a full 100% duty cycle.
+    if (duty == 65535 && self->pwm->channel == kPWM_PwmX) {
+        mp_raise_ValueError_varg(MP_ERROR_TEXT("Invalid %q"), MP_QSTR_duty_cycle);
     }
 
     PWM_Type *flexpwm = self->pwm->pwm;
@@ -144,7 +150,7 @@ pwmout_result_t common_hal_pwmio_pwmout_construct(pwmio_pwmout_obj_t *self,
 
         // We want variable frequency but another class has already claim a fixed frequency.
         if (variable_frequency) {
-            return PWMOUT_VARIABLE_FREQUENCY_NOT_AVAILABLE;
+            return PWMOUT_INTERNAL_RESOURCES_IN_USE;
         }
 
         // Another pin is already using this output.
@@ -153,7 +159,7 @@ pwmout_result_t common_hal_pwmio_pwmout_construct(pwmio_pwmout_obj_t *self,
         }
 
         if (frequency != _pwm_sm_frequencies[flexpwm_index][submodule]) {
-            return PWMOUT_INVALID_FREQUENCY_ON_PIN;
+            return PWMOUT_INTERNAL_RESOURCES_IN_USE;
         }
 
         // Submodule is already running at our target frequency and the output
@@ -207,7 +213,7 @@ pwmout_result_t common_hal_pwmio_pwmout_construct(pwmio_pwmout_obj_t *self,
         _pwm_sm_frequencies[flexpwm_index][submodule] = frequency;
 
         if (variable_frequency) {
-            _pwm_variable_frequency[flexpwm_index] = sm_mask;
+            _pwm_variable_frequency[flexpwm_index] |= sm_mask;
         }
     }
 
@@ -218,11 +224,26 @@ pwmout_result_t common_hal_pwmio_pwmout_construct(pwmio_pwmout_obj_t *self,
     // Configure the IOMUX once we know everything else is working.
     config_periph_pin(self->pwm);
 
+    claim_pin(pin);
+    self->pin = pin;
     return PWMOUT_OK;
 }
 
 bool common_hal_pwmio_pwmout_deinited(pwmio_pwmout_obj_t *self) {
     return self->pin == NULL;
+}
+
+bool common_hal_pwmio_pwmout_is_moveable(pwmio_pwmout_obj_t *self) {
+    return !common_hal_pwmio_pwmout_deinited(self);
+}
+
+bool common_hal_pwmio_pwmout_move(pwmio_pwmout_obj_t *self, pwmio_pwmout_obj_t *destination) {
+    if (!common_hal_pwmio_pwmout_is_moveable(self)) {
+        return false;
+    }
+    *destination = *self;
+    self->pin = NULL;
+    return true;
 }
 
 void common_hal_pwmio_pwmout_deinit(pwmio_pwmout_obj_t *self) {
@@ -236,7 +257,7 @@ void common_hal_pwmio_pwmout_deinit(pwmio_pwmout_obj_t *self) {
 
     // Reset the pin before we turn it off.
     common_hal_reset_pin(self->pin);
-    self->pin = NULL;
+    mark_deinit(self);
 
     // Always disable the output.
     flexpwm->OUTEN &= ~_outen_mask(submodule, self->pwm->channel);

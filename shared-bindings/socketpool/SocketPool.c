@@ -17,30 +17,34 @@
 #include "shared-bindings/socketpool/SocketPool.h"
 
 //| class SocketPool:
-//|     """A pool of socket resources available for the given radio. Only one
-//|     SocketPool can be created for each radio.
+//|     """A pool of socket resources available for the given network interface. More than one
+//|     SocketPool can be created for a network interface. The sockets of every SocketPool
+//|     count toward the same limit on open sockets for the given network interface.
 //|
 //|     SocketPool should be used in place of CPython's socket which provides
 //|     a pool of sockets provided by the underlying OS.
 //|     """
 //|
-//|     def __init__(self, radio: wifi.Radio) -> None:
-//|         """Create a new SocketPool object for the provided radio
+//|     def __init__(self, network_interface: Union[wifi.Radio, mii.Ethernet, hostnetwork.HostNetwork]) -> None:
+//|         """Create a new SocketPool object for the provided network interface
 //|
-//|         :param wifi.Radio radio: The (connected) network hardware to associate
-//|             with this SocketPool; currently, this will always be the object
-//|             returned by :py:attr:`wifi.radio`
+//|         The network interface does not need to be connected when the SocketPool is created.
+//|         It must be connected, or :py:attr:`wifi.radio` must be running an access point, before
+//|         the SocketPool can communicate over the network. The same SocketPool can be used again
+//|         after the network interface disconnects and reconnects.
+//|
+//|         :param network_interface: The network interface to associate with this
+//|             SocketPool, such as :py:attr:`wifi.radio`, an `mii.Ethernet`, or :py:attr:`board.NETWORK`.
 //|         """
 //|         ...
 //|
 static mp_obj_t socketpool_socketpool_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *args) {
     mp_arg_check_num(n_args, n_kw, 1, 1, false);
 
-    socketpool_socketpool_obj_t *s = m_new_obj_with_finaliser(socketpool_socketpool_obj_t);
-    s->base.type = &socketpool_socketpool_type;
-    mp_obj_t radio = args[0];
+    mp_obj_t network_interface = args[0];
 
-    common_hal_socketpool_socketpool_construct(s, radio);
+    socketpool_socketpool_obj_t *s = mp_obj_malloc_with_finaliser(socketpool_socketpool_obj_t, &socketpool_socketpool_type);
+    common_hal_socketpool_socketpool_construct(s, network_interface);
 
     return MP_OBJ_FROM_PTR(s);
 }
@@ -87,6 +91,7 @@ MP_DEFINE_EXCEPTION(gaierror, OSError)
 //|         in CPython is not supported.
 //|         """
 //|         ...
+//|
 static mp_obj_t socketpool_socketpool_socket(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     enum { ARG_family, ARG_type, ARG_proto };
     static const mp_arg_t allowed_args[] = {
@@ -102,10 +107,6 @@ static mp_obj_t socketpool_socketpool_socket(size_t n_args, const mp_obj_t *pos_
     socketpool_socketpool_addressfamily_t family = args[ARG_family].u_int;
     socketpool_socketpool_sock_t type = args[ARG_type].u_int;
     socketpool_socketpool_ipproto_t proto = args[ARG_proto].u_int;
-
-    if (proto < 0) {
-        proto = 0;
-    }
 
     return common_hal_socketpool_socket(self, family, type, proto);
 }
@@ -126,6 +127,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(socketpool_socketpool_socket_obj, 1, socketpool_socke
 //|         address information to call socket.socket() and socket.connect() with,
 //|         as a tuple."""
 //|         ...
+//|
 //|
 static mp_obj_t socketpool_socketpool_getaddrinfo(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     enum { ARG_host, ARG_port, ARG_family, ARG_type, ARG_proto, ARG_flags };
@@ -193,16 +195,28 @@ MP_DEFINE_CONST_OBJ_TYPE(
     locals_dict, &socketpool_socketpool_locals_dict
     );
 
-MP_WEAK NORETURN
-void common_hal_socketpool_socketpool_raise_gaierror_noname(void) {
+MP_WEAK MP_NORETURN
+void common_hal_socketpool_socketpool_raise_gaierror(int err) {
     vstr_t vstr;
     mp_print_t print;
     vstr_init_print(&vstr, 64, &print);
-    mp_printf(&print, "%S", MP_ERROR_TEXT("Name or service not known"));
+    // Only EAI_NONAME means the name was not found. Other codes cover
+    // unrelated failures, such as an unsupported family, so use the generic
+    // message for those rather than one that would be misleading.
+    if (err == SOCKETPOOL_EAI_NONAME) {
+        mp_printf(&print, "%S", MP_ERROR_TEXT("Name or service not known"));
+    } else {
+        mp_cprintf(&print, MP_ERROR_TEXT("%q failure: %d"), MP_QSTR_getaddrinfo, err);
+    }
 
     mp_obj_t exc_args[] = {
-        MP_OBJ_NEW_SMALL_INT(SOCKETPOOL_EAI_NONAME),
+        MP_OBJ_NEW_SMALL_INT(err),
         mp_obj_new_str_from_vstr(&vstr),
     };
     nlr_raise(mp_obj_new_exception_args(&mp_type_gaierror, MP_ARRAY_SIZE(exc_args), exc_args));
+}
+
+MP_WEAK MP_NORETURN
+void common_hal_socketpool_socketpool_raise_gaierror_noname(void) {
+    common_hal_socketpool_socketpool_raise_gaierror(SOCKETPOOL_EAI_NONAME);
 }

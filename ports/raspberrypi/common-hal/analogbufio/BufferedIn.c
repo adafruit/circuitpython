@@ -11,31 +11,37 @@
 #include "shared-bindings/microcontroller/Pin.h"
 #include "shared/runtime/interrupt_char.h"
 #include "py/runtime.h"
-#include "src/rp2_common/hardware_adc/include/hardware/adc.h"
-#include "src/rp2_common/hardware_dma/include/hardware/dma.h"
-#include "src/common/pico_stdlib_headers/include/pico/stdlib.h"
-
-#define ADC_FIRST_PIN_NUMBER 26
-#define ADC_PIN_COUNT 4
+#include "hardware/adc.h"
+#include "hardware/dma.h"
+#include "pico/stdlib.h"
 
 #define ADC_CLOCK_INPUT 48000000
 #define ADC_MAX_CLOCK_DIV (1 << (ADC_DIV_INT_MSB - ADC_DIV_INT_LSB + 1))
 
 void common_hal_analogbufio_bufferedin_construct(analogbufio_bufferedin_obj_t *self, const mcu_pin_obj_t *pin, uint32_t sample_rate) {
     // Make sure pin number is in range for ADC
-    if (pin->number < ADC_FIRST_PIN_NUMBER || pin->number >= (ADC_FIRST_PIN_NUMBER + ADC_PIN_COUNT)) {
-        raise_ValueError_invalid_pins();
+    if ((pin->number < ADC_BASE_PIN)
+        || (pin->number > ADC_BASE_PIN + NUM_ADC_CHANNELS - 1)
+        // On many boards with a CYW43 radio co-processor, CYW43_DEFAULT_PIN_WL_CLOCK (usually GPIO29),
+        // is both a voltage monitor and also SPI SCK to the CYW43.
+        // Disallow its use for BufferedIn.
+        #if defined(CIRCUITPY_CYW43) && defined(CYW43_DEFAULT_PIN_WL_CLOCK)
+        || (pin->number == CYW43_DEFAULT_PIN_WL_CLOCK)
+        #endif
+        ) {
+        raise_ValueError_invalid_pin();
     }
 
-    // Validate sample rate here
-    sample_rate = (uint32_t)mp_arg_validate_int_range(sample_rate, ADC_CLOCK_INPUT / ADC_MAX_CLOCK_DIV, ADC_CLOCK_INPUT / 96, MP_QSTR_sample_rate);
+    // Validate sample rate here. The divider is ADC_CLOCK_INPUT / sample_rate - 1 and must
+    // stay below ADC_MAX_CLOCK_DIV, so the lowest rate is 733 Hz, not 732.
+    sample_rate = (uint32_t)mp_arg_validate_int_range(sample_rate, ADC_CLOCK_INPUT / (ADC_MAX_CLOCK_DIV + 1) + 1, ADC_CLOCK_INPUT / 96, MP_QSTR_sample_rate);
 
     // Set pin and channel
     self->pin = pin;
     claim_pin(pin);
 
     // TODO: find a way to accept ADC4 for temperature
-    self->chan = pin->number - ADC_FIRST_PIN_NUMBER;
+    self->chan = pin->number - ADC_BASE_PIN;
 
     // Init GPIO for analogue use: hi-Z, no pulls, disable digital input buffer.
     // TODO: Make sure we share the ADC well. Right now we just assume it is
@@ -146,7 +152,7 @@ uint32_t common_hal_analogbufio_bufferedin_readinto(analogbufio_bufferedin_obj_t
 
     channel_config_set_transfer_data_size(&(self->cfg[0]), dma_size);
 
-    if (!loop) { // Set DMA to stop after one one set of transfers
+    if (!loop) { // Set DMA to stop after one set of transfers
         channel_config_set_chain_to(&(self->cfg[0]), self->dma_chan[0]);
         dma_channel_configure(self->dma_chan[0], &(self->cfg[0]),
             buffer,   // dst

@@ -20,8 +20,12 @@
 #include "supervisor/shared/status_leds.h"
 #include "supervisor/shared/bluetooth/bluetooth.h"
 
-#if CIRCUITPY_TINYUSB
-#include "tusb.h"
+#if CIRCUITPY_USB_DEVICE
+#include "supervisor/usb.h"
+#endif
+
+#if CIRCUITPY_DISPLAYIO
+#include "shared-bindings/displayio/__init__.h"
 #endif
 
 static supervisor_run_reason_t _run_reason;
@@ -42,12 +46,13 @@ static supervisor_run_reason_t _run_reason;
 //|         """You cannot create an instance of `supervisor.Runtime`.
 //|         Use `supervisor.runtime` to access the sole instance available."""
 //|         ...
+//|
 
 //|     usb_connected: bool
 //|     """Returns the USB enumeration status (read-only)."""
 static mp_obj_t supervisor_runtime_get_usb_connected(mp_obj_t self) {
     #if CIRCUITPY_USB_DEVICE
-    return mp_obj_new_bool(tud_ready());
+    return mp_obj_new_bool(usb_connected());
     #else
     return mp_const_false;
     #endif
@@ -148,10 +153,13 @@ MP_PROPERTY_GETSET(supervisor_runtime_autoreload_obj,
 
 //|     ble_workflow: bool
 //|     """Enable/Disable ble workflow until a reset. This prevents BLE advertising outside of the VM and
-//|     the services used for it."""
+//|     the services used for it.
+//|     If ``CIRCUITPY_BLE_WORKFLOW=false`` is present in ``settings.toml``, setting `ble_workflow`
+//|     to ``True`` has no effect.
+//|     """
 //|
 static mp_obj_t supervisor_runtime_get_ble_workflow(mp_obj_t self) {
-    #if CIRCUITPY_BLE_FILE_SERVICE && CIRCUITPY_SERIAL_BLE
+    #if CIRCUITPY_BLE_FILE_SERVICE && CIRCUITPY_BLE_SERIAL_SERVICE
     return mp_obj_new_bool(supervisor_bluetooth_workflow_is_enabled());
     #else
     return mp_const_false;
@@ -160,7 +168,7 @@ static mp_obj_t supervisor_runtime_get_ble_workflow(mp_obj_t self) {
 MP_DEFINE_CONST_FUN_OBJ_1(supervisor_runtime_get_ble_workflow_obj, supervisor_runtime_get_ble_workflow);
 
 static mp_obj_t supervisor_runtime_set_ble_workflow(mp_obj_t self, mp_obj_t state_in) {
-    #if CIRCUITPY_BLE_FILE_SERVICE && CIRCUITPY_SERIAL_BLE
+    #if CIRCUITPY_BLE_FILE_SERVICE && CIRCUITPY_BLE_SERIAL_SERVICE
     if (mp_obj_is_true(state_in)) {
         supervisor_bluetooth_enable_workflow();
     } else {
@@ -202,6 +210,74 @@ MP_PROPERTY_GETSET(supervisor_runtime_rgb_status_brightness_obj,
     (mp_obj_t)&supervisor_runtime_get_rgb_status_brightness_obj,
     (mp_obj_t)&supervisor_runtime_set_rgb_status_brightness_obj);
 
+#if CIRCUITPY_DISPLAYIO
+//|     display: displayio.AnyDisplay | None
+//|     """The primary configured displayio display, if any.
+//|
+//|     If the board has a display that is hard coded, or a display was explicitly set
+//|     in boot.py or code.py (including a previous run of code.py), it is
+//|     available here until it is released with ``supervisor.runtime.display.deinit()``.
+//|
+//|     A display set by user code is preserved across VM runs when its driver
+//|     can move its VM-owned resources. If that migration fails, the display is released.
+//|     Some boards may disable this functionality to save space.
+//|
+//|     Only this display shows the CircuitPython terminal: the REPL, ``print()`` output,
+//|     and error messages. A display you create does not show the terminal unless you
+//|     assign it to ``supervisor.runtime.display``.
+//|
+//|     The display can be of any supported display type, such as `busdisplay.BusDisplay`.
+//|     A subclass of one, such as a display from a driver library, can also be assigned.
+//|     Reading the property back then returns the underlying built-in display object.
+//|
+//|     If no display is configured, this property is `None`. Assigning `None` clears
+//|     the primary display and stops the on-screen terminal without releasing the display.
+//|
+//|     Any display that is not the primary display is automatically released at the end of
+//|     running a code file. A primary display is also released if its driver cannot
+//|     move it to the next VM.
+//|
+//|     On boards without displayio, this property is present but the value is always `None`."""
+//|
+//|
+static mp_obj_t supervisor_runtime_get_display_property(mp_obj_t self) {
+    return common_hal_supervisor_runtime_get_display();
+}
+MP_DEFINE_CONST_FUN_OBJ_1(supervisor_runtime_get_display_obj, supervisor_runtime_get_display_property);
+static mp_obj_t supervisor_runtime_set_display_property(mp_obj_t self, mp_obj_t new_primary_display) {
+    common_hal_supervisor_runtime_set_display(new_primary_display, true);
+    return mp_const_none;
+}
+MP_DEFINE_CONST_FUN_OBJ_2(supervisor_runtime_set_display_obj, supervisor_runtime_set_display_property);
+
+MP_PROPERTY_GETSET(supervisor_runtime_display_obj,
+    (mp_obj_t)&supervisor_runtime_get_display_obj,
+    (mp_obj_t)&supervisor_runtime_set_display_obj);
+#endif
+
+MP_WEAK mp_obj_t common_hal_supervisor_runtime_get_audio(void) {
+    return mp_const_none;
+}
+
+//|     audio: picodvi.AudioOut | None
+//|     """The default audio output for the supervisor and user code.
+//|
+//|     On boards with a default DVI display this is a `picodvi.AudioOut` that
+//|     sends sound over the DVI cable along with the picture. It is `None` when
+//|     the display did not start, when audio is turned off with
+//|     ``CIRCUITPY_PICODVI_AUDIO = false`` in ``settings.toml``, or after the
+//|     display is released, such as with ``supervisor.runtime.display.deinit()``.
+//|
+//|     On boards without such an output, this property is always `None`."""
+//|
+static mp_obj_t supervisor_runtime_get_audio(mp_obj_t self) {
+    return common_hal_supervisor_runtime_get_audio();
+}
+MP_DEFINE_CONST_FUN_OBJ_1(supervisor_runtime_get_audio_obj, supervisor_runtime_get_audio);
+
+MP_PROPERTY_GETTER(supervisor_runtime_audio_obj,
+    (mp_obj_t)&supervisor_runtime_get_audio_obj);
+
 static const mp_rom_map_elem_t supervisor_runtime_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_usb_connected), MP_ROM_PTR(&supervisor_runtime_usb_connected_obj) },
     { MP_ROM_QSTR(MP_QSTR_serial_connected), MP_ROM_PTR(&supervisor_runtime_serial_connected_obj) },
@@ -211,6 +287,12 @@ static const mp_rom_map_elem_t supervisor_runtime_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_autoreload), MP_ROM_PTR(&supervisor_runtime_autoreload_obj) },
     { MP_ROM_QSTR(MP_QSTR_ble_workflow),  MP_ROM_PTR(&supervisor_runtime_ble_workflow_obj) },
     { MP_ROM_QSTR(MP_QSTR_rgb_status_brightness),  MP_ROM_PTR(&supervisor_runtime_rgb_status_brightness_obj) },
+    #if CIRCUITPY_DISPLAYIO
+    { MP_ROM_QSTR(MP_QSTR_display),  MP_ROM_PTR(&supervisor_runtime_display_obj) },
+    #else
+    { MP_ROM_QSTR(MP_QSTR_display),  MP_ROM_NONE },
+    #endif
+    { MP_ROM_QSTR(MP_QSTR_audio),  MP_ROM_PTR(&supervisor_runtime_audio_obj) },
 };
 
 static MP_DEFINE_CONST_DICT(supervisor_runtime_locals_dict, supervisor_runtime_locals_dict_table);

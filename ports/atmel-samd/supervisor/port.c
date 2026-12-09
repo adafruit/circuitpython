@@ -360,43 +360,18 @@ safe_mode_t port_init(void) {
 }
 
 void reset_port(void) {
-    #if CIRCUITPY_BUSIO
-    reset_sercoms();
-    #endif
-
-    #if CIRCUITPY_AUDIOIO
-    audio_dma_reset();
-    #endif
-
-    #if CIRCUITPY_AUDIOBUSIO
-    pdmin_reset();
-    #endif
-
-    #if CIRCUITPY_AUDIOBUSIO_I2SOUT
-    i2sout_reset();
-    #endif
-
-    #if CIRCUITPY_FREQUENCYIO
-    frequencyin_reset();
-    #endif
-
-    #if CIRCUITPY_TOUCHIO && CIRCUITPY_TOUCHIO_USE_NATIVE
-    touchin_reset();
-    #endif
-
-    eic_reset();
-
-    #if CIRCUITPY_ANALOGIO
-    analogin_reset();
-    analogout_reset();
-    #endif
+    // Peripherals are torn down by the deinit() of their Python objects, which
+    // runs via __del__ when the VM's heap is collected. There is no port-level
+    // bulk reset.
 
     #if CIRCUITPY_WATCHDOG
     watchdog_reset();
     #endif
 
-    reset_gclks();
-
+    // Stop PewPew before the heap is swept.
+    //
+    // Its timer interrupt drives pins through DigitalInOut objects on the heap,
+    // and gc_sweep_all() may finalize them before the PewPew object.
     #if CIRCUITPY_PEW
     pew_reset();
     #endif
@@ -410,8 +385,6 @@ void reset_port(void) {
         reset_event_system();
         reset_ticks();
     }
-
-    reset_all_pins();
 
     // Output clocks for debugging.
     // not supported by SAMD51G; uncomment for SAMD51J or update for 51G
@@ -553,7 +526,7 @@ static void evsyshandler_common(void) {
     audio_dma_evsys_handler();
     #endif
 
-    #if CIRCUITPY_AUDIOBUSIO
+    #if CIRCUITPY_AUDIOBUSIO_PDMIN
     pdmin_evsys_handler();
     #endif
 }
@@ -686,7 +659,7 @@ void port_idle_until_interrupt(void) {
 /**
  * \brief Default interrupt handler for unused IRQs.
  */
-__attribute__((used)) void HardFault_Handler(void) {
+__attribute__((used)) MP_NORETURN void HardFault_Handler(void) {
     #ifdef ENABLE_MICRO_TRACE_BUFFER
     // Turn off the micro trace buffer so we don't fill it up in the infinite
     // loop below.

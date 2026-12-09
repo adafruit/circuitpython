@@ -76,7 +76,7 @@ bool set_characteristic_value_on_ble_evt(uint8_t conn_handle,
 }
 
 // Get the characteristic data object
-STATIC bool get_characteristic_value(uint8_t conn_handle,
+static bool get_characteristic_value(uint8_t conn_handle,
     uint16_t char_handle,
     uint8_t *data,
     size_t *data_len) {
@@ -153,6 +153,13 @@ void common_hal_bleio_characteristic_construct(
             initial_value_bufinfo->len,
             (uint8_t *)initial_value_bufinfo->buf);
     }
+}
+
+bool common_hal_bleio_characteristic_deinited(bleio_characteristic_obj_t *self) {
+    return false;
+}
+
+void common_hal_bleio_characteristic_deinit(bleio_characteristic_obj_t *self) {
 }
 
 // A tuple of Descriptor that describe this characteristic
@@ -242,7 +249,7 @@ size_t common_hal_bleio_characteristic_get_value(
     return 0;
 }
 
-// Get max length of charateristic
+// Get max length of characteristic
 size_t common_hal_bleio_characteristic_get_max_length(
     bleio_characteristic_obj_t *self) {
     return self->max_length;
@@ -366,7 +373,7 @@ void common_hal_bleio_characteristic_add_descriptor(
     // This indicates the new added descriptor shall be started.
     sc = sl_bt_gattdb_start_characteristic(gattdb_session, self->handle);
     if (SL_STATUS_OK != sc) {
-        mp_raise_bleio_BluetoothError(MP_ERROR_TEXT("Start charateristic fail."));
+        mp_raise_bleio_BluetoothError(MP_ERROR_TEXT("Start characteristic fail."));
         return;
     }
 
@@ -388,7 +395,7 @@ void common_hal_bleio_characteristic_set_cccd(bleio_characteristic_obj_t *self,
 
     const uint16_t conn_handle = bleio_connection_get_conn_handle(
         self->service->connection);
-    common_hal_bleio_check_connected(conn_handle);
+    bleio_check_connected(conn_handle);
     notify = 1;
     indicate = 0;
     if (notify) {

@@ -36,11 +36,12 @@
 //|
 //| Other implementations of the CAN device may exist (for instance, attached
 //| via an SPI bus).  If so their constructor arguments may differ, but
-//| otherwise we encourage implementors to follow the API that the core uses.
+//| otherwise we encourage implementers to follow the API that the core uses.
 //|
 //| For more information on working with this module, refer to
 //| `this Learn Guide on using it <https://learn.adafruit.com/using-canio-circuitpython>`_.
 //| """
+//|
 //|
 
 #include "py/obj.h"
@@ -80,6 +81,7 @@ MAKE_ENUM_VALUE(canio_bus_state_type, bus_state, BUS_OFF, BUS_STATE_OFF);
 //|     """The bus has turned off due to the number of errors that have
 //|     occurred recently.  It must be restarted before it will send or receive
 //|     packets.  This device will neither send or acknowledge packets on the bus."""
+//|
 //|
 MAKE_ENUM_MAP(canio_bus_state) {
     MAKE_ENUM_MAP_ENTRY(bus_state, ERROR_ACTIVE),

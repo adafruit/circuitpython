@@ -12,9 +12,13 @@
 
 #include "supervisor/port.h"
 
-#include "sdk/src/rp2_common/pico_cyw43_driver/include/cyw43_configport.h"
+#include_next "cyw43_configport.h"
 
 #define CYW43_NETUTILS                  (1)
+
+// Keep driver warnings off the serial console. Every scan warns once per network
+// that offers a cipher the driver does not know, such as GCMP on WPA3 routers.
+#define CYW43_WARN(...) ((void)0)
 
 #if CIRCUITPY_USB_DEVICE
 #include "supervisor/usb.h"

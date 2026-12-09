@@ -134,65 +134,63 @@ const uint8_t refresh_sequence[] = {
 
 
 
-void board_init(void) {
-    // Debug UART
-    #ifdef DEBUG
-    common_hal_never_reset_pin(&pin_GPIO43);
-    common_hal_never_reset_pin(&pin_GPIO44);
-    #endif /* DEBUG */
+static fourwire_fourwire_obj_t board_display_bus;
+epaperdisplay_epaperdisplay_obj_t board_display;
 
-    fourwire_fourwire_obj_t *bus = &allocate_display_bus()->fourwire_bus;
+void board_init(void) {
+    fourwire_fourwire_obj_t *bus = displayio_native_init(&board_display_bus, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
+    if (bus == NULL) {
+        return;
+    }
     busio_spi_obj_t *spi = &bus->inline_bus;
     common_hal_busio_spi_construct(spi, &pin_GPIO18, &pin_GPIO23, NULL, false);
-    common_hal_busio_spi_never_reset(spi);
     bus->base.type = &fourwire_fourwire_type;
 
     common_hal_fourwire_fourwire_construct(
         bus,
         spi,
-        &pin_GPIO10, // EPD_DC Command or data
-        &pin_GPIO5, // EPD_CS Chip select
-        &pin_GPIO9, // EPD_RST Reset
+        MP_OBJ_FROM_PTR(&pin_GPIO10), // EPD_DC Command or data
+        MP_OBJ_FROM_PTR(&pin_GPIO5), // EPD_CS Chip select
+        MP_OBJ_FROM_PTR(&pin_GPIO9), // EPD_RST Reset
         2000000, // Baudrate
         0, // Polarity
         0 // Phase
         );
 
-    epaperdisplay_epaperdisplay_obj_t *display = &allocate_display()->epaper_display;
+    epaperdisplay_epaperdisplay_obj_t *display = displayio_native_init(&board_display, &epaperdisplay_epaperdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+
+    if (display == NULL) {
+        return;
+    }
     display->base.type = &epaperdisplay_epaperdisplay_type;
-    common_hal_epaperdisplay_epaperdisplay_construct(
-        display,
-        bus,
-        display_start_sequence, sizeof(display_start_sequence),
-        (double)0.01, // start up time
-        display_stop_sequence, sizeof(display_stop_sequence),
-        200,  // width
-        200,  // height
-        200,  // ram_width
-        296,  // ram_height
-        0,  // colstart
-        0,  // rowstart
-        0,  // rotation
-        0x44,  // set_column_window_command
-        0x45,  // set_row_window_command
-        0x4E,  // set_current_column_command
-        0x4F,  // set_current_row_command
-        0x24,  // write_black_ram_command
-        true,  // black_bits_inverted
-        0x26,  // write_color_ram_command
-        false,  // color_bits_inverted
-        0x000000,  // highlight_color
-        refresh_sequence, sizeof(refresh_sequence),
-        (double)1.0,  // refresh_time
-        &pin_GPIO19,  // busy_pin
-        true,  // busy_state
-        (double)5.0, // seconds_per_frame
-        false,  // always_toggle_chip_select
-        false, // grayscale
-        false, // acep
-        false,  // two_byte_sequence_length
-        true // address_little_endian
-        );
+
+    epaperdisplay_construct_args_t args = EPAPERDISPLAY_CONSTRUCT_ARGS_DEFAULTS;
+    args.bus = bus;
+    args.start_sequence = display_start_sequence;
+    args.start_sequence_len = sizeof(display_start_sequence);
+    args.start_up_time = 0.01;
+    args.stop_sequence = display_stop_sequence;
+    args.stop_sequence_len = sizeof(display_stop_sequence);
+    args.width = 200;
+    args.height = 200;
+    args.ram_width = 200;
+    args.ram_height = 296;
+    args.set_column_window_command = 0x44;
+    args.set_row_window_command = 0x45;
+    args.set_current_column_command = 0x4E;
+    args.set_current_row_command = 0x4F;
+    args.write_black_ram_command = 0x24;
+    args.black_bits_inverted = true;
+    args.write_color_ram_command = 0x26;
+    args.refresh_sequence = refresh_sequence;
+    args.refresh_sequence_len = sizeof(refresh_sequence);
+    args.refresh_time = 1.0;
+    args.busy_pin = &pin_GPIO19;
+    args.busy_state = true;
+    args.seconds_per_frame = 5.0;
+    args.address_little_endian = true;
+    common_hal_epaperdisplay_epaperdisplay_construct(display, &args);
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 }
 
 bool board_requests_safe_mode(void) {
@@ -201,20 +199,16 @@ bool board_requests_safe_mode(void) {
 
 bool espressif_board_reset_pin_number(gpio_num_t pin_number) {
     if (pin_number == 13) {
-        gpio_set_direction(pin_number, GPIO_MODE_DEF_OUTPUT);
-        gpio_set_level(pin_number, false);
+        config_pin_as_output_with_level(pin_number, false);
         return true;
     }
     return false;
 }
 
 void reset_board(void) {
-    gpio_set_direction(13, GPIO_MODE_OUTPUT);
-    gpio_set_level(13, false);
-
+    config_pin_as_output_with_level(13, false);
 }
 
 void board_deinit(void) {
-    gpio_set_direction(13, GPIO_MODE_DEF_OUTPUT);
-    gpio_set_level(13, false);
+    config_pin_as_output_with_level(13, false);
 }

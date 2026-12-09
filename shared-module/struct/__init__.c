@@ -14,7 +14,8 @@
 #include "shared-bindings/struct/__init__.h"
 
 static void struct_validate_format(char fmt) {
-    #if MICROPY_NONSTANDARD_TYPECODES
+    #if MICROPY_PY_STRUCT_UNSAFE_TYPECODES
+
     if (fmt == 'S' || fmt == 'O') {
         mp_raise_RuntimeError(MP_ERROR_TEXT("'S' and 'O' are not supported format types"));
     }
@@ -46,7 +47,7 @@ static mp_uint_t get_fmt_num(const char **p) {
     while (unichar_isdigit(*++num)) {
         len++;
     }
-    mp_uint_t val = (mp_uint_t)MP_OBJ_SMALL_INT_VALUE(mp_parse_num_integer(*p, len, 10, NULL));
+    mp_uint_t val = (mp_uint_t)mp_obj_get_int(mp_parse_num_integer(*p, len, 10, NULL));
     *p = num;
     return val;
 }

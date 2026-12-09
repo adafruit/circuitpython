@@ -9,6 +9,7 @@
 
 #include <stdint.h>
 
+#include "py/gc.h"
 #include "py/obj.h"
 #include "py/runtime.h"
 
@@ -39,6 +40,7 @@
 //| (clock frequency) on chips with more than 1 cpu. The index selects which cpu.
 //| This object is an instance of `microcontroller.Processor`."""
 //|
+//|
 
 //| def delay_us(delay: int) -> None:
 //|     """Dedicated delay method used for very short delays. **Do not** do long delays
@@ -48,6 +50,7 @@
 //|     processing while you are waiting, explore a different avenue such as using
 //|     `time.sleep()`."""
 //|     ...
+//|
 //|
 static mp_obj_t mcu_delay_us(mp_obj_t delay_obj) {
     uint32_t delay = mp_obj_get_int(delay_obj);
@@ -62,6 +65,7 @@ static MP_DEFINE_CONST_FUN_OBJ_1(mcu_delay_us_obj, mcu_delay_us);
 //|     """Disable all interrupts. Be very careful, this can stall everything."""
 //|     ...
 //|
+//|
 static mp_obj_t mcu_disable_interrupts(void) {
     common_hal_mcu_disable_interrupts();
     return mp_const_none;
@@ -71,6 +75,7 @@ static MP_DEFINE_CONST_FUN_OBJ_0(mcu_disable_interrupts_obj, mcu_disable_interru
 //| def enable_interrupts() -> None:
 //|     """Enable the interrupts that were enabled at the last disable."""
 //|     ...
+//|
 //|
 static mp_obj_t mcu_enable_interrupts(void) {
     common_hal_mcu_enable_interrupts();
@@ -84,6 +89,7 @@ static MP_DEFINE_CONST_FUN_OBJ_0(mcu_enable_interrupts_obj, mcu_enable_interrupt
 //|
 //|     :param ~microcontroller.RunMode run_mode: The next run mode"""
 //|     ...
+//|
 //|
 static mp_obj_t mcu_on_next_reset(mp_obj_t run_mode_obj) {
     mcu_runmode_t run_mode;
@@ -112,6 +118,7 @@ static MP_DEFINE_CONST_FUN_OBJ_1(mcu_on_next_reset_obj, mcu_on_next_reset);
 //|       "Safely removed" on Windows or "ejected" on Mac OSX and Linux."""
 //|     ...
 //|
+//|
 static mp_obj_t mcu_reset(void) {
     common_hal_mcu_reset();
     // We won't actually get here because we're resetting.
@@ -134,9 +141,74 @@ const mp_obj_module_t mcu_pin_module = {
     .globals = (mp_obj_dict_t *)&mcu_pin_globals,
 };
 
+//| class InternalMemory:
+//|     """The type of `microcontroller.internal_memory`. It cannot be created."""
+//|
+//|     def __enter__(self) -> InternalMemory:
+//|         """Starts the block. Blocks can be nested."""
+//|         ...
+//|
+//|     def __exit__(self) -> None:
+//|         """Ends the block."""
+//|         ...
+//|
+//|
+//| internal_memory: Optional[InternalMemory]
+//| """A context manager. Everything allocated inside its ``with`` block is placed in internal
+//| RAM, or raises ``MemoryError`` when internal RAM has no room.
+//|
+//| On a board that also has PSRAM the heap is in PSRAM, which is slower. Internal RAM is
+//| scarce and displays, audio and other drivers need it for their buffers, so make those
+//| first and keep the block to what has to be fast::
+//|
+//|   with microcontroller.internal_memory:
+//|       buffer = bytearray(32768)
+//|
+//| An object stays in internal RAM until it is no longer used and has been collected.
+//|
+//| The block is global: it also applies to code that runs while a generator or a coroutine is
+//| suspended inside it.
+//|
+//| It is ``None`` on a board that does not have it. Where the heap is in internal RAM already,
+//| the block changes nothing."""
+//|
+#if CIRCUITPY_INTERNAL_MEMORY
+static mp_obj_t mcu_internal_memory_enter(mp_obj_t self) {
+    gc_internal_memory_enter();
+    return self;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(mcu_internal_memory_enter_obj, mcu_internal_memory_enter);
+
+static mp_obj_t mcu_internal_memory_exit(size_t n_args, const mp_obj_t *args) {
+    gc_internal_memory_exit();
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(mcu_internal_memory_exit_obj, 4, 4, mcu_internal_memory_exit);
+
+static const mp_rom_map_elem_t mcu_internal_memory_locals_dict_table[] = {
+    { MP_ROM_QSTR(MP_QSTR___enter__), MP_ROM_PTR(&mcu_internal_memory_enter_obj) },
+    { MP_ROM_QSTR(MP_QSTR___exit__), MP_ROM_PTR(&mcu_internal_memory_exit_obj) },
+};
+static MP_DEFINE_CONST_DICT(mcu_internal_memory_locals_dict, mcu_internal_memory_locals_dict_table);
+
+static MP_DEFINE_CONST_OBJ_TYPE(
+    mcu_internal_memory_type,
+    MP_QSTR_InternalMemory,
+    MP_TYPE_FLAG_NONE,
+    locals_dict, &mcu_internal_memory_locals_dict
+    );
+
+static const mp_obj_base_t mcu_internal_memory_obj = { &mcu_internal_memory_type };
+#endif
+
 static const mp_rom_map_elem_t mcu_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR___name__), MP_ROM_QSTR(MP_QSTR_microcontroller) },
     { MP_ROM_QSTR(MP_QSTR_cpu),  MP_ROM_PTR(&common_hal_mcu_processor_obj) },
+    #if CIRCUITPY_INTERNAL_MEMORY
+    { MP_ROM_QSTR(MP_QSTR_internal_memory),  MP_ROM_PTR(&mcu_internal_memory_obj) },
+    #else
+    { MP_ROM_QSTR(MP_QSTR_internal_memory),  MP_ROM_NONE },
+    #endif
     #if CIRCUITPY_PROCESSOR_COUNT > 1
     { MP_ROM_QSTR(MP_QSTR_cpus),  MP_ROM_PTR(&common_hal_multi_processor_obj) },
     #endif

@@ -6,6 +6,8 @@
 
 #include "shared-bindings/mdns/Server.h"
 
+#include <string.h>
+
 #include "py/gc.h"
 #include "py/runtime.h"
 #include "shared-bindings/mdns/RemoteService.h"
@@ -17,6 +19,13 @@
 // create a single inited MDNS object to CircuitPython. (After deinit, another
 // could be created.)
 static mdns_server_obj_t *_active_object = NULL;
+
+// strlcpy(), but a NULL src yields an empty string instead of undefined
+// behavior. The IDF leaves mdns_result_t fields NULL when a query didn't
+// resolve them.
+static void strlcpy_or_empty(char *dest, const char *src, size_t dest_len) {
+    strlcpy(dest, src == NULL ? "" : src, dest_len);
+}
 
 void mdns_server_construct(mdns_server_obj_t *self, bool workflow) {
     if (_active_object != NULL) {
@@ -33,10 +42,12 @@ void mdns_server_construct(mdns_server_obj_t *self, bool workflow) {
     }
     _active_object = self;
 
-    uint8_t mac[6];
-    esp_netif_get_mac(common_hal_wifi_radio_obj.netif, mac);
-    snprintf(self->default_hostname, sizeof(self->default_hostname), "cpy-%02x%02x%02x", mac[3], mac[4], mac[5]);
-    common_hal_mdns_server_set_hostname(self, self->default_hostname);
+    self->instance_name[0] = '\0';
+
+    // Match the netif hostname set when `import wifi` was called.
+    const char *netif_hostname;
+    esp_netif_get_hostname(common_hal_wifi_radio_obj.netif, &netif_hostname);
+    common_hal_mdns_server_set_hostname(self, netif_hostname);
 
     self->inited = true;
 
@@ -96,11 +107,11 @@ void common_hal_mdns_server_set_hostname(mdns_server_obj_t *self, const char *ho
     while (!mdns_hostname_exists(hostname)) {
         RUN_BACKGROUND_TASKS;
     }
-    self->hostname = hostname;
+    strlcpy_or_empty(self->hostname, hostname, sizeof(self->hostname));
 }
 
 const char *common_hal_mdns_server_get_instance_name(mdns_server_obj_t *self) {
-    if (self->instance_name == NULL) {
+    if (self->instance_name[0] == '\0') {
         return self->hostname;
     }
     return self->instance_name;
@@ -108,7 +119,28 @@ const char *common_hal_mdns_server_get_instance_name(mdns_server_obj_t *self) {
 
 void common_hal_mdns_server_set_instance_name(mdns_server_obj_t *self, const char *instance_name) {
     mdns_instance_name_set(instance_name);
-    self->instance_name = instance_name;
+    strlcpy_or_empty(self->instance_name, instance_name, sizeof(self->instance_name));
+}
+
+// Copy everything we expose out of the IDF's result so that the RemoteService
+// no longer references IDF-owned memory. The caller is responsible for freeing
+// the result itself.
+static void copy_data_into_remote_service(mdns_result_t *result, mdns_remoteservice_obj_t *out) {
+    out->base.type = &mdns_remoteservice_type;
+    out->port = result->port;
+    out->ipv4_address = 0;
+    if (result->ip_protocol == MDNS_IP_PROTOCOL_V4) {
+        for (mdns_ip_addr_t *cur = result->addr; cur != NULL; cur = cur->next) {
+            if (cur->addr.type == ESP_IPADDR_TYPE_V4) {
+                out->ipv4_address = cur->addr.u_addr.ip4.addr;
+                break;
+            }
+        }
+    }
+    strlcpy_or_empty(out->protocol, result->proto, sizeof(out->protocol));
+    strlcpy_or_empty(out->service_name, result->service_type, sizeof(out->service_name));
+    strlcpy_or_empty(out->instance_name, result->instance_name, sizeof(out->instance_name));
+    strlcpy_or_empty(out->hostname, result->hostname, sizeof(out->hostname));
 }
 
 size_t mdns_server_find(mdns_server_obj_t *self, const char *service_type, const char *protocol,
@@ -124,23 +156,15 @@ size_t mdns_server_find(mdns_server_obj_t *self, const char *service_type, const
     }
     mdns_query_async_delete(search);
     mdns_result_t *next = results;
-    // Don't error if we're out of memory. Instead, truncate the tuple.
-    uint8_t added = 0;
+    // Truncate if we don't have space for everything the IDF found.
+    size_t added = 0;
     while (next != NULL && added < out_len) {
-        mdns_remoteservice_obj_t *service = &out[added];
-
-        service->result = next;
-        service->base.type = &mdns_remoteservice_type;
+        copy_data_into_remote_service(next, &out[added]);
         next = next->next;
-        // Break the linked list so we free each result separately.
-        service->result->next = NULL;
         added++;
     }
-    if (added < out_len) {
-        // Free the remaining results from the IDF because we don't have
-        // enough space in Python.
-        mdns_query_results_free(next);
-    }
+    // We've copied out everything we need, so release the IDF's copy.
+    mdns_query_results_free(results);
     return num_results;
 }
 
@@ -159,36 +183,40 @@ mp_obj_t common_hal_mdns_server_find(mdns_server_obj_t *self, const char *servic
     // The empty tuple object is shared and stored in flash so return early if
     // we got it. Without this we'll crash when trying to set len below.
     if (num_results == 0) {
+        mdns_query_results_free(results);
         return MP_OBJ_FROM_PTR(tuple);
     }
     mdns_result_t *next = results;
     // Don't error if we're out of memory. Instead, truncate the tuple.
     uint8_t added = 0;
     while (next != NULL) {
-        mdns_remoteservice_obj_t *service = gc_alloc(sizeof(mdns_remoteservice_obj_t), GC_ALLOC_FLAG_HAS_FINALISER);
+        mdns_remoteservice_obj_t *service = m_malloc_maybe(sizeof(mdns_remoteservice_obj_t));
         if (service == NULL) {
             if (added == 0) {
+                mdns_query_results_free(results);
                 m_malloc_fail(sizeof(mdns_remoteservice_obj_t));
             }
-            // Free the remaining results from the IDF because we don't have
-            // enough space in Python.
-            mdns_query_results_free(next);
             break;
         }
-        service->result = next;
-        service->base.type = &mdns_remoteservice_type;
+        copy_data_into_remote_service(next, service);
         next = next->next;
-        // Break the linked list so we free each result separately.
-        service->result->next = NULL;
         tuple->items[added] = MP_OBJ_FROM_PTR(service);
         added++;
     }
     tuple->len = added;
 
+    // We've copied out everything we need, so release the IDF's copy.
+    mdns_query_results_free(results);
+
     return MP_OBJ_FROM_PTR(tuple);
 }
 
 void common_hal_mdns_server_advertise_service(mdns_server_obj_t *self, const char *service_type, const char *protocol, mp_int_t port, const char *txt_records[], size_t num_txt_records) {
+    // Reject rather than silently drop them. See the TODO below.
+    if (num_txt_records > 0) {
+        mp_raise_NotImplementedError_varg(MP_ERROR_TEXT("%q"), MP_QSTR_txt_records);
+    }
+
     if (mdns_service_exists(service_type, protocol, NULL)) {
         mdns_service_port_set(service_type, protocol, port);
     } else {

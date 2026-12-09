@@ -14,10 +14,34 @@ CIRCUITPY_AESIO = 0
 CIRCUITPY_FLOPPYIO = 0
 CIRCUITPY_FRAMEBUFFERIO = 0
 CIRCUITPY_GIFIO = 0
+CIRCUITPY_EPAPERDISPLAY = 0
 CIRCUITPY_I2CDISPLAYBUS = 0
 CIRCUITPY_JPEGIO = 0
 CIRCUITPY_KEYPAD = 1
 CIRCUITPY_PARALLELDISPLAYBUS= 0
+CIRCUITPY_SPITARGET = 0
 CIRCUITPY_STAGE = 1
 
+CIRCUITPY_PICOGAME = 1
+CIRCUITPY_PICOGAME_RGB444 = 1
+CIRCUITPY_PICOGAME3D = 1
+
+# Not enough room for picogame and these; all are only reachable through the Feather header.
+CIRCUITPY_BLEIO_HCI = 0
+CIRCUITPY_FREQUENCYIO = 0
+CIRCUITPY_I2CTARGET = 0
+CIRCUITPY_PS2IO = 0
+CIRCUITPY_PULSEIO = 0
+CIRCUITPY_SDCARDIO = 0
+
 FROZEN_MPY_DIRS += $(TOP)/frozen/circuitpython-stage/pybadge
+
+# We don't have room for the fonts for terminalio for certain languages,
+# so turn off terminalio, and if it's off and displayio is on,
+# force a clean build.
+# Note that we cannot test $(CIRCUITPY_DISPLAYIO) directly with an
+# ifeq, because it's not set yet.
+ifneq (,$(filter $(TRANSLATION),ja ko ru))
+CIRCUITPY_TERMINALIO = 0
+RELEASE_NEEDS_CLEAN_BUILD = $(CIRCUITPY_DISPLAYIO)
+endif

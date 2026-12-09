@@ -11,19 +11,86 @@
 #include "shared-bindings/busio/SPI.h"
 #include "shared-bindings/fourwire/FourWire.h"
 #include "shared-bindings/microcontroller/Pin.h"
-#include "shared-bindings/time/__init__.h"
 #include "shared-module/displayio/__init__.h"
 #include "supervisor/shared/board.h"
+#include "py/mphal.h"
+#include "inky-shared.h"
+
+digitalio_digitalinout_obj_t enable_pin_obj;
+static volatile uint32_t reset_button_state = 0;
+
+// This function runs BEFORE main() via constructor attribute!
+// This is the key to early and fast SR state readout.
+// Priority 101 = runs very early
+// Forward declaration to satisfy -Wmissing-prototypes
+static void pre_init(void) __attribute__((constructor(101)));
+
+#define SR_PIN_MASK ((0b1 << 8) | (0b1 << 9) | (0b1 << 10))
+#define SR_PIN_DIR ((0b1 << 8) | (0b1 << 9))
+#define SR_PIN_VALUE ((0b1 << 9))
+#define SR_CLK (8)
+#define SR_DATA (10)
+#define ENABLE_3V3_PIN (2)
+#define LED_CONN (7)
+
+// Early init:
+//   - latch power
+//   - save state of shift-register
+//
+// Buttons A-E physically turn on the device, so this is *not* wake
+// from deep-sleep. They are wired behind a shift register.
+// Save the state of the SR early so we know which button
+// was pressed to turn on the device.
+
+static void pre_init(void) {
+    // Immediately latch power on
+    enable_pin_obj.base.type = &digitalio_digitalinout_type;
+    common_hal_digitalio_digitalinout_construct(&enable_pin_obj, &pin_GPIO2);
+    common_hal_digitalio_digitalinout_switch_to_output(&enable_pin_obj,
+        true, DRIVE_MODE_PUSH_PULL);
+    // save state of shift-register
+    gpio_init_mask(SR_PIN_MASK);
+    gpio_set_dir_masked(SR_PIN_MASK, SR_PIN_DIR);
+    gpio_put_masked(SR_PIN_MASK, SR_PIN_VALUE);
+    uint8_t state = 0u;
+    for (uint8_t i = 0u; i < 8; i++) {
+        mp_hal_delay_us(1);   // reduce clockout frequency
+        gpio_put(SR_CLK, true);
+        if (gpio_get(SR_DATA)) {
+            state |= (0b1 << i);
+        }
+        gpio_put(SR_CLK, false);
+    }
+    reset_button_state = state;
+
+    // Turn on LED_CONN so the user knows it is ok to release the button.
+    // The LED is only on for a short time, since it is reset from board_init.
+    gpio_init(LED_CONN);
+    gpio_put(LED_CONN, true);
+    gpio_set_dir(LED_CONN, GPIO_OUT);
+}
+
+static mp_obj_t _get_reset_state(void) {
+    return mp_obj_new_int(reset_button_state);
+}
+MP_DEFINE_CONST_FUN_OBJ_0(get_reset_state_obj, _get_reset_state);
+
+static mp_obj_t _on_reset_pressed(mp_obj_t in) {
+    uint8_t bit_number = mp_obj_get_int(in);
+    return mp_obj_new_bool(
+        (reset_button_state & (1 << bit_number)) != 0);
+}
+MP_DEFINE_CONST_FUN_OBJ_1(on_reset_pressed_obj, _on_reset_pressed);
+
+static mp_obj_t _power_off(void) {
+    gpio_put(ENABLE_3V3_PIN, false);
+    return mp_const_none;
+}
+MP_DEFINE_CONST_FUN_OBJ_0(power_off_obj, _power_off);
 
 #define DELAY 0x80
 
 // This is a 7.3" ACeP EInk.
-
-digitalio_digitalinout_obj_t enable_pin_obj;
-
-digitalio_digitalinout_obj_t sr_clock;
-digitalio_digitalinout_obj_t sr_data;
-digitalio_digitalinout_obj_t sr_latch;
 
 enum reg {
     PSR = 0x00,
@@ -93,71 +160,65 @@ const uint8_t refresh_sequence[] = {
     DRF, 1, 0x00,
 };
 
+static fourwire_fourwire_obj_t board_display_bus;
+epaperdisplay_epaperdisplay_obj_t board_display;
+
 void board_init(void) {
-    // Drive the EN_3V3 pin high so the board stays awake on battery power
-    enable_pin_obj.base.type = &digitalio_digitalinout_type;
-    common_hal_digitalio_digitalinout_construct(&enable_pin_obj, &pin_GPIO2);
-    common_hal_digitalio_digitalinout_switch_to_output(&enable_pin_obj, true, DRIVE_MODE_PUSH_PULL);
+    // reset LED_CONN (turned on in pre_init())
+    gpio_deinit(LED_CONN);
 
-    // Never reset
-    common_hal_digitalio_digitalinout_never_reset(&enable_pin_obj);
-
-    common_hal_digitalio_digitalinout_construct(&sr_clock, &pin_GPIO8);
-    common_hal_digitalio_digitalinout_switch_to_output(&sr_clock, false, DRIVE_MODE_PUSH_PULL);
-
-    common_hal_digitalio_digitalinout_construct(&sr_data, &pin_GPIO10);
-    common_hal_digitalio_digitalinout_switch_to_input(&sr_data, PULL_NONE);
-
-    common_hal_digitalio_digitalinout_construct(&sr_latch, &pin_GPIO9);
-    common_hal_digitalio_digitalinout_switch_to_output(&sr_latch, true, DRIVE_MODE_PUSH_PULL);
-
-    fourwire_fourwire_obj_t *bus = &allocate_display_bus()->fourwire_bus;
+    // create bus and display
+    fourwire_fourwire_obj_t *bus = displayio_native_init(&board_display_bus, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
+    if (bus == NULL) {
+        return;
+    }
     busio_spi_obj_t *spi = common_hal_board_create_spi(0);
 
     bus->base.type = &fourwire_fourwire_type;
     common_hal_fourwire_fourwire_construct(bus,
         spi,
-        &pin_GPIO28, // EPD_DC Command or data
-        &pin_GPIO17, // EPD_CS Chip select
-        &pin_GPIO27, // EPD_RST Reset
+        MP_OBJ_FROM_PTR(&pin_GPIO28), // EPD_DC Command or data
+        MP_OBJ_FROM_PTR(&pin_GPIO17), // EPD_CS Chip select
+        MP_OBJ_FROM_PTR(&pin_GPIO27), // EPD_RST Reset
         1000000, // Baudrate
         0, // Polarity
         0); // Phase
 
-    epaperdisplay_epaperdisplay_obj_t *display = &allocate_display()->epaper_display;
+    epaperdisplay_epaperdisplay_obj_t *display = displayio_native_init(&board_display, &epaperdisplay_epaperdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+
+    if (display == NULL) {
+        return;
+    }
     display->base.type = &epaperdisplay_epaperdisplay_type;
-    common_hal_epaperdisplay_epaperdisplay_construct(
-        display,
-        bus,
-        display_start_sequence, sizeof(display_start_sequence),
-        1.0, // start up time
-        display_stop_sequence, sizeof(display_stop_sequence),
-        800,  // width
-        480,  // height
-        800,  // ram_width
-        480,  // ram_height
-        0,  // colstart
-        0,  // rowstart
-        180,  // rotation
-        NO_COMMAND,  // set_column_window_command
-        NO_COMMAND,  // set_row_window_command
-        NO_COMMAND,  // set_current_column_command
-        NO_COMMAND,  // set_current_row_command
-        0x10,  // write_black_ram_command
-        false,  // black_bits_inverted
-        NO_COMMAND,  // write_color_ram_command
-        false,  // color_bits_inverted
-        0x000000,  // highlight_color
-        refresh_sequence, sizeof(refresh_sequence),
-        28.0,  // refresh_time
-        NULL,  // busy_pin
-        false,  // busy_state
-        30.0, // seconds_per_frame
-        false,  // always_toggle_chip_select
-        false, // grayscale
-        true, // acep
-        false,  // two_byte_sequence_length
-        false); // address_little_endian
+
+    epaperdisplay_construct_args_t args = EPAPERDISPLAY_CONSTRUCT_ARGS_DEFAULTS;
+    args.bus = bus;
+    args.start_sequence = display_start_sequence;
+    args.start_sequence_len = sizeof(display_start_sequence);
+    args.start_up_time = 1.0;
+    args.stop_sequence = display_stop_sequence;
+    args.stop_sequence_len = sizeof(display_stop_sequence);
+    args.width = 800;
+    args.height = 480;
+    args.ram_width = 800;
+    args.ram_height = 480;
+    args.rotation = 180;
+    args.write_black_ram_command = 0x10;
+    args.refresh_sequence = refresh_sequence;
+    args.refresh_sequence_len = sizeof(refresh_sequence);
+    args.refresh_time = 28.0;
+    args.busy_pin = NULL;
+    args.seconds_per_frame = 30.0;
+    args.acep = true;
+    common_hal_epaperdisplay_epaperdisplay_construct(display, &args);
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 }
 
 // Use the MP_WEAK supervisor/shared/board.c versions of routines not defined here.
+
+bool board_reset_pin_number(uint8_t pin_number) {
+    if (pin_number == ENABLE_3V3_PIN) {
+        return true;
+    }
+    return false;
+}

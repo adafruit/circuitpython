@@ -12,7 +12,12 @@ import argparse
 import shutil
 from collections import defaultdict
 from importlib import resources
-from importlib.abc import Traversable
+
+try:
+    from importlib.resources.abc import Traversable
+except ModuleNotFoundError:
+    # 3.10 and earlier.
+    from importlib.abc import Traversable
 
 
 def get_definitions_or_exit(board: str) -> Traversable:
@@ -69,13 +74,12 @@ def set_board():
             # Board stub for ...
             #  - port: ...
             #  - board_id: ...
-            #  - NVM size: ...
             #  - Included modules: ...
             #  - Frozen libraries: ...
             #
 
             lines = get_doc_or_exit(board).split("\n")
-            port = lines[2].split("-")[1].split(":")[1].strip()
+            port = lines[2].split(":", 1)[1].strip()
 
             if looking_for not in board.name.lower() and looking_for not in port.lower():
                 continue

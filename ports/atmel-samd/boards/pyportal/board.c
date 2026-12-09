@@ -40,8 +40,14 @@ uint8_t display_init_sequence[] = {
     0x29, DELAY, 120, // Display on
 };
 
+static paralleldisplaybus_parallelbus_obj_t board_display_bus;
+busdisplay_busdisplay_obj_t board_display;
+
 void board_init(void) {
-    paralleldisplaybus_parallelbus_obj_t *bus = &allocate_display_bus()->parallel_bus;
+    paralleldisplaybus_parallelbus_obj_t *bus = displayio_native_init(&board_display_bus, &paralleldisplaybus_parallelbus_type, 0, MP_OBJ_NULL, true);
+    if (bus == NULL) {
+        return;
+    }
     bus->base.type = &paralleldisplaybus_parallelbus_type;
     common_hal_paralleldisplaybus_parallelbus_construct(bus,
         &pin_PA16, // Data0
@@ -52,7 +58,11 @@ void board_init(void) {
         &pin_PA00, // Reset
         0); // Frequency
 
-    busdisplay_busdisplay_obj_t *display = &allocate_display()->display;
+    busdisplay_busdisplay_obj_t *display = displayio_native_init(&board_display, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+
+    if (display == NULL) {
+        return;
+    }
     display->base.type = &busdisplay_busdisplay_type;
     common_hal_busdisplay_busdisplay_construct(display,
         bus,
@@ -82,6 +92,7 @@ void board_init(void) {
         true, // backlight_on_high
         false, // SH1107_addressing
         50000); // backlight pwm frequency
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 }
 
 // Use the MP_WEAK supervisor/shared/board.c versions of routines not defined here.

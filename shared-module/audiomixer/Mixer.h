@@ -12,15 +12,11 @@
 #include "shared-module/audiocore/__init__.h"
 
 typedef struct {
-    mp_obj_base_t base;
+    audiosample_base_t base;
     uint32_t *first_buffer;
     uint32_t *second_buffer;
     uint32_t len; // in words
-    uint8_t bits_per_sample;
     bool use_first_buffer;
-    bool samples_signed;
-    uint8_t channel_count;
-    uint32_t sample_rate;
 
     uint32_t read_count;
     uint32_t left_read_count;
@@ -41,6 +37,13 @@ audioio_get_buffer_result_t audiomixer_mixer_get_buffer(audiomixer_mixer_obj_t *
     uint8_t channel,
     uint8_t **buffer,
     uint32_t *buffer_length);                                                      // length in bytes
-void audiomixer_mixer_get_buffer_structure(audiomixer_mixer_obj_t *self, bool single_channel_output,
-    bool *single_buffer, bool *samples_signed,
-    uint32_t *max_buffer_length, uint8_t *spacing);
+
+#if CIRCUITPY_AUDIOMIXER_USE_PORT_MIX
+// Provided by the port. Scales the signed 16-bit sample pairs in src by lomul and himul
+// (0 to 32768, where 32768 is 1.0) and stores them in dst, or adds them to dst with
+// saturation when accumulate is true. The results match the scalar mixing code. dst must
+// be aligned to 16 bytes. Returns how many words, starting at index 0, it handled, which
+// may be 0; the caller mixes the rest.
+uint32_t audiomixer_port_mix_signed_16_bit(uint32_t *dst, const uint32_t *src, uint32_t n,
+    int32_t lomul, int32_t himul, bool accumulate);
+#endif

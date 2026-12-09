@@ -6,6 +6,7 @@
 
 #include "supervisor/board.h"
 #include "mpconfigboard.h"
+#include "driver/gpio.h"
 #include "shared-bindings/microcontroller/Pin.h"
 #include "shared-module/displayio/__init__.h"
 #include "shared-module/displayio/mipi_constants.h"
@@ -33,12 +34,19 @@ uint8_t display_init_sequence[] = {
     0x29, 0 | DELAY, 255,
 };
 
+static paralleldisplaybus_parallelbus_obj_t board_display_bus;
+busdisplay_busdisplay_obj_t board_display;
+
 static void display_init(void) {
 
     gpio_set_direction(15, GPIO_MODE_DEF_OUTPUT);
     gpio_set_level(15, true);
 
-    paralleldisplaybus_parallelbus_obj_t *bus = &allocate_display_bus()->parallel_bus;
+    paralleldisplaybus_parallelbus_obj_t *bus = displayio_native_init(&board_display_bus, &paralleldisplaybus_parallelbus_type, 0, MP_OBJ_NULL, true);
+
+    if (bus == NULL) {
+        return;
+    }
     bus->base.type = &paralleldisplaybus_parallelbus_type;
     const mcu_pin_obj_t *data_pins[] = {
         &pin_GPIO39,
@@ -60,7 +68,11 @@ static void display_init(void) {
         &pin_GPIO5, // Reset
         15000000); // Frequency. ST7789 datasheet says min clock cycle is 66ns which is ~15 mhz.
 
-    busdisplay_busdisplay_obj_t *display = &allocate_display()->display;
+    busdisplay_busdisplay_obj_t *display = displayio_native_init(&board_display, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+
+    if (display == NULL) {
+        return;
+    }
     display->base.type = &busdisplay_busdisplay_type;
     common_hal_busdisplay_busdisplay_construct(display,
         bus,
@@ -90,6 +102,7 @@ static void display_init(void) {
         true, // backlight_on_high
         false, // SH1107_addressing
         50000); // backlight pwm frequency
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 }
 
 void board_init(void) {
@@ -101,8 +114,7 @@ bool espressif_board_reset_pin_number(gpio_num_t pin_number) {
     // Override the I2C/TFT power pin reset to prevent resetting the display.
     if (pin_number == 15) {
         // Turn on TFT
-        gpio_set_direction(pin_number, GPIO_MODE_DEF_OUTPUT);
-        gpio_set_level(pin_number, true);
+        config_pin_as_output_with_level(pin_number, true);
         return true;
     }
     return false;

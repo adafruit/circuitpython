@@ -8,10 +8,15 @@
 #include <string.h>
 
 #include "py/objproperty.h"
+#include "py/objstr.h"
 #include "py/runtime.h"
 #include "shared-bindings/_bleio/__init__.h"
 #include "shared-bindings/_bleio/Address.h"
 #include "shared-bindings/_bleio/Adapter.h"
+
+#if CIRCUITPY_SETTINGS_TOML
+#include "supervisor/shared/settings.h"
+#endif
 
 #define ADV_INTERVAL_MIN (0.02f)
 #define ADV_INTERVAL_MIN_STRING "0.02"
@@ -35,7 +40,7 @@
 //|     Discovery of other devices happens during a scanning process that listens for small packets of
 //|     information, known as advertisements, that are broadcast unencrypted. The advertising packets
 //|     have two different uses. The first is to broadcast a small piece of data to anyone who cares and
-//|     and nothing more. These are known as beacons. The second class of advertisement is to promote
+//|     nothing more. These are known as beacons. The second class of advertisement is to promote
 //|     additional functionality available after the devices establish a connection. For example, a
 //|     BLE heart rate monitor would advertise that it provides the standard BLE Heart Rate Service.
 //|
@@ -62,6 +67,7 @@
 //|         Use `_bleio.adapter` to access the sole instance already available.
 //|         """
 //|         ...
+//|
 static mp_obj_t bleio_adapter_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *all_args) {
     #if CIRCUITPY_BLEIO_HCI
     bleio_adapter_obj_t *self = common_hal_bleio_allocate_adapter_or_raise();
@@ -92,7 +98,13 @@ static mp_obj_t bleio_adapter_make_new(const mp_obj_type_t *type, size_t n_args,
 }
 
 //|     enabled: bool
-//|     """State of the BLE adapter."""
+//|     """State of the BLE adapter.
+//|
+//|     Disabling and re-enabling the adapter resets all of its state: for example, the name
+//|     reverts to its default and `Service` objects created beforehand are no longer served.
+//|     To save power while idle, stop advertising and disconnect instead of disabling the
+//|     adapter. If you do disable it, set the name and re-create any services after enabling
+//|     it again."""
 static mp_obj_t bleio_adapter_get_enabled(mp_obj_t self) {
     return mp_obj_new_bool(common_hal_bleio_adapter_get_enabled(self));
 }
@@ -133,8 +145,12 @@ MP_PROPERTY_GETSET(bleio_adapter_address_obj,
 
 //|     name: str
 //|     """name of the BLE adapter used once connected.
-//|     The name is "CIRCUITPY" + the last four hex digits of ``adapter.address``,
-//|     to make it easy to distinguish multiple CircuitPython boards."""
+//|     The default name is "CIRCUITPY" plus the last four hex digits of
+//|     ``adapter.address``, to make it easy to distinguish multiple
+//|     CircuitPython boards. Set ``CIRCUITPY_BLE_NAME`` in settings.toml to
+//|     override it. The default is re-applied each time the adapter is
+//|     enabled."""
+//|
 static mp_obj_t _bleio_adapter_get_name(mp_obj_t self) {
     return MP_OBJ_FROM_PTR(common_hal_bleio_adapter_get_name(self));
 }
@@ -151,6 +167,37 @@ MP_PROPERTY_GETSET(bleio_adapter_name_obj,
     (mp_obj_t)&bleio_adapter_get_name_obj,
     (mp_obj_t)&bleio_adapter_set_name_obj);
 
+void bleio_adapter_reset_name(bleio_adapter_obj_t *self) {
+    #if CIRCUITPY_SETTINGS_TOML
+    // Let the user override the default name from settings.toml. Use the
+    // allocation-free settings_get_str (not os.getenv), because ports call
+    // this from common_hal_bleio_adapter_set_enabled() which can run before
+    // the VM/gc heap is initialized.
+    char ble_name[32];
+    settings_err_t result = settings_get_str("CIRCUITPY_BLE_NAME", ble_name, sizeof(ble_name));
+    if (result == SETTINGS_OK) {
+        common_hal_bleio_adapter_set_name(self, ble_name);
+        return;
+    }
+    #endif
+
+    // Default to "CIRCUITPY" plus the last four hex digits of the adapter
+    // address so multiple boards are distinguishable. The address bytes are
+    // little-endian, so address[0] is the least-significant byte. If the port
+    // cannot provide an address, fall back to the literal "CIRCUITPYxxxx".
+    char default_ble_name[] = "CIRCUITPYxxxx";
+    bleio_address_obj_t *address = common_hal_bleio_adapter_get_address(self);
+    if (address != NULL) {
+        uint8_t addr_bytes[NUM_BLEIO_ADDRESS_BYTES];
+        common_hal_bleio_address_get_bytes(address, addr_bytes);
+        default_ble_name[ 9] = nibble_to_hex_lower[addr_bytes[1] >> 4 & 0xf];
+        default_ble_name[10] = nibble_to_hex_lower[addr_bytes[1] & 0xf];
+        default_ble_name[11] = nibble_to_hex_lower[addr_bytes[0] >> 4 & 0xf];
+        default_ble_name[12] = nibble_to_hex_lower[addr_bytes[0] & 0xf];
+    }
+    common_hal_bleio_adapter_set_name(self, default_ble_name);
+}
+
 //|     def start_advertising(
 //|         self,
 //|         data: ReadableBuffer,
@@ -161,13 +208,17 @@ MP_PROPERTY_GETSET(bleio_adapter_name_obj,
 //|         timeout: int = 0,
 //|         interval: float = 0.1,
 //|         tx_power: int = 0,
-//|         directed_to: Optional[Address] = None
+//|         directed_to: Optional[Address] = None,
 //|     ) -> None:
 //|         """Starts advertising until `stop_advertising` is called or if connectable, another device
 //|         connects to us.
 //|
 //|         .. warning:: If data is longer than 31 bytes, then this will automatically advertise as an
-//|            extended advertisement that older BLE 4.x clients won't be able to scan for.
+//|            extended advertisement. Clients without extended advertising support, such as BLE 4.x
+//|            ones, won't be able to scan for it.
+//|            An extended advertisement sends its data on the LE 2M PHY (the 2 Mbit/s radio mode).
+//|            iOS doesn't receive the data on the 1M PHY. A client that can scan for extended
+//|            advertisements but can't receive LE 2M won't see it.
 //|
 //|         .. note:: If you set ``anonymous=True``, then a timeout must be specified. If no timeout is
 //|            specified, then the maximum allowed timeout will be selected automatically.
@@ -181,6 +232,7 @@ MP_PROPERTY_GETSET(bleio_adapter_name_obj,
 //|         :param int tx_power: transmitter power while advertising in dBm
 //|         :param Address directed_to: peer to advertise directly to"""
 //|         ...
+//|
 static mp_obj_t bleio_adapter_start_advertising(mp_uint_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     bleio_adapter_obj_t *self = MP_OBJ_TO_PTR(pos_args[0]);
 
@@ -212,7 +264,7 @@ static mp_obj_t bleio_adapter_start_advertising(mp_uint_t n_args, const mp_obj_t
         args[ARG_interval].u_obj = mp_obj_new_float(ADV_INTERVAL_DEFAULT);
     }
 
-    const mp_float_t interval = mp_obj_get_float(args[ARG_interval].u_obj);
+    const mp_float_t interval = mp_arg_validate_type_float(args[ARG_interval].u_obj, MP_QSTR_interval);
     if (interval < ADV_INTERVAL_MIN || interval > ADV_INTERVAL_MAX) {
         mp_raise_ValueError_varg(MP_ERROR_TEXT("interval must be in range %s-%s"),
             ADV_INTERVAL_MIN_STRING, ADV_INTERVAL_MAX_STRING);
@@ -220,7 +272,7 @@ static mp_obj_t bleio_adapter_start_advertising(mp_uint_t n_args, const mp_obj_t
 
     bool connectable = args[ARG_connectable].u_bool;
     bool anonymous = args[ARG_anonymous].u_bool;
-    uint32_t timeout = args[ARG_timeout].u_int;
+    const uint32_t timeout = (uint32_t)mp_arg_validate_int_min(args[ARG_timeout].u_int, 0, MP_QSTR_timeout);
     if (data_bufinfo.len > 31 && connectable && scan_response_bufinfo.len > 0) {
         mp_raise_bleio_BluetoothError(MP_ERROR_TEXT("Cannot have scan responses for extended, connectable advertisements."));
     }
@@ -243,6 +295,7 @@ static MP_DEFINE_CONST_FUN_OBJ_KW(bleio_adapter_start_advertising_obj, 1, bleio_
 //|     def stop_advertising(self) -> None:
 //|         """Stop sending advertising packets."""
 //|         ...
+//|
 static mp_obj_t bleio_adapter_stop_advertising(mp_obj_t self_in) {
     bleio_adapter_obj_t *self = MP_OBJ_TO_PTR(self_in);
 
@@ -262,7 +315,7 @@ static MP_DEFINE_CONST_FUN_OBJ_1(bleio_adapter_stop_advertising_obj, bleio_adapt
 //|         interval: float = 0.1,
 //|         window: float = 0.1,
 //|         minimum_rssi: int = -80,
-//|         active: bool = True
+//|         active: bool = True,
 //|     ) -> Iterable[ScanEntry]:
 //|         """Starts a BLE scan and returns an iterator of results. Advertisements and scan responses are
 //|         filtered and returned separately.
@@ -282,6 +335,7 @@ static MP_DEFINE_CONST_FUN_OBJ_1(bleio_adapter_stop_advertising_obj, bleio_adapt
 //|         :returns: an iterable of `_bleio.ScanEntry` objects
 //|         :rtype: iterable"""
 //|         ...
+//|
 static mp_obj_t bleio_adapter_start_scan(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     enum { ARG_prefixes, ARG_buffer_size, ARG_extended, ARG_timeout, ARG_interval, ARG_window, ARG_minimum_rssi, ARG_active };
     static const mp_arg_t allowed_args[] = {
@@ -301,7 +355,7 @@ static mp_obj_t bleio_adapter_start_scan(size_t n_args, const mp_obj_t *pos_args
 
     mp_float_t timeout = 0.0f;
     if (args[ARG_timeout].u_obj != mp_const_none) {
-        timeout = mp_obj_get_float(args[ARG_timeout].u_obj);
+        timeout = mp_arg_validate_obj_float_non_negative(args[ARG_timeout].u_obj, 0.0f, MP_QSTR_timeout);
     }
 
     if (args[ARG_interval].u_obj == MP_OBJ_NULL) {
@@ -312,7 +366,7 @@ static mp_obj_t bleio_adapter_start_scan(size_t n_args, const mp_obj_t *pos_args
         args[ARG_window].u_obj = mp_obj_new_float(WINDOW_DEFAULT);
     }
 
-    const mp_float_t interval = mp_obj_get_float(args[ARG_interval].u_obj);
+    const mp_float_t interval = mp_arg_validate_type_float(args[ARG_interval].u_obj, MP_QSTR_interval);
     if (interval < INTERVAL_MIN || interval > INTERVAL_MAX) {
         mp_raise_ValueError_varg(MP_ERROR_TEXT("interval must be in range %s-%s"), INTERVAL_MIN_STRING, INTERVAL_MAX_STRING);
     }
@@ -324,7 +378,7 @@ static mp_obj_t bleio_adapter_start_scan(size_t n_args, const mp_obj_t *pos_args
     }
     #pragma GCC diagnostic pop
 
-    const mp_float_t window = mp_obj_get_float(args[ARG_window].u_obj);
+    const mp_float_t window = mp_arg_validate_type_float(args[ARG_window].u_obj, MP_QSTR_window);
     if (window > interval) {
         mp_raise_ValueError(MP_ERROR_TEXT("window must be <= interval"));
     }
@@ -334,18 +388,21 @@ static mp_obj_t bleio_adapter_start_scan(size_t n_args, const mp_obj_t *pos_args
     if (args[ARG_prefixes].u_obj != MP_OBJ_NULL) {
         mp_get_buffer_raise(args[ARG_prefixes].u_obj, &prefix_bufinfo, MP_BUFFER_READ);
         // An empty buffer may not be on the heap, but that doesn't matter.
-        if (prefix_bufinfo.len > 0 && gc_nbytes(prefix_bufinfo.buf) == 0) {
+        if (prefix_bufinfo.len > 0 && !gc_ptr_on_heap(prefix_bufinfo.buf)) {
             mp_raise_ValueError(MP_ERROR_TEXT("Prefix buffer must be on the heap"));
         }
     }
 
-    return common_hal_bleio_adapter_start_scan(self, prefix_bufinfo.buf, prefix_bufinfo.len, args[ARG_extended].u_bool, args[ARG_buffer_size].u_int, timeout, interval, window, args[ARG_minimum_rssi].u_int, args[ARG_active].u_bool);
+    const mp_int_t buffer_size = mp_arg_validate_int_min(args[ARG_buffer_size].u_int, 1, MP_QSTR_buffer_size);
+
+    return common_hal_bleio_adapter_start_scan(self, prefix_bufinfo.buf, prefix_bufinfo.len, args[ARG_extended].u_bool, buffer_size, timeout, interval, window, args[ARG_minimum_rssi].u_int, args[ARG_active].u_bool);
 }
 static MP_DEFINE_CONST_FUN_OBJ_KW(bleio_adapter_start_scan_obj, 1, bleio_adapter_start_scan);
 
 //|     def stop_scan(self) -> None:
 //|         """Stop the current scan."""
 //|         ...
+//|
 static mp_obj_t bleio_adapter_stop_scan(mp_obj_t self_in) {
     bleio_adapter_obj_t *self = MP_OBJ_TO_PTR(self_in);
 
@@ -381,6 +438,7 @@ MP_PROPERTY_GETTER(bleio_adapter_connected_obj,
 //|     connections: Tuple[Connection]
 //|     """Tuple of active connections including those initiated through
 //|     :py:meth:`_bleio.Adapter.connect`. (read-only)"""
+//|
 static mp_obj_t bleio_adapter_get_connections(mp_obj_t self) {
     return common_hal_bleio_adapter_get_connections(self);
 }
@@ -395,6 +453,7 @@ MP_PROPERTY_GETTER(bleio_adapter_connections_obj,
 //|         :param Address address: The address of the peripheral to connect to
 //|         :param float/int timeout: Try to connect for timeout seconds."""
 //|         ...
+//|
 static mp_obj_t bleio_adapter_connect(mp_uint_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     bleio_adapter_obj_t *self = MP_OBJ_TO_PTR(pos_args[0]);
 
@@ -408,7 +467,8 @@ static mp_obj_t bleio_adapter_connect(mp_uint_t n_args, const mp_obj_t *pos_args
     mp_arg_parse_all(n_args - 1, pos_args + 1, kw_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
 
     bleio_address_obj_t *address = mp_arg_validate_type(args[ARG_address].u_obj, &bleio_address_type, MP_QSTR_address);
-    mp_float_t timeout = mp_obj_get_float(args[ARG_timeout].u_obj);
+    const mp_float_t timeout =
+        mp_arg_validate_obj_float_non_negative(args[ARG_timeout].u_obj, 0.0f, MP_QSTR_timeout);
 
     return common_hal_bleio_adapter_connect(self, address, timeout);
 }
@@ -417,6 +477,7 @@ static MP_DEFINE_CONST_FUN_OBJ_KW(bleio_adapter_connect_obj, 1, bleio_adapter_co
 //|     def erase_bonding(self) -> None:
 //|         """Erase all bonding information stored in flash memory."""
 //|         ...
+//|
 //|
 static mp_obj_t bleio_adapter_erase_bonding(mp_obj_t self_in) {
     bleio_adapter_obj_t *self = MP_OBJ_TO_PTR(self_in);

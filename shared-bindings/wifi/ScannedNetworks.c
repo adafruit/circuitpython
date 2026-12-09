@@ -17,7 +17,6 @@
 //|     by a `wifi.Radio`: it has no user-visible constructor."""
 //|
 static mp_obj_t scannednetworks_iternext(mp_obj_t self_in) {
-    mp_check_self(mp_obj_is_type(self_in, &wifi_scannednetworks_type));
     wifi_scannednetworks_obj_t *self = MP_OBJ_TO_PTR(self_in);
     mp_obj_t network = common_hal_wifi_scannednetworks_next(self);
     if (network != mp_const_none) {
@@ -39,6 +38,7 @@ static mp_obj_t scannednetworks_iternext(mp_obj_t self_in) {
 //|         """Returns the next `wifi.Network`.
 //|         Raises `StopIteration` if scanning is finished and no other results are available."""
 //|         ...
+//|
 //|
 
 MP_DEFINE_CONST_OBJ_TYPE(

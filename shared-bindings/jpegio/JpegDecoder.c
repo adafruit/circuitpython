@@ -23,30 +23,44 @@
 //|     Example::
 //|
 //|         from jpegio import JpegDecoder
-//|         from displayio import Bitmap
+//|         from displayio import Bitmap, TileGrid, ColorConverter, Colorspace
+//|         import supervisor
 //|
 //|         decoder = JpegDecoder()
 //|         width, height = decoder.open("/sd/example.jpg")
 //|         bitmap = Bitmap(width, height, 65535)
 //|         decoder.decode(bitmap)
-//|         # .. do something with bitmap
+//|         tg = TileGrid(bitmap, pixel_shader=ColorConverter(input_colorspace=Colorspace.RGB565_SWAPPED))
+//|         supervisor.runtime.display.root_group = tg
+//|         while True:
+//|             pass
+//|
 //|     """
 //|
-//|     def __init__(self) -> None: ...
+//|     def __init__(self, *, software_ok: bool = True) -> None:
+//|         """Create a JpegDecoder
+//|
+//|         :param bool software_ok: If True, `decode` uses the software decoder when the JPEG
+//|           decoder peripheral cannot decode the image. If False, `decode` raises `ValueError`
+//|           instead, including on chips without the peripheral.
+//|         """
+//|         ...
 //|
 static mp_obj_t jpegio_jpegdecoder_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *all_args) {
+    enum { ARG_software_ok };
     static const mp_arg_t allowed_args[] = {
+        { MP_QSTR_software_ok, MP_ARG_KW_ONLY | MP_ARG_BOOL, {.u_bool = true} },
     };
     mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
     mp_arg_parse_all_kw_array(n_args, n_kw, all_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
 
-    jpegio_jpegdecoder_obj_t *self = mp_obj_malloc(jpegio_jpegdecoder_obj_t, &jpegio_jpegdecoder_type);
-    self->base.type = &jpegio_jpegdecoder_type;
-    common_hal_jpegio_jpegdecoder_construct(self);
+    jpegio_jpegdecoder_obj_t *self = mp_obj_malloc_with_finaliser(jpegio_jpegdecoder_obj_t, &jpegio_jpegdecoder_type);
+    common_hal_jpegio_jpegdecoder_construct(self, args[ARG_software_ok].u_bool);
 
     return MP_OBJ_FROM_PTR(self);
 }
 
+//|
 //|     @overload
 //|     def open(self, filename: str) -> Tuple[int, int]: ...
 //|     @overload
@@ -62,6 +76,7 @@ static mp_obj_t jpegio_jpegdecoder_make_new(const mp_obj_type_t *type, size_t n_
 //|         not shown in the function signature in the documentation.
 //|
 //|         Returns the image size as the tuple ``(width, height)``."""
+//|
 static mp_obj_t jpegio_jpegdecoder_open(mp_obj_t self_in, mp_obj_t arg) {
     jpegio_jpegdecoder_obj_t *self = MP_OBJ_TO_PTR(self_in);
     if (mp_obj_is_str(arg)) {
@@ -116,6 +131,17 @@ MP_DEFINE_CONST_FUN_OBJ_2(jpegio_jpegdecoder_open_obj, jpegio_jpegdecoder_open);
 //|         possible to repeatedly ``decode`` the same jpeg data, even if it is to
 //|         select different scales or crop regions from it.
 //|
+//|         On chips with a JPEG decoder peripheral (ESP32-P4 and ESP32-S31), ``decode``
+//|         uses the peripheral for baseline color JPEGs when the data was opened from a
+//|         buffer in DMA-capable memory, ``scale`` is 0, ``bitmap`` holds 16-bit values,
+//|         and no skip index is given. It is fastest when ``bitmap`` is exactly the image
+//|         size and the whole image is decoded at 0,0. Colors may differ slightly from the
+//|         software decoder's. Other images, and data opened from a file or stream, use
+//|         the software decoder, or raise `ValueError` if ``software_ok`` is False.
+//|
+//|         Some builds use a faster decoder for common JPEG types. Colors may differ slightly
+//|         between decoders.
+//|
 //|         :param Bitmap bitmap: Optional output buffer
 //|         :param int scale: Scale factor from 0 to 3, inclusive.
 //|         :param int x: Horizontal pixel location in bitmap where source_bitmap upper-left
@@ -132,7 +158,8 @@ MP_DEFINE_CONST_FUN_OBJ_2(jpegio_jpegdecoder_open_obj, jpegio_jpegdecoder_open);
 //|                                 by the pixels from the source
 //|         """
 //|
-static mp_obj_t jpegio_jpegdecoder_decode(mp_uint_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
+//|
+static mp_obj_t jpegio_jpegdecoder_decode(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     jpegio_jpegdecoder_obj_t *self = MP_OBJ_TO_PTR(pos_args[0]);
 
     enum { ARG_bitmap, ARG_scale, ARG_x, ARG_y, ARGS_X1_Y1_X2_Y2, ARG_skip_source_index, ARG_skip_dest_index };
@@ -186,9 +213,22 @@ static mp_obj_t jpegio_jpegdecoder_decode(mp_uint_t n_args, const mp_obj_t *pos_
 }
 static MP_DEFINE_CONST_FUN_OBJ_KW(jpegio_jpegdecoder_decode_obj, 1, jpegio_jpegdecoder_decode);
 
+//|     def deinit(self) -> None:
+//|         """Release any hardware decoder this object holds. Also called when the object is collected."""
+//|         ...
+//|
+static mp_obj_t jpegio_jpegdecoder_deinit(mp_obj_t self_in) {
+    jpegio_jpegdecoder_obj_t *self = MP_OBJ_TO_PTR(self_in);
+    common_hal_jpegio_jpegdecoder_deinit(self);
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(jpegio_jpegdecoder_deinit_obj, jpegio_jpegdecoder_deinit);
+
 static const mp_rom_map_elem_t jpegio_jpegdecoder_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_open), MP_ROM_PTR(&jpegio_jpegdecoder_open_obj) },
     { MP_ROM_QSTR(MP_QSTR_decode), MP_ROM_PTR(&jpegio_jpegdecoder_decode_obj) },
+    { MP_ROM_QSTR(MP_QSTR___del__), MP_ROM_PTR(&jpegio_jpegdecoder_deinit_obj) },
+    { MP_ROM_QSTR(MP_QSTR_deinit), MP_ROM_PTR(&jpegio_jpegdecoder_deinit_obj) },
 };
 static MP_DEFINE_CONST_DICT(jpegio_jpegdecoder_locals_dict, jpegio_jpegdecoder_locals_dict_table);
 

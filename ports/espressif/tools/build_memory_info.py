@@ -38,6 +38,18 @@ internal_memory = {
         ("Internal SRAM 1", (0x3FC8_0000, 0x4037_8000), 416 * 1024),
         ("Internal SRAM 2", (0x3FCF_0000,), 64 * 1024),
     ],
+    "esp32p4": [
+        # Name, Start, Length
+        ("HP RAM", (0x3010_0000,), 8 * 1024),
+        ("PSRAM", (0x4800_0000,), 64 * 1024 * 1024),
+        ("L2MEM", (0x4FF0_0000,), 768 * 1024),
+        ("LP RAM", (0x5010_8000,), 32 * 1024),
+    ],
+    "esp32s31": [
+        # Name, Start, Length
+        ("HP SRAM", (0x2F00_0000,), 512 * 1024),
+        ("LP RAM", (0x2E00_0000,), 32 * 1024),
+    ],
     "esp32c2": [
         # Name, Start, Length
         ("Internal SRAM 0", (0x4037_C000,), 16 * 1024),
@@ -49,10 +61,21 @@ internal_memory = {
         ("Internal SRAM 0", (0x4037_C000,), 16 * 1024),
         ("Internal SRAM 1", (0x3FC8_0000, 0x4038_0000), 384 * 1024),
     ],
+    "esp32c5": [
+        # Name, Start, Length
+        ("LP SRAM", (0x5000_0000,), 16 * 1024),
+        ("HP SRAM", (0x4080_0000,), 384 * 1024),
+    ],
     "esp32c6": [
         # Name, Start, Length
         ("LP SRAM", (0x5000_0000,), 16 * 1024),
         ("HP SRAM", (0x4080_0000,), 512 * 1024),
+    ],
+    "esp32c61": [
+        # Name, Start, Length
+        ("LP SRAM", (0x5000_0000,), 16 * 1024),
+        ("HP SRAM", (0x4080_0000,), 320 * 1024),
+        ("PSRAM", (0x4200_0000,), 2 * 1024 * 1024),
     ],
     "esp32h2": [
         # Name, Start, Length

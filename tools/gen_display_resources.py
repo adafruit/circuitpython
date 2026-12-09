@@ -8,8 +8,8 @@ import os
 import struct
 import sys
 
-sys.path.insert(0, "bitmap_font")
-sys.path.insert(0, "../../tools/bitmap_font")
+sys.path.insert(0, "tools/bitmap_font")  # For running from root
+sys.path.insert(0, "../../tools/bitmap_font")  # For running from a port directory
 
 from adafruit_bitmap_font import bitmap_font
 
@@ -23,7 +23,22 @@ parser.add_argument(
 )
 parser.add_argument("--output_c_file", type=argparse.FileType("w"), required=True)
 
+parser.add_argument(
+    "--lvgl-tilegrid",
+    action="store_true",
+    help="Set when building the LVGL compositing core: TileGrids have no partial_change field",
+)
+
 args = parser.parse_args()
+
+# The legacy TileGrid carries a partial_change flag for scanline dirty tracking; the
+# LVGL TileGrid does not, and the static initializer must match the struct in use.
+if args.lvgl_tilegrid:
+    partial_change_line = ""
+else:
+    partial_change_line = (
+        "    .partial_change = false,\n    .full_change = false,\n    .moved = false,\n"
+    )
 
 
 class BitmapStub:
@@ -76,7 +91,7 @@ if missing > 0:
     print("Font missing", missing, "characters", file=sys.stderr)
 
 tile_x, tile_y, dx, dy = f.get_bounding_box()
-total_bits = tile_x * len(all_characters)
+total_bits = tile_x * len(filtered_characters)
 total_bits += 32 - total_bits % 32
 bytes_per_row = total_bits // 8
 b = bytearray(bytes_per_row * tile_y)
@@ -108,6 +123,13 @@ c_file.write(
 #include "shared-bindings/displayio/Palette.h"
 #include "supervisor/shared/display.h"
 
+// LVGL builds keep these bitmaps in RAM. Other builds keep them in flash to save RAM.
+#if CIRCUITPY_DISPLAYIO_LVGL
+#define DISPLAY_RESOURCE_CONST
+#else
+#define DISPLAY_RESOURCE_CONST const
+#endif
+
 """
 )
 
@@ -121,7 +143,7 @@ if tile_y == 16:
     blinka_size = 16
     c_file.write(
         """\
-const uint32_t blinka_bitmap_data[32] = {
+DISPLAY_RESOURCE_CONST uint32_t blinka_bitmap_data[32] = {
     0x11000000, 0x00000011,
     0x11010000, 0x00001053,
     0x11010000, 0x00001156,
@@ -145,7 +167,7 @@ else:
     blinka_size = 12
     c_file.write(
         """\
-const uint32_t blinka_bitmap_data[28] = {
+DISPLAY_RESOURCE_CONST uint32_t blinka_bitmap_data[28] = {
     0x11010000, 0x00000000,
     0x53110000, 0x00000010,
     0x56110000, 0x00000011,
@@ -164,7 +186,7 @@ const uint32_t blinka_bitmap_data[28] = {
 
 c_file.write(
     """\
-const displayio_bitmap_t blinka_bitmap = {{
+displayio_bitmap_t blinka_bitmap = {{
     .base = {{.type = &displayio_bitmap_type }},
     .width = {0},
     .height = {0},
@@ -225,18 +247,16 @@ displayio_tilegrid_t supervisor_blinka_sprite = {{
     .top_left_x = {0},
     .top_left_y = {0},
     .tiles = 0,
-    .partial_change = false,
-    .full_change = false,
+{partial_change_line}
     .hidden = false,
     .hidden_by_parent = false,
-    .moved = false,
+#if !CIRCUITPY_DISPLAYIO_LVGL
     .inline_tiles = true,
+#endif
     .in_group = true
 }};
 #endif
-""".format(
-        blinka_size
-    )
+""".format(blinka_size, partial_change_line=partial_change_line)
 )
 
 c_file.write(
@@ -277,17 +297,15 @@ displayio_tilegrid_t supervisor_terminal_scroll_area_text_grid = {{
     .tile_width = {1},
     .tile_height = {2},
     .tiles = NULL,
-    .partial_change = false,
-    .full_change = false,
+{partial_change_line}
     .hidden = false,
     .hidden_by_parent = false,
-    .moved = false,
+#if !CIRCUITPY_DISPLAYIO_LVGL
     .inline_tiles = false,
+#endif
     .in_group = true
 }};
-""".format(
-        len(all_characters), tile_x, tile_y
-    )
+""".format(len(filtered_characters), tile_x, tile_y, partial_change_line=partial_change_line)
 )
 
 c_file.write(
@@ -307,25 +325,21 @@ displayio_tilegrid_t supervisor_terminal_status_bar_text_grid = {{
     .tile_width = {1},
     .tile_height = {2},
     .tiles = NULL,
-    .partial_change = false,
-    .full_change = false,
+{partial_change_line}
     .hidden = false,
     .hidden_by_parent = false,
-    .moved = false,
+#if !CIRCUITPY_DISPLAYIO_LVGL
     .inline_tiles = false,
+#endif
     .in_group = true
 }};
-""".format(
-        len(all_characters), tile_x, tile_y
-    )
+""".format(len(filtered_characters), tile_x, tile_y, partial_change_line=partial_change_line)
 )
 
 c_file.write(
     """\
-const uint32_t font_bitmap_data[{}] = {{
-""".format(
-        bytes_per_row * tile_y // 4
-    )
+DISPLAY_RESOURCE_CONST uint32_t font_bitmap_data[{}] = {{
+""".format(bytes_per_row * tile_y // 4)
 )
 
 for i, word in enumerate(struct.iter_unpack("<I", b)):
@@ -353,9 +367,7 @@ displayio_bitmap_t supervisor_terminal_font_bitmap = {{
     .bitmask = 0x01,
     .read_only = true
 }};
-""".format(
-        len(all_characters) * tile_x, tile_y, bytes_per_row / 4
-    )
+""".format(len(filtered_characters) * tile_x, tile_y, bytes_per_row / 4)
 )
 
 
@@ -369,16 +381,14 @@ const fontio_builtinfont_t supervisor_terminal_font = {{
     .unicode_characters = (const uint8_t*) "{}",
     .unicode_characters_len = {}
 }};
-""".format(
-        tile_x, tile_y, extra_characters, len(extra_characters.encode("utf-8"))
-    )
+""".format(tile_x, tile_y, extra_characters, len(extra_characters.encode("utf-8")))
 )
 
 c_file.write(
     """\
 terminalio_terminal_obj_t supervisor_terminal = {
     .base = { .type = &terminalio_terminal_type },
-    .font = &supervisor_terminal_font,
+    .font = MP_OBJ_FROM_PTR(&supervisor_terminal_font),
     .cursor_x = 0,
     .cursor_y = 0,
     .scroll_area = NULL,

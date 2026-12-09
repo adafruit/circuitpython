@@ -20,8 +20,8 @@
 #include "shared-bindings/microcontroller/Pin.h"
 #include "shared-bindings/microcontroller/Processor.h"
 
-#include "src/rp2040/hardware_structs/include/hardware/structs/dma.h"
-#include "src/rp2_common/hardware_pwm/include/hardware/pwm.h"
+#include "hardware/structs/dma.h"
+#include "hardware/pwm.h"
 
 // The PWM clock frequency is base_clock_rate / PWM_TOP, typically 125_000_000 / PWM_TOP.
 // We pick BITS_PER_SAMPLE so we get a clock frequency that is above what would cause aliasing.
@@ -46,7 +46,7 @@ static uint32_t limit_denominator(uint32_t max_denominator, uint32_t num_in, uin
     uint32_t g = gcd(n, d);
     d /= g;
     n /= g;
-    if (d < max_denominator) {
+    if (d <= max_denominator) {
         *den_out = d;
         return n;
     }
@@ -71,8 +71,11 @@ static uint32_t limit_denominator(uint32_t max_denominator, uint32_t num_in, uin
     uint32_t bound1_num = p0 + k * p1, bound1_den = q0 + k * q1;
     uint32_t bound2_num = p1, bound2_den = q1;
 
-    if (fabsf((float)bound1_num / bound1_den - (float)num_in / den_in) <=
-        fabsf((float)bound2_num / bound2_den - (float)num_in / den_in)) {
+    // Pick the closer bound like Python does, but never a zero numerator because the pacing
+    // timer would never fire. Rates below den_in / max_denominator get the slowest rate instead.
+    if (bound2_num != 0 &&
+        fabsf((float)bound2_num / bound2_den - (float)num_in / den_in) <=
+        fabsf((float)bound1_num / bound1_den - (float)num_in / den_in)) {
         *den_out = bound2_den;
         return bound2_num;
     }
@@ -160,6 +163,8 @@ void common_hal_audiopwmio_pwmaudioout_play(audiopwmio_pwmaudioout_obj_t *self, 
         common_hal_audiopwmio_pwmaudioout_stop(self);
     }
 
+    audiosample_check(sample);
+
     // TODO: Share pacing timers based on frequency.
     size_t pacing_timer = NUM_DMA_TIMERS;
     for (size_t i = 0; i < NUM_DMA_TIMERS; i++) {
@@ -187,7 +192,7 @@ void common_hal_audiopwmio_pwmaudioout_play(audiopwmio_pwmaudioout_obj_t *self, 
     // to trigger the DMA. Each has a 16 bit fractional divisor system clock * X / Y where X and Y
     // are 16-bit.
 
-    uint32_t sample_rate = audiosample_sample_rate(sample);
+    uint32_t sample_rate = audiosample_get_sample_rate(sample);
 
     uint32_t system_clock = common_hal_mcu_processor_get_frequency();
     uint32_t best_denominator;
@@ -213,6 +218,10 @@ void common_hal_audiopwmio_pwmaudioout_play(audiopwmio_pwmaudioout_obj_t *self, 
     if (result == AUDIO_DMA_MEMORY_ERROR) {
         common_hal_audiopwmio_pwmaudioout_stop(self);
         mp_raise_RuntimeError(MP_ERROR_TEXT("Unable to allocate buffers for signed conversion"));
+    }
+    if (result == AUDIO_DMA_SOURCE_ERROR) {
+        common_hal_audiopwmio_pwmaudioout_stop(self);
+        mp_raise_RuntimeError(MP_ERROR_TEXT("Audio source error"));
     }
     // OK! We got all of the resources we need and dma is ready.
 }

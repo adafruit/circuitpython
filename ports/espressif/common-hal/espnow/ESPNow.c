@@ -17,6 +17,7 @@
 
 #include "common-hal/espnow/ESPNow.h"
 
+#include "esp_now.h"
 #include "mphalport.h"
 
 #include "esp_now.h"
@@ -56,7 +57,7 @@ typedef struct {
 // Callback triggered when a sent packet is acknowledged by the peer (or not).
 // Just count the number of responses and number of failures.
 // These are used in the send() logic.
-static void send_cb(const uint8_t *mac, esp_now_send_status_t status) {
+static void send_cb(const esp_now_send_info_t *tx_info, esp_now_send_status_t status) {
     espnow_obj_t *self = MP_STATE_PORT(espnow_singleton);
     if (status == ESP_NOW_SEND_SUCCESS) {
         self->send_success++;
@@ -119,10 +120,20 @@ void common_hal_espnow_init(espnow_obj_t *self) {
         common_hal_wifi_radio_set_enabled(&common_hal_wifi_radio_obj, true);
     }
 
-    CHECK_ESP_RESULT(esp_wifi_config_espnow_rate(ESP_IF_WIFI_STA, self->phy_rate));
-    CHECK_ESP_RESULT(esp_wifi_config_espnow_rate(ESP_IF_WIFI_AP, self->phy_rate));
-
     CHECK_ESP_RESULT(esp_now_init());
+
+    // esp_now_set_peer_rate_config() is poorly documented, and we haven't figured out
+    // what the esp_now_rate_config_t settings should be. For now, just ignore phy_rate.
+    // Note that esp_now_set_peer_rate_config() must be called after esp_now-init().
+    //
+    // esp_now_rate_config_t rate_config = {
+    //     .phymode = WIFI_PHY_MODE_LR,
+    //     .rate = self->phy_rate,
+    //     .ersu = false,
+    //     .dcm = false,
+    // };
+    // CHECK_ESP_RESULT(esp_now_set_peer_rate_config(NULL, &rate_config));
+
     CHECK_ESP_RESULT(esp_now_register_send_cb(send_cb));
     CHECK_ESP_RESULT(esp_now_register_recv_cb(recv_cb));
 }
@@ -140,11 +151,6 @@ void common_hal_espnow_deinit(espnow_obj_t *self) {
 
     self->recv_buffer->buf = NULL;
     self->recv_buffer = NULL;
-}
-
-void espnow_reset(void) {
-    common_hal_espnow_deinit(MP_STATE_PORT(espnow_singleton));
-    MP_STATE_PORT(espnow_singleton) = NULL;
 }
 
 void common_hal_espnow_set_phy_rate(espnow_obj_t *self, mp_int_t value) {

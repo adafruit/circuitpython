@@ -19,7 +19,6 @@ from sh.contrib import git
 sys.path.append("adabot")
 import adabot.github_requests as github
 
-sys.path.append("../docs")
 from shared_bindings_matrix import (
     SUPPORTED_PORTS,
     support_matrix_by_board,
@@ -32,7 +31,6 @@ LANGUAGE_ALLOW_LIST = set(
         "de_DE",
         "en_GB",
         "en_US",
-        "en_x_pirate",
         "es",
         "fil",
         "fr",
@@ -173,6 +171,14 @@ def create_pr(changes, updated, git_info, user):
         changes["new_release"], boards, languages
     )
 
+    # Sync main so that the fork has the same commit sha1
+    sync_main = {"branch": "main"}
+    response = github.post(
+        "/repos/{}/circuitpython-org/merge-upstream".format(user), json=sync_main
+    )
+    if not response.ok:
+        raise SystemExit(f"unable to sync main: {response.text}")
+
     create_branch = {"ref": "refs/heads/" + branch_name, "sha": commit_sha}
     response = github.post("/repos/{}/circuitpython-org/git/refs".format(user), json=create_branch)
     if not response.ok and response.json()["message"] != "Reference already exists":
@@ -216,9 +222,6 @@ def print_active_user():
 
 
 def generate_download_info():
-    boards = {}
-    errors = []
-
     new_tag = os.environ["RELEASE_TAG"]
 
     changes = {"new_release": new_tag, "new_boards": [], "new_languages": []}
@@ -251,29 +254,21 @@ def generate_download_info():
 
     board_mapping = get_board_mapping()
 
-    for port in SUPPORTED_PORTS:
-        board_path = os.path.join("../ports", port, "boards")
-        for board_path in os.scandir(board_path):
-            if board_path.is_dir():
-                board_files = os.listdir(board_path.path)
-                board_id = board_path.name
-                board_info = board_mapping[board_id]
-                for alias in [board_id] + board_info["aliases"]:
-                    alias_info = board_mapping[alias]
-                    if alias not in current_info:
-                        changes["new_boards"].append(alias)
-                        current_info[alias] = {"downloads": 0, "versions": []}
-                    new_version = {
-                        "stable": new_stable,
-                        "version": new_tag,
-                        "languages": languages,
-                        # add modules, extensions, frozen_libraries explicitly
-                        "modules": support_matrix[alias]["modules"],
-                        "extensions": support_matrix[alias]["extensions"],
-                        "frozen_libraries": support_matrix[alias]["frozen_libraries"],
-                    }
-                    current_info[alias]["downloads"] = alias_info["download_count"]
-                    current_info[alias]["versions"].append(new_version)
+    for board_id, board_info in board_mapping.items():
+        if board_id not in current_info:
+            changes["new_boards"].append(board_id)
+            current_info[board_id] = {"downloads": 0, "versions": []}
+        new_version = {
+            "stable": new_stable,
+            "version": new_tag,
+            "languages": languages,
+            # add modules, extensions, frozen_libraries explicitly
+            "modules": support_matrix[board_id]["modules"],
+            "extensions": support_matrix[board_id]["extensions"],
+            "frozen_libraries": support_matrix[board_id]["frozen_libraries"],
+        }
+        current_info[board_id]["downloads"] = board_info["download_count"]
+        current_info[board_id]["versions"].append(new_version)
 
     changes["new_languages"] = set(languages) - previous_languages
 

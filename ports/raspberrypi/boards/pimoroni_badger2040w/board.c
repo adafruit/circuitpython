@@ -245,71 +245,66 @@ const uint8_t refresh_sequence[] = {
     DRF, 0x00
 };
 
+static fourwire_fourwire_obj_t board_display_bus;
+epaperdisplay_epaperdisplay_obj_t board_display;
+
 void board_init(void) {
     // Drive the EN_3V3 pin high so the board stays awake on battery power
     enable_pin_obj.base.type = &digitalio_digitalinout_type;
     common_hal_digitalio_digitalinout_construct(&enable_pin_obj, &pin_GPIO10);
     common_hal_digitalio_digitalinout_switch_to_output(&enable_pin_obj, true, DRIVE_MODE_PUSH_PULL);
 
-    // Never reset
-    common_hal_digitalio_digitalinout_never_reset(&enable_pin_obj);
-
     // Set up the SPI object used to control the display
     busio_spi_obj_t *spi = common_hal_board_create_spi(0);
-    common_hal_busio_spi_never_reset(spi);
 
     // Set up the DisplayIO pin object
-    fourwire_fourwire_obj_t *bus = &allocate_display_bus()->fourwire_bus;
+    fourwire_fourwire_obj_t *bus = displayio_native_init(&board_display_bus, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
+    if (bus == NULL) {
+        return;
+    }
     bus->base.type = &fourwire_fourwire_type;
     common_hal_fourwire_fourwire_construct(bus,
         spi,
-        &pin_GPIO20, // EPD_DC Command or data
-        &pin_GPIO17, // EPD_CS Chip select
-        &pin_GPIO21, // EPD_RST Reset
+        MP_OBJ_FROM_PTR(&pin_GPIO20), // EPD_DC Command or data
+        MP_OBJ_FROM_PTR(&pin_GPIO17), // EPD_CS Chip select
+        MP_OBJ_FROM_PTR(&pin_GPIO21), // EPD_RST Reset
         1200000, // Baudrate
         0, // Polarity
         0); // Phase
 
     // Set up the DisplayIO epaper object
-    epaperdisplay_epaperdisplay_obj_t *display = &allocate_display()->epaper_display;
+    epaperdisplay_epaperdisplay_obj_t *display = displayio_native_init(&board_display, &epaperdisplay_epaperdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+    if (display == NULL) {
+        return;
+    }
     display->base.type = &epaperdisplay_epaperdisplay_type;
-    common_hal_epaperdisplay_epaperdisplay_construct(
-        display,
-        bus,
-        display_start_sequence, sizeof(display_start_sequence),
-        0, // start up time
-        display_stop_sequence, sizeof(display_stop_sequence),
-        296,  // width
-        128,  // height
-        160,  // ram_width
-        296,  // ram_height
-        0,  // colstart
-        0,  // rowstart
-        270,  // rotation
-        NO_COMMAND,  // set_column_window_command
-        NO_COMMAND,  // set_row_window_command
-        NO_COMMAND,  // set_current_column_command
-        NO_COMMAND,  // set_current_row_command
-        DTM2,  // write_black_ram_command
-        true,  // black_bits_inverted
-        DTM1,  // write_color_ram_command
-        false,  // color_bits_inverted
-        0x000000,  // highlight_color
-        refresh_sequence, sizeof(refresh_sequence),  // refresh_display_command
-        1.0,  // refresh_time
-        &pin_GPIO26,  // busy_pin
-        false,  // busy_state
-        2.0, // seconds_per_frame
-        false,  // always_toggle_chip_select
-        false, // grayscale
-        false, // acep
-        false,  // two_byte_sequence_length
-        false); // address_little_endian
+
+    epaperdisplay_construct_args_t args = EPAPERDISPLAY_CONSTRUCT_ARGS_DEFAULTS;
+    args.bus = bus;
+    args.start_sequence = display_start_sequence;
+    args.start_sequence_len = sizeof(display_start_sequence);
+    args.stop_sequence = display_stop_sequence;
+    args.stop_sequence_len = sizeof(display_stop_sequence);
+    args.width = 296;
+    args.height = 128;
+    args.ram_width = 160;
+    args.ram_height = 296;
+    args.rotation = 270;
+    args.write_black_ram_command = DTM2;
+    args.black_bits_inverted = true;
+    args.write_color_ram_command = DTM1;
+    args.refresh_sequence = refresh_sequence;
+    args.refresh_sequence_len = sizeof(refresh_sequence);
+    args.refresh_time = 1.0;
+    args.busy_pin = &pin_GPIO26;
+    args.seconds_per_frame = 2.0;
+    common_hal_epaperdisplay_epaperdisplay_construct(display, &args);
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 }
 
 void board_deinit(void) {
-    epaperdisplay_epaperdisplay_obj_t *display = &displays[0].epaper_display;
-    if (display->base.type == &epaperdisplay_epaperdisplay_type) {
+    epaperdisplay_epaperdisplay_obj_t *display = &board_display;
+    if (display != NULL && display->base.type == &epaperdisplay_epaperdisplay_type) {
         while (common_hal_epaperdisplay_epaperdisplay_get_busy(display)) {
             RUN_BACKGROUND_TASKS;
         }

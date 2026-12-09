@@ -49,25 +49,36 @@ DEFAULT_CLUSTERLIST = {
     "0x239A:0x8023": ["feather_m0_express", "feather_m0_supersized"],
     "0x239A:0x80A6": ["espressif_esp32s2_devkitc_1_n4r2", "espressif_saola_1_wrover"],
     "0x239A:0x80AC": ["unexpectedmaker_feathers2", "unexpectedmaker_feathers2_prerelease"],
+    "0x303A:0x80D1": ["unexpectedmaker_tinys3", "unexpectedmaker_tinys3d"],
+    "0x303A:0x80D4": ["unexpectedmaker_pros3", "unexpectedmaker_pros3d"],
+    "0x303A:0x80D7": ["unexpectedmaker_feathers3", "unexpectedmaker_feathers3d"],
     "0x239A:0x80C8": ["espressif_kaluga_1", "espressif_kaluga_1.3"],
     "0x303A:0x7003": [
         "espressif_esp32s3_devkitc_1_n8",
         "espressif_esp32s3_devkitc_1_n8r2",
+        "espressif_esp32s3_devkitc_1_n8r2_ros",
         "espressif_esp32s3_devkitc_1_n8r8",
         "espressif_esp32s3_devkitc_1_n8r8_hacktablet",
         "espressif_esp32s3_devkitc_1_n16",
         "espressif_esp32s3_devkitc_1_n32r8",
+        "espressif_esp32s3_devkitc_1_n32r8_v1_1",
+        "espressif_esp32s3_devkitc_1_n32r16",
     ],
     "0x303A:0x7009": [
         "espressif_esp32s2_devkitc_1_n4",
         "espressif_esp32s2_devkitc_1_n4r2",
         "espressif_esp32s2_devkitc_1_n8r2",
     ],
+    "0x303A:0x81DA": [
+        "m5stack_cardputer",
+        "m5stack_cardputer_ros",
+    ],
     "0x239A:0x102E": ["weact_studio_pico", "weact_studio_pico_16mb"],
     "0x303A:0x8166": ["yd_esp32_s3_n8r8", "yd_esp32_s3_n16r8"],
     "0x2341:0x056B": ["arduino_nano_esp32s3", "arduino_nano_esp32s3_inverted_statusled"],
     "0x2E8A:0x1020": ["waveshare_rp2040_plus_4mb", "waveshare_rp2040_plus_16mb"],
     "0x2341:0x805A": ["arduino_nano_33_ble", "arduino_nano_33_ble_rev2"],
+    "0x303A:0x8154": ["lilygo_tqt_pro_nopsram", "lilygo_tqt_pro_psram"],
 }
 
 cli_parser = argparse.ArgumentParser(
@@ -98,7 +109,7 @@ def check_vid_pid(files, clusterlist):
     """
 
     usb_pattern = re.compile(
-        r"^CIRCUITPY_USB_DEVICE\s*=\s*0$|^IDF_TARGET = (esp32|esp32c2|esp32c3|esp32c6|esp32h2)$|^MCU_SERIES = MG24$",
+        r"^CIRCUITPY_USB_DEVICE\s*=\s*0$|^IDF_TARGET = (esp32|esp32c2|esp32c3|esp32c5|esp32c6|esp32c61|esp32h2|esp32p4)$|^MCU_SERIES = MG24$",
         flags=re.M,
     )
 
@@ -112,10 +123,6 @@ def check_vid_pid(files, clusterlist):
         creation = CREATION_PATTERN.search(src_text)
         non_usb = usb_pattern.search(src_text)
         board_name = board_config.parts[-2]
-        port_name = board_config.parts[-4]
-
-        if port_name == "renode":
-            continue
 
         if usb_vid and usb_pid:
             id_group = f"0x{int(usb_vid.group(1), 16):04X}:0x{int(usb_pid.group(1), 16):04X}"
@@ -138,9 +145,9 @@ def check_vid_pid(files, clusterlist):
         cluster = set(clusterlist.get(key, []))
         if cluster != boards:
             if key == "":
-                duplicates.append(f"- Non-USB:\n" f"  Boards: {', '.join(sorted(boards))}")
+                duplicates.append(f"- Non-USB:\n  Boards: {', '.join(sorted(boards))}")
             else:
-                duplicates.append(f"- VID/PID: {key}\n" f"  Boards: {', '.join(sorted(boards))}")
+                duplicates.append(f"- VID/PID: {key}\n  Boards: {', '.join(sorted(boards))}")
 
     if duplicates:
         duplicates = "\n".join(duplicates)

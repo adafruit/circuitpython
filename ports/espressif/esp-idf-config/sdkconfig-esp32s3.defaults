@@ -19,7 +19,6 @@ CONFIG_BT_NIMBLE_NVS_PERSIST=y
 # Memory Settings
 #
 CONFIG_BT_NIMBLE_TRANSPORT_ACL_FROM_LL_COUNT=20
-CONFIG_BT_NIMBLE_TRANSPORT_EVT_SIZE=70
 # end of Memory Settings
 
 CONFIG_BT_NIMBLE_EXT_ADV=y
@@ -51,7 +50,7 @@ CONFIG_PCNT_CTRL_FUNC_IN_IRAM=y
 #
 # LCD Peripheral Configuration
 #
-CONFIG_LCD_RGB_RESTART_IN_VSYNC=y
+# CONFIG_LCD_RGB_RESTART_IN_VSYNC is not set
 # end of LCD Peripheral Configuration
 
 # end of LCD and Touch Panel
@@ -83,19 +82,18 @@ CONFIG_ESP_WIFI_CACHE_TX_BUFFER_NUM=16
 # end of Wi-Fi
 
 #
-# Newlib
+# LibC
 #
-CONFIG_NEWLIB_NANO_FORMAT=y
-# end of Newlib
+CONFIG_LIBC_NEWLIB_NANO_FORMAT=y
+# end of LibC
 
 #
 # Ultra Low Power (ULP) Co-processor
 #
 CONFIG_ULP_COPROC_ENABLED=y
 CONFIG_ULP_COPROC_TYPE_FSM=y
-CONFIG_ULP_COPROC_TYPE_RISCV=y  # Note: enabling both ULPs simultaneously only works due to a modification of adafruit/esp-idf
-                                # (see adafruit/esp-idf/pull/16) until espressif/esp-idf/issues/12999 is fixed.
-CONFIG_ULP_COPROC_RESERVE_MEM=8176
+CONFIG_ULP_COPROC_TYPE_RISCV=y
+CONFIG_ULP_COPROC_RESERVE_MEM=8144
 # end of Ultra Low Power (ULP) Co-processor
 
 # end of Component config

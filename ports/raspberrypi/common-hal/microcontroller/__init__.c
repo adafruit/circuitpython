@@ -19,16 +19,35 @@
 #include "supervisor/port.h"
 #include "supervisor/shared/safe_mode.h"
 
-#include "src/rp2040/hardware_structs/include/hardware/structs/sio.h"
-#include "src/rp2_common/hardware_sync/include/hardware/sync.h"
+#include "hardware/structs/sio.h"
+#include "hardware/sync.h"
 
 #include "hardware/watchdog.h"
+#include "hardware/irq.h"
+
+// DMA interrupt (DMA_IRQ_n) allocation for this port:
+//
+//   DMA_IRQ_0  Shared. audiocore (audio_dma.c), rp2pio (StateMachine.c) and,
+//              async_spi (common-hal/async_spi/SPI.c) each register a shared
+//              handler with irq_add_shared_handler() and
+//              service only their own DMA channels. Any new code that needs a
+//              DMA completion interrupt should do the same: add a shared handler
+//              on DMA_IRQ_0, check dma_hw->ints0, and acknowledge only its own
+//              channels. Runs at the default IRQ priority and is masked during
+//              flash writes (see common_hal_mcu_disable_interrupts below).
+//   DMA_IRQ_1  Exclusive to picodvi (Framebuffer_RP2040.c / Framebuffer_RP2350.c),
+//              registered with irq_set_exclusive_handler() at the highest
+//              priority. On RP2350 it is deliberately kept enabled during flash
+//              writes via BASEPRI (see below) so the display keeps refreshing.
+//   DMA_IRQ_2  RP2350 only; currently unused / free.
+//   DMA_IRQ_3  RP2350 only; currently unused / free.
 
 void common_hal_mcu_delay_us(uint32_t delay) {
     mp_hal_delay_us(delay);
 }
 
 volatile uint32_t nesting_count = 0;
+#if PICO_RP2040
 void common_hal_mcu_disable_interrupts(void) {
     // We don't use save_and_disable_interrupts() from the sdk because we don't want to worry about PRIMASK.
     // This is what we do on the SAMD21 via CMSIS.
@@ -48,6 +67,40 @@ void common_hal_mcu_enable_interrupts(void) {
     __dmb();
     asm volatile ("cpsie i" : : : "memory");
 }
+#else
+#include "RP2350.h"
+#define PICO_ELEVATED_IRQ_PRIORITY (0x60) // between PICO_DEFAULT and PIOCO_HIGHEST_IRQ_PRIORITY
+static uint32_t oldBasePri = 0; // 0 (default) masks nothing, other values mask equal-or-larger priority values
+void common_hal_mcu_disable_interrupts(void) {
+    uint32_t my_interrupts = save_and_disable_interrupts();
+    if (nesting_count == 0) {
+        // We must keep DMA_IRQ_1 (reserved for pico dvi) enabled at all times,
+        // including during flash writes. Do this by setting the priority mask (BASEPRI
+        // register).
+        // grab old base priority
+        oldBasePri = __get_BASEPRI();
+        // and set the new one
+        __set_BASEPRI_MAX(PICO_ELEVATED_IRQ_PRIORITY);
+        __isb(); // Instruction synchronization barrier
+    }
+    nesting_count++;
+    restore_interrupts(my_interrupts);
+}
+
+void common_hal_mcu_enable_interrupts(void) {
+    uint32_t my_interrupts = save_and_disable_interrupts();
+    if (nesting_count == 0) {
+        reset_into_safe_mode(SAFE_MODE_INTERRUPT_ERROR);
+    }
+    nesting_count--;
+    if (nesting_count == 0) {
+        // return to the old priority setting
+        __set_BASEPRI(oldBasePri);
+        __isb(); // Instruction synchronization barrier
+    }
+    restore_interrupts(my_interrupts);
+}
+#endif
 
 static bool next_reset_to_bootloader = false;
 

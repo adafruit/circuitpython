@@ -6,9 +6,12 @@
 
 #include "shared-bindings/wifi/__init__.h"
 #include "shared-bindings/wifi/AuthMode.h"
+#include "shared-bindings/wifi/Network.h"
+#include "shared-bindings/wifi/PowerManagement.h"
 
 #include <string.h>
 
+#include "py/enum.h"
 #include "py/unicode.h"
 #include "py/runtime.h"
 #include "py/objproperty.h"
@@ -73,6 +76,7 @@ static void validate_hex_password(const uint8_t *buf, size_t len) {
 //|         """You cannot create an instance of `wifi.Radio`.
 //|         Use `wifi.radio` to access the sole instance available."""
 //|         ...
+//|
 
 //|     enabled: bool
 //|     """``True`` when the wifi radio is enabled.
@@ -96,7 +100,20 @@ MP_PROPERTY_GETSET(wifi_radio_enabled_obj,
     (mp_obj_t)&wifi_radio_get_enabled_obj,
     (mp_obj_t)&wifi_radio_set_enabled_obj);
 
-//|     hostname: Union[str | ReadableBuffer]
+//|     version: Optional[str]
+//|     """WiFi co-processor firmware identification, such as ``"esp32c6 ESP-Hosted 2.12.13"``,
+//|     or ``None`` if the radio is not a separate co-processor or its version cannot be read.
+//|     (read-only)"""
+static mp_obj_t wifi_radio_get_version(mp_obj_t self_in) {
+    wifi_radio_obj_t *self = MP_OBJ_TO_PTR(self_in);
+    return common_hal_wifi_radio_get_version(self);
+}
+MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_get_version_obj, wifi_radio_get_version);
+
+MP_PROPERTY_GETTER(wifi_radio_version_obj,
+    (mp_obj_t)&wifi_radio_get_version_obj);
+
+//|     hostname: Union[str, ReadableBuffer]
 //|     """Hostname for wifi interface. When the hostname is altered after interface started/connected
 //|        the changes would only be reflected once the interface restarts/reconnects."""
 static mp_obj_t wifi_radio_get_hostname(mp_obj_t self_in) {
@@ -127,10 +144,21 @@ MP_PROPERTY_GETSET(wifi_radio_hostname_obj,
     (mp_obj_t)&wifi_radio_set_hostname_obj);
 
 //|     mac_address: ReadableBuffer
-//|     """MAC address for the station. When the address is altered after interface is connected
-//|        the changes would only be reflected once the interface reconnects.
+//|     """MAC address for the station.
 //|
-//|     **Limitations:** Not settable on RP2040 CYW43 boards, such as Pi Pico W.
+//|     Setting the address restarts the station interface.
+//|     On Espressif, a connected station is disconnected and does not reconnect.
+//|     Call `connect()` again to connect with the new address.
+//|
+//|     The station and the AP must have different addresses.
+//|
+//|     A changed address can last across soft reloads,
+//|     for example while the web workflow keeps Wi-Fi connected.
+//|     A hard reset restores the original address.
+//|
+//|     **Limitations:** Settable on Espressif,
+//|     and on Zephyr-based boards whose Wi-Fi driver supports it.
+//|     Not settable on Raspberry Pi RP2xxx CYW43 boards, such as Pico W and Pico 2 W.
 //|     """
 
 
@@ -186,40 +214,55 @@ MP_PROPERTY_GETSET(wifi_radio_tx_power_obj,
     (mp_obj_t)&wifi_radio_get_tx_power_obj,
     (mp_obj_t)&wifi_radio_set_tx_power_obj);
 
-//|     listen_interval: int
-//|     """Wifi power save listen interval, in DTIM periods, or 100ms intervals if TWT is supported."""
-static mp_obj_t wifi_radio_get_listen_interval(mp_obj_t self_in) {
-    #if CIRCUITPY_WIFI_RADIO_SETTABLE_LISTEN_INTERVAL
+// TODO: Remove the ESP-Hosted exception below when the upstream bug is fixed.
+//   https://github.com/espressif/esp-idf/issues/16096
+//   https://github.com/adafruit/circuitpython/issues/11682
+//|     power_management: PowerManagement
+//|     """Wifi power management setting. See `wifi.PowerManagement`. The default is `wifi.PowerManagement.MIN`.
+//|
+//|     On Espressif boards whose WiFi runs on an ESP-Hosted co-processor, such as the Metro ESP32-P4,
+//|     the default is `wifi.PowerManagement.NONE`. This is a temporary workaround for a bug in power
+//|     save mode; see `#11682 <https://github.com/adafruit/circuitpython/issues/11682>`_.
+//|     """
+static mp_obj_t wifi_radio_get_power_management(mp_obj_t self_in) {
     wifi_radio_obj_t *self = MP_OBJ_TO_PTR(self_in);
-    return mp_obj_new_int(common_hal_wifi_radio_get_listen_interval(self));
-    #else
-    return mp_obj_new_int(0);
-    #endif
+    return cp_enum_find(&wifi_power_management_type, common_hal_wifi_radio_get_power_management(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_get_listen_interval_obj, wifi_radio_get_listen_interval);
+MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_get_power_management_obj, wifi_radio_get_power_management);
 
-static mp_obj_t wifi_radio_set_listen_interval(mp_obj_t self_in, mp_obj_t listen_interval_in) {
-    #if CIRCUITPY_WIFI_RADIO_SETTABLE_LISTEN_INTERVAL
-    mp_int_t listen_interval = mp_obj_get_int(listen_interval_in);
+static mp_obj_t wifi_radio_set_power_management(mp_obj_t self_in, mp_obj_t power_management_in) {
     wifi_radio_obj_t *self = MP_OBJ_TO_PTR(self_in);
-    common_hal_wifi_radio_set_listen_interval(self, listen_interval);
-    #else
-    mp_raise_NotImplementedError(NULL);
-    #endif
+    wifi_power_management_t power_management =
+        cp_enum_value(&wifi_power_management_type, power_management_in, MP_QSTR_power_management);
+    if (power_management == POWER_MANAGEMENT_UNKNOWN) {
+        mp_arg_error_invalid(MP_QSTR_power_management);
+    }
+    common_hal_wifi_radio_set_power_management(self, power_management);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(wifi_radio_set_listen_interval_obj, wifi_radio_set_listen_interval);
+MP_DEFINE_CONST_FUN_OBJ_2(wifi_radio_set_power_management_obj, wifi_radio_set_power_management);
 
-MP_PROPERTY_GETSET(wifi_radio_listen_interval_obj,
-    (mp_obj_t)&wifi_radio_get_listen_interval_obj,
-    (mp_obj_t)&wifi_radio_set_listen_interval_obj);
+MP_PROPERTY_GETSET(wifi_radio_power_management_obj,
+    (mp_obj_t)&wifi_radio_get_power_management_obj,
+    (mp_obj_t)&wifi_radio_set_power_management_obj);
 
 //|     mac_address_ap: ReadableBuffer
-//|     """MAC address for the AP. When the address is altered after interface is started
-//|        the changes would only be reflected once the interface restarts.
+//|     """MAC address for the AP.
 //|
-//|     **Limitations:** Not settable on RP2040 CYW43 boards, such as Pi Pico W.
+//|     Setting the address restarts the AP interface.
+//|     If the AP is running, stations connected to it are disconnected.
+//|
+//|     The station and the AP must have different addresses.
+//|
+//|     A changed address can last across soft reloads,
+//|     for example while the web workflow keeps Wi-Fi connected.
+//|     A hard reset restores the original address.
+//|
+//|     **Limitations:** Settable on Espressif,
+//|     and on Zephyr-based boards whose Wi-Fi driver supports it.
+//|     Not settable on Raspberry Pi RP2xxx CYW43 boards, such as Pico W and Pico 2 W.
 //|     """
+//|
 static mp_obj_t wifi_radio_get_mac_address_ap(mp_obj_t self_in) {
     wifi_radio_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return MP_OBJ_FROM_PTR(common_hal_wifi_radio_get_mac_address_ap(self));
@@ -253,30 +296,36 @@ MP_PROPERTY_GETTER(wifi_radio_mac_address_ap_obj,
 #endif
 
 //|     def start_scanning_networks(
-//|         self, *, start_channel: int = 1, stop_channel: int = 11
+//|         self, *, start_channel: int = 1, stop_channel: int = 165
 //|     ) -> Iterable[Network]:
 //|         """Scans for available wifi networks over the given channel range. Make sure the channels are allowed in your country.
 //|
+//|         On dual-band radios, 5 GHz channels (36 and above) may also be given.
+//|         Channel numbers that the radio does not support are skipped.
+//|
 //|         .. note::
 //|
-//|             In the raspberrypi port (RP2040 CYW43), ``start_channel`` and ``stop_channel`` are ignored.
+//|             In the raspberrypi port (RP2xxx CYW43), ``start_channel`` and ``stop_channel`` are ignored.
 //|         """
 //|         ...
+//|
 static mp_obj_t wifi_radio_start_scanning_networks(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     enum { ARG_start_channel, ARG_stop_channel };
     static const mp_arg_t allowed_args[] = {
         { MP_QSTR_start_channel, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = 1} },
-        { MP_QSTR_stop_channel, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = 11} },
+        { MP_QSTR_stop_channel, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = 165} },
     };
 
     wifi_radio_obj_t *self = MP_OBJ_TO_PTR(pos_args[0]);
     mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
     mp_arg_parse_all(n_args - 1, pos_args + 1, kw_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
 
+    // 165 is the highest channel in the scan pattern. Channels the radio
+    // doesn't support are skipped while scanning rather than rejected here.
     uint8_t start_channel =
-        (uint8_t)mp_arg_validate_int_range(args[ARG_start_channel].u_int, 1, 14, MP_QSTR_start_channel);
+        (uint8_t)mp_arg_validate_int_range(args[ARG_start_channel].u_int, 1, 165, MP_QSTR_start_channel);
     uint8_t stop_channel =
-        (uint8_t)mp_arg_validate_int_range(args[ARG_stop_channel].u_int, 1, 14, MP_QSTR_stop_channel);
+        (uint8_t)mp_arg_validate_int_range(args[ARG_stop_channel].u_int, 1, 165, MP_QSTR_stop_channel);
     // Swap if in reverse order, without complaining.
     if (start_channel > stop_channel) {
         uint8_t temp = stop_channel;
@@ -291,6 +340,7 @@ static MP_DEFINE_CONST_FUN_OBJ_KW(wifi_radio_start_scanning_networks_obj, 1, wif
 //|     def stop_scanning_networks(self) -> None:
 //|         """Stop scanning for Wifi networks and free any resources used to do it."""
 //|         ...
+//|
 static mp_obj_t wifi_radio_stop_scanning_networks(mp_obj_t self_in) {
     wifi_radio_obj_t *self = MP_OBJ_TO_PTR(self_in);
 
@@ -303,6 +353,7 @@ static MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_stop_scanning_networks_obj, wifi_rad
 //|     def start_station(self) -> None:
 //|         """Starts a Station."""
 //|         ...
+//|
 static mp_obj_t wifi_radio_start_station(mp_obj_t self) {
     common_hal_wifi_radio_start_station(self);
     return mp_const_none;
@@ -312,6 +363,7 @@ MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_start_station_obj, wifi_radio_start_station
 //|     def stop_station(self) -> None:
 //|         """Stops the Station."""
 //|         ...
+//|
 static mp_obj_t wifi_radio_stop_station(mp_obj_t self) {
     common_hal_wifi_radio_stop_station(self);
     return mp_const_none;
@@ -320,8 +372,8 @@ MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_stop_station_obj, wifi_radio_stop_station);
 
 //|     def start_ap(
 //|         self,
-//|         ssid: Union[str | ReadableBuffer],
-//|         password: Union[str | ReadableBuffer] = b"",
+//|         ssid: Union[str, ReadableBuffer],
+//|         password: Union[str, ReadableBuffer] = b"",
 //|         *,
 //|         channel: int = 1,
 //|         authmode: Iterable[AuthMode] = (),
@@ -331,6 +383,8 @@ MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_stop_station_obj, wifi_radio_stop_station);
 //|
 //|         If ``channel`` is given, the access point will use that channel unless
 //|         a station is already operating on a different channel.
+//|         On dual-band radios, 5 GHz channels (36 and above) may also be given.
+//|         A channel the radio does not support raises `ValueError`.
 //|
 //|         If ``authmode`` is not None, the access point will use the given authentication modes.
 //|         If a non-empty password is given, ``authmode`` must not include ``OPEN``.
@@ -352,9 +406,11 @@ MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_stop_station_obj, wifi_radio_stop_station);
 //|
 //|         .. note::
 //|
-//|             In the raspberrypi port (RP2040 CYW43), ``max_connections`` is ignored.
+//|             In the raspberrypi port (RP2xxx CYW43), ``max_connections`` is ignored
+//|             and only 2.4 GHz channels (1-13) are accepted.
 //|         """
 //|         ...
+//|
 static mp_obj_t wifi_radio_start_ap(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     enum { ARG_ssid, ARG_password, ARG_channel, ARG_authmode, ARG_max_connections };
     static const mp_arg_t allowed_args[] = {
@@ -391,7 +447,9 @@ static mp_obj_t wifi_radio_start_ap(size_t n_args, const mp_obj_t *pos_args, mp_
         }
     }
 
-    mp_int_t channel = mp_arg_validate_int_range(args[ARG_channel].u_int, 1, 13, MP_QSTR_channel);
+    // 165 is the highest channel in the scan pattern. Channels the radio
+    // doesn't support are rejected by the port rather than here.
+    mp_int_t channel = mp_arg_validate_int_range(args[ARG_channel].u_int, 1, 165, MP_QSTR_channel);
 
     if (authmode == AUTHMODE_OPEN && password.len > 0) {
         mp_raise_ValueError(MP_ERROR_TEXT("AuthMode.OPEN is not used with password"));
@@ -412,6 +470,7 @@ static MP_DEFINE_CONST_FUN_OBJ_KW(wifi_radio_start_ap_obj, 1, wifi_radio_start_a
 //|     def stop_ap(self) -> None:
 //|         """Stops the access point."""
 //|         ...
+//|
 static mp_obj_t wifi_radio_stop_ap(mp_obj_t self) {
     common_hal_wifi_radio_stop_ap(self);
     return mp_const_none;
@@ -420,6 +479,7 @@ MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_stop_ap_obj, wifi_radio_stop_ap);
 
 //|     ap_active: bool
 //|     """True if running as an access point. (read-only)"""
+//|
 static mp_obj_t wifi_radio_get_ap_active(mp_obj_t self) {
     return mp_obj_new_bool(common_hal_wifi_radio_get_ap_active(self));
 }
@@ -430,12 +490,13 @@ MP_PROPERTY_GETTER(wifi_radio_ap_active_obj,
 
 //|     def connect(
 //|         self,
-//|         ssid: Union[str | ReadableBuffer],
-//|         password: Union[str | ReadableBuffer] = b"",
+//|         ssid: Optional[Union[str, ReadableBuffer]] = None,
+//|         password: Union[str, ReadableBuffer] = b"",
 //|         *,
 //|         channel: int = 0,
-//|         bssid: Optional[Union[str | ReadableBuffer]] = None,
+//|         bssid: Optional[Union[str, ReadableBuffer]] = None,
 //|         timeout: Optional[float] = None,
+//|         network: Optional[Network] = None,
 //|     ) -> None:
 //|         """Connects to the given ssid and waits for an ip address. Reconnections are handled
 //|         automatically once one connection succeeds.
@@ -451,16 +512,22 @@ MP_PROPERTY_GETTER(wifi_radio_ap_active_obj,
 //|         significantly because a full scan doesn't occur.
 //|
 //|         If ``bssid`` is given and not None, the scan will start at the first channel or the one given and
-//|         connect to the AP with the given ``bssid`` and ``ssid``."""
+//|         connect to the AP with the given ``bssid`` and ``ssid``.
+//|
+//|         If ``network`` is given, it must be a `Network` returned by
+//|         `start_scanning_networks`. Its ``ssid``, ``bssid`` and ``channel`` are used, so no
+//|         scan happens. Give either ``ssid`` or ``network``, not both."""
 //|         ...
+//|
 static mp_obj_t wifi_radio_connect(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
-    enum { ARG_ssid, ARG_password, ARG_channel, ARG_bssid, ARG_timeout };
+    enum { ARG_ssid, ARG_password, ARG_channel, ARG_bssid, ARG_timeout, ARG_network };
     static const mp_arg_t allowed_args[] = {
-        { MP_QSTR_ssid, MP_ARG_REQUIRED | MP_ARG_OBJ },
+        { MP_QSTR_ssid, MP_ARG_OBJ, {.u_obj = mp_const_none} },
         { MP_QSTR_password,  MP_ARG_OBJ, {.u_obj = mp_const_empty_bytes} },
         { MP_QSTR_channel, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = 0} },
         { MP_QSTR_bssid, MP_ARG_KW_ONLY | MP_ARG_OBJ, {.u_obj = mp_const_none} },
         { MP_QSTR_timeout, MP_ARG_KW_ONLY | MP_ARG_OBJ, {.u_obj = mp_const_none} },
+        { MP_QSTR_network, MP_ARG_KW_ONLY | MP_ARG_OBJ, {.u_obj = mp_const_none} },
     };
 
     wifi_radio_obj_t *self = MP_OBJ_TO_PTR(pos_args[0]);
@@ -472,13 +539,30 @@ static mp_obj_t wifi_radio_connect(size_t n_args, const mp_obj_t *pos_args, mp_m
         timeout = mp_obj_get_float(args[ARG_timeout].u_obj);
     }
 
-    mp_buffer_info_t ssid;
-    ssid.len = 0;
-    mp_get_buffer_raise(args[ARG_ssid].u_obj, &ssid, MP_BUFFER_READ);
+    mp_obj_t ssid_obj = args[ARG_ssid].u_obj;
+    mp_obj_t bssid_obj = args[ARG_bssid].u_obj;
+    mp_int_t channel = args[ARG_channel].u_int;
+
+    if (args[ARG_network].u_obj != mp_const_none) {
+        if (ssid_obj != mp_const_none) {
+            mp_raise_TypeError_varg(MP_ERROR_TEXT("Supply either %q or %q, not both"), MP_QSTR_ssid, MP_QSTR_network);
+        }
+        wifi_network_obj_t *network = MP_OBJ_TO_PTR(mp_arg_validate_type(args[ARG_network].u_obj, &wifi_network_type, MP_QSTR_network));
+        ssid_obj = common_hal_wifi_network_get_ssid(network);
+        bssid_obj = common_hal_wifi_network_get_bssid(network);
+        channel = mp_obj_get_int(common_hal_wifi_network_get_channel(network));
+    }
+
+    if (ssid_obj == mp_const_none) {
+        mp_raise_TypeError_varg(MP_ERROR_TEXT("'%q' argument required"), MP_QSTR_ssid);
+    }
+
+    mp_buffer_info_t ssid = { 0 };
+    mp_get_buffer_raise(ssid_obj, &ssid, MP_BUFFER_READ);
     mp_arg_validate_length_range(ssid.len, 1, 32, MP_QSTR_ssid);
 
-    mp_buffer_info_t password;
-    password.len = 0;
+    // Empty unless given: a buffer left unset would reach the port undefined.
+    mp_buffer_info_t password = { 0 };
     if (args[ARG_password].u_obj != mp_const_none) {
         mp_get_buffer_raise(args[ARG_password].u_obj, &password, MP_BUFFER_READ);
         if (password.len != 0) {
@@ -491,17 +575,16 @@ static mp_obj_t wifi_radio_connect(size_t n_args, const mp_obj_t *pos_args, mp_m
 
     #define MAC_ADDRESS_LENGTH 6
 
-    mp_buffer_info_t bssid;
-    bssid.len = 0;
+    mp_buffer_info_t bssid = { 0 };
     // Should probably make sure bssid is just bytes and not something else too
-    if (args[ARG_bssid].u_obj != mp_const_none) {
-        mp_get_buffer_raise(args[ARG_bssid].u_obj, &bssid, MP_BUFFER_READ);
+    if (bssid_obj != mp_const_none) {
+        mp_get_buffer_raise(bssid_obj, &bssid, MP_BUFFER_READ);
         if (bssid.len != MAC_ADDRESS_LENGTH) {
             mp_raise_ValueError(MP_ERROR_TEXT("Invalid BSSID"));
         }
     }
 
-    wifi_radio_error_t error = common_hal_wifi_radio_connect(self, ssid.buf, ssid.len, password.buf, password.len, args[ARG_channel].u_int, timeout, bssid.buf, bssid.len);
+    wifi_radio_error_t error = common_hal_wifi_radio_connect(self, ssid.buf, ssid.len, password.buf, password.len, channel, timeout, bssid.buf, bssid.len);
     if (error == WIFI_RADIO_ERROR_AUTH_FAIL) {
         mp_raise_ConnectionError(MP_ERROR_TEXT("Authentication failure"));
     } else if (error == WIFI_RADIO_ERROR_NO_AP_FOUND) {
@@ -556,6 +639,7 @@ MP_PROPERTY_GETTER(wifi_radio_ipv4_subnet_obj,
 
 //|     ipv4_subnet_ap: Optional[ipaddress.IPv4Address]
 //|     """IP v4 Address of the access point subnet, when enabled. None otherwise. (read-only)"""
+//|
 static mp_obj_t wifi_radio_get_ipv4_subnet_ap(mp_obj_t self) {
     return common_hal_wifi_radio_get_ipv4_subnet_ap(self);
 }
@@ -577,9 +661,10 @@ MP_PROPERTY_GETTER(wifi_radio_ipv4_subnet_ap_obj,
 //|
 //|         .. note::
 //|
-//|             In the raspberrypi port (RP2040 CYW43), the access point needs to be started before the IP v4 address can be set.
+//|             In the raspberrypi port (RP2xxx CYW43), the access point needs to be started before the IP v4 address can be set.
 //|         """
 //|         ...
+//|
 static mp_obj_t wifi_radio_set_ipv4_address(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     enum { ARG_ipv4, ARG_netmask, ARG_gateway, ARG_ipv4_dns };
     static const mp_arg_t allowed_args[] = {
@@ -607,6 +692,7 @@ static MP_DEFINE_CONST_FUN_OBJ_KW(wifi_radio_set_ipv4_address_obj, 1, wifi_radio
 //|     ) -> None:
 //|         """Sets the IP v4 address of the access point. Must include the netmask and gateway."""
 //|         ...
+//|
 static mp_obj_t wifi_radio_set_ipv4_address_ap(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     enum { ARG_ipv4, ARG_netmask, ARG_gateway };
     static const mp_arg_t allowed_args[] = {
@@ -712,6 +798,7 @@ MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_get_ap_info_obj, wifi_radio_get_ap_info);
 //|      mac: bytearray (read-only)
 //|      rssi: int (read-only, None on Raspberry Pi Pico W)
 //|      ipv4_address: ipv4_address  (read-only, None if station connected but no address assigned yet or self-assigned address)"""
+//|
 static mp_obj_t wifi_radio_get_stations_ap(mp_obj_t self) {
     return common_hal_wifi_radio_get_stations_ap(self);
 }
@@ -725,15 +812,16 @@ MP_PROPERTY_GETTER(wifi_radio_stations_ap_obj,
 //|         """Starts the station DHCP client.
 //|
 //|         By default, calling this function starts DHCP for IPv4 networks but not
-//|         IPv6 networks. When the the ``ipv4`` and ``ipv6`` arguments are `False`
+//|         IPv6 networks. When the ``ipv4`` and ``ipv6`` arguments are `False`
 //|         then the corresponding DHCP client is stopped if it was active.
 //|         """
 //|         ...
+//|
 static mp_obj_t wifi_radio_start_dhcp_client(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     enum { ARG_ipv4, ARG_ipv6 };
     static const mp_arg_t allowed_args[] = {
-        { MP_QSTR_ipv4, MP_ARG_KW_ONLY | MP_ARG_BOOL, { .u_bool = MP_ROM_TRUE } },
-        { MP_QSTR_ipv6, MP_ARG_KW_ONLY | MP_ARG_BOOL, { .u_bool = MP_ROM_FALSE } },
+        { MP_QSTR_ipv4, MP_ARG_KW_ONLY | MP_ARG_BOOL, { .u_bool = true } },
+        { MP_QSTR_ipv6, MP_ARG_KW_ONLY | MP_ARG_BOOL, { .u_bool = false } },
     };
 
     wifi_radio_obj_t *self = MP_OBJ_TO_PTR(pos_args[0]);
@@ -748,6 +836,7 @@ static MP_DEFINE_CONST_FUN_OBJ_KW(wifi_radio_start_dhcp_client_obj, 1, wifi_radi
 //|     def stop_dhcp(self) -> None:
 //|         """Stops the station DHCP client. Needed to assign a static IP address."""
 //|         ...
+//|
 static mp_obj_t wifi_radio_stop_dhcp_client(mp_obj_t self) {
     common_hal_wifi_radio_stop_dhcp_client(self);
     return mp_const_none;
@@ -757,6 +846,7 @@ MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_stop_dhcp_client_obj, wifi_radio_stop_dhcp_
 //|     def start_dhcp_ap(self) -> None:
 //|         """Starts the access point DHCP server."""
 //|         ...
+//|
 static mp_obj_t wifi_radio_start_dhcp_server(mp_obj_t self) {
     common_hal_wifi_radio_start_dhcp_server(self);
     return mp_const_none;
@@ -766,6 +856,7 @@ MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_start_dhcp_server_obj, wifi_radio_start_dhc
 //|     def stop_dhcp_ap(self) -> None:
 //|         """Stops the access point DHCP server. Needed to assign a static IP address."""
 //|         ...
+//|
 static mp_obj_t wifi_radio_stop_dhcp_server(mp_obj_t self) {
     common_hal_wifi_radio_stop_dhcp_server(self);
     return mp_const_none;
@@ -786,6 +877,7 @@ MP_PROPERTY_GETTER(wifi_radio_ap_info_obj,
 //|         will wait two seconds for enough resources to be freed up before proceeding.
 //|         """
 //|         ...
+//|
 //|
 static mp_obj_t wifi_radio_ping(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     enum { ARG_ip, ARG_timeout };
@@ -814,6 +906,7 @@ static MP_DEFINE_CONST_FUN_OBJ_KW(wifi_radio_ping_obj, 1, wifi_radio_ping);
 
 static const mp_rom_map_elem_t wifi_radio_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_enabled), MP_ROM_PTR(&wifi_radio_enabled_obj) },
+    { MP_ROM_QSTR(MP_QSTR_version), MP_ROM_PTR(&wifi_radio_version_obj) },
 
     { MP_ROM_QSTR(MP_QSTR_hostname),    MP_ROM_PTR(&wifi_radio_hostname_obj) },
 
@@ -849,6 +942,7 @@ static const mp_rom_map_elem_t wifi_radio_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_ipv4_subnet_ap),    MP_ROM_PTR(&wifi_radio_ipv4_subnet_ap_obj) },
     { MP_ROM_QSTR(MP_QSTR_ipv4_address),    MP_ROM_PTR(&wifi_radio_ipv4_address_obj) },
     { MP_ROM_QSTR(MP_QSTR_ipv4_address_ap),    MP_ROM_PTR(&wifi_radio_ipv4_address_ap_obj) },
+    { MP_ROM_QSTR(MP_QSTR_power_management),    MP_ROM_PTR(&wifi_radio_power_management_obj) },
 
     { MP_ROM_QSTR(MP_QSTR_set_ipv4_address),    MP_ROM_PTR(&wifi_radio_set_ipv4_address_obj) },
     { MP_ROM_QSTR(MP_QSTR_set_ipv4_address_ap),    MP_ROM_PTR(&wifi_radio_set_ipv4_address_ap_obj) },

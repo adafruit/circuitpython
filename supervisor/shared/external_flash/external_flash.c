@@ -149,7 +149,7 @@ static bool page_erased(uint32_t sector_address) {
 // need! Also note, sector_address is really 24 bits.
 static bool erase_sector(uint32_t sector_address) {
     // Before we erase the sector we need to wait for any writes to finish and
-    // and then enable the write again.
+    // then enable the write again.
     if (flash_device->no_erase_cmd) {
         // skip this if device doesn't have an erase command.
         return true;
@@ -268,8 +268,12 @@ void supervisor_flash_init(void) {
         write_enable();
 
         // Turn off sector protection
-        uint8_t data[1] = {0x00};
-        spi_flash_write_command(CMD_WRITE_STATUS_BYTE1, data, 1);
+        if (flash_device->use_global_block_protection_lock) {
+            spi_flash_command(CMD_GLOBAL_BLOCK_PROTECTION_UNLOCK);
+        } else {
+            uint8_t data[1] = {0x00};
+            spi_flash_write_command(CMD_WRITE_STATUS_BYTE1, data, 1);
+        }
     }
 
     // Turn off writes in case this is a microcontroller only reset.

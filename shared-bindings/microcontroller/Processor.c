@@ -17,6 +17,8 @@
 #include "py/mperrno.h"
 #include "py/objtype.h"
 #include "py/objproperty.h"
+#include "py/objstr.h"
+#include "py/persistentcode.h"
 #include "py/runtime.h"
 
 
@@ -42,12 +44,43 @@
 //|         """You cannot create an instance of `microcontroller.Processor`.
 //|         Use `microcontroller.cpu` to access the sole instance available."""
 //|         ...
+//|
+
+//|     architecture: Optional[str]
+//|     """The native ``.mpy`` architecture this build can load, as a `str`. (read-only)
+//|
+//|     This is the name ``mpy-cross`` takes for ``-march``, such as ``"armv6m"``,
+//|     ``"armv7emsp"``, ``"xtensawin"`` or ``"rv32imc"``.
+//|
+//|     Is `None` if this build cannot load native code from ``.mpy`` files.
+//|     """
+#if MICROPY_PERSISTENT_CODE_LOAD_NATIVE
+static const MP_DEFINE_STR_OBJ(mcu_processor_architecture_str_obj, MPY_FEATURE_ARCH_NAME);
+#endif
+
+static mp_obj_t mcu_processor_get_architecture(mp_obj_t self) {
+    #if MICROPY_PERSISTENT_CODE_LOAD_NATIVE
+    return MP_OBJ_FROM_PTR(&mcu_processor_architecture_str_obj);
+    #else
+    return mp_const_none;
+    #endif
+}
+
+MP_DEFINE_CONST_FUN_OBJ_1(mcu_processor_get_architecture_obj, mcu_processor_get_architecture);
+
+MP_PROPERTY_GETTER(mcu_processor_architecture_obj,
+    (mp_obj_t)&mcu_processor_get_architecture_obj);
 
 //|     frequency: int
 //|     """The CPU operating frequency in Hertz.
 //|
 //|     **Limitations:** On most boards, ``frequency`` is read-only. Setting
-//|     the ``frequency`` is possible on RP2040 boards, some ESP32 boards and some i.MX boards.
+//|     the ``frequency`` is possible on RP2040 and RP2350 boards, some ESP32 boards and some
+//|     i.MX boards.
+//|
+//|     .. note:: On RP2040, the flash clock is the CPU frequency divided by an
+//|       even number, and is at most 62.5 MHz. So some frequencies just above
+//|       125 MHz, such as 150 MHz, run Python code more slowly than 125 MHz.
 //|
 //|     .. warning:: Overclocking likely voids your warranties and may reduce
 //|       the lifetime of the chip.
@@ -99,7 +132,8 @@ MP_PROPERTY_GETTER(mcu_processor_reset_reason_obj,
 //|
 //|     Is `None` if the temperature is not available.
 //|
-//|     **Limitations:** Not available on ESP32 or ESP32-S3. On small SAMD21 builds without external flash,
+//|     **Limitations:** Not available on ESP32, MAX32, Spresense, STM chips other than STM32F4,
+//|     or Zephyr-based boards. On small SAMD21 builds without external flash,
 //|     the reported temperature has reduced accuracy and precision, to save code space.
 //|     """
 static mp_obj_t mcu_processor_get_temperature(mp_obj_t self) {
@@ -130,6 +164,7 @@ MP_PROPERTY_GETTER(mcu_processor_uid_obj,
 //|
 //|     Is `None` if the voltage is not available."""
 //|
+//|
 static mp_obj_t mcu_processor_get_voltage(mp_obj_t self) {
     float voltage = common_hal_mcu_processor_get_voltage();
     return isnan(voltage) ? mp_const_none : mp_obj_new_float(voltage);
@@ -141,6 +176,7 @@ MP_PROPERTY_GETTER(mcu_processor_voltage_obj,
     (mp_obj_t)&mcu_processor_get_voltage_obj);
 
 static const mp_rom_map_elem_t mcu_processor_locals_dict_table[] = {
+    { MP_ROM_QSTR(MP_QSTR_architecture), MP_ROM_PTR(&mcu_processor_architecture_obj) },
     { MP_ROM_QSTR(MP_QSTR_frequency), MP_ROM_PTR(&mcu_processor_frequency_obj) },
     { MP_ROM_QSTR(MP_QSTR_reset_reason), MP_ROM_PTR(&mcu_processor_reset_reason_obj) },
     { MP_ROM_QSTR(MP_QSTR_temperature), MP_ROM_PTR(&mcu_processor_temperature_obj) },

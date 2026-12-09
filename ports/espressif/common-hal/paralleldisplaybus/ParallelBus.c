@@ -18,7 +18,7 @@
 #include "common-hal/microcontroller/Pin.h"
 #include "py/runtime.h"
 
-#include "driver/gpio.h"
+#include <driver/gpio.h>
 
 /*
  *  Current pin limitations for ESP32-S2 ParallelBus:
@@ -35,8 +35,9 @@ void common_hal_paralleldisplaybus_parallelbus_construct_nonsequential(paralleld
     const mcu_pin_obj_t *command, const mcu_pin_obj_t *chip_select,
     const mcu_pin_obj_t *write, const mcu_pin_obj_t *read, const mcu_pin_obj_t *reset, uint32_t frequency) {
 
+    self->deinited = false;
     if (n_pins != 8 && n_pins != 16) {
-        mp_raise_ValueError_varg(MP_ERROR_TEXT("Number of data_pins must be 8 or 16, not %d"), n_pins);
+        mp_raise_ValueError_varg(MP_ERROR_TEXT("Number of data_pins must be %d or %d, not %d"), 8, 16, n_pins);
     }
 
     for (uint8_t i = 0; i < n_pins; i++) {
@@ -67,10 +68,16 @@ void common_hal_paralleldisplaybus_parallelbus_construct_nonsequential(paralleld
     panel_io_config.dc_levels.dc_cmd_level = 0;
     panel_io_config.dc_levels.dc_data_level = 1;
     panel_io_config.dc_levels.dc_idle_level = 1;
-    CHECK_ESP_RESULT(esp_lcd_new_panel_io_i80(self->bus_handle, &panel_io_config, &self->panel_io_handle));
+    esp_err_t err = esp_lcd_new_panel_io_i80(self->bus_handle, &panel_io_config, &self->panel_io_handle);
+    if (err != ESP_OK) {
+        esp_lcd_del_i80_bus(self->bus_handle);
+        self->bus_handle = NULL;
+        CHECK_ESP_RESULT(err);
+    }
 
+    // read and reset are optional. The display bus slot is zeroed, and pin 0 is a real pin.
+    self->read_pin_number = NO_PIN;
     if (read != NULL) {
-        common_hal_never_reset_pin(read);
         gpio_config_t read_config = {
             .pin_bit_mask = 1ull << read->number,
                 .mode = GPIO_MODE_OUTPUT,
@@ -85,7 +92,6 @@ void common_hal_paralleldisplaybus_parallelbus_construct_nonsequential(paralleld
 
     self->reset_pin_number = NO_PIN;
     if (reset != NULL) {
-        common_hal_never_reset_pin(reset);
         self->reset_pin_number = reset->number;
     }
 
@@ -100,13 +106,20 @@ void common_hal_paralleldisplaybus_parallelbus_construct_nonsequential(paralleld
     gpio_config(&chip_select_config);
     gpio_set_level(self->cs_pin_number, true);
 
-    common_hal_never_reset_pin(chip_select);
-    common_hal_never_reset_pin(command);
-    common_hal_never_reset_pin(write);
-
     for (uint8_t i = 0; i < n_pins; i++) {
-        common_hal_never_reset_pin(data_pins[i]);
+        claim_pin(data_pins[i]);
     }
+    claim_pin(command);
+    claim_pin(chip_select);
+    claim_pin(write);
+    if (read != NULL) {
+        claim_pin(read);
+    }
+    if (reset != NULL) {
+        claim_pin(reset);
+    }
+
+    displayio_register(MP_OBJ_FROM_PTR(self));
 }
 
 
@@ -125,7 +138,7 @@ void common_hal_paralleldisplaybus_parallelbus_construct(paralleldisplaybus_para
 
 
 void common_hal_paralleldisplaybus_parallelbus_deinit(paralleldisplaybus_parallelbus_obj_t *self) {
-    if (!self->panel_io_handle) {
+    if (common_hal_paralleldisplaybus_parallelbus_is_deinited(self) || !self->panel_io_handle) {
         return;
     }
     esp_lcd_panel_io_del(self->panel_io_handle);
@@ -141,6 +154,7 @@ void common_hal_paralleldisplaybus_parallelbus_deinit(paralleldisplaybus_paralle
     reset_pin_number(self->cs_pin_number);
     reset_pin_number(self->read_pin_number);
     reset_pin_number(self->reset_pin_number);
+    self->deinited = true;
 }
 
 bool common_hal_paralleldisplaybus_parallelbus_reset(mp_obj_t obj) {

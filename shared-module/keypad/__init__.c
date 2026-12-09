@@ -37,18 +37,6 @@ void keypad_tick(void) {
     }
 }
 
-void keypad_reset(void) {
-    keypad_scanner_obj_t *scanner = MP_STATE_VM(keypad_scanners_linked_list);
-    keypad_scanner_obj_t *next = MP_STATE_VM(keypad_scanners_linked_list);
-    while (scanner) {
-        next = scanner->next;
-        if (!scanner->never_reset) {
-            keypad_deregister_scanner(scanner);
-        }
-        scanner = next;
-    }
-}
-
 // Register a Keys, KeyMatrix, etc. that will be scanned in the background
 void keypad_register_scanner(keypad_scanner_obj_t *scanner) {
     supervisor_acquire_lock(&keypad_scanners_linked_list_lock);
@@ -85,19 +73,28 @@ void keypad_deregister_scanner(keypad_scanner_obj_t *scanner) {
     supervisor_release_lock(&keypad_scanners_linked_list_lock);
 }
 
-void keypad_construct_common(keypad_scanner_obj_t *self, mp_float_t interval, size_t max_events, uint8_t debounce_threshold) {
+keypad_eventqueue_obj_t *keypad_allocate_common(keypad_scanner_obj_t *self, mp_float_t interval, size_t max_events, uint8_t debounce_threshold, bool use_gc_allocator) {
     size_t key_count = common_hal_keypad_generic_get_key_count(self);
-    self->debounce_counter = (int8_t *)m_malloc(sizeof(int8_t) * key_count);
+    self->debounce_counter =
+        use_gc_allocator
+        ? (int8_t *)m_malloc_without_collect(sizeof(int8_t) * key_count)
+        : (int8_t *)port_malloc_zero(sizeof(int8_t) * key_count, false);
 
     self->interval_ticks = (mp_uint_t)(interval * 1024);   // interval * 1000 * (1024/1000)
 
-    keypad_eventqueue_obj_t *events = mp_obj_malloc(keypad_eventqueue_obj_t, &keypad_eventqueue_type);
-    common_hal_keypad_eventqueue_construct(events, max_events);
-    self->events = events;
+    keypad_eventqueue_obj_t *events =
+        use_gc_allocator
+        ? mp_obj_malloc(keypad_eventqueue_obj_t, &keypad_eventqueue_type)
+        : mp_obj_port_malloc(keypad_eventqueue_obj_t, &keypad_eventqueue_type);
+    common_hal_keypad_eventqueue_construct(events, max_events, use_gc_allocator);
 
     self->debounce_threshold = debounce_threshold;
 
-    self->never_reset = false;
+    return events;
+}
+
+void keypad_start_common(keypad_scanner_obj_t *self, keypad_eventqueue_obj_t *events) {
+    self->events = events;
 
     // Add self to the list of active keypad scanners.
     keypad_register_scanner(self);
@@ -133,14 +130,10 @@ bool keypad_debounce(keypad_scanner_obj_t *self, mp_uint_t key_number, bool curr
     return false;
 }
 
-void keypad_never_reset(keypad_scanner_obj_t *self) {
-    self->never_reset = true;
-}
-
 void common_hal_keypad_generic_reset(void *self_in) {
     keypad_scanner_obj_t *self = self_in;
     size_t key_count = common_hal_keypad_generic_get_key_count(self);
-    memset(self->debounce_counter, self->debounce_threshold, key_count);
+    memset(self->debounce_counter, -self->debounce_threshold, key_count);
     keypad_scan_now(self, port_get_raw_ticks(NULL));
 }
 

@@ -26,8 +26,7 @@
 
 #include "py/mpstate.h" // needed for NLR defs
 
-// CIRCUITPY-CHANGE: avoid warnings
-#if defined(MICROPY_NLR_AARCH64) && MICROPY_NLR_AARCH64
+#if MICROPY_NLR_AARCH64
 
 // AArch64 callee-saved registers are x19-x29.
 // https://en.wikipedia.org/wiki/Calling_convention#ARM_(A64)
@@ -57,7 +56,7 @@ __asm(
     #endif
     );
 
-NORETURN void nlr_jump(void *val) {
+MP_NORETURN void nlr_jump(void *val) {
     MP_NLR_JUMP_HEAD(val, top)
 
     MP_STATIC_ASSERT(offsetof(nlr_buf_t, regs) == 16); // asm assumes it
@@ -76,7 +75,6 @@ NORETURN void nlr_jump(void *val) {
         "ret                     \n"
         :
         : "r" (top)
-        // CIRCUITPY-CHANGE: MicroPython caught up with this change in https://github.com/micropython/micropython/pull/14126
         : "memory"
         );
 

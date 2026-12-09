@@ -32,11 +32,6 @@
 #include "supervisor/usb.h"
 #endif
 
-#if CIRCUITPY_OS_GETENV
-#include "shared-bindings/os/__init__.h"
-#include "shared-module/os/__init__.h"
-#endif
-
 #define BLE_MIN_CONN_INTERVAL        MSEC_TO_UNITS(15, UNIT_0_625_MS)
 #define BLE_MAX_CONN_INTERVAL        MSEC_TO_UNITS(15, UNIT_0_625_MS)
 #define BLE_SLAVE_LATENCY            0
@@ -249,6 +244,19 @@ static bool adapter_on_ble_evt(ble_evt_t *ble_evt, void *self_in) {
             connection->connection_obj = mp_const_none;
             connection->pair_status = PAIR_NOT_PAIRED;
             connection->mtu = 0;
+            // Only user code connects in the central role, and a peripheral
+            // connection belongs to whoever started the advertising it answered.
+            connection->user_owned = connected->role == BLE_GAP_ROLE_CENTRAL ||
+                self->advertising_started_by_user;
+            // Clear leftover bond state; connection slots are recycled. The
+            // SoftDevice fills in only the keys the new peer distributes, so a
+            // stale keyset could mix the previous peer's keys into this peer's
+            // stored bond, and a stale ediv or pending-save flag could file
+            // this connection's bond data under the previous peer's key.
+            connection->ediv = EDIV_INVALID;
+            connection->do_bond_cccds = false;
+            connection->do_bond_keys = false;
+            bonding_clear_keys(&connection->bonding_keys);
 
             ble_drv_add_event_handler_entry(&connection->handler_entry, connection_on_ble_evt, connection);
             self->connection_objs = NULL;
@@ -311,31 +319,6 @@ static void get_address(bleio_adapter_obj_t *self, ble_gap_addr_t *address) {
     check_nrf_error(sd_ble_gap_addr_get(address));
 }
 
-char default_ble_name[] = { 'C', 'I', 'R', 'C', 'U', 'I', 'T', 'P', 'Y', 0, 0, 0, 0, 0};
-
-static void bleio_adapter_reset_name(bleio_adapter_obj_t *self) {
-    // setup the default name
-    ble_gap_addr_t addr; // local_address
-    get_address(self, &addr);
-    mp_int_t len = sizeof(default_ble_name) - 1;
-    default_ble_name[len - 4] = nibble_to_hex_lower[addr.addr[1] >> 4 & 0xf];
-    default_ble_name[len - 3] = nibble_to_hex_lower[addr.addr[1] & 0xf];
-    default_ble_name[len - 2] = nibble_to_hex_lower[addr.addr[0] >> 4 & 0xf];
-    default_ble_name[len - 1] = nibble_to_hex_lower[addr.addr[0] & 0xf];
-    default_ble_name[len] = '\0'; // for now we add null for compatibility with C ASCIIZ strings
-
-    #if CIRCUITPY_OS_GETENV
-    char ble_name[32];
-
-    os_getenv_err_t result = common_hal_os_getenv_str("CIRCUITPY_BLE_NAME", ble_name, sizeof(ble_name));
-    if (result == GETENV_OK) {
-        common_hal_bleio_adapter_set_name(self, ble_name);
-        return;
-    }
-    #endif
-
-    common_hal_bleio_adapter_set_name(self, (char *)default_ble_name);
-}
 
 static void bluetooth_adapter_background(void *data) {
     supervisor_bluetooth_background();
@@ -377,6 +360,9 @@ void common_hal_bleio_adapter_set_enabled(bleio_adapter_obj_t *self, bool enable
             ble_drv_remove_event_handler(connection_on_ble_evt, connection);
             connection->conn_handle = BLE_CONN_HANDLE_INVALID;
         }
+        // The SoftDevice's GATT table is empty after an enable.
+        bleio_gatts_min_handle = 0xFFFF;
+        bleio_gatts_max_handle = 0;
         self->background_callback.fun = bluetooth_adapter_background;
         self->background_callback.data = self;
         bleio_adapter_reset_name(self);
@@ -409,20 +395,19 @@ bleio_address_obj_t *common_hal_bleio_adapter_get_address(bleio_adapter_obj_t *s
     ble_gap_addr_t local_address;
     get_address(self, &local_address);
 
-    bleio_address_obj_t *address = mp_obj_malloc(bleio_address_obj_t, &bleio_address_type);
-
-    common_hal_bleio_address_construct(address, local_address.addr, local_address.addr_type);
-    return address;
+    // Return the address cached on the adapter so this can be called before
+    // the heap is available (e.g. from bleio_adapter_reset_name). The shared
+    // common_hal_bleio_address_construct() converts the raw address bytes
+    // into the Address object. The cached address is refreshed on every call.
+    common_hal_bleio_address_construct(&self->address, local_address.addr, local_address.addr_type);
+    self->address.base.type = &bleio_address_type;
+    return &self->address;
 }
 
 bool common_hal_bleio_adapter_set_address(bleio_adapter_obj_t *self, bleio_address_obj_t *address) {
     ble_gap_addr_t local_address;
-    mp_buffer_info_t bufinfo;
-    if (!mp_get_buffer(address->bytes, &bufinfo, MP_BUFFER_READ)) {
-        return false;
-    }
     local_address.addr_type = address->type;
-    memcpy(local_address.addr, bufinfo.buf, NUM_BLEIO_ADDRESS_BYTES);
+    memcpy(local_address.addr, address->bytes, NUM_BLEIO_ADDRESS_BYTES);
     return sd_ble_gap_addr_set(&local_address) == NRF_SUCCESS;
 }
 
@@ -524,7 +509,7 @@ mp_obj_t common_hal_bleio_adapter_start_scan(bleio_adapter_obj_t *self, uint8_t 
     }
     self->scan_results = shared_module_bleio_new_scanresults(buffer_size, prefixes, prefix_length, minimum_rssi);
     size_t max_packet_size = extended ? BLE_GAP_SCAN_BUFFER_EXTENDED_MAX_SUPPORTED : BLE_GAP_SCAN_BUFFER_MAX;
-    uint8_t *raw_data = m_malloc(sizeof(ble_data_t) + max_packet_size);
+    uint8_t *raw_data = m_malloc_without_collect(sizeof(ble_data_t) + max_packet_size);
     ble_data_t *sd_data = (ble_data_t *)raw_data;
     self->scan_results->common_hal_data = sd_data;
     sd_data->len = max_packet_size;
@@ -611,9 +596,7 @@ static bool connect_on_ble_evt(ble_evt_t *ble_evt, void *info_in) {
 
 static void _convert_address(const bleio_address_obj_t *address, ble_gap_addr_t *sd_address) {
     sd_address->addr_type = address->type;
-    mp_buffer_info_t address_buf_info;
-    mp_get_buffer_raise(address->bytes, &address_buf_info, MP_BUFFER_READ);
-    memcpy(sd_address->addr, (uint8_t *)address_buf_info.buf, NUM_BLEIO_ADDRESS_BYTES);
+    memcpy(sd_address->addr, address->bytes, NUM_BLEIO_ADDRESS_BYTES);
 }
 
 mp_obj_t common_hal_bleio_adapter_connect(bleio_adapter_obj_t *self, bleio_address_obj_t *address, mp_float_t timeout) {
@@ -621,6 +604,9 @@ mp_obj_t common_hal_bleio_adapter_connect(bleio_adapter_obj_t *self, bleio_addre
     _convert_address(address, &addr);
 
     ble_gap_scan_params_t scan_params = {
+        // Include extended advertisements in the connect scan, so that we can
+        // connect to devices that use them.
+        .extended = 1,
         .interval = MSEC_TO_UNITS(100, UNIT_0_625_MS),
         .window = MSEC_TO_UNITS(100, UNIT_0_625_MS),
         .scan_phys = BLE_GAP_PHY_1MBPS,
@@ -716,11 +702,11 @@ static bool advertising_on_ble_evt(ble_evt_t *ble_evt, void *self_in) {
         case BLE_GAP_EVT_CONNECTED: // Connecting also stops an advertisement.
             // Set the tx_power for the connection higher than the advertisement.
             sd_ble_gap_tx_power_set(BLE_GAP_TX_POWER_ROLE_CONN, ble_evt->evt.gap_evt.conn_handle, 0);
-            common_hal_bleio_adapter_stop_advertising(self);
+            _common_hal_bleio_adapter_stop_advertising(self);
             return false;
             break;
         case BLE_GAP_EVT_ADV_SET_TERMINATED:
-            common_hal_bleio_adapter_stop_advertising(self);
+            _common_hal_bleio_adapter_stop_advertising(self);
             break;
 
         default:
@@ -740,11 +726,14 @@ uint32_t _common_hal_bleio_adapter_start_advertising(bleio_adapter_obj_t *self,
     if (self->current_advertising_data != NULL && self->current_advertising_data == self->advertising_data) {
         return NRF_ERROR_BUSY;
     }
+    // The supervisor calls this internal function directly; user code arrives via
+    // common_hal_bleio_adapter_start_advertising(), which overrides this to true.
+    self->advertising_started_by_user = false;
 
     // If the current advertising data isn't owned by the adapter then it must be an internal
     // advertisement that we should stop.
     if (self->current_advertising_data != NULL) {
-        common_hal_bleio_adapter_stop_advertising(self);
+        _common_hal_bleio_adapter_stop_advertising(self);
     }
 
     // A zero timeout means unlimited. Do the checking here
@@ -795,7 +784,13 @@ uint32_t _common_hal_bleio_adapter_start_advertising(bleio_adapter_obj_t *self,
             // advertising. This prevents a potential race condition where we
             // fire off a beacon with the same advertising data but a new MAC
             // address just as we tear down the connection.
-            .private_addr_cycle_s = timeout + 1,
+            //
+            // For unlimited advertising, timeout + 1 would rotate the address
+            // every second, too fast for a central to resolve it and connect.
+            // Zero selects the SoftDevice default cycle of 15 minutes
+            // (BLE_GAP_DEFAULT_PRIVATE_ADDR_CYCLE_INTERVAL_S).
+            .private_addr_cycle_s =
+                timeout == BLE_GAP_ADV_TIMEOUT_GENERAL_UNLIMITED ? 0 : timeout + 1,
             .p_device_irk = NULL,
         };
         err_code = sd_ble_gap_privacy_set(&privacy);
@@ -818,6 +813,10 @@ uint32_t _common_hal_bleio_adapter_start_advertising(bleio_adapter_obj_t *self,
         .duration = SEC_TO_UNITS(timeout, UNIT_10_MS),
         .filter_policy = BLE_GAP_ADV_FP_ANY,
         .primary_phy = BLE_GAP_PHY_1MBPS,
+        // An extended advertisement sends its data in a second part, on the
+        // secondary PHY. Use 2M there, because iOS doesn't receive the data on 1M.
+        // Legacy advertisements have no second part.
+        .secondary_phy = extended ? BLE_GAP_PHY_2MBPS : BLE_GAP_PHY_1MBPS,
         .p_peer_addr = peer,
     };
 
@@ -914,11 +913,14 @@ void common_hal_bleio_adapter_start_advertising(bleio_adapter_obj_t *self, bool 
         tx_power,
         directed_to));
     self->user_advertising = true;
+    self->advertising_started_by_user = true;
 }
 
-void common_hal_bleio_adapter_stop_advertising(bleio_adapter_obj_t *self) {
+// Stop advertising, without raising. Returns NRF_SUCCESS if advertising stopped or had
+// already stopped. Otherwise returns the SoftDevice's error code.
+static uint32_t stop_advertising(bleio_adapter_obj_t *self) {
     if (adv_handle == BLE_GAP_ADV_SET_HANDLE_NOT_SET) {
-        return;
+        return NRF_SUCCESS;
     }
 
     const uint32_t err_code = sd_ble_gap_adv_stop(adv_handle);
@@ -926,9 +928,19 @@ void common_hal_bleio_adapter_stop_advertising(bleio_adapter_obj_t *self) {
     self->current_advertising_data = NULL;
     self->user_advertising = false;
 
-    if ((err_code != NRF_SUCCESS) && (err_code != NRF_ERROR_INVALID_STATE)) {
-        check_nrf_error(err_code);
+    // NRF_ERROR_INVALID_STATE means advertising had already stopped.
+    if (err_code == NRF_ERROR_INVALID_STATE) {
+        return NRF_SUCCESS;
     }
+    return err_code;
+}
+
+bool _common_hal_bleio_adapter_stop_advertising(bleio_adapter_obj_t *self) {
+    return stop_advertising(self) == NRF_SUCCESS;
+}
+
+void common_hal_bleio_adapter_stop_advertising(bleio_adapter_obj_t *self) {
+    check_nrf_error(stop_advertising(self));
 }
 
 bool common_hal_bleio_adapter_get_advertising(bleio_adapter_obj_t *self) {
@@ -984,7 +996,7 @@ void bleio_adapter_gc_collect(bleio_adapter_obj_t *adapter) {
 void bleio_adapter_reset(bleio_adapter_obj_t *adapter) {
     common_hal_bleio_adapter_stop_scan(adapter);
     if (adapter->current_advertising_data != NULL) {
-        common_hal_bleio_adapter_stop_advertising(adapter);
+        _common_hal_bleio_adapter_stop_advertising(adapter);
     }
 
     adapter->connection_objs = NULL;
@@ -999,13 +1011,13 @@ void bleio_adapter_reset(bleio_adapter_obj_t *adapter) {
 
     // Wait up to 125 ms (128 ticks) for disconnect to complete. This should be
     // greater than most connection intervals.
-    bool any_connected = false;
+    bool any_connected;
     uint64_t start_ticks = supervisor_ticks_ms64();
-    while (any_connected && supervisor_ticks_ms64() - start_ticks < 128) {
+    do {
         any_connected = false;
         for (size_t i = 0; i < BLEIO_TOTAL_CONNECTION_COUNT; i++) {
             bleio_connection_internal_t *connection = &bleio_connections[i];
             any_connected |= connection->conn_handle != BLE_CONN_HANDLE_INVALID;
         }
-    }
+    } while (any_connected && supervisor_ticks_ms64() - start_ticks < 128);
 }

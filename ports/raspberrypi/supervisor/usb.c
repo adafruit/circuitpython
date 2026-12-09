@@ -6,12 +6,28 @@
 
 #include "lib/tinyusb/src/device/usbd.h"
 #include "supervisor/background_callback.h"
+#include "supervisor/linker.h"
 #include "supervisor/usb.h"
-#include "src/rp2_common/hardware_irq/include/hardware/irq.h"
+#include "hardware/irq.h"
+#include "hardware/timer.h"
 #include "pico/platform.h"
-#include "src/rp2040/hardware_regs/include/hardware/regs/intctrl.h"
+#include "hardware/regs/intctrl.h"
 
 void init_usb_hardware(void) {
+}
+
+// Override the shared implementation with one that is safe to call from core1.
+// TinyUSB's tuh_task_event_ready() calls this, and usb_host polls
+// tuh_task_event_ready() from core1's PIO-USB frame loop (see
+// common-hal/usb_host/Port.c). tuh_task_event_ready() is deliberately placed in
+// RAM by link-rp2*.ld, and everything it calls must be RAM-resident too: on
+// RP2350, core1 sets an MPU region that makes flash execute-never, and on
+// RP2040 flash may be unavailable while core0 writes to it. time_us_32() is a
+// static-inline register read. >>10 yields ~1.024 ms units rather than exact
+// milliseconds, which is fine because TinyUSB only uses this API for relative
+// delay arithmetic and every use goes through this same function.
+uint32_t PLACE_IN_ITCM(tusb_time_millis_api)(void) {
+    return time_us_32() >> 10;
 }
 
 static void _usb_irq_wrapper(void) {

@@ -8,6 +8,11 @@
 //
 // SPDX-License-Identifier: MIT
 
+#include "py/mpconfig.h"
+
+// With CIRCUITPY_AIRLIFT, shared-module/_airlift/socketpool.c is used instead.
+#if !CIRCUITPY_AIRLIFT
+
 #include "shared-bindings/socketpool/Socket.h"
 
 #include "py/gc.h"
@@ -35,7 +40,7 @@
 #include "lwip/timeouts.h"
 #include "lwip/udp.h"
 
-#include "sdk/src/rp2_common/pico_cyw43_arch/include/pico/cyw43_arch.h"
+#include "pico/cyw43_arch.h"
 
 mp_obj_t socketpool_ip_addr_to_str(const ip_addr_t *addr) {
     char ip_str[IPADDR_STRLEN_MAX]; // big enough for any supported address type
@@ -67,8 +72,6 @@ static mp_obj_t socketpool_ip_addr_and_port_to_tuple(const ip_addr_t *addr, int 
     return mp_obj_new_tuple(n, args);
 }
 
-#define MICROPY_PY_LWIP_SOCK_RAW (1)
-
 #if 0 // print debugging info
 #define DEBUG_printf DEBUG_printf
 #else // don't print debugging info
@@ -78,6 +81,11 @@ static mp_obj_t socketpool_ip_addr_and_port_to_tuple(const ip_addr_t *addr, int 
 // Timeout between closing a TCP socket and doing a tcp_abort on that
 // socket, if the connection isn't closed cleanly in that time.
 #define MICROPY_PY_LWIP_TCP_CLOSE_TIMEOUT_MS (10000)
+// lwIP's tcp_poll interval is measured in slow timer ticks.
+#define TCP_CLOSE_POLL_TICKS \
+    ((MICROPY_PY_LWIP_TCP_CLOSE_TIMEOUT_MS + TCP_SLOW_INTERVAL - 1) / TCP_SLOW_INTERVAL)
+// It must fit in lwIP's u8_t pollinterval. 0 would abort on the next tick.
+MP_STATIC_ASSERT(TCP_CLOSE_POLL_TICKS > 0 && TCP_CLOSE_POLL_TICKS <= UINT8_MAX);
 
 // All socket options should be globally distinct,
 // because we ignore option levels for efficiency.
@@ -89,7 +97,7 @@ static mp_obj_t socketpool_ip_addr_and_port_to_tuple(const ip_addr_t *addr, int 
 // socket API.
 
 // Extension to lwIP error codes
-// Matches lwIP 2.0.3
+// Matches lwIP 2.2.1
 #undef _ERR_BADF
 #define _ERR_BADF -17
 static const int error_lookup_table[] = {
@@ -251,7 +259,7 @@ static void _lwip_tcp_err_unaccepted(void *arg, err_t err) {
     // because it's only ever used by lwIP if tcp_connect is called on the TCP PCB.
     socketpool_socket_obj_t *socket = (socketpool_socket_obj_t *)pcb->connected;
 
-    // Array is not volatile because thiss callback is executed within the lwIP context
+    // Array is not volatile because this callback is executed within the lwIP context
     uint8_t alloc = socket->incoming.connection.alloc;
     struct tcp_pcb **tcp_array = (struct tcp_pcb **)lwip_socket_incoming_array(socket);
 
@@ -473,7 +481,12 @@ static mp_uint_t lwip_tcp_send(socketpool_socket_obj_t *socket, const byte *buf,
 
     MICROPY_PY_LWIP_ENTER
 
-    u16_t available = tcp_sndbuf(socket->pcb.tcp);
+    // If the socket is still connecting then don't let data be written to it.
+    // Otherwise, get the number of available bytes in the output buffer.
+    u16_t available = 0;
+    if (socket->state != STATE_CONNECTING) {
+        available = tcp_sndbuf(socket->pcb.tcp);
+    }
 
     if (available == 0) {
         // Non-blocking socket
@@ -490,7 +503,8 @@ static mp_uint_t lwip_tcp_send(socketpool_socket_obj_t *socket, const byte *buf,
         // If peer fully closed socket, we would have socket->state set to ERR_RST (connection
         // reset) by error callback.
         // Avoid sending too small packets, so wait until at least 16 bytes available
-        while (socket->state >= STATE_CONNECTED && (available = tcp_sndbuf(socket->pcb.tcp)) < 16) {
+        while (socket->state == STATE_CONNECTING
+               || (socket->state >= STATE_CONNECTED && (available = tcp_sndbuf(socket->pcb.tcp)) < 16)) {
             MICROPY_PY_LWIP_EXIT
             if (socket->timeout != (unsigned)-1 && mp_hal_ticks_ms() - start > socket->timeout) {
                 *_errno = MP_ETIMEDOUT;
@@ -531,9 +545,10 @@ static mp_uint_t lwip_tcp_send(socketpool_socket_obj_t *socket, const byte *buf,
         MICROPY_PY_LWIP_REENTER
     }
 
-    // If the output buffer is getting full then send the data to the lower layers
-    if (err == ERR_OK && tcp_sndbuf(socket->pcb.tcp) < TCP_SND_BUF / 4) {
-        err = tcp_output(socket->pcb.tcp);
+    // Use nagle algorithm to determine when to send segment buffer (can be
+    // disabled with TCP_NODELAY socket option)
+    if (err == ERR_OK) {
+        err = tcp_output_nagle(socket->pcb.tcp);
     }
 
     MICROPY_PY_LWIP_EXIT
@@ -550,6 +565,12 @@ static mp_uint_t lwip_tcp_send(socketpool_socket_obj_t *socket, const byte *buf,
 static mp_uint_t lwip_tcp_receive(socketpool_socket_obj_t *socket, byte *buf, mp_uint_t len, int *_errno) {
     // Check for any pending errors
     STREAM_ERROR_CHECK(socket);
+
+    if (socket->state == STATE_LISTENING) {
+        // original socket in listening state, not the accepted connection.
+        *_errno = MP_ENOTCONN;
+        return -1;
+    }
 
     if (socket->incoming.pbuf == NULL) {
 
@@ -746,8 +767,7 @@ socketpool_socket_obj_t *common_hal_socketpool_socket(socketpool_socketpool_obj_
         mp_raise_NotImplementedError(MP_ERROR_TEXT("Only IPv4 sockets supported"));
     }
 
-    socketpool_socket_obj_t *socket = m_new_obj_with_finaliser(socketpool_socket_obj_t);
-    socket->base.type = &socketpool_socket_type;
+    socketpool_socket_obj_t *socket = mp_obj_malloc_with_finaliser(socketpool_socket_obj_t, &socketpool_socket_type);
 
     if (!socketpool_socket(self, family, type, proto, socket)) {
         mp_raise_RuntimeError(MP_ERROR_TEXT("Out of sockets"));
@@ -849,7 +869,8 @@ socketpool_socket_obj_t *common_hal_socketpool_socket_accept(socketpool_socket_o
     mp_obj_t *peer_out) {
     // Create new socket object, do it here because we must not raise an out-of-memory
     // exception when the LWIP concurrency lock is held
-    socketpool_socket_obj_t *accepted = m_new_obj_with_finaliser(socketpool_socket_obj_t);
+    // Don't set the type field: socketpool_socket_reset() will do that when checking for already reset.
+    socketpool_socket_obj_t *accepted = mp_obj_malloc_with_finaliser(socketpool_socket_obj_t, NULL);
     socketpool_socket_reset(accepted);
 
     int ret = socketpool_socket_accept(socket, peer_out, accepted);
@@ -934,7 +955,7 @@ void socketpool_socket_close(socketpool_socket_obj_t *socket) {
                 // Schedule a callback to abort the connection if it's not cleanly closed after
                 // the given timeout.  The callback must be set before calling tcp_close since
                 // the latter may free the pcb; if it doesn't then the callback will be active.
-                tcp_poll(socket->pcb.tcp, _lwip_tcp_close_poll, MICROPY_PY_LWIP_TCP_CLOSE_TIMEOUT_MS / 500);
+                tcp_poll(socket->pcb.tcp, _lwip_tcp_close_poll, TCP_CLOSE_POLL_TICKS);
             }
             if (tcp_close(socket->pcb.tcp) != ERR_OK) {
                 DEBUG_printf("lwip_close: had to call tcp_abort()\n");
@@ -1071,7 +1092,8 @@ bool common_hal_socketpool_socket_listen(socketpool_socket_obj_t *socket, int ba
         socket->incoming.connection.tcp.item = NULL;
     } else {
         socket->incoming.connection.alloc = backlog;
-        socket->incoming.connection.tcp.array = m_new0(struct tcp_pcb *, backlog);
+        socket->incoming.connection.tcp.array = m_malloc_without_collect(sizeof(struct tcp_pcb *) * backlog);
+        memset(socket->incoming.connection.tcp.array, 0, sizeof(struct tcp_pcb *) * backlog);
     }
     socket->incoming.connection.iget = 0;
     socket->incoming.connection.iput = 0;
@@ -1212,6 +1234,20 @@ int common_hal_socketpool_socket_setsockopt(socketpool_socket_obj_t *self, int l
     bool enable = optlen == sizeof(&zero) && memcmp(value, &zero, optlen);
 
     switch (level) {
+        case SOCKETPOOL_IPPROTO_IP:
+            switch (optname) {
+                case SOCKETPOOL_IP_MULTICAST_TTL:
+                    if (self->type != SOCKETPOOL_SOCK_DGRAM) {
+                        return -MP_EOPNOTSUPP;
+                    }
+                    if (self->pcb.udp == NULL || optlen < sizeof(uint8_t)) {
+                        return -MP_EINVAL;
+                    }
+                    udp_set_multicast_ttl(self->pcb.udp, *(const uint8_t *)value);
+                    return 0;
+            }
+            break;
+
         case SOCKETPOOL_IPPROTO_TCP:
             switch (optname) {
                 case SOCKETPOOL_TCP_NODELAY:
@@ -1252,7 +1288,7 @@ bool common_hal_socketpool_readable(socketpool_socket_obj_t *self) {
     }
 
     if (self->type == SOCKETPOOL_SOCK_STREAM && self->pcb.tcp->state == LISTEN) {
-        struct tcp_pcb *volatile *incoming_connection = &lwip_socket_incoming_array(self)[self->incoming.connection.iget];
+        struct tcp_pcb *incoming_connection = lwip_socket_incoming_array(self)[self->incoming.connection.iget];
         result = (incoming_connection != NULL);
     }
 
@@ -1312,3 +1348,5 @@ void socketpool_socket_reset(socketpool_socket_obj_t *self) {
     self->pcb.tcp = NULL;
     self->state = _ERR_BADF;
 }
+
+#endif // !CIRCUITPY_AIRLIFT

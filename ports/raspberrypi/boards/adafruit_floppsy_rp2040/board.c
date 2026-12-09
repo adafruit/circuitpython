@@ -28,20 +28,30 @@ uint8_t display_init_sequence[] = {
 };
 
 
+static fourwire_fourwire_obj_t board_display_bus;
+busdisplay_busdisplay_obj_t board_display;
+
 void board_init(void) {
     busio_spi_obj_t *spi = common_hal_board_create_spi(0);
-    fourwire_fourwire_obj_t *bus = &allocate_display_bus()->fourwire_bus;
+    fourwire_fourwire_obj_t *bus = displayio_native_init(&board_display_bus, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
+    if (bus == NULL) {
+        return;
+    }
     bus->base.type = &fourwire_fourwire_type;
     common_hal_fourwire_fourwire_construct(bus,
         spi,
-        &pin_GPIO25, // TFT_DC Command or data
-        &pin_GPIO29, // TFT_CS Chip select
-        NULL, // TFT_RESET Reset
+        MP_OBJ_FROM_PTR(CIRCUITPY_BOARD_TFT_DC),
+        MP_OBJ_FROM_PTR(CIRCUITPY_BOARD_TFT_CS),
+        mp_const_none, // TFT_RESET Reset
         40000000, // Baudrate
         0, // Polarity
         0); // Phase
 
-    busdisplay_busdisplay_obj_t *display = &allocate_display()->display;
+    busdisplay_busdisplay_obj_t *display = displayio_native_init(&board_display, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+
+    if (display == NULL) {
+        return;
+    }
     display->base.type = &busdisplay_busdisplay_type;
     common_hal_busdisplay_busdisplay_construct(
         display,
@@ -62,7 +72,7 @@ void board_init(void) {
         MIPI_COMMAND_WRITE_MEMORY_START, // Write memory command
         display_init_sequence,
         sizeof(display_init_sequence),
-        &pin_GPIO28,  // backlight pin
+        CIRCUITPY_BOARD_TFT_BACKLIGHT,
         NO_BRIGHTNESS_COMMAND,
         1.0f, // brightness
         false, // single_byte_bounds
@@ -72,6 +82,7 @@ void board_init(void) {
         true, // backlight_on_high
         false, // not SH1107
         50000); // backlight pwm frequency
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 }
 
 void board_deinit(void) {

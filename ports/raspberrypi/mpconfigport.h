@@ -8,17 +8,28 @@
 
 #include "hardware/platform_defs.h"
 
-#ifdef PICO_RP2040
+// CIRCUITPY-CHANGE: CircuitPython supports raw sockets through its own lwip
+// integration, independently of MICROPY_PY_LWIP.
+#define MICROPY_PY_LWIP_SOCK_RAW (1)
+
+#if PICO_RP2040
 #define MICROPY_PY_SYS_PLATFORM             "RP2040"
 #endif
 
-#ifdef PICO_RP2350
+#if PICO_RP2350
 #define MICROPY_PY_SYS_PLATFORM             "RP2350"
+
+// PSRAM can require more stack space for GC.
+#define MICROPY_ALLOC_GC_STACK_SIZE         (128)
 #endif
 
 // Setting a non-default value also requires a non-default link.ld
 #ifndef CIRCUITPY_FIRMWARE_SIZE
 #define CIRCUITPY_FIRMWARE_SIZE (1020 * 1024)
+#endif
+// The nvm sector and CIRCUITPY follow the firmware, so it must end on a flash erase sector.
+#if CIRCUITPY_FIRMWARE_SIZE % 4096 != 0
+#error "CIRCUITPY_FIRMWARE_SIZE must be a multiple of 4 KB"
 #endif
 
 #define CIRCUITPY_INTERNAL_NVM_SIZE         (4 * 1024)
@@ -33,12 +44,33 @@
 
 #define CIRCUITPY_PROCESSOR_COUNT           (2)
 
+// For RP2 boards we use a custom way to read BOOTSEL
+#define CIRCUITPY_BOOT_BUTTON_NO_GPIO       (1)
+
 #if CIRCUITPY_USB_HOST
 #define CIRCUITPY_USB_HOST_INSTANCE 1
+// Pico-PIO-USB
+#define CIRCUITPY_USB_HOST_ISO_RECORDS (1)
 #endif
 
 // This also includes mpconfigboard.h.
 #include "py/circuitpy_mpconfig.h"
+
+// Turn on this option to allow the use of the internal pull-up resistors on
+// the I2C pins, for boards whose on-board I2C peripherals lack external pull
+// up resistors. The internal pull-ups are weak, and using them is only to
+// compensate for design decisions that are out of the control of the authors
+// of CircuitPython. It is not an endorsement of running without appropriate
+// external pull up resistors.
+#ifndef CIRCUITPY_I2C_ALLOW_INTERNAL_PULL_UP
+#define CIRCUITPY_I2C_ALLOW_INTERNAL_PULL_UP (0)
+#endif
+
+// CIRCUITPY_FLASH_MAX_SCK_HZ is not defined by default. The flash clock is
+// chosen from the flash's datasheet timing in flash_info.h, which is
+// generated from data/nvm.toml. A board whose flash or wiring needs a slower
+// flash clock can define CIRCUITPY_FLASH_MAX_SCK_HZ in mpconfigboard.h as a
+// limit, in Hz.
 
 #if CIRCUITPY_CYW43
 #define MICROPY_PY_LWIP_ENTER   cyw43_arch_lwip_begin();

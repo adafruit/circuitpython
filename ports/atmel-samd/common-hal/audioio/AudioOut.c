@@ -32,6 +32,7 @@
 #include "samd/events.h"
 #include "samd/pins.h"
 #include "samd/timers.h"
+#include "samd/clocks.h"
 
 #ifdef SAMD21
 static void ramp_value(uint16_t start, uint16_t end) {
@@ -79,6 +80,9 @@ static void ramp_value(uint16_t start, uint16_t end) {
 // Caller validates that pins are free.
 void common_hal_audioio_audioout_construct(audioio_audioout_obj_t *self,
     const mcu_pin_obj_t *left_channel, const mcu_pin_obj_t *right_channel, uint16_t quiescent_value) {
+
+    // The case of left_channel == right_channel is already disallowed in shared-bindings.
+
     #ifdef SAM_D5X_E5X
     bool dac_clock_enabled = hri_mclk_get_APBDMASK_DAC_bit(MCLK);
     #endif
@@ -107,10 +111,6 @@ void common_hal_audioio_audioout_construct(audioio_audioout_obj_t *self,
     if (right_channel != NULL && right_channel != &pin_PA02 && right_channel != &pin_PA05) {
         raise_ValueError_invalid_pin_name(MP_QSTR_right_channel);
     }
-    if (right_channel == left_channel) {
-        mp_raise_ValueError_varg(MP_ERROR_TEXT("%q and %q must be different"),
-            MP_QSTR_left_channel, MP_QSTR_right_channel);
-    }
     claim_pin(left_channel);
     if (right_channel != NULL) {
         claim_pin(right_channel);
@@ -120,6 +120,11 @@ void common_hal_audioio_audioout_construct(audioio_audioout_obj_t *self,
     #endif
     self->left_channel = left_channel;
     audio_dma_init(&self->left_dma);
+
+    // Initialized to an invalid value so deinit() can tell whether the timer
+    // (and its event channel) were ever allocated.
+    self->tc_index = 0xff;
+    self->tc_to_dac_event_channel = 0xff;
 
     #ifdef SAM_D5X_E5X
     hri_mclk_set_APBDMASK_DAC_bit(MCLK);
@@ -290,19 +295,43 @@ void common_hal_audioio_audioout_deinit(audioio_audioout_obj_t *self) {
 
     DAC->CTRLA.reg |= DAC_CTRLA_SWRST;
 
-    // TODO(tannewt): Turn off the DAC clocks to save power.
-
     DAC->CTRLA.bit.ENABLE = 0;
 
-    disable_event_channel(self->tc_to_dac_event_channel);
+    if (self->tc_to_dac_event_channel != 0xff) {
+        disable_event_channel(self->tc_to_dac_event_channel);
+        disable_event_user(EVSYS_ID_USER_DAC_START);
+        #ifdef SAM_D5X_E5X
+        disable_event_user(EVSYS_ID_USER_DAC_START_1);
+        #endif
+        self->tc_to_dac_event_channel = 0xff;
+    }
 
-    tc_set_enable(tc_insts[self->tc_index], false);
+    if (self->tc_index != 0xff) {
+        Tc *t = tc_insts[self->tc_index];
+        tc_set_enable(t, false);
+        tc_reset(t);
+        set_timer_handler(true, self->tc_index, TC_HANDLER_NO_INTERRUPT);
+        turn_off_clocks(TIMER_TYPE_TC, self->tc_index);
+        self->tc_index = 0xff;
+    }
+
+    // Turn off the DAC clocks to save power. The construct re-enables them.
+    disconnect_gclk_from_peripheral(CONF_GCLK_DAC_SRC, DAC_GCLK_ID);
+    #ifdef SAMD21
+    _pm_disable_bus_clock(PM_BUS_APBC, DAC);
+    #endif
+    #ifdef SAM_D5X_E5X
+    hri_mclk_clear_APBDMASK_DAC_bit(MCLK);
+    #endif
 
     reset_pin_number(self->left_channel->number);
     self->left_channel = NULL;
     #ifdef SAM_D5X_E5X
-    reset_pin_number(self->right_channel->number);
-    self->right_channel = NULL;
+    // right_channel is NULL for mono.
+    if (self->right_channel != NULL) {
+        reset_pin_number(self->right_channel->number);
+        self->right_channel = NULL;
+    }
     #endif
 }
 
@@ -332,8 +361,11 @@ void common_hal_audioio_audioout_play(audioio_audioout_obj_t *self,
     if (common_hal_audioio_audioout_get_playing(self)) {
         common_hal_audioio_audioout_stop(self);
     }
+
+    audiosample_check(sample);
+
     audio_dma_result result = AUDIO_DMA_OK;
-    uint32_t sample_rate = audiosample_sample_rate(sample);
+    uint32_t sample_rate = audiosample_get_sample_rate(sample);
     #ifdef SAMD21
     const uint32_t max_sample_rate = 350000;
     #endif
@@ -364,12 +396,12 @@ void common_hal_audioio_audioout_play(audioio_audioout_obj_t *self,
         right_channel_reg = (uint32_t)&DAC->DATABUF[0].reg;
     }
 
-    size_t num_channels = audiosample_channel_count(sample);
+    size_t num_channels = audiosample_get_channel_count(sample);
 
     if (num_channels == 2 &&
         // Are DAC channels sequential?
         left_channel_reg + 2 == right_channel_reg &&
-        audiosample_bits_per_sample(sample) == 16) {
+        audiosample_get_bits_per_sample(sample) == 16) {
         result = audio_dma_setup_playback(&self->left_dma, sample, loop, false, 0,
             false /* output unsigned */,
             left_channel_reg,
@@ -403,7 +435,7 @@ void common_hal_audioio_audioout_play(audioio_audioout_obj_t *self,
         }
     }
     Tc *timer = tc_insts[self->tc_index];
-    set_timer_frequency(timer, audiosample_sample_rate(sample));
+    set_timer_frequency(timer, audiosample_get_sample_rate(sample));
     timer->COUNT16.CTRLBSET.reg = TC_CTRLBSET_CMD_RETRIGGER;
     while (timer->COUNT16.STATUS.bit.STOP == 1) {
     }

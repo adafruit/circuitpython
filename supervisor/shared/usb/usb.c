@@ -7,8 +7,17 @@
 #include "py/objstr.h"
 #include "supervisor/background_callback.h"
 #include "supervisor/linker.h"
+#include "supervisor/port.h"
+#include "supervisor/shared/tick.h"
 #include "supervisor/usb.h"
 #include "shared/readline/readline.h"
+
+#if CIRCUITPY_USB_ROLE_SWITCH
+#include "supervisor/filesystem.h"
+#if CIRCUITPY_USB_CDC
+#include "shared-bindings/usb_cdc/__init__.h"
+#endif
+#endif
 
 #if CIRCUITPY_STATUS_BAR
 #include "supervisor/shared/status_bar.h"
@@ -37,18 +46,103 @@
 #include "shared-module/usb_video/__init__.h"
 #endif
 
+#if CIRCUITPY_USB_AUDIO
+#include "shared-module/usb_audio/__init__.h"
+#endif
+
 #endif
 
 #include "tusb.h"
+
+#if CIRCUITPY_MAX3421E
+#include "shared-module/max3421e/Max3421E.h"
+#endif
+
+#if CFG_TUSB_OS == OPT_OS_ZEPHYR
+#include <zephyr/kernel.h>
+int CFG_TUSB_DEBUG_PRINTF(const char *format, ...) {
+    va_list args;
+    va_start(args, format);
+    printk(format, args);
+    va_end(args);
+    return 0;
+}
+
+#ifdef CFG_TUSB_DEBUG
+  #define USBD_STACK_SIZE     (5 * CONFIG_IDLE_STACK_SIZE)
+#else
+  #define USBD_STACK_SIZE     (5 * CONFIG_IDLE_STACK_SIZE / 2)
+#endif
+
+struct k_thread tinyusb_thread_data;
+K_THREAD_STACK_DEFINE(tinyusb_thread_stack, USBD_STACK_SIZE);
+k_tid_t _tinyusb_tid;
+
+// USB Device Driver task
+// This top level thread process all usb events and invoke callbacks
+static void tinyusb_thread(void *unused0, void *unused1, void *unused2) {
+    (void)unused0;
+    (void)unused1;
+    (void)unused2;
+
+    // RTOS forever loop
+    while (1) {
+        // tinyusb device task
+        if (tusb_inited()) {
+            tud_task();
+            tud_cdc_write_flush();
+        } else {
+            k_sleep(K_MSEC(1000));
+        }
+    }
+}
+
+#endif
 
 bool usb_enabled(void) {
     return tusb_inited();
 }
 
+bool usb_connected(void) {
+    #if CIRCUITPY_TINYUSB && CIRCUITPY_USB_DEVICE
+    return tud_ready();
+    #else
+    return false;
+    #endif
+}
+
 MP_WEAK void post_usb_init(void) {
 }
 
+#if CIRCUITPY_USB_ROLE_SWITCH
+static bool _usb_host_mode = false;
+
+bool usb_host_mode(void) {
+    return _usb_host_mode;
+}
+
+void usb_set_host_mode(void) {
+    _usb_host_mode = true;
+}
+#endif
+
 void usb_init(void) {
+    #if CIRCUITPY_USB_ROLE_SWITCH
+    if (usb_host_mode()) {
+        // boot.py made the controller a host (usb_host.Port), which runs the host
+        // stack. No device: no descriptors, no device PHY, no tud_init().
+        // No USB drive either, so code may write CIRCUITPY, as on a board without USB.
+        filesystem_set_internal_writable_by_usb(false);
+        #if CIRCUITPY_USB_CDC
+        // No USB serial: usb_cdc.console and usb_cdc.data are None, and the
+        // serial console code skips USB CDC.
+        common_hal_usb_cdc_disable();
+        #endif
+        post_usb_init();
+        return;
+    }
+    #endif
+
     #if CIRCUITPY_USB_DEVICE
     usb_identification_t defaults;
     usb_identification_t *identification;
@@ -91,39 +185,14 @@ void usb_init(void) {
         tud_cdc_set_wanted_char(CHAR_CTRL_C);
     }
     #endif
-}
 
-// Set up USB defaults before any USB changes are made in boot.py
-void usb_set_defaults(void) {
-    #if CIRCUITPY_USB_DEVICE
-    #if CIRCUITPY_STORAGE && CIRCUITPY_USB_MSC
-    storage_usb_set_defaults();
-    #endif
-
-    #if CIRCUITPY_USB_CDC
-    usb_cdc_set_defaults();
-    #endif
-
-    #if CIRCUITPY_USB_HID
-    usb_hid_set_defaults();
-    #endif
-
-    #if CIRCUITPY_USB_MIDI
-    usb_midi_set_defaults();
-    #endif
-    #endif
-};
-
-// Call this when ready to run code.py or a REPL, and a VM has been started.
-void usb_setup_with_vm(void) {
-    #if CIRCUITPY_USB_DEVICE
-    #if CIRCUITPY_USB_HID
-    usb_hid_setup_devices();
-    #endif
-
-    #if CIRCUITPY_USB_MIDI
-    usb_midi_setup_ports();
-    #endif
+    #if CFG_TUSB_OS == OPT_OS_ZEPHYR
+    _tinyusb_tid = k_thread_create(&tinyusb_thread_data, tinyusb_thread_stack,
+        K_THREAD_STACK_SIZEOF(tinyusb_thread_stack),
+        tinyusb_thread,
+        NULL, NULL, NULL,
+        CONFIG_MAIN_THREAD_PRIORITY - 1, 0, K_NO_WAIT);
+    k_thread_name_set(_tinyusb_tid, "tinyusb");
     #endif
 }
 
@@ -131,13 +200,29 @@ void usb_background(void) {
     if (usb_enabled()) {
         #if CFG_TUSB_OS == OPT_OS_NONE || CFG_TUSB_OS == OPT_OS_PICO
         tud_task();
-        #if CIRCUITPY_USB_HOST || CIRCUITPY_MAX3421E
+        #if CIRCUITPY_MAX3421E
+        if (max3421e_spi_busy()) {
+            usb_background_schedule();  // try again once the bus is free
+        } else {
+            tuh_task();
+        }
+        #elif CIRCUITPY_USB_HOST
         tuh_task();
         #endif
         #elif CFG_TUSB_OS == OPT_OS_FREERTOS
-        // Yield to FreeRTOS in case TinyUSB runs in a separate task. Don't use
-        // port_yield() because it has a longer delay.
-        vTaskDelay(0);
+        // TinyUSB may run in a separate task, at the same priority as CircuitPython.
+        port_task_yield();
+        #if CIRCUITPY_USB_HOST && !CIRCUITPY_USB_HOST_TASK
+        if (tuh_inited()) {
+            tuh_task_ext(0, false);
+        }
+        #endif
+        #endif
+        #if CIRCUITPY_USB_ROLE_SWITCH
+        if (usb_host_mode()) {
+            // The device stack is not running.
+            return;
+        }
         #endif
         // No need to flush if there's no REPL.
         #if CIRCUITPY_USB_DEVICE && CIRCUITPY_USB_CDC
@@ -149,7 +234,17 @@ void usb_background(void) {
         #if CIRCUITPY_USB_DEVICE && CIRCUITPY_USB_VIDEO
         usb_video_task();
         #endif
+        #if CIRCUITPY_USB_DEVICE && CIRCUITPY_USB_AUDIO
+        usb_audio_task();
+        #endif
     }
+}
+
+// Ports may override this with a RAM-resident version when TinyUSB code that
+// calls it must not execute from flash (e.g. raspberrypi polls
+// tuh_task_event_ready(), which calls this, from core1).
+MP_WEAK uint32_t tusb_time_millis_api(void) {
+    return supervisor_ticks_ms32();
 }
 
 static background_callback_t usb_callback;
@@ -163,14 +258,23 @@ void PLACE_IN_ITCM(usb_background_schedule)(void) {
 
 void PLACE_IN_ITCM(usb_irq_handler)(int instance) {
     #if CFG_TUSB_MCU != OPT_MCU_RP2040
+    // When device and host share one controller, only the running role's
+    // handler may touch it. (On espressif TinyUSB installs its own role-aware
+    // handler, but other ports call this one.)
+    #if CIRCUITPY_USB_ROLE_SWITCH
+    const bool host_mode = usb_host_mode();
+    #else
+    const bool host_mode = false;
+    #endif
+    (void)host_mode;
     #if CIRCUITPY_USB_DEVICE
     // For rp2040, IRQ handler is already installed and invoked automatically
-    if (instance == CIRCUITPY_USB_DEVICE_INSTANCE) {
+    if (instance == CIRCUITPY_USB_DEVICE_INSTANCE && !host_mode) {
         tud_int_handler(instance);
     }
     #endif
     #if CIRCUITPY_USB_HOST
-    if (instance == CIRCUITPY_USB_HOST_INSTANCE) {
+    if (instance == CIRCUITPY_USB_HOST_INSTANCE && (host_mode || !CIRCUITPY_USB_ROLE_SWITCH)) {
         tuh_int_handler(instance);
     }
     #endif

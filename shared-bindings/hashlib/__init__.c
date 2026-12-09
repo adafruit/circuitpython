@@ -17,13 +17,16 @@
 //| |see_cpython_module| :mod:`cpython:hashlib`.
 //| """
 //|
+//|
 //| def new(name: str, data: bytes = b"") -> hashlib.Hash:
 //|     """Returns a Hash object setup for the named algorithm. Raises ValueError when the named
-//|        algorithm is unsupported.
+//|     algorithm is unsupported. Supported algorithms for ``name`` are ``'md5'``, ``'sha1'``, and
+//|     ``'sha256'``.
 //|
 //|     :return: a hash object for the given algorithm
 //|     :rtype: hashlib.Hash"""
 //|     ...
+//|
 //|
 static mp_obj_t hashlib_new(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     enum { ARG_name, ARG_data };
@@ -36,7 +39,7 @@ static mp_obj_t hashlib_new(size_t n_args, const mp_obj_t *pos_args, mp_map_t *k
 
     const char *algorithm = mp_obj_str_get_str(args[ARG_name].u_obj);
 
-    hashlib_hash_obj_t *self = mp_obj_malloc(hashlib_hash_obj_t, &hashlib_hash_type);
+    hashlib_hash_obj_t *self = mp_obj_malloc_with_finaliser(hashlib_hash_obj_t, &hashlib_hash_type);
 
     if (!common_hal_hashlib_new(self, algorithm)) {
         mp_raise_ValueError(MP_ERROR_TEXT("Unsupported hash algorithm"));

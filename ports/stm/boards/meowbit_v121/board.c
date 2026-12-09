@@ -8,6 +8,7 @@
 #include "mpconfigboard.h"
 
 #include "shared-bindings/audiopwmio/PWMAudioOut.h"
+#include "common-hal/microcontroller/Pin.h"
 #include "shared-bindings/board/__init__.h"
 #include "shared-module/displayio/__init__.h"
 #include "shared-module/displayio/mipi_constants.h"
@@ -49,20 +50,30 @@ uint8_t display_init_sequence[] = {
     0x29, 0 | DELAY, 100,     // _DISPON
 };
 
+static fourwire_fourwire_obj_t board_display_bus;
+busdisplay_busdisplay_obj_t board_display;
+
 void board_init(void) {
-    fourwire_fourwire_obj_t *bus = &allocate_display_bus()->fourwire_bus;
+    fourwire_fourwire_obj_t *bus = displayio_native_init(&board_display_bus, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
+    if (bus == NULL) {
+        return;
+    }
     bus->base.type = &fourwire_fourwire_type;
     busio_spi_obj_t *internal_spi = &supervisor_flash_spi_bus;
     common_hal_fourwire_fourwire_construct(bus,
         internal_spi,
-        &pin_PA08, // Command or data
-        &pin_PB12, // Chip select
-        &pin_PB10, // Reset
+        MP_OBJ_FROM_PTR(&pin_PA08), // Command or data
+        MP_OBJ_FROM_PTR(&pin_PB12), // Chip select
+        MP_OBJ_FROM_PTR(&pin_PB10), // Reset
         24000000, // Baudrate
         0, // Polarity
         0); // Phase
 
-    busdisplay_busdisplay_obj_t *display = &allocate_display()->display;
+    busdisplay_busdisplay_obj_t *display = displayio_native_init(&board_display, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+
+    if (display == NULL) {
+        return;
+    }
     display->base.type = &busdisplay_busdisplay_type;
     common_hal_busdisplay_busdisplay_construct(display,
         bus,
@@ -92,11 +103,13 @@ void board_init(void) {
         true, // backlight_on_high
         false, // SH1107_addressing
         50000); // backlight pwm frequency
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 
     board_buzz_obj.base.type = &audiopwmio_pwmaudioout_type;
     common_hal_audiopwmio_pwmaudioout_construct(&board_buzz_obj,
         &pin_PB08, NULL, 0x8000);
-    never_reset_pin_number(pin_PB08.port, pin_PB08.number);
+    // Mark the buzzer pin claimed so user code can't conflict with it.
+    claim_pin(pin_PB08.port, pin_PB08.number);
 }
 
 // Use the MP_WEAK supervisor/shared/board.c versions of routines not defined here.

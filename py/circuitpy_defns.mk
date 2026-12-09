@@ -104,6 +104,9 @@ endif
 ifeq ($(CIRCUITPY_AESIO),1)
 SRC_PATTERNS += aesio/%
 endif
+ifeq ($(CIRCUITPY_AIRLIFT),1)
+SRC_PATTERNS += _airlift/%
+endif
 ifeq ($(CIRCUITPY_ALARM),1)
 SRC_PATTERNS += alarm/__init__.c alarm/SleepMemory.c alarm/pin/% alarm/time/%
 endif
@@ -116,11 +119,17 @@ endif
 ifeq ($(CIRCUITPY_ANALOGIO),1)
 SRC_PATTERNS += analogio/%
 endif
+ifeq ($(CIRCUITPY_ASYNC_SPI),1)
+SRC_PATTERNS += async_spi/%
+endif
 ifeq ($(CIRCUITPY_ATEXIT),1)
 SRC_PATTERNS += atexit/%
 endif
 ifeq ($(CIRCUITPY_AUDIOBUSIO),1)
 SRC_PATTERNS += audiobusio/%
+endif
+ifeq ($(CIRCUITPY_AUDIOI2SIN),1)
+SRC_PATTERNS += audioi2sin/%
 endif
 ifeq ($(CIRCUITPY_AUDIOIO),1)
 SRC_PATTERNS += audioio/%
@@ -131,11 +140,29 @@ endif
 ifeq ($(CIRCUITPY_AUDIOCORE),1)
 SRC_PATTERNS += audiocore/%
 endif
+ifeq ($(CIRCUITPY_AUDIODELAYS),1)
+SRC_PATTERNS += audiodelays/%
+endif
+ifeq ($(CIRCUITPY_AUDIOFILTERS),1)
+SRC_PATTERNS += audiofilters/%
+endif
+ifeq ($(CIRCUITPY_AUDIOFREEVERB),1)
+SRC_PATTERNS += audiofreeverb/%
+endif
 ifeq ($(CIRCUITPY_AUDIOMIXER),1)
 SRC_PATTERNS += audiomixer/%
 endif
 ifeq ($(CIRCUITPY_AUDIOMP3),1)
 SRC_PATTERNS += audiomp3/%
+endif
+ifeq ($(CIRCUITPY_AUDIOSPEED),1)
+SRC_PATTERNS += audiospeed/%
+endif
+ifeq ($(CIRCUITPY_AUDIOTAP),1)
+SRC_PATTERNS += audiotap/%
+endif
+ifeq ($(CIRCUITPY_AUDIOFILEWRITER),1)
+SRC_PATTERNS += audiofilewriter/%
 endif
 ifeq ($(CIRCUITPY_AURORA_EPAPER),1)
 SRC_PATTERNS += aurora_epaper/%
@@ -156,7 +183,7 @@ endif
 ifeq ($(CIRCUITPY_BITOPS),1)
 SRC_PATTERNS += bitops/%
 endif
-ifeq ($(CIRCUITPY_BLEIO),1)
+ifeq ($(CIRCUITPY_BLEIO_NATIVE),1)
 SRC_PATTERNS += _bleio/%
 endif
 ifeq ($(CIRCUITPY_BOARD),1)
@@ -180,6 +207,9 @@ endif
 ifeq ($(CIRCUITPY_CODEOP),1)
 SRC_PATTERNS += codeop/%
 endif
+ifeq ($(CIRCUITPY_CRYPTOGRAPHY),1)
+SRC_PATTERNS += cryptography/%
+endif
 ifeq ($(CIRCUITPY_COUNTIO),1)
 SRC_PATTERNS += countio/%
 endif
@@ -192,8 +222,17 @@ endif
 ifeq ($(CIRCUITPY_DISPLAYIO),1)
 SRC_PATTERNS += displayio/%
 endif
+ifeq ($(CIRCUITPY_DOTCLOCKFRAMEBUFFER),1)
+SRC_PATTERNS += dotclockframebuffer/%
+endif
+ifeq ($(CIRCUITPY_DUALBANK),1)
+SRC_PATTERNS += dualbank/%
+endif
 ifeq ($(CIRCUITPY__EVE),1)
 SRC_PATTERNS += _eve/%
+endif
+ifeq ($(CIRCUITPY_EMMCIO),1)
+SRC_PATTERNS += emmcio/%
 endif
 ifeq ($(CIRCUITPY_EPAPERDISPLAY),1)
 SRC_PATTERNS += epaperdisplay/%
@@ -209,6 +248,9 @@ SRC_PATTERNS += espnow/%
 endif
 ifeq ($(CIRCUITPY_ESPULP),1)
 SRC_PATTERNS += espulp/%
+endif
+ifeq ($(CIRCUITPY_MII),1)
+SRC_PATTERNS += mii/%
 endif
 ifeq ($(CIRCUITPY_FLOPPYIO),1)
 SRC_PATTERNS += floppyio/%
@@ -234,14 +276,23 @@ endif
 ifeq ($(CIRCUITPY_GNSS),1)
 SRC_PATTERNS += gnss/%
 endif
+ifeq ($(CIRCUITPY_HARDWAREKEY),1)
+SRC_PATTERNS += hardwarekey/%
+endif
 ifeq ($(CIRCUITPY_HASHLIB),1)
 SRC_PATTERNS += hashlib/%
+endif
+ifeq ($(CIRCUITPY_HMAC),1)
+SRC_PATTERNS += hmac/%
 endif
 ifeq ($(CIRCUITPY_I2CDISPLAYBUS),1)
 SRC_PATTERNS += i2cdisplaybus/%
 endif
 ifeq ($(CIRCUITPY_I2CTARGET),1)
 SRC_PATTERNS += i2ctarget/%
+endif
+ifeq ($(CIRCUITPY_I2CIOEXPANDER),1)
+SRC_PATTERNS += i2cioexpander/%
 endif
 ifeq ($(CIRCUITPY_IMAGECAPTURE),1)
 SRC_PATTERNS += imagecapture/%
@@ -270,6 +321,12 @@ endif
 ifeq ($(CIRCUITPY_MAX3421E),1)
 SRC_PATTERNS += max3421e/%
 endif
+ifeq ($(CIRCUITPY_MCP4822),1)
+SRC_PATTERNS += mcp4822/%
+endif
+ifeq ($(CIRCUITPY_MDNS),1)
+SRC_PATTERNS += mdns/%
+endif
 ifeq ($(CIRCUITPY_MEMORYMAP),1)
 SRC_PATTERNS += memorymap/%
 endif
@@ -279,8 +336,11 @@ endif
 ifeq ($(CIRCUITPY_MICROCONTROLLER),1)
 SRC_PATTERNS += microcontroller/%
 endif
-ifeq ($(CIRCUITPY_MDNS),1)
-SRC_PATTERNS += mdns/%
+ifeq ($(CIRCUITPY_MIPICSI),1)
+SRC_PATTERNS += mipicsi/%
+endif
+ifeq ($(CIRCUITPY_MIPIDSI),1)
+SRC_PATTERNS += mipidsi/%
 endif
 ifeq ($(CIRCUITPY_MSGPACK),1)
 SRC_PATTERNS += msgpack/%
@@ -296,9 +356,6 @@ SRC_PATTERNS += onewireio/%
 endif
 ifeq ($(CIRCUITPY_OS),1)
 SRC_PATTERNS += os/%
-endif
-ifeq ($(CIRCUITPY_DUALBANK),1)
-SRC_PATTERNS += dualbank/%
 endif
 ifeq ($(CIRCUITPY_PARALLELDISPLAYBUS),1)
 SRC_PATTERNS += paralleldisplaybus/%
@@ -333,11 +390,14 @@ endif
 ifeq ($(CIRCUITPY_RANDOM),1)
 SRC_PATTERNS += random/%
 endif
+ifeq ($(CIRCUITPY_RCLCPY),1)
+SRC_PATTERNS += rclcpy/%
+endif
 ifeq ($(CIRCUITPY_RGBMATRIX),1)
 SRC_PATTERNS += rgbmatrix/%
 endif
-ifeq ($(CIRCUITPY_DOTCLOCKFRAMEBUFFER),1)
-SRC_PATTERNS += dotclockframebuffer/%
+ifeq ($(CIRCUITPY_QSPIBUS),1)
+SRC_PATTERNS += qspibus/%
 endif
 ifeq ($(CIRCUITPY_RP2PIO),1)
 SRC_PATTERNS += rp2pio/%
@@ -363,11 +423,20 @@ endif
 ifeq ($(CIRCUITPY_SOCKETPOOL),1)
 SRC_PATTERNS += socketpool/%
 endif
+ifeq ($(CIRCUITPY_SPITARGET),1)
+SRC_PATTERNS += spitarget/%
+endif
 ifeq ($(CIRCUITPY_SSL),1)
 SRC_PATTERNS += ssl/%
 endif
 ifeq ($(CIRCUITPY_STAGE),1)
 SRC_PATTERNS += _stage/%
+endif
+ifeq ($(CIRCUITPY_PICOGAME),1)
+SRC_PATTERNS += picogame/%
+endif
+ifeq ($(CIRCUITPY_PICOGAME3D),1)
+SRC_PATTERNS += picogame3d/%
 endif
 ifeq ($(CIRCUITPY_STORAGE),1)
 SRC_PATTERNS += storage/%
@@ -386,6 +455,12 @@ SRC_PATTERNS += terminalio/% fontio/%
 endif
 ifeq ($(CIRCUITPY_FONTIO),1)
 SRC_PATTERNS += fontio/%
+endif
+ifeq ($(CIRCUITPY_LVFONTIO),1)
+SRC_PATTERNS += lvfontio/%
+endif
+ifeq ($(CIRCUITPY_TILEPALETTEMAPPER),1)
+SRC_PATTERNS += tilepalettemapper/%
 endif
 ifeq ($(CIRCUITPY_TIME),1)
 SRC_PATTERNS += time/%
@@ -411,8 +486,17 @@ endif
 ifeq ($(CIRCUITPY_USB_VIDEO),1)
 SRC_PATTERNS += usb_video/%
 endif
+ifeq ($(CIRCUITPY_USB_AUDIO),1)
+SRC_PATTERNS += usb_audio/%
+endif
 ifeq ($(CIRCUITPY_USB_HOST),1)
 SRC_PATTERNS += usb_host/%
+endif
+ifeq ($(CIRCUITPY_USB_HOST_AUDIO),1)
+SRC_PATTERNS += usb_host_audio/%
+endif
+ifeq ($(CIRCUITPY_USB_HOST_BULK),1)
+SRC_PATTERNS += usb_host_bulk/%
 endif
 ifeq ($(CIRCUITPY_USB_MIDI),1)
 SRC_PATTERNS += usb_midi/%
@@ -429,6 +513,9 @@ endif
 ifeq ($(CIRCUITPY_VIDEOCORE),1)
 SRC_PATTERNS += videocore/%
 endif
+ifeq ($(CIRCUITPY_VIDEOGIF),1)
+SRC_PATTERNS += videogif/%
+endif
 ifeq ($(CIRCUITPY_WARNINGS),1)
 SRC_PATTERNS += warnings/%
 endif
@@ -437,6 +524,9 @@ SRC_PATTERNS += watchdog/%
 endif
 ifeq ($(CIRCUITPY_WIFI),1)
 SRC_PATTERNS += wifi/%
+endif
+ifeq ($(CIRCUITPY_WIZNET),1)
+SRC_PATTERNS += wiznet/%
 endif
 ifeq ($(CIRCUITPY_ZLIB),1)
 SRC_PATTERNS += zlib/%
@@ -466,16 +556,19 @@ SRC_COMMON_HAL_ALL = \
 	analogio/AnalogIn.c \
 	analogio/AnalogOut.c \
 	analogio/__init__.c \
+	async_spi/SPI.c \
+	async_spi/__init__.c \
 	audiobusio/I2SOut.c \
 	audiobusio/PDMIn.c \
 	audiobusio/__init__.c \
+	audioi2sin/I2SIn.c \
+	audioi2sin/__init__.c \
 	audioio/AudioOut.c \
 	audioio/__init__.c \
 	audiopwmio/PWMAudioOut.c \
 	audiopwmio/__init__.c \
 	board/__init__.c \
 	busio/I2C.c \
-	busio/SPI.c \
 	busio/UART.c \
 	busio/__init__.c \
 	camera/__init__.c \
@@ -490,6 +583,12 @@ SRC_COMMON_HAL_ALL = \
 	dotclockframebuffer/DotClockFramebuffer.c \
 	dotclockframebuffer/__init__.c \
 	dualbank/__init__.c \
+	emmcio/EMMC.c \
+	emmcio/__init__.c \
+	mii/MDIO.c \
+	mii/Ethernet.c \
+	mii/RMII.c \
+	mii/__init__.c \
 	floppyio/__init__.c \
 	frequencyio/FrequencyIn.c \
 	frequencyio/__init__.c \
@@ -502,6 +601,8 @@ SRC_COMMON_HAL_ALL = \
 	i2ctarget/I2CTarget.c \
 	i2ctarget/__init__.c \
 	max3421e/Max3421E.c \
+	mcp4822/__init__.c \
+	mcp4822/MCP4822.c \
 	memorymap/__init__.c \
 	memorymap/AddressRange.c \
 	microcontroller/__init__.c \
@@ -510,6 +611,11 @@ SRC_COMMON_HAL_ALL = \
 	mdns/__init__.c \
 	mdns/Server.c \
 	mdns/RemoteService.c \
+	mipicsi/__init__.c \
+	mipicsi/Camera.c \
+	mipidsi/Bus.c \
+	mipidsi/Display.c \
+	mipidsi/__init__.c \
 	neopixel_write/__init__.c \
 	nvm/ByteArray.c \
 	nvm/__init__.c \
@@ -522,6 +628,11 @@ SRC_COMMON_HAL_ALL = \
 	pulseio/__init__.c \
 	pwmio/PWMOut.c \
 	pwmio/__init__.c \
+	qspibus/QSPIBus.c \
+	qspibus/__init__.c \
+	rclcpy/__init__.c \
+	rclcpy/Node.c \
+	rclcpy/Publisher.c \
 	rgbmatrix/RGBMatrix.c \
 	rgbmatrix/__init__.c \
 	rotaryio/IncrementalEncoder.c \
@@ -530,11 +641,18 @@ SRC_COMMON_HAL_ALL = \
 	rtc/__init__.c \
 	sdioio/SDCard.c \
 	sdioio/__init__.c \
+	cryptography/hazmat/primitives/asymmetric/rsa/DigitalSignatureKey.c \
+	hardwarekey/HardwareKey.c \
+	hardwarekey/__init__.c \
 	socketpool/__init__.c \
 	socketpool/SocketPool.c \
 	socketpool/Socket.c \
+	spitarget/SPITarget.c \
+	spitarget/__init__.c \
 	usb_host/__init__.c \
 	usb_host/Port.c \
+	usb_host_bulk/__init__.c \
+	usb_host_bulk/InStream.c \
 	watchdog/WatchDogMode.c \
 	watchdog/WatchDogTimer.c \
 	watchdog/__init__.c \
@@ -544,38 +662,68 @@ SRC_COMMON_HAL_ALL = \
 	wifi/ScannedNetworks.c \
 	wifi/__init__.c \
 
-ifeq ($(CIRCUITPY_BLEIO_HCI),1)
-# Helper code for _bleio HCI.
-SRC_C += \
-	common-hal/_bleio/att.c \
-	common-hal/_bleio/hci.c \
-
-endif
-
 SRC_COMMON_HAL = $(filter $(SRC_PATTERNS), $(SRC_COMMON_HAL_ALL))
+
+ifeq ($(CIRCUITPY_BLEIO_HCI),1)
+# HCI device-specific HAL and helper sources.
+SRC_DEVICES_HAL += \
+	_bleio/att.c \
+	_bleio/hci.c \
+    _bleio/Adapter.c \
+	_bleio/Attribute.c \
+	_bleio/Characteristic.c \
+	_bleio/CharacteristicBuffer.c \
+	_bleio/Connection.c \
+	_bleio/Descriptor.c \
+	_bleio/PacketBuffer.c \
+	_bleio/Service.c \
+	_bleio/UUID.c \
+	_bleio/__init__.c
+# HCI device-specific bindings.
+SRC_DEVICES_BINDINGS += \
+	supervisor/bluetooth.c
+endif
 
 # These don't have corresponding files in each port but are still located in
 # shared-bindings to make it clear what the contents of the modules are.
 # All possible sources are listed here, and are filtered by SRC_PATTERNS.
 SRC_BINDINGS_ENUMS = \
 $(filter $(SRC_PATTERNS), \
+	picogame/Bitmap.c \
+	picogame/Sprite.c \
+	picogame/StripDraw.c \
+	picogame/Triangles.c \
+	picogame/Framebuffer.c \
 	_bleio/Address.c \
 	_bleio/Attribute.c \
 	_bleio/ScanEntry.c \
 	_eve/__init__.c \
 	__future__/__init__.c \
+	busdisplay/BusDisplay.c \
 	camera/ImageFormat.c \
+	epaperdisplay/EPaperDisplay.c \
 	canio/Match.c \
 	codeop/__init__.c \
 	countio/Edge.c \
+	digitalio/DigitalInOutProtocol.c \
 	digitalio/Direction.c \
 	digitalio/DriveMode.c \
 	digitalio/Pull.c \
+	displayio/Bitmap.c \
+	displayio/ColorConverter.c \
+	displayio/Group.c \
+	displayio/OnDiskBitmap.c \
+	displayio/Palette.c \
+	displayio/TileGrid.c \
+	displayio/__init__.c \
 	displayio/Colorspace.c \
 	fontio/Glyph.c \
+	framebufferio/FramebufferDisplay.c \
 	imagecapture/ParallelImageCapture.c \
 	locale/__init__.c \
 	math/__init__.c \
+	mipicsi/BayerOrder.c \
+	mipicsi/PixelFormat.c \
 	microcontroller/ResetReason.c \
 	microcontroller/RunMode.c \
 	msgpack/__init__.c \
@@ -583,12 +731,33 @@ $(filter $(SRC_PATTERNS), \
 	paralleldisplaybus/__init__.c \
 	qrio/PixelPolicy.c \
 	qrio/QRInfo.c \
+	rgbmatrix/RowAddressMode.c \
 	supervisor/RunReason.c \
 	supervisor/Runtime.c \
 	supervisor/StatusBar.c \
+	vectorio/VectorShape.c \
+	videogif/__init__.c \
 	wifi/AuthMode.c \
 	wifi/Packet.c \
+	wifi/PowerManagement.c \
 )
+
+ifeq ($(CIRCUITPY_BLEIO_HCI),1)
+# Common _bleio bindings used by HCI.
+SRC_BINDINGS_ENUMS += \
+	_bleio/Address.c \
+	_bleio/Adapter.c \
+	_bleio/Attribute.c \
+	_bleio/Characteristic.c \
+	_bleio/CharacteristicBuffer.c \
+	_bleio/Connection.c \
+	_bleio/Descriptor.c \
+	_bleio/PacketBuffer.c \
+	_bleio/ScanEntry.c \
+	_bleio/Service.c \
+	_bleio/UUID.c \
+	_bleio/__init__.c
+endif
 
 ifeq ($(CIRCUITPY_SAFEMODE_PY),1)
 SRC_BINDINGS_ENUMS += \
@@ -599,6 +768,7 @@ SRC_BINDINGS_ENUMS += \
 	util.c
 
 SRC_SHARED_MODULE_ALL = \
+	_airlift/__init__.c \
 	_bleio/Address.c \
 	_bleio/Attribute.c \
 	_bleio/ScanEntry.c \
@@ -611,12 +781,39 @@ SRC_SHARED_MODULE_ALL = \
 	_stage/Layer.c \
 	_stage/Text.c \
 	_stage/__init__.c \
+	picogame/__init__.c \
+	picogame/Scene.c \
+	picogame/Tilemap.c \
+	picogame/Particles.c \
+	picogame/Canvas.c \
+	picogame3d/__init__.c \
 	aesio/__init__.c \
 	aesio/aes.c \
 	atexit/__init__.c \
 	audiocore/RawSample.c \
 	audiocore/WaveFile.c \
 	audiocore/__init__.c \
+	audiospeed/Resampler.c \
+	audiospeed/SpeedChanger.c \
+	audiospeed/__init__.c \
+	audiotap/LevelReader.c \
+	audiotap/Tap.c \
+	audiotap/__init__.c \
+	audiodelays/Echo.c \
+	audiodelays/Chorus.c \
+	audiodelays/Flanger.c \
+	audiodelays/PitchShift.c \
+	audiodelays/GranularPitchShift.c \
+	audiodelays/MultiTapDelay.c \
+	audiodelays/__init__.c \
+	audiofilters/Distortion.c \
+	audiofilters/Filter.c \
+	audiofilters/Phaser.c \
+	audiofilters/__init__.c \
+	audiofreeverb/__init__.c \
+	audiofreeverb/Freeverb.c \
+	audiofilewriter/AudioFileWriter.c \
+	audiofilewriter/__init__.c \
 	audioio/__init__.c \
 	audiomixer/Mixer.c \
 	audiomixer/MixerVoice.c \
@@ -637,27 +834,23 @@ SRC_SHARED_MODULE_ALL = \
 	adafruit_bus_device/i2c_device/I2CDevice.c \
 	adafruit_bus_device/spi_device/SPIDevice.c \
 	busdisplay/__init__.c \
-	busdisplay/BusDisplay.c \
 	canio/Match.c \
 	canio/Message.c \
 	canio/RemoteTransmissionRequest.c \
-	displayio/Bitmap.c \
-	displayio/ColorConverter.c \
-	displayio/Group.c \
-	displayio/OnDiskBitmap.c \
-	displayio/Palette.c \
-	displayio/TileGrid.c \
-	displayio/area.c \
-	displayio/__init__.c \
 	dotclockframebuffer/__init__.c \
+	emmcio/__init__.c \
 	epaperdisplay/__init__.c \
 	epaperdisplay/EPaperDisplay.c \
+	i2cioexpander/IOExpander.c \
+	i2cioexpander/IOPin.c \
+	i2cioexpander/__init__.c \
 	floppyio/__init__.c \
 	fontio/BuiltinFont.c \
 	fontio/__init__.c \
+	lvfontio/OnDiskFont.c\
+	lvfontio/__init__.c \
 	fourwire/__init__.c \
 	fourwire/FourWire.c \
-	framebufferio/FramebufferDisplay.c \
 	framebufferio/__init__.c \
 	getpass/__init__.c \
 	gifio/__init__.c \
@@ -699,6 +892,19 @@ SRC_SHARED_MODULE_ALL = \
 	rotaryio/IncrementalEncoder.c \
 	sdcardio/SDCard.c \
 	sdcardio/__init__.c \
+	cryptography/__init__.c \
+	cryptography/exceptions/__init__.c \
+	cryptography/hazmat/__init__.c \
+	cryptography/hazmat/primitives/__init__.c \
+	cryptography/hazmat/primitives/asymmetric/__init__.c \
+	cryptography/hazmat/primitives/asymmetric/ec/__init__.c \
+	cryptography/hazmat/primitives/asymmetric/ec/EllipticCurvePublicKey.c \
+	cryptography/hazmat/primitives/asymmetric/padding/__init__.c \
+	cryptography/hazmat/primitives/asymmetric/rsa/__init__.c \
+	cryptography/hazmat/primitives/asymmetric/rsa/DigitalSignatureKey.c \
+	cryptography/hazmat/primitives/asymmetric/utils/__init__.c \
+	cryptography/hazmat/primitives/hashes/__init__.c \
+	hardwarekey/HardwareKey.c \
 	sharpdisplay/SharpMemoryFramebuffer.c \
 	sharpdisplay/__init__.c \
 	socket/__init__.c \
@@ -715,24 +921,93 @@ SRC_SHARED_MODULE_ALL = \
 	synthio/__init__.c \
 	terminalio/Terminal.c \
 	terminalio/__init__.c \
+	tilepalettemapper/__init__.c \
+	tilepalettemapper/TilePaletteMapper.c \
 	time/__init__.c \
 	traceback/__init__.c \
 	uheap/__init__.c \
 	usb/__init__.c \
 	usb/core/__init__.c \
 	usb/core/Device.c \
+	usb/util/__init__.c \
+	usb_host_audio/USBIn.c \
+	usb_host_audio/__init__.c \
 	ustack/__init__.c \
 	vectorio/Circle.c \
 	vectorio/Polygon.c \
 	vectorio/Rectangle.c \
-	vectorio/VectorShape.c \
 	vectorio/__init__.c \
+	videocore/VideoBuffer.c \
+	videocore/__init__.c \
+	videogif/GifDecoder.c \
 	warnings/__init__.c \
 	watchdog/__init__.c \
 	zlib/__init__.c \
 
+# The displayio and vectorio implementation sources live in one of the two backend
+# directories. vectorio's shape math (Circle, Polygon, Rectangle) is backend agnostic and
+# lives in shared-module/vectorio/ directly.
+ifeq ($(CIRCUITPY_DISPLAYIO_LVGL),1)
+SRC_SHARED_MODULE_INTERNAL += \
+$(filter $(SRC_PATTERNS), \
+	displayio/lvgl/Bitmap.c \
+	displayio/lvgl/ColorConverter.c \
+	displayio/lvgl/Group.c \
+	displayio/lvgl/ImageRoot.c \
+	displayio/lvgl/OnDiskBitmap.c \
+	displayio/lvgl/Palette.c \
+	busdisplay/lvgl/BusDisplay.c \
+	displayio/lvgl/TileGrid.c \
+	displayio/lifetime.c \
+	displayio/proxy.c \
+	epaperdisplay/lvgl/EPaperDisplay.c \
+	framebufferio/lvgl/FramebufferDisplay.c \
+	vectorio/lvgl/VectorShape.c \
+	videocore/lvgl/VideoBuffer.c \
+)
+else
+SRC_SHARED_MODULE_INTERNAL += \
+$(filter $(SRC_PATTERNS), \
+	busdisplay/legacy/BusDisplay.c \
+	displayio/lifetime.c \
+	displayio/proxy.c \
+	displayio/legacy/Bitmap.c \
+	displayio/legacy/ColorConverter.c \
+	displayio/legacy/display_core_scanline.c \
+	displayio/legacy/Group.c \
+	displayio/legacy/OnDiskBitmap.c \
+	displayio/legacy/Palette.c \
+	displayio/legacy/TileGrid.c \
+	epaperdisplay/legacy/EPaperDisplay.c \
+	framebufferio/legacy/FramebufferDisplay.c \
+	vectorio/legacy/VectorShape.c \
+	videocore/legacy/VideoBuffer.c \
+)
+endif
+
 # All possible sources are listed here, and are filtered by SRC_PATTERNS.
 SRC_SHARED_MODULE = $(filter $(SRC_PATTERNS), $(SRC_SHARED_MODULE_ALL))
+
+SRC_COMMON_HAL_EXPANDED = $(addprefix shared-bindings/, $(SRC_COMMON_HAL)) \
+                          $(addprefix shared-bindings/, $(SRC_BINDINGS_ENUMS)) \
+                          $(addprefix common-hal/, $(SRC_COMMON_HAL)) \
+						  $(addprefix devices/ble_hci/common-hal/, $(SRC_DEVICES_HAL)) \
+						  $(addprefix devices/ble_hci/, $(SRC_DEVICES_BINDINGS))
+
+SRC_SHARED_MODULE_EXPANDED = $(addprefix shared-bindings/, $(SRC_SHARED_MODULE)) \
+                             $(addprefix shared-module/, $(SRC_SHARED_MODULE)) \
+                             $(addprefix shared-module/, $(SRC_SHARED_MODULE_INTERNAL))
+
+# There may be duplicates between SRC_COMMON_HAL_EXPANDED and SRC_SHARED_MODULE_EXPANDED,
+# because a few modules have files both in common-hal/ and shared-module/.
+# Doing a $(sort ...) removes duplicates as part of sorting.
+SRC_COMMON_HAL_SHARED_MODULE_EXPANDED = $(sort $(SRC_COMMON_HAL_EXPANDED) $(SRC_SHARED_MODULE_EXPANDED))
+
+# The port provides vector code for audiomixer.
+ifeq ($(CIRCUITPY_AUDIOMIXER_USE_PORT_MIX),1)
+SRC_COMMON_HAL_ALL += \
+	audiomixer/__init__.c
+endif
 
 # Use the native touchio if requested. This flag is set conditionally in, say, mpconfigport.h.
 # The presence of common-hal/touchio/* does not imply it's available for all chips in a port,
@@ -745,6 +1020,20 @@ else
 SRC_SHARED_MODULE_ALL += \
 	touchio/TouchIn.c \
 	touchio/__init__.c
+endif
+
+# The strip-rendering Display backend sends through the display bus; nothing port-specific.
+ifeq ($(CIRCUITPY_PICOGAME_FAST_DISPLAY),1)
+SRC_SHARED_MODULE_ALL += picogame/Display.c
+endif
+
+# On a port with async SPI, busio.SPI is shared code on top of common-hal/async_spi.
+ifeq ($(CIRCUITPY_ASYNC_SPI),1)
+SRC_SHARED_MODULE_ALL += \
+	busio/SPI.c
+else
+SRC_COMMON_HAL_ALL += \
+	busio/SPI.c
 endif
 
 ifeq ($(CIRCUITPY_SSL_MBEDTLS),0)
@@ -765,11 +1054,15 @@ SRC_SHARED_MODULE_ALL += \
 	keypad_demux/DemuxKeyMatrix.c
 endif
 
-# If supporting _bleio via HCI, make devices/ble_hci/common-hal/_bleio be includable,
-# and use C source files in devices/ble_hci/common-hal.
 ifeq ($(CIRCUITPY_BLEIO_HCI),1)
+# Add HCI device-specific includes to search path.
 INC += -I$(TOP)/devices/ble_hci
-DEVICES_MODULES += $(TOP)/devices/ble_hci
+# Add HCI shared modules to build.
+SRC_SHARED_MODULE += \
+	_bleio/Address.c \
+	_bleio/Attribute.c \
+	_bleio/ScanEntry.c \
+	_bleio/ScanResults.c
 endif
 
 ifeq ($(CIRCUITPY_AUDIOMP3),1)
@@ -801,7 +1094,7 @@ ifeq ($(CIRCUITPY_GIFIO),1)
 SRC_MOD += $(addprefix lib/AnimatedGIF/, \
 	gif.c \
 )
-$(BUILD)/lib/AnimatedGIF/gif.o: CFLAGS += -DCIRCUITPY
+$(BUILD)/lib/AnimatedGIF/gif.o: CFLAGS += -DCIRCUITPY -Wno-unused-but-set-variable
 endif
 
 ifeq ($(CIRCUITPY_JPEGIO),1)
@@ -809,16 +1102,85 @@ SRC_MOD += lib/tjpgd/src/tjpgd.c
 $(BUILD)/lib/tjpgd/src/tjpgd.o: CFLAGS += -Wno-shadow -Wno-cast-align
 endif
 
+# A port adds its own PSA drivers to mbedtls's dispatch layer by setting
+# MBEDTLS_DRIVER_PATCH (in mpconfigport.mk) to a patch against mbedtls's driver
+# wrapper templates and PSA context header. They are copied to the build directory
+# and patched with no fuzz, so an mbedtls update that moves the patched code stops
+# the build here. The patched header shadows mbedtls's own for every file, and is
+# made before anything is compiled.
+ifneq ($(MBEDTLS_DRIVER_PATCH),)
+MBEDTLS_DISPATCH := $(BUILD)/psa_dispatch
+MBEDTLS_DISPATCH_STAMP := $(MBEDTLS_DISPATCH)/.patched
+MBEDTLS_WRAPPERS_ARGS := --template-dir $(MBEDTLS_DISPATCH)/driver_templates
+CFLAGS += -I$(MBEDTLS_DISPATCH)/include
+QSTR_GLOBAL_REQUIREMENTS += $(MBEDTLS_DISPATCH_STAMP)
+
+MBEDTLS_DISPATCH_TEMPLATES := $(wildcard $(TOP)/lib/mbedtls/tf-psa-crypto/scripts/data_files/driver_templates/*)
+MBEDTLS_DISPATCH_CONTEXTS := $(TOP)/lib/mbedtls/tf-psa-crypto/include/psa/crypto_driver_contexts_primitives.h
+
+$(MBEDTLS_DISPATCH_STAMP): $(MBEDTLS_DRIVER_PATCH) $(MBEDTLS_DISPATCH_TEMPLATES) $(MBEDTLS_DISPATCH_CONTEXTS)
+	$(STEPECHO) "PATCH $<"
+	$(Q)rm -rf $(MBEDTLS_DISPATCH)
+	$(Q)mkdir -p $(MBEDTLS_DISPATCH)/driver_templates $(MBEDTLS_DISPATCH)/include/psa
+	$(Q)cp $(MBEDTLS_DISPATCH_TEMPLATES) $(MBEDTLS_DISPATCH)/driver_templates/
+	$(Q)cp $(MBEDTLS_DISPATCH_CONTEXTS) $(MBEDTLS_DISPATCH)/include/psa/
+	$(Q)patch -s -F0 -p1 -d $(MBEDTLS_DISPATCH) < $<
+	$(Q)touch $@
+endif
+
 ifeq ($(CIRCUITPY_HASHLIB_MBEDTLS_ONLY),1)
-SRC_MOD += $(addprefix lib/mbedtls/library/, \
-        sha1.c \
-        sha256.c \
-        sha512.c \
-        platform_util.c \
-	)
+# mbedtls 4.x moved the crypto implementations out of lib/mbedtls/library into the
+# tf-psa-crypto submodule and made the legacy mbedtls_sha256_*() headers private, so
+# hashlib goes through the PSA hash API. That needs the PSA core, whose driver dispatch
+# layer is generated rather than shipped -- see the same rule in ports/raspberrypi/Makefile.
+SRC_MOD += \
+	$(addprefix lib/mbedtls/tf-psa-crypto/core/, \
+		psa_crypto.c \
+		psa_crypto_client.c \
+		psa_crypto_slot_management.c \
+		psa_util.c \
+	) \
+	$(addprefix lib/mbedtls/tf-psa-crypto/drivers/builtin/src/, \
+		psa_crypto_hash.c \
+		psa_util_internal.c \
+		sha1.c \
+		sha256.c \
+	) \
+	$(addprefix lib/mbedtls/tf-psa-crypto/platform/, \
+		platform.c \
+		platform_util.c \
+	) \
+	lib/mbedtls/tf-psa-crypto/utilities/constant_time.c \
+	lib/mbedtls_config/hashlib_psa_port.c
+
+MBEDTLS_HASHLIB_GEN := $(BUILD)/tf-psa-crypto
+MBEDTLS_HASHLIB_WRAPPERS_H := $(MBEDTLS_HASHLIB_GEN)/psa_crypto_driver_wrappers.h
+MBEDTLS_HASHLIB_WRAPPERS_C := $(MBEDTLS_HASHLIB_GEN)/psa_crypto_driver_wrappers_no_static.c
+SRC_MOD += $(MBEDTLS_HASHLIB_WRAPPERS_C:$(BUILD)/%=%)
+
+# The script writes both files at once; naming both as targets would run it twice.
+$(MBEDTLS_HASHLIB_WRAPPERS_C): $(MBEDTLS_HASHLIB_WRAPPERS_H)
+	@true
+
+$(MBEDTLS_HASHLIB_WRAPPERS_H): $(TOP)/lib/mbedtls/tf-psa-crypto/scripts/generate_driver_wrappers.py $(MBEDTLS_DISPATCH_STAMP)
+	$(STEPECHO) "GEN $@"
+	$(Q)mkdir -p $(MBEDTLS_HASHLIB_GEN)
+	$(Q)PYTHONPATH=$(TOP)/lib/mbedtls/framework/scripts $(PYTHON) $< $(MBEDTLS_WRAPPERS_ARGS) $(MBEDTLS_HASHLIB_GEN)
+
+# psa_crypto.c and friends #include the generated header.
+$(addprefix $(BUILD)/, $(SRC_MOD:.c=.o)): $(MBEDTLS_HASHLIB_WRAPPERS_H)
+
 CFLAGS += \
-	  -isystem $(TOP)/lib/mbedtls/include \
-	  -DMBEDTLS_CONFIG_FILE='"$(TOP)/lib/mbedtls_config/mbedtls_config_hashlib.h"' \
+	  -I$(MBEDTLS_HASHLIB_GEN) \
+	  -isystem $(TOP)/lib/mbedtls/tf-psa-crypto/include \
+	  -isystem $(TOP)/lib/mbedtls/tf-psa-crypto/drivers/builtin/include \
+	  -isystem $(TOP)/lib/mbedtls/tf-psa-crypto/drivers/builtin/src \
+	  -isystem $(TOP)/lib/mbedtls/tf-psa-crypto/core \
+	  -isystem $(TOP)/lib/mbedtls/tf-psa-crypto/dispatch \
+	  -isystem $(TOP)/lib/mbedtls/tf-psa-crypto/extras \
+	  -isystem $(TOP)/lib/mbedtls/tf-psa-crypto/platform \
+	  -isystem $(TOP)/lib/mbedtls/tf-psa-crypto/utilities \
+	  -DTF_PSA_CRYPTO_CONFIG_FILE='"$(TOP)/lib/mbedtls_config/tf_psa_crypto_config_hashlib.h"' \
 
 endif
 
@@ -830,6 +1192,12 @@ else
 SRC_COMMON_HAL_ALL += \
 	hashlib/Hash.c \
 	hashlib/__init__.c
+endif
+
+ifeq ($(CIRCUITPY_HMAC),1)
+SRC_SHARED_MODULE_ALL += \
+	hmac/HMAC.c \
+	hmac/__init__.c
 endif
 
 ifeq ($(CIRCUITPY_RGBMATRIX),1)
@@ -851,17 +1219,19 @@ $(BUILD)/lib/uzlib/tinflate.o: CFLAGS += -Wno-missing-braces -Wno-missing-protot
 endif
 
 # All possible sources are listed here, and are filtered by SRC_PATTERNS.
-SRC_SHARED_MODULE_INTERNAL = \
+# area.c is shared by both compositors (vectorio needs the area helpers) so it is
+# always compiled.
+SRC_SHARED_MODULE_INTERNAL += \
 $(filter $(SRC_PATTERNS), \
+	_airlift/network.c \
+	_airlift/socketpool.c \
+	_airlift/transport.c \
 	displayio/bus_core.c \
 	displayio/display_core.c \
-	os/getenv.c \
+	displayio/area.c \
+	epaperdisplay/epaper_core.c \
+	epaperdisplay/lag_drive.c \
 	usb/utf16le.c \
-)
-
-SRC_COMMON_HAL_INTERNAL = \
-$(filter $(SRC_PATTERNS), \
-	_bleio/ \
 )
 
 ifeq ($(INTERNAL_LIBM),1)
@@ -873,6 +1243,7 @@ $(addprefix lib/,\
 	libm/fmodf.c \
 	libm/nearbyintf.c \
 	libm/ef_sqrt.c \
+	libm/thumb_vfp_sqrtf.c \
 	libm/kf_rem_pio2.c \
 	libm/kf_sin.c \
 	libm/kf_cos.c \
@@ -906,7 +1277,6 @@ endif
 
 # Sources used in all ports except unix.
 SRC_CIRCUITPY_COMMON = \
-	shared/libc/string0.c \
 	shared/readline/readline.c \
 	lib/oofatfs/ff.c \
 	lib/oofatfs/ffunicode.c \
@@ -918,9 +1288,13 @@ SRC_CIRCUITPY_COMMON = \
 	shared/runtime/stdout_helpers.c \
 	shared/runtime/sys_stdio_mphal.c
 
+ifeq ($(CIRCUITPY_LIBC_STRING0),1)
+SRC_CIRCUITPY_COMMON += shared/libc/string0.c
+endif
+
 ifeq ($(CIRCUITPY_QRIO),1)
 SRC_CIRCUITPY_COMMON += lib/quirc/lib/decode.c lib/quirc/lib/identify.c lib/quirc/lib/quirc.c lib/quirc/lib/version_db.c
-$(BUILD)/lib/quirc/lib/%.o: CFLAGS += -Wno-shadow -Wno-sign-compare -include shared-module/qrio/quirc_alloc.h
+$(BUILD)/lib/quirc/lib/%.o: CFLAGS += -Wno-type-limits -Wno-shadow -Wno-sign-compare -include shared-module/qrio/quirc_alloc.h
 endif
 
 ifdef LD_TEMPLATE_FILE

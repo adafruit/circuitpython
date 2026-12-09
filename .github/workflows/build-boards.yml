@@ -9,6 +9,9 @@ on:
       cp-version:
         required: true
         type: string
+      port:
+        required: true
+        type: string
     secrets:
       AWS_ACCESS_KEY_ID:
         required: false
@@ -17,40 +20,44 @@ on:
 
 jobs:
   board:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     env:
       CP_VERSION: ${{ inputs.cp-version }}
     strategy:
-      fail-fast: false
+      fail-fast: ${{ github.event_name == 'merge_group' }}
       matrix:
         board: ${{ fromJSON(inputs.boards) }}
     steps:
     - name: Set up repository
-      uses: actions/checkout@v4
+      uses: actions/checkout@v6
       with:
         submodules: false
         show-progress: false
         fetch-depth: 1
+        persist-credentials: false
 
     - name: Set up python
-      uses: actions/setup-python@v5
+      uses: actions/setup-python@v6
       with:
-        python-version: 3.x
+        python-version: ${{ inputs.port == 'zephyr-cp' && '3.13' || '3.14' }}  # minify_html has no Python 3.15 wheel yet
 
     - name: Set up port
       id: set-up-port
       uses: ./.github/actions/deps/ports
       with:
         board: ${{ matrix.board }}
+        port: ${{ inputs.port }}
 
     - name: Set up submodules
       id: set-up-submodules
       uses: ./.github/actions/deps/submodules
+      with:
+        port: ${{ inputs.port }}
 
     - name: Set up external
       uses: ./.github/actions/deps/external
       with:
-        port: ${{ steps.set-up-port.outputs.port }}
+        port: ${{ inputs.port }}
     - name: Set up mpy-cross
       if: steps.set-up-submodules.outputs.frozen == 'True'
       uses: ./.github/actions/mpy_cross
@@ -82,10 +89,21 @@ jobs:
         HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
 
     - name: Upload artifact
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: ${{ matrix.board }}
         path: bin/${{ matrix.board }}
+
+    - name: Upload firmware sizes
+      # "zz-" sorts the size records after every board in the run's artifact list.
+      if: ${{ always() }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: zz-sizes-${{ matrix.board }}
+        path: sizes/${{ matrix.board }}.json
+        if-no-files-found: ignore
+        # build-ci merges these into the 0-sizes reports; delete them after one day.
+        retention-days: 1
 
     - name: Upload to S3
       uses: ./.github/actions/upload_aws

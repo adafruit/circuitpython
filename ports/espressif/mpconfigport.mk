@@ -1,38 +1,93 @@
-# Use internal flash for CIRCUITPY drive
+# This file is part of the CircuitPython project: https://circuitpython.org
+#
+# SPDX-FileCopyrightText: Copyright (c) 2025 Adafruit Industries
+#
+# SPDX-License-Identifier: MIT
+
+
+ifeq ($(IDF_TARGET),esp32c2)
+IDF_TARGET_ARCH = riscv
+CROSS_COMPILE = riscv32-esp-elf-
+else ifeq ($(IDF_TARGET),esp32c3)
+IDF_TARGET_ARCH = riscv
+CROSS_COMPILE = riscv32-esp-elf-
+else ifeq ($(IDF_TARGET),esp32c5)
+IDF_TARGET_ARCH = riscv
+CROSS_COMPILE = riscv32-esp-elf-
+else ifeq ($(IDF_TARGET),esp32p4)
+IDF_TARGET_ARCH = riscv
+CROSS_COMPILE = riscv32-esp-elf-
+else ifeq ($(IDF_TARGET),esp32s31)
+IDF_TARGET_ARCH = riscv
+CROSS_COMPILE = riscv32-esp-elf-
+else ifeq ($(IDF_TARGET),esp32c6)
+IDF_TARGET_ARCH = riscv
+CROSS_COMPILE = riscv32-esp-elf-
+else ifeq ($(IDF_TARGET),esp32c61)
+IDF_TARGET_ARCH = riscv
+CROSS_COMPILE = riscv32-esp-elf-
+else ifeq ($(IDF_TARGET),esp32h2)
+IDF_TARGET_ARCH = riscv
+CROSS_COMPILE = riscv32-esp-elf-
+else
+IDF_TARGET_ARCH = xtensa
+CROSS_COMPILE = xtensa-$(IDF_TARGET)-elf-
+endif
+
+# Fast e-paper doesn't fit in flash on the C3, C5 and C6.
+ifneq ($(filter $(IDF_TARGET),esp32c3 esp32c5 esp32c6),)
+CIRCUITPY_EPAPERDISPLAY_FAST ?= 0
+endif
+
+# Use "internal flash" for CIRCUITPY drive.
+# Even thought it's an external flash chip, it appears as internal.
 INTERNAL_FLASH_FILESYSTEM = 1
 
 # Internal math library is substantially smaller than toolchain one
 INTERNAL_LIBM = 0
 
-# Longints can be implemented as mpz, as longlong, or not
+# Longints can be implemented as MPZ, as LONGLONG, or NONE
 LONGINT_IMPL = MPZ
 
 # Default to no-psram
 CIRCUITPY_ESP_PSRAM_SIZE ?= 0
 
-# New 4MB boards will not have OTA support but more room for alarm, ble and other
-# newer features.
-CIRCUITPY_LEGACY_4MB_FLASH_LAYOUT ?= 0
+# Some 4MB non-USB boards were initially defined with 2MB firmware, almost 2MB user_fs partitions.
+# Others were defined with 1.4M+1.4M (now a single 2.8MB) firmware partitions / 1.2MB user_fs.
+# Keep the former as is, so that the user filesystem will be unchanged.
+CIRCUITPY_4MB_FLASH_LARGE_USER_FS_LAYOUT ?= 0
 
 # Enable more features
 CIRCUITPY_FULL_BUILD ?= 1
 
+# The 24 KB stack has room for a larger display refresh buffer.
+CIRCUITPY_DISPLAY_AREA_BUFFER_SIZE ?= 2048
+CIRCUITPY_BUSIO_SPI_ASYNC ?= 1
+
 # If SSL is enabled, it's mbedtls
 CIRCUITPY_SSL_MBEDTLS = 1
 
-# Wifi Power Save
-CIRCUITPY_WIFI_RADIO_SETTABLE_LISTEN_INTERVAL = 1
+# Never use our copy of MBEDTLS
+CIRCUITPY_HASHLIB_MBEDTLS_ONLY = 0
 
+CIRCUITPY_PORT_SERIAL = 1
+
+CIRCUITPY_LIB_TLSF = 0
+
+CIRCUITPY_LIBC_STRING0 = 0
 
 # These modules are implemented in ports/<port>/common-hal:
+CIRCUITPY__EVE ?= 1
 CIRCUITPY_ALARM ?= 1
-CIRCUITPY_ALARM_TOUCH ?= 0
+CIRCUITPY_ALARM_PRESERVE_DIOS ?= 1
+CIRCUITPY_ALARM_TOUCH ?= 1
 CIRCUITPY_ANALOGBUFIO ?= 1
 CIRCUITPY_AUDIOBUSIO ?= 1
-CIRCUITPY_AUDIOBUSIO_PDMIN ?= 0
-CIRCUITPY_AUDIOIO ?= 0
-CIRCUITPY_BLEIO ?= 1
+CIRCUITPY_AUDIOBUSIO_PDMIN ?= 1
+CIRCUITPY_AUDIOI2SIN ?= 1
+CIRCUITPY_AUDIOIO ?= 1
 CIRCUITPY_BLEIO_HCI = 0
+CIRCUITPY_BLEIO_NATIVE ?= 1
 CIRCUITPY_CANIO ?= 1
 CIRCUITPY_COUNTIO ?= 1
 CIRCUITPY_ESPCAMERA ?= 1
@@ -40,41 +95,61 @@ CIRCUITPY_ESPIDF ?= 1
 CIRCUITPY_ESPULP ?= 1
 CIRCUITPY_FRAMEBUFFERIO ?= 1
 CIRCUITPY_FREQUENCYIO ?= 1
+CIRCUITPY_HARDWAREKEY ?= 1
+CIRCUITPY_CRYPTOGRAPHY ?= 1
 CIRCUITPY_HASHLIB ?= 1
-CIRCUITPY_I2CTARGET ?= 0
+CIRCUITPY_I2CTARGET = 0
 CIRCUITPY_MAX3421E ?= 1
 CIRCUITPY_MEMORYMAP ?= 1
+CIRCUITPY_RCLCPY ?= 0
 CIRCUITPY_NVM ?= 1
 CIRCUITPY_PARALLELDISPLAYBUS ?= 1
 CIRCUITPY_PS2IO ?= 1
 CIRCUITPY_RGBMATRIX ?= 1
 CIRCUITPY_ROTARYIO ?= 1
+CIRCUITPY_SDIOIO ?= 1
+CIRCUITPY_SETTABLE_PROCESSOR_FREQUENCY ?= 1
 CIRCUITPY_SYNTHIO_MAX_CHANNELS ?= 12
+CIRCUITPY_TOUCHIO ?= 1
 CIRCUITPY_TOUCHIO_USE_NATIVE ?= 1
 CIRCUITPY_WATCHDOG ?= 1
 CIRCUITPY_WIFI ?= 1
 CIRCUITPY_SOCKETPOOL_IPV6 ?= 1
 
-# Enable _eve module
-CIRCUITPY__EVE ?= 1
-
-# Conditionally turn off modules/features
+# Conditionally turn off modules/features per chip type
+#### esp32 ############################################################
 ifeq ($(IDF_TARGET),esp32)
 # Modules
-CIRCUITPY_ALARM_TOUCH = 1
+CIRCUITPY_MII ?= 1
 CIRCUITPY_RGBMATRIX = 0
 
-# Features
+# No HMAC peripheral (introduced starting with ESP32-S2)
+CIRCUITPY_HARDWAREKEY = 0
+CIRCUITPY_CRYPTOGRAPHY = 0
+
+# Has no USB
 CIRCUITPY_USB_DEVICE = 0
 
+#### esp32c2 ##########################################################
 else ifeq ($(IDF_TARGET),esp32c2)
 
-# C2 ROM spits out the UART at 74880 when connected to a 26mhz crystal! Debug
-# prints will default to that too.
+# No EMAC hardware
+CIRCUITPY_MII = 0
+
+# C2 ROM spits out the UART at 74880 when connected to a 26mhz crystal!
+# Debug prints will default to that too.
 # Modules
 CIRCUITPY_ESPCAMERA = 0
 CIRCUITPY_ESPULP = 0
 CIRCUITPY_MEMORYMAP = 0
+
+# No HMAC peripheral (SOC_HMAC_SUPPORTED is not defined for this target)
+CIRCUITPY_HARDWAREKEY = 0
+CIRCUITPY_CRYPTOGRAPHY = 0
+
+# No capacitive touch peripheral
+CIRCUITPY_ALARM_TOUCH = 0
+CIRCUITPY_TOUCHIO_USE_NATIVE = 0
 
 # No I80 support from the IDF
 CIRCUITPY_PARALLELDISPLAYBUS = 0
@@ -92,70 +167,203 @@ CIRCUITPY_ANALOGBUFIO = 0
 
 # No I2S
 CIRCUITPY_AUDIOBUSIO = 0
+CIRCUITPY_AUDIOI2SIN = 0
+
+# No DAC
+CIRCUITPY_AUDIOIO = 0
 
 # No RMT
 CIRCUITPY_NEOPIXEL_WRITE = 0
 CIRCUITPY_PULSEIO = 0
 CIRCUITPY_RGBMATRIX = 0
 
-CIRCUITPY_TOUCHIO ?= 1
-CIRCUITPY_TOUCHIO_USE_NATIVE = 0
+# No SDMMC
+CIRCUITPY_SDIOIO = 0
+
 # Features
 CIRCUITPY_USB_DEVICE = 0
 CIRCUITPY_ESP_USB_SERIAL_JTAG = 0
 
+#### esp32c3 ##########################################################
 else ifeq ($(IDF_TARGET),esp32c3)
 # Modules
+CIRCUITPY_MII = 0
 CIRCUITPY_ESPCAMERA = 0
 CIRCUITPY_ESPULP = 0
 CIRCUITPY_MEMORYMAP = 0
 
 # No I80 support from the IDF
 CIRCUITPY_PARALLELDISPLAYBUS = 0
+
+# No capacitive touch peripheral
+CIRCUITPY_ALARM_TOUCH = 0
+CIRCUITPY_TOUCHIO_USE_NATIVE = 0
+
+# No DAC
+CIRCUITPY_AUDIOIO = 0
+
+# No I2S peripheral PDM-to-PCM hardware support
+CIRCUITPY_AUDIOBUSIO_PDMIN = 0
+CIRCUITPY_AUDIOI2SIN = 0
 
 # No PCNT peripheral
 CIRCUITPY_FREQUENCYIO = 0
 CIRCUITPY_COUNTIO = 0
 CIRCUITPY_ROTARYIO = 0
 
-CIRCUITPY_TOUCHIO ?= 1
-CIRCUITPY_TOUCHIO_USE_NATIVE = 0
+# No SDMMC
+CIRCUITPY_SDIOIO = 0
+
 # Features
 CIRCUITPY_USB_DEVICE = 0
 CIRCUITPY_ESP_USB_SERIAL_JTAG ?= 1
 
-else ifeq ($(IDF_TARGET),esp32c6)
+#### esp32c5 ##########################################################
+else ifeq ($(IDF_TARGET),esp32c5)
 # Modules
+CIRCUITPY_MII = 0
 CIRCUITPY_ESPCAMERA = 0
 CIRCUITPY_ESPULP = 0
 CIRCUITPY_MEMORYMAP = 0
 CIRCUITPY_RGBMATRIX = 0
+
+# TWAI-FD generation, needs a new canio backend
+CIRCUITPY_CANIO = 0
+
+# No capacitive touch peripheral
+CIRCUITPY_ALARM_TOUCH = 0
+CIRCUITPY_TOUCHIO_USE_NATIVE = 0
+
+# No DAC
+CIRCUITPY_AUDIOIO = 0
+
+# No I2S peripheral PDM-to-PCM hardware support
+CIRCUITPY_AUDIOBUSIO_PDMIN = 0
+
+# No LCD_CAM peripheral, so no esp_lcd_new_i80_bus()
+CIRCUITPY_PARALLELDISPLAYBUS = 0
+
+# No SDMMC
+CIRCUITPY_SDIOIO = 0
+
+# Fit the 2MB firmware partition
+CIRCUITPY_ULAB_OPTIMIZE_SIZE ?= 1
+CIRCUITPY_MESSAGE_COMPRESSION_LEVEL ?= 9
+
+# Features
+CIRCUITPY_USB_DEVICE = 0
+CIRCUITPY_ESP_USB_SERIAL_JTAG ?= 1
+
+#### esp32c6 ##########################################################
+else ifeq ($(IDF_TARGET),esp32c6)
+# Modules
+CIRCUITPY_MII = 0
+CIRCUITPY_ESPCAMERA = 0
+CIRCUITPY_ESPULP = 0
+CIRCUITPY_MEMORYMAP = 0
+CIRCUITPY_RGBMATRIX = 0
+
+# No capacitive touch peripheral
+CIRCUITPY_ALARM_TOUCH = 0
+CIRCUITPY_TOUCHIO_USE_NATIVE = 0
+
+# No DAC
+CIRCUITPY_AUDIOIO = 0
+
+# No I2S peripheral PDM-to-PCM hardware support
+CIRCUITPY_AUDIOBUSIO_PDMIN = 0
+
+# No I80 support from the IDF
+CIRCUITPY_PARALLELDISPLAYBUS = 0
+
+# No SDMMC
+CIRCUITPY_SDIOIO = 0
+
+# Save flash
+CIRCUITPY_MESSAGE_COMPRESSION_LEVEL ?= 9
+
+# Fit the 2MB firmware partition. Only 4MB boards on the default
+# layout get a 2816K firmware partition.
+ifneq ($(CIRCUITPY_ESP_FLASH_SIZE)$(CIRCUITPY_4MB_FLASH_LARGE_USER_FS_LAYOUT),4MB0)
+CIRCUITPY_ULAB_OPTIMIZE_SIZE ?= 1
+endif
+
+# Features
+CIRCUITPY_USB_DEVICE = 0
+CIRCUITPY_ESP_USB_SERIAL_JTAG ?= 1
+
+#### esp32c61#########################################################
+else ifeq ($(IDF_TARGET),esp32c61)
+# Modules
+CIRCUITPY_MII = 0
+CIRCUITPY_ESPCAMERA = 0
+CIRCUITPY_ESPULP = 0
+CIRCUITPY_MEMORYMAP = 0
+CIRCUITPY_RGBMATRIX = 0
+
+# No HMAC peripheral (SOC_HMAC_SUPPORTED is not defined for this target)
+CIRCUITPY_HARDWAREKEY = 0
+CIRCUITPY_CRYPTOGRAPHY = 0
+
+# No capacitive touch peripheral
+CIRCUITPY_ALARM_TOUCH = 0
+CIRCUITPY_TOUCHIO_USE_NATIVE = 0
+
+# No DAC
+CIRCUITPY_AUDIOIO = 0
 
 # No space for this
 CIRCUITPY_AUDIOBUSIO = 0
+CIRCUITPY_AUDIOI2SIN = 0
 
 # No I80 support from the IDF
 CIRCUITPY_PARALLELDISPLAYBUS = 0
 
-CIRCUITPY_TOUCHIO ?= 1
-CIRCUITPY_TOUCHIO_USE_NATIVE = 0
+# No SDMMC
+CIRCUITPY_SDIOIO = 0
+
 # Features
 CIRCUITPY_USB_DEVICE = 0
 CIRCUITPY_ESP_USB_SERIAL_JTAG ?= 1
 
+# No TWAI on chip
+CIRCUITPY_CANIO = 0
+
+# No RMT on chip
+CIRCUITPY_NEOPIXEL_WRITE = 0
+CIRCUITPY_PULSEIO = 0
+CIRCUITPY_RGBMATRIX = 0
+
+# No PCNT on chip
+CIRCUITPY_COUNTIO = 0
+CIRCUITPY_ROTARYIO = 0
+CIRCUITPY_FREQUENCYIO = 0
+
+#### esp32h2 ##########################################################
 else ifeq ($(IDF_TARGET),esp32h2)
 # Modules
+CIRCUITPY_MII = 0
 CIRCUITPY_ESPCAMERA = 0
 CIRCUITPY_ESPULP = 0
 CIRCUITPY_MEMORYMAP = 0
 CIRCUITPY_RGBMATRIX = 0
 
+# No capacitive touch peripheral
+CIRCUITPY_ALARM_TOUCH = 0
+CIRCUITPY_TOUCHIO_USE_NATIVE = 0
+
+# No DAC
+CIRCUITPY_AUDIOIO = 0
+
+# No I2S peripheral PDM-to-PCM hardware support
+CIRCUITPY_AUDIOBUSIO_PDMIN = 0
+
 # No I80 support from the IDF
 CIRCUITPY_PARALLELDISPLAYBUS = 0
 
-CIRCUITPY_TOUCHIO ?= 1
-CIRCUITPY_TOUCHIO_USE_NATIVE = 0
-CIRCUITPY_HASHLIB_MBEDTLS_ONLY = 0
+# No SDMMC
+CIRCUITPY_SDIOIO = 0
+
 # Features
 CIRCUITPY_USB_DEVICE = 0
 CIRCUITPY_ESP_USB_SERIAL_JTAG ?= 1
@@ -163,72 +371,253 @@ CIRCUITPY_WIFI = 0
 
 CIRCUITPY_MAX3421E = 0
 
+#### esp32p4 ##########################################################
+else ifeq ($(IDF_TARGET),esp32p4)
+
+# No DAC
+CIRCUITPY_AUDIOIO = 0
+CIRCUITPY_AUDIOFILTERS ?= 1
+CIRCUITPY_AUDIOTAP ?= 1
+CIRCUITPY_USB_HOST_AUDIO ?= $(CIRCUITPY_USB_HOST)
+
+# MII is available on these targets with EMAC hardware.
+CIRCUITPY_MII ?= 1
+
+# Optional ESP-Hosted Wi-Fi coprocessor.
+CIRCUITPY_ESP_HOSTED ?= 0
+CIRCUITPY_ESPNOW = 0
+CIRCUITPY_BLEIO_NATIVE = 0
+CIRCUITPY_WIFI = $(CIRCUITPY_ESP_HOSTED)
+CIRCUITPY_SSL = $(CIRCUITPY_ESP_HOSTED)
+
+# The P4 has two USB device controllers. Controller 0 is the full-speed one with
+# 7 endpoints, only 5 of which can be IN. Controller 1 is the high-speed one with
+# 16 endpoints, 8 of which can be IN. Boards name the controller they use with
+# CIRCUITPY_USB_DEVICE_INSTANCE in their mpconfigboard.mk so they don't have to
+# know which number is which. Map the name to the number the C code needs.
+ifneq ($(filter 1 HIGH_SPEED_INSTANCE,$(CIRCUITPY_USB_DEVICE_INSTANCE)),)
+USB_DEVICE_INSTANCE_NUM := 1
+else
+USB_DEVICE_INSTANCE_NUM := 0
+endif
+CFLAGS += -DCIRCUITPY_USB_DEVICE_INSTANCE=$(USB_DEVICE_INSTANCE_NUM)
+
+# The high-speed controller is the second instance.
+CIRCUITPY_USB_DEVICE_HIGH_SPEED := $(USB_DEVICE_INSTANCE_NUM)
+CFLAGS += -DCIRCUITPY_USB_DEVICE_HIGH_SPEED=$(CIRCUITPY_USB_DEVICE_HIGH_SPEED)
+
+ifeq ($(USB_DEVICE_INSTANCE_NUM),1)
+USB_NUM_ENDPOINT_PAIRS = 8
+USB_NUM_IN_ENDPOINTS = 8
+else
+USB_NUM_ENDPOINT_PAIRS = 7
+# Only 5 of the 7 endpoint "pairs" have IN endpoints.
+USB_NUM_IN_ENDPOINTS = 5
+endif
+
+# The full-speed controller's IN endpoints are already mostly spoken for, so HID,
+# MIDI and UVC stay compiled out. The high-speed controller has room for all three,
+# so turn them on there.
+ifeq ($(CIRCUITPY_USB_DEVICE_HIGH_SPEED),1)
+CIRCUITPY_USB_HID ?= 1
+CIRCUITPY_USB_MIDI ?= 1
+CIRCUITPY_USB_VIDEO ?= 1
+else
+CIRCUITPY_USB_HID = 0
+CIRCUITPY_USB_MIDI = 0
+endif
+
+CIRCUITPY_TUSB_MEM_ALIGN = 64
+CIRCUITPY_ALL_MEMORY_DMA_CAPABLE = 0
+
+CIRCUITPY_MAX3421E = 0
+
+# Update this for the 40mhz processor.
+CIRCUITPY_ESPULP = 0
+
+# Update this for multiple TWAI?
+CIRCUITPY_CANIO = 0
+
+# Protomatter needs an update
+CIRCUITPY_RGBMATRIX = 0
+
+# No I80 support from the IDF
+CIRCUITPY_PARALLELDISPLAYBUS = 0
+
+# Library doesn't support P4 yet it seems
+CIRCUITPY_ESPCAMERA = 0
+
+# P4 has MIPI-DSI
+CIRCUITPY_MIPIDSI = 1
+CIRCUITPY_DISPLAYIO_LVGL = 1
+
+# P4 has MIPI-CSI
+CIRCUITPY_MIPICSI = 1
+
+# P4 can play MIPI-CSI video into MIPI-DSI framebuffers
+CIRCUITPY_VIDEOCORE = 1
+
+# Hardware JPEG decoder
+CIRCUITPY_JPEGIO_HW ?= $(CIRCUITPY_JPEGIO)
+
+#### esp32s31 #########################################################
+else ifeq ($(IDF_TARGET),esp32s31)
+
+# No DAC
+CIRCUITPY_AUDIOIO = 0
+
+# No BLE yet
+CIRCUITPY_BLEIO_NATIVE = 0
+
+CIRCUITPY_TUSB_MEM_ALIGN = 64
+CIRCUITPY_ALL_MEMORY_DMA_CAPABLE = 0
+CIRCUITPY_MAX3421E = 0
+
+# The S31's only USB controller is the high-speed one on the UTMI PHY. It is
+# rhport 0 and has 8 pairs of IN/OUT endpoints.
+CIRCUITPY_USB_DEVICE_HIGH_SPEED = 1
+CFLAGS += -DCIRCUITPY_USB_DEVICE_HIGH_SPEED=1
+USB_NUM_ENDPOINT_PAIRS = 8
+USB_NUM_IN_ENDPOINTS = 8
+
+# The IDF has no ADC calibration scheme for the S31 yet.
+CIRCUITPY_ANALOGBUFIO = 0
+CIRCUITPY_ANALOGIO = 0
+
+# Update this for multiple TWAI?
+CIRCUITPY_CANIO = 0
+
+# Library doesn't support S31 yet
+CIRCUITPY_ESPCAMERA = 0
+
+# The S31 has an LP core, not a ULP FSM or ULP RISC-V.
+CIRCUITPY_ESPULP = 0
+
+# The S31 has five eFuse key blocks, not six.
+CIRCUITPY_HARDWAREKEY = 0
+# DigitalSignatureKey takes a HardwareKey, so it's meaningless without one.
+CIRCUITPY_CRYPTOGRAPHY = 0
+
+# Hardware JPEG decoder
+CIRCUITPY_JPEGIO_HW ?= $(CIRCUITPY_JPEGIO)
+
+# No I80 support from the IDF
+CIRCUITPY_PARALLELDISPLAYBUS = 0
+
+# Protomatter needs an update
+CIRCUITPY_RGBMATRIX = 0
+
+# Touch readings saturate at 65535 on every pad.
+CIRCUITPY_ALARM_TOUCH = 0
+CIRCUITPY_TOUCHIO = 0
+CIRCUITPY_TOUCHIO_USE_NATIVE = 0
+CIRCUITPY_DISPLAYIO_LVGL = 1
+
+#### esp32s2 ##########################################################
 else ifeq ($(IDF_TARGET),esp32s2)
 # Modules
-CIRCUITPY_ALARM_TOUCH = 1
+CIRCUITPY_MII = 0
+CIRCUITPY_AUDIOIO ?= 1
+CIRCUITPY_AUDIOFILEWRITER ?= 1
+
+# LEDC + GPTimer PWM audio, for boards whose speaker is not on a DAC pin.
+CIRCUITPY_AUDIOPWMIO ?= 1
+
+# No I2S peripheral PDM-to-PCM hardware support
+CIRCUITPY_AUDIOBUSIO_PDMIN = 0
+
 # No BLE in hw
-CIRCUITPY_BLEIO = 0
+CIRCUITPY_BLEIO_NATIVE = 0
+
+# No SDMMC
+CIRCUITPY_SDIOIO = 0
 
 CIRCUITPY_ESP_USB_SERIAL_JTAG ?= 0
 
+# One full-speed USB controller (TinyUSB rhport 0), shared by USB device and,
+# when CIRCUITPY_USB_HOST = 1, USB host. The role is picked at startup
+# (usb_host.Port in boot.py makes it a host, see supervisor/usb.h).
+CFLAGS += -DCIRCUITPY_USB_HOST_INSTANCE=0
+
+#### esp32s3 ##########################################################
 else ifeq ($(IDF_TARGET),esp32s3)
+
+# No EMAC hardware
+CIRCUITPY_MII = 0
+
 # Modules
-CIRCUITPY_ALARM_TOUCH = 1
 CIRCUITPY_ESP_USB_SERIAL_JTAG ?= 0
 
-# No room for _bleio on boards with 4MB flash
-ifeq ($(CIRCUITPY_ESP_FLASH_SIZE),4MB)
-CIRCUITPY_BLEIO = 0
-endif
+# No DAC
+CIRCUITPY_AUDIOIO = 0
+
+# LEDC + GPTimer PWM audio, the only analog audio output without I2S hardware.
+CIRCUITPY_AUDIOPWMIO ?= 1
+
+# PIE vector instructions for audiomixer.
+CIRCUITPY_AUDIOMIXER_USE_PORT_MIX ?= 1
+
+# One full-speed USB controller (TinyUSB rhport 0), shared by USB device and,
+# when CIRCUITPY_USB_HOST = 1, USB host. The role is picked at startup
+# (usb_host.Port in boot.py makes it a host, see supervisor/usb.h).
+CFLAGS += -DCIRCUITPY_USB_HOST_INSTANCE=0
 
 endif
+#### end chip-specific choices ########################################
 
-# bitmapfilter does not fit on 4MB boards unless they are set up as camera boards
-ifeq ($(CIRCUITPY_ESP_FLASH_SIZE),4MB)
-CIRCUITPY_BITMAPFILTER ?= 0
-OPTIMIZATION_FLAGS ?= -Os
-CIRCUITPY_DUALBANK ?= 0
-else
+# By default, load native .mpy files. Boards without the flash space turn it off.
+CIRCUITPY_LOAD_NATIVE ?= 1
+
+# By default, enable dualbank, and it'll be disabled for small flash sizes
 CIRCUITPY_DUALBANK ?= 1
-endif
 
-# We used to default to OTA partition layout but are moving away from it so that
-# BLE and alarm can be included. This setting prevents the partition layout from
-# changing.
-ifeq ($(CIRCUITPY_LEGACY_4MB_FLASH_LAYOUT), 1)
-ifeq ($(IDF_TARGET_ARCH), xtensa)
-	CIRCUITPY_ALARM ?= 1
-else
-CIRCUITPY_ALARM = 0
-endif
-CIRCUITPY_DUALBANK = 1
-CIRCUITPY_BLEIO = 0
-CIRCUITPY_SETTABLE_PROCESSOR_FREQUENCY = 0
-else
-CIRCUITPY_SETTABLE_PROCESSOR_FREQUENCY = 1
-endif
-
-# No room for dualbank or mp3 on boards with 2MB flash
+# No room for large modules on 2MB boards
+# 2MB boards have a single firmware partition, and can't do dualbank.
 ifeq ($(CIRCUITPY_ESP_FLASH_SIZE),2MB)
-CIRCUITPY_BITMAPFILTER ?= 0
-CIRCUITPY_DUALBANK = 0
+CIRCUITPY__EVE = 0
 CIRCUITPY_AUDIOMP3 = 0
-CIRCUITPY_BLEIO = 0
+CIRCUITPY_BITMAPFILTER = 0
+CIRCUITPY_BLEIO_NATIVE = 0
+CIRCUITPY_DUALBANK = 0
+CIRCUITPY_MAX3421E = 0
+CIRCUITPY_RGBMATRIX = 0
+CIRCUITPY_SETTABLE_PROCESSOR_FREQUENCY = 0
+OPTIMIZATION_FLAGS ?= -Os
 endif
 
-# No room for _eve on boards with 4MB flash
+# 4MB boards have a single firmware partition, and can't do dualbank.
 ifeq ($(CIRCUITPY_ESP_FLASH_SIZE),4MB)
-CIRCUITPY__EVE = 0
+CIRCUITPY_DUALBANK = 0
+OPTIMIZATION_FLAGS ?= -Os
+endif
+
+# espcamera does not work on boards without SPIRAM
+ifeq ($(CIRCUITPY_ESP_PSRAM_SIZE),0)
+CIRCUITPY_ESPCAMERA = 0
 endif
 
 # Modules dependent on other modules
 CIRCUITPY_ESPNOW ?= $(CIRCUITPY_WIFI)
 CIRCUITPY_GIFIO ?= $(CIRCUITPY_DISPLAYIO)
 CIRCUITPY_JPEGIO ?= $(CIRCUITPY_DISPLAYIO)
+CIRCUITPY_BITMAPTOOLS_FAST_ROTOZOOM ?= $(CIRCUITPY_BITMAPTOOLS)
 CIRCUITPY_QRIO ?= $(CIRCUITPY_ESPCAMERA)
 
-CIRCUITPY_BLE_FILE_SERVICE ?= $(CIRCUITPY_BLEIO)
-CIRCUITPY_SERIAL_BLE ?= $(CIRCUITPY_BLEIO)
+# The ESP32-S3 decodes JPEGs faster with esp_new_jpeg. It needs PSRAM for its
+# buffers. It adds about 75 KB, so a board short on flash can turn it off.
+ifeq ($(IDF_TARGET),esp32s3)
+ifneq ($(CIRCUITPY_ESP_PSRAM_SIZE),0)
+CIRCUITPY_JPEGIO_FAST ?= $(CIRCUITPY_JPEGIO)
+endif
+endif
+
+# microcontroller.internal_memory, where the heap is in PSRAM
+ifneq ($(CIRCUITPY_ESP_PSRAM_SIZE),0)
+CIRCUITPY_INTERNAL_MEMORY ?= 1
+endif
+
+CIRCUITPY_BLE_FILE_SERVICE ?= $(CIRCUITPY_BLEIO_NATIVE)
+CIRCUITPY_BLE_SERIAL_SERVICE ?= $(CIRCUITPY_BLEIO_NATIVE)
 
 # Features dependent on other features
 ifneq ($(CIRCUITPY_USB_DEVICE),0)
@@ -246,11 +635,39 @@ endif
 # Due to the limited number of endpoints, some USB devices will be off by default.
 # For instance MIDI is available, but the device is turned off. It can be turned on
 # only if something else is turned off, such as HID.
-USB_NUM_ENDPOINT_PAIRS = 7
-USB_NUM_IN_ENDPOINTS = 5
+#
+# Targets and boards with different USB controllers override these.
+USB_NUM_ENDPOINT_PAIRS ?= 7
+USB_NUM_IN_ENDPOINTS ?= 5
+
+# usb_audio is compiled in on the S3 but claims no endpoints until
+# usb_audio.enable() is called from boot.py, so enabling it by default does not
+# affect existing boards. Freeing one IN endpoint (usb_hid.disable()) is then the
+# only thing a user needs, with no custom build.
+ifeq ($(IDF_TARGET),esp32s3)
+# It needs the TinyUSB device stack and audiocore, so leave it off for boards
+# that turn either off. CIRCUITPY_AUDIOCORE is not set yet at this point, so
+# boards that drop audio are recognized by CIRCUITPY_AUDIOBUSIO = 0 instead.
+ifeq ($(filter 0,$(CIRCUITPY_USB_DEVICE) $(CIRCUITPY_AUDIOCORE) $(CIRCUITPY_AUDIOBUSIO)),)
+CIRCUITPY_USB_AUDIO ?= 1
+endif
+endif
 
 # Usually lots of flash space available
 CIRCUITPY_MESSAGE_COMPRESSION_LEVEL ?= 1
 
-CIRCUITPY_AUDIOMP3 ?= 1
-CIRCUITPY_AUDIOMP3_USE_PORT_ALLOCATOR ?= 1
+# The CIRCUITPY partition is mapped into the data address space on first use
+CIRCUITPY_STORAGE_MAP_FILE ?= 1
+
+ifeq ($(CIRCUITPY_DISPLAYIO_LVGL),1)
+CFLAGS += -DLV_CONF_INCLUDE_SIMPLE
+# LVGL draw buffers come from the Python heap and need LV_DRAW_BUF_ALIGN (64).
+# The P4 and S31 already use 64-byte GC blocks.
+ifeq ($(filter esp32p4 esp32s31,$(IDF_TARGET)),)
+CFLAGS += -DMICROPY_BYTES_PER_GC_BLOCK=64
+endif
+# LVGL does not fit in the S3's 2 MB app partition at -O2.
+ifeq ($(IDF_TARGET),esp32s3)
+OPTIMIZATION_FLAGS ?= -Os
+endif
+endif

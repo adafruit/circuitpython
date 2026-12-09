@@ -18,7 +18,11 @@
 //| class ParallelBus:
 //|     """Manage updating a display over 8-bit parallel bus in the background while Python code runs. This
 //|     protocol may be referred to as 8080-I Series Parallel Interface in datasheets. It doesn't handle
-//|     display initialization."""
+//|     display initialization.
+//|
+//|     .. seealso:: See `busdisplay.BusDisplay` and `epaperdisplay.EPaperDisplay`
+//|         for how to initialize a display, given a `ParallelBus`.
+//|     """
 //|
 //|     def __init__(
 //|         self,
@@ -35,10 +39,11 @@
 //|         """Create a ParallelBus object associated with the given pins. The bus is inferred from data0
 //|         by implying the next 7 additional pins on a given GPIO port.
 //|
-//|         The parallel bus and pins are then in use by the display until `displayio.release_displays()`
-//|         is called even after a reload. (It does this so CircuitPython can use the display after your
-//|         code is done.) So, the first time you initialize a display bus in code.py you should call
-//|         :py:func:`displayio.release_displays` first, otherwise it will error after the first code.py run.
+//|         The parallel bus and pins are then in use by the display until your code finishes or
+//|         the display's ``deinit()`` is called. If the display is
+//|         `supervisor.runtime.display <supervisor.Runtime.display>`, they stay in use after your code finishes, so CircuitPython can
+//|         use the display. In that case, check `supervisor.runtime.display <supervisor.Runtime.display>` before creating the display
+//|         again, or call ``supervisor.runtime.display.deinit()`` first.
 //|
 //|         :param microcontroller.Pin data_pins: A list of data pins.  Specify exactly one of ``data_pins`` or ``data0``.
 //|         :param microcontroller.Pin data0: The first data pin. The rest are implied
@@ -49,6 +54,7 @@
 //|         :param microcontroller.Pin reset: Reset pin, optional
 //|         :param int frequency: The communication frequency in Hz for the display on the bus"""
 //|         ...
+//|
 static mp_obj_t paralleldisplaybus_parallelbus_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *all_args) {
     enum { ARG_data0, ARG_data_pins, ARG_command, ARG_chip_select, ARG_write, ARG_read, ARG_reset, ARG_frequency };
     static const mp_arg_t allowed_args[] = {
@@ -70,9 +76,6 @@ static mp_obj_t paralleldisplaybus_parallelbus_make_new(const mp_obj_type_t *typ
     const mcu_pin_obj_t *read = validate_obj_is_free_pin_or_none(args[ARG_read].u_obj, MP_QSTR_read);
     const mcu_pin_obj_t *reset = validate_obj_is_free_pin_or_none(args[ARG_reset].u_obj, MP_QSTR_reset);
 
-    paralleldisplaybus_parallelbus_obj_t *self = &allocate_display_bus_or_raise()->parallel_bus;
-    self->base.type = &paralleldisplaybus_parallelbus_type;
-
     bool specified_data0 = args[ARG_data0].u_obj != mp_const_none;
     bool specified_data_pins = args[ARG_data_pins].u_obj != mp_const_none;
 
@@ -80,25 +83,44 @@ static mp_obj_t paralleldisplaybus_parallelbus_make_new(const mp_obj_type_t *typ
         mp_raise_ValueError(MP_ERROR_TEXT("Specify exactly one of data0 or data_pins"));
     }
 
+    uint32_t frequency = (uint32_t)mp_arg_validate_int_min(args[ARG_frequency].u_int, 1, MP_QSTR_frequency);
+
+    // Validate everything before taking a display bus slot. Once the slot has a type,
+    // release_displays() deinits it, even if construct never ran.
+    const mcu_pin_obj_t *data0 = NULL;
+    uint8_t num_pins = 0;
+    const mcu_pin_obj_t *data_pins[16];
     if (specified_data0) {
-        const mcu_pin_obj_t *data0 = validate_obj_is_free_pin(args[ARG_data0].u_obj, MP_QSTR_data0);
-        common_hal_paralleldisplaybus_parallelbus_construct(self, data0, command, chip_select, write, read, reset, args[ARG_frequency].u_int);
+        data0 = validate_obj_is_free_pin(args[ARG_data0].u_obj, MP_QSTR_data0);
     } else {
-        uint8_t num_pins;
-        const mcu_pin_obj_t *data_pins[16];
         validate_list_is_free_pins(MP_QSTR_data_pins, data_pins, (mp_int_t)MP_ARRAY_SIZE(data_pins), args[ARG_data_pins].u_obj, &num_pins);
-        common_hal_paralleldisplaybus_parallelbus_construct_nonsequential(self, num_pins, data_pins, command, chip_select, write, read, reset, args[ARG_frequency].u_int);
     }
-    return self;
+
+    paralleldisplaybus_parallelbus_obj_t *self = displayio_native_init(NULL, &paralleldisplaybus_parallelbus_type, sizeof(*self), MP_OBJ_NULL, false);
+
+    if (specified_data0) {
+        common_hal_paralleldisplaybus_parallelbus_construct(self, data0, command, chip_select, write, read, reset, frequency);
+    } else {
+        common_hal_paralleldisplaybus_parallelbus_construct_nonsequential(self, num_pins, data_pins, command, chip_select, write, read, reset, frequency);
+    }
+    return displayio_register(MP_OBJ_FROM_PTR(self));
+}
+
+static void check_for_deinit(paralleldisplaybus_parallelbus_obj_t *self) {
+    if (common_hal_paralleldisplaybus_parallelbus_is_deinited(self)) {
+        raise_deinited_error();
+    }
 }
 
 //|     def reset(self) -> None:
 //|         """Performs a hardware reset via the reset pin. Raises an exception if called when no reset pin
 //|         is available."""
 //|         ...
+//|
 
 static mp_obj_t paralleldisplaybus_parallelbus_obj_reset(mp_obj_t self_in) {
-    paralleldisplaybus_parallelbus_obj_t *self = self_in;
+    paralleldisplaybus_parallelbus_obj_t *self = displayio_proxy_native(self_in, &paralleldisplaybus_parallelbus_type);
+    check_for_deinit(self);
 
     if (!common_hal_paralleldisplaybus_parallelbus_reset(self)) {
         mp_raise_RuntimeError_varg(MP_ERROR_TEXT("No %q pin"), MP_QSTR_reset);
@@ -112,7 +134,10 @@ MP_DEFINE_CONST_FUN_OBJ_1(paralleldisplaybus_parallelbus_reset_obj, paralleldisp
 //|         vertical scroll, set via ``send`` may or may not be reset once the code is done."""
 //|         ...
 //|
+//|
 static mp_obj_t paralleldisplaybus_parallelbus_obj_send(mp_obj_t self, mp_obj_t command_obj, mp_obj_t data_obj) {
+    paralleldisplaybus_parallelbus_obj_t *native = displayio_proxy_native(self, &paralleldisplaybus_parallelbus_type);
+    check_for_deinit(native);
     mp_int_t command_int = mp_arg_validate_int_range(mp_obj_get_int(command_obj), 0, 255, MP_QSTR_command);
 
     uint8_t command = command_int;
@@ -120,18 +145,45 @@ static mp_obj_t paralleldisplaybus_parallelbus_obj_send(mp_obj_t self, mp_obj_t 
     mp_get_buffer_raise(data_obj, &bufinfo, MP_BUFFER_READ);
 
     // Wait for display bus to be available.
-    while (!common_hal_paralleldisplaybus_parallelbus_begin_transaction(self)) {
+    while (!common_hal_paralleldisplaybus_parallelbus_begin_transaction(native)) {
         RUN_BACKGROUND_TASKS;
     }
-    common_hal_paralleldisplaybus_parallelbus_send(self, DISPLAY_COMMAND, CHIP_SELECT_UNTOUCHED, &command, 1);
-    common_hal_paralleldisplaybus_parallelbus_send(self, DISPLAY_DATA, CHIP_SELECT_UNTOUCHED, ((uint8_t *)bufinfo.buf), bufinfo.len);
-    common_hal_paralleldisplaybus_parallelbus_end_transaction(self);
+    common_hal_paralleldisplaybus_parallelbus_send(native, DISPLAY_COMMAND, CHIP_SELECT_UNTOUCHED, &command, 1);
+    common_hal_paralleldisplaybus_parallelbus_send(native, DISPLAY_DATA, CHIP_SELECT_UNTOUCHED, ((uint8_t *)bufinfo.buf), bufinfo.len);
+    common_hal_paralleldisplaybus_parallelbus_end_transaction(native);
 
     return mp_const_none;
 }
 MP_DEFINE_CONST_FUN_OBJ_3(paralleldisplaybus_parallelbus_send_obj, paralleldisplaybus_parallelbus_obj_send);
 
+static mp_obj_t paralleldisplaybus_parallelbus_obj_deinit(mp_obj_t self_in) {
+    displayio_bus_deinit_obj(self_in, &paralleldisplaybus_parallelbus_type);
+    return mp_const_none;
+}
+MP_DEFINE_CONST_FUN_OBJ_1(paralleldisplaybus_parallelbus_deinit_obj, paralleldisplaybus_parallelbus_obj_deinit);
+static mp_obj_t paralleldisplaybus_parallelbus_obj___del__(mp_obj_t self_in) {
+    displayio_bus_finalise(MP_OBJ_TO_PTR(self_in));
+    return mp_const_none;
+}
+MP_DEFINE_CONST_FUN_OBJ_1(paralleldisplaybus_parallelbus___del___obj, paralleldisplaybus_parallelbus_obj___del__);
+
+static void parallelbus_protocol_deinit(void *self) {
+    common_hal_paralleldisplaybus_parallelbus_deinit(self);
+}
+
+static bool parallelbus_protocol_is_deinited(void *self) {
+    return common_hal_paralleldisplaybus_parallelbus_is_deinited(self);
+}
+
+const displayio_protocol_t paralleldisplaybus_parallelbus_protocol = {
+    MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
+    .deinit = parallelbus_protocol_deinit,
+    .is_deinited = parallelbus_protocol_is_deinited,
+};
+
 static const mp_rom_map_elem_t paralleldisplaybus_parallelbus_locals_dict_table[] = {
+    { MP_ROM_QSTR(MP_QSTR_deinit), MP_ROM_PTR(&paralleldisplaybus_parallelbus_deinit_obj) },
+    { MP_ROM_QSTR(MP_QSTR___del__), MP_ROM_PTR(&paralleldisplaybus_parallelbus___del___obj) },
     { MP_ROM_QSTR(MP_QSTR_reset), MP_ROM_PTR(&paralleldisplaybus_parallelbus_reset_obj) },
     { MP_ROM_QSTR(MP_QSTR_send), MP_ROM_PTR(&paralleldisplaybus_parallelbus_send_obj) },
 };
@@ -142,5 +194,7 @@ MP_DEFINE_CONST_OBJ_TYPE(
     MP_QSTR_ParallelBus,
     MP_TYPE_FLAG_NONE,
     make_new, paralleldisplaybus_parallelbus_make_new,
-    locals_dict, &paralleldisplaybus_parallelbus_locals_dict
+    unary_op, displayio_unary_op,
+    locals_dict, &paralleldisplaybus_parallelbus_locals_dict,
+    protocol, &paralleldisplaybus_parallelbus_protocol
     );

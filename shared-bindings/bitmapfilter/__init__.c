@@ -13,13 +13,14 @@
 #include "shared-bindings/bitmapfilter/__init__.h"
 
 //|
+//|
 //| def morph(
 //|     bitmap: displayio.Bitmap,
 //|     weights: Sequence[int],
 //|     mul: float | None = None,
 //|     add: float = 0,
 //|     mask: displayio.Bitmap | None = None,
-//|     threshold=False,
+//|     threshold: bool = False,
 //|     offset: int = 0,
 //|     invert: bool = False,
 //| ) -> displayio.Bitmap:
@@ -79,6 +80,7 @@
 //|             bitmapfilter.morph(bitmap, kernel_gauss_3, 1/sum(kernel_gauss_3))
 //|     """
 //|
+//|
 
 
 static mp_float_t get_m(mp_obj_t mul_obj, int sum) {
@@ -135,7 +137,7 @@ static mp_obj_t bitmapfilter_morph(size_t n_args, const mp_obj_t *pos_args, mp_m
     mp_float_t m = get_m(args[ARG_mul].u_obj, weight_sum);
 
     shared_module_bitmapfilter_morph(bitmap, mask, sq_n_weights / 2, iweights, m, b,
-        args[ARG_threshold].u_bool, args[ARG_offset].u_bool, args[ARG_invert].u_bool);
+        args[ARG_threshold].u_bool, args[ARG_offset].u_int, args[ARG_invert].u_bool);
     return args[ARG_bitmap].u_obj;
 }
 MP_DEFINE_CONST_FUN_OBJ_KW(bitmapfilter_morph_obj, 0, bitmapfilter_morph);
@@ -164,6 +166,7 @@ static mp_float_t float_subscr(mp_obj_t o, int i) {
 //|
 //|         The ``r`` parameter gives the scale factor for the red channel of
 //|         pixels, and so forth."""
+//|
 //|
 static const mp_obj_namedtuple_type_t bitmapfilter_channel_scale_type = {
     NAMEDTUPLE_TYPE_BASE_AND_SLOTS(MP_QSTR_ChannelScale),
@@ -197,6 +200,7 @@ static const mp_obj_namedtuple_type_t bitmapfilter_channel_scale_type = {
 //|         self, r: float, r_add: float, g: float, g_add: float, b: float, b_add: float
 //|     ) -> None:
 //|         """Construct a ChannelScaleOffset object"""
+//|
 //|
 static const mp_obj_namedtuple_type_t bitmapfilter_channel_scale_offset_type = {
     NAMEDTUPLE_TYPE_BASE_AND_SLOTS(MP_QSTR_ChannelScaleOffset),
@@ -253,6 +257,7 @@ static const mp_obj_namedtuple_type_t bitmapfilter_channel_scale_offset_type = {
 //|     ) -> None:
 //|         """Construct a ChannelMixer object"""
 //|
+//|
 static const mp_obj_namedtuple_type_t bitmapfilter_channel_mixer_type = {
     NAMEDTUPLE_TYPE_BASE_AND_SLOTS(MP_QSTR_ChannelMixer),
     .n_fields = 9,
@@ -305,6 +310,7 @@ static const mp_obj_namedtuple_type_t bitmapfilter_channel_mixer_type = {
 //|     ) -> None:
 //|         """Construct a ChannelMixerOffset object"""
 //|
+//|
 static const mp_obj_namedtuple_type_t bitmapfilter_channel_mixer_offset_type = {
     NAMEDTUPLE_TYPE_BASE_AND_SLOTS(MP_QSTR_ChannelMixerOffset),
     .n_fields = 12,
@@ -350,6 +356,7 @@ static const mp_obj_namedtuple_type_t bitmapfilter_channel_mixer_offset_type = {
 //|     The mask should be an image the same size as the image being operated on.
 //|     Only pixels set to a non-zero value in the mask are modified.
 //|     """
+//|
 //|
 static mp_obj_t bitmapfilter_mix(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     enum { ARG_bitmap, ARG_weights, ARG_mask };
@@ -406,7 +413,11 @@ static mp_obj_t bitmapfilter_mix(size_t n_args, const mp_obj_t *pos_args, mp_map
 }
 MP_DEFINE_CONST_FUN_OBJ_KW(bitmapfilter_mix_obj, 0, bitmapfilter_mix);
 
-//| def solarize(bitmap, threshold: float = 0.5, mask: displayio.Bitmap | None = None):
+//| def solarize(
+//|     bitmap: displayio.Bitmap,
+//|     threshold: float = 0.5,
+//|     mask: displayio.Bitmap | None = None,
+//| ) -> displayio.Bitmap:
 //|     """Create a "solarization" effect on an image
 //|
 //|     This filter inverts pixels with brightness values above ``threshold``, while leaving
@@ -419,6 +430,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitmapfilter_mix_obj, 0, bitmapfilter_mix);
 //|
 //|     PIL and ImageMagic both call this "solarize".
 //|     """
+//|
 //|
 static mp_obj_t bitmapfilter_solarize(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     enum { ARG_bitmap, ARG_threshold, ARG_mask };
@@ -454,6 +466,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitmapfilter_solarize_obj, 0, bitmapfilter_solarize);
 //| ThreeLookupFunctions = Tuple[LookupFunction, LookupFunction, LookupFunction]
 //| """Any sequenceof three `LookupFunction` objects"""
 //|
+//|
 //| def lookup(
 //|     bitmap: displayio.Bitmap,
 //|     lookup: LookupFunction | ThreeLookupFunctions,
@@ -482,6 +495,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitmapfilter_solarize_obj, 0, bitmapfilter_solarize);
 //|     The mask should be an image the same size as the image being operated on.
 //|     Only pixels set to a non-zero value in the mask are modified.
 //|     """
+//|
 //|
 
 static int scaled_lut(int maxval, mp_obj_t func, int i) {
@@ -562,6 +576,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitmapfilter_lookup_obj, 0, bitmapfilter_lookup);
 //|     Only pixels set to a non-zero value in the mask are modified.
 //|     """
 //|
+//|
 static mp_obj_t bitmapfilter_false_color(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     enum { ARG_bitmap, ARG_palette, ARG_mask };
     static const mp_arg_t allowed_args[] = {
@@ -608,6 +623,7 @@ static uint8_t *get_blend_table(mp_obj_t lookup, int mode) {
 //| There is not actually a BlendTable type. The real type is actually any
 //| buffer 4096 bytes in length."""
 //|
+//|
 //| def blend_precompute(lookup: BlendFunction, table: BlendTable | None = None) -> BlendTable:
 //|     """Precompute a BlendTable from a BlendFunction
 //|
@@ -623,6 +639,7 @@ static uint8_t *get_blend_table(mp_obj_t lookup, int mode) {
 //|         def blend_one_third(a, b):
 //|             return a * .33 + b * .67
 //|     """
+//|
 //|
 static mp_obj_t blend_precompute(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     enum { ARG_lookup, ARG_table };
@@ -649,6 +666,7 @@ static mp_obj_t blend_precompute(size_t n_args, const mp_obj_t *pos_args, mp_map
 MP_DEFINE_CONST_FUN_OBJ_KW(bitmapfilter_blend_precompute_obj, 0, blend_precompute);
 
 //|
+//|
 //| def blend(
 //|     dest: displayio.Bitmap,
 //|     src1: displayio.Bitmap,
@@ -668,6 +686,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitmapfilter_blend_precompute_obj, 0, blend_precomput
 //|
 //|     The destination bitmap is returned.
 //|     """
+//|
 //|
 
 static mp_obj_t bitmapfilter_blend(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {

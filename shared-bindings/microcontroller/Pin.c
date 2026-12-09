@@ -8,6 +8,7 @@
 #include "shared-bindings/microcontroller/__init__.h"
 #include "shared-bindings/microcontroller/Pin.h"
 
+#include "py/gc.h"
 #include "py/nlr.h"
 #include "py/obj.h"
 #include "py/runtime.h"
@@ -20,10 +21,12 @@
 //|         hardware so they cannot be constructed on demand. Instead, use
 //|         :mod:`board` or :mod:`microcontroller.pin` to reference the desired pin."""
 //|         ...
+//|
 
 //|     def __hash__(self) -> int:
 //|         """Returns a hash for the Pin."""
 //|         ...
+//|
 //|
 // Provided inherently.
 // See https://github.com/micropython/micropython/pull/10348.
@@ -156,6 +159,12 @@ const mcu_pin_obj_t *validate_obj_is_free_pin_or_none(mp_obj_t obj, qstr arg_nam
 
 void assert_pin_free(const mcu_pin_obj_t *pin) {
     if (pin != NULL && pin != MP_OBJ_TO_PTR(mp_const_none) && !common_hal_mcu_pin_is_free(pin)) {
+        // A finalizer may release this pin after another finalizer drops the
+        // last reference to its owner, so give GC another chance before raising.
+        gc_collect();
+        if (common_hal_mcu_pin_is_free(pin)) {
+            return;
+        }
         qstr package;
         qstr module;
         qstr name = MP_QSTR_Pin;
@@ -165,22 +174,14 @@ void assert_pin_free(const mcu_pin_obj_t *pin) {
     }
 }
 
-void validate_pins(qstr what, uint8_t *pin_nos, mp_int_t max_pins, mp_obj_t seq, uint8_t *count_out) {
-    const mcu_pin_obj_t *pins[max_pins];
-    validate_list_is_free_pins(what, pins, max_pins, seq, count_out);
-    for (mp_int_t i = 0; i < *count_out; i++) {
-        pin_nos[i] = common_hal_mcu_pin_number(pins[i]);
-    }
-}
-
-NORETURN void raise_ValueError_invalid_pin(void) {
+MP_NORETURN void raise_ValueError_invalid_pin(void) {
     mp_arg_error_invalid(MP_QSTR_pin);
 }
 
-NORETURN void raise_ValueError_invalid_pins(void) {
+MP_NORETURN void raise_ValueError_invalid_pins(void) {
     mp_arg_error_invalid(MP_QSTR_pins);
 }
 
-NORETURN void raise_ValueError_invalid_pin_name(qstr pin_name) {
+MP_NORETURN void raise_ValueError_invalid_pin_name(qstr pin_name) {
     mp_raise_ValueError_varg(MP_ERROR_TEXT("Invalid %q pin"), pin_name);
 }

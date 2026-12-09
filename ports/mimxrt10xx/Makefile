@@ -31,6 +31,9 @@ CFLAGS += -ftree-vrp -DNDEBUG
 
 # TinyUSB defines
 CFLAGS += -DCFG_TUSB_MCU=OPT_MCU_MIMXRT10XX -DCFG_TUD_CDC_RX_BUFSIZE=640 -DCFG_TUD_CDC_TX_BUFSIZE=512
+# USB controller descriptors must not be cached. OCRAM is cached, DTCM never is.
+CFLAGS += -DCFG_TUD_UNCACHED_MEM_SECTION='__attribute__((section(".dtcm_bss.usbd")))'
+CFLAGS += -DCFG_TUH_UNCACHED_MEM_SECTION='__attribute__((section(".dtcm_bss.usbh")))'
 ifeq ($(CHIP_FAMILY),$(filter $(CHIP_FAMILY),MIMXRT1011 MIMXRT1015))
 CFLAGS += -DCFG_TUD_MIDI_RX_BUFSIZE=512 -DCFG_TUD_MIDI_TX_BUFSIZE=64 -DCFG_TUD_MSC_BUFSIZE=512
 else
@@ -45,7 +48,7 @@ ifeq ($(DEBUG), 1)
   CFLAGS += -fno-ipa-sra
 endif
 
-CFLAGS += $(INC) -ggdb -Wall -Werror -std=gnu11 -nostdlib -fshort-enums $(BASE_CFLAGS) $(CFLAGS_MOD) $(COPT) -Werror=missing-prototypes
+CFLAGS += $(INC) -ggdb -Wall -Werror -std=gnu11 -nostdlib -fshort-enums $(BASE_CFLAGS) $(CFLAGS_MOD) $(COPT) -Werror=missing-prototypes -Werror=old-style-definition
 
 # TODO: add these when -Werror is applied
 # Disable some warnings, as do most ports. NXP SDK causes undef, tinyusb causes cast-align
@@ -102,6 +105,11 @@ endif
 
 LDFLAGS += -mcpu=cortex-m7 -mfloat-abi=hard -mfpu=fpv5-sp-d16 -mthumb -mapcs
 
+# CircuitPython has smaller replacements for libgcc's routines that convert
+# to and from double. Fail the build if any libgcc double routines are
+# linked in. See tools/check_unwanted_libcalls.py.
+CHECK_DOUBLE_LIBCALLS ?= 1
+
 SRC_SDK := \
 	devices/$(CHIP_FAMILY)/drivers/fsl_clock.c \
 	devices/$(CHIP_FAMILY)/system_$(CHIP_CORE).c \
@@ -124,6 +132,10 @@ SRC_SDK := \
 ifeq ($(CIRCUITPY_ANALOGIO), 1)
 SRC_SDK +=	drivers/adc_12b1msps_sar/fsl_adc.c \
 	drivers/tempmon/fsl_tempmon.c
+endif
+
+ifeq ($(CIRCUITPY_CANIO), 1)
+SRC_SDK +=	drivers/flexcan/fsl_flexcan.c
 endif
 
 ifeq ($(CHIP_FAMILY), MIMXRT1176)
@@ -157,30 +169,25 @@ SRC_C += \
 
 endif
 
-SRC_COMMON_HAL_EXPANDED = $(addprefix shared-bindings/, $(SRC_COMMON_HAL)) \
-                          $(addprefix shared-bindings/, $(SRC_BINDINGS_ENUMS)) \
-                          $(addprefix common-hal/, $(SRC_COMMON_HAL))
+SRC_S_UPPER = \
+    sdk/devices/$(CHIP_FAMILY)/gcc/startup_$(CHIP_CORE).S
 
-SRC_SHARED_MODULE_EXPANDED = $(addprefix shared-bindings/, $(SRC_SHARED_MODULE)) \
-                             $(addprefix shared-module/, $(SRC_SHARED_MODULE)) \
-                             $(addprefix shared-module/, $(SRC_SHARED_MODULE_INTERNAL))
+SRC_S = shared/runtime/gchelper_thumb2.s
 
-SRC_S = \
-    sdk/devices/$(CHIP_FAMILY)/gcc/startup_$(CHIP_CORE).S \
-    supervisor/cpu.S
+SRC_C += shared/runtime/gchelper_native.c
 
 OBJ = $(PY_O) $(SUPERVISOR_O) $(addprefix $(BUILD)/, $(SRC_C:.c=.o))
 OBJ += $(addprefix $(BUILD)/, $(SRC_SDK:.c=.o))
-OBJ += $(addprefix $(BUILD)/, $(SRC_COMMON_HAL_EXPANDED:.c=.o))
-OBJ += $(addprefix $(BUILD)/, $(SRC_SHARED_MODULE_EXPANDED:.c=.o))
+OBJ += $(addprefix $(BUILD)/, $(SRC_COMMON_HAL_SHARED_MODULE_EXPANDED:.c=.o))
 ifeq ($(INTERNAL_LIBM),1)
 OBJ += $(addprefix $(BUILD)/, $(SRC_LIBM:.c=.o))
 endif
 OBJ += $(addprefix $(BUILD)/, $(SRC_CIRCUITPY_COMMON:.c=.o))
-OBJ += $(addprefix $(BUILD)/, $(SRC_S:.S=.o))
+OBJ += $(addprefix $(BUILD)/, $(SRC_S:.s=.o))
+OBJ += $(addprefix $(BUILD)/, $(SRC_S_UPPER:.S=.o))
 OBJ += $(addprefix $(BUILD)/, $(SRC_MOD:.c=.o))
 
-SRC_QSTR += $(SRC_C) $(SRC_SUPERVISOR) $(SRC_COMMON_HAL_EXPANDED) $(SRC_SHARED_MODULE_EXPANDED) $(SRC_CIRCUITPY_COMMON)
+SRC_QSTR += $(SRC_C) $(SRC_SUPERVISOR) $(SRC_COMMON_HAL_SHARED_MODULE_EXPANDED) $(SRC_CIRCUITPY_COMMON)
 
 all: $(BUILD)/firmware.bin $(BUILD)/firmware.uf2 $(BUILD)/firmware.hex
 
@@ -190,6 +197,11 @@ else
 $(BUILD)/firmware.elf: $(OBJ) $(LD_FILES)
 	$(STEPECHO) "LINK $@"
 	$(Q)$(CC) -o $@ $(LDFLAGS) $(filter-out %.ld, $^) -Wl,--print-memory-usage -Wl,--start-group $(LIBS) -Wl,--end-group
+	$(Q)$(PYTHON) $(TOP)/tools/build_memory_info.py $@.map $(BUILD) --elf $@
+ifeq ($(CHECK_DOUBLE_LIBCALLS),1)
+	$(STEPECHO) "CHECK double libcalls"
+	$(Q)$(PYTHON) $(TOP)/tools/check_unwanted_libcalls.py --double $@
+endif
 endif
 
 # -R excludes sections from the output files.

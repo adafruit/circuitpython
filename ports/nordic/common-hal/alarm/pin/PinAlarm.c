@@ -17,7 +17,9 @@
 #include "nrfx.h"
 #include "nrf_gpio.h"
 #include "nrfx_gpiote.h"
+#ifdef BLUETOOTH_SD
 #include "nrf_soc.h"
+#endif
 #include <string.h>
 
 #define WPIN_UNUSED 0xFF
@@ -101,6 +103,9 @@ mp_obj_t alarm_pin_pinalarm_record_wake_alarm(void) {
 static uint64_t high_alarms = 0;
 static uint64_t low_alarms = 0;
 static uint64_t pull_pins = 0;
+// Pins that nrfx_gpiote_in_init() has set up. nrfx_gpiote_in_uninit() writes out of
+// bounds on a pin that has no GPIOTE channel, so only these are uninited.
+static uint64_t gpiote_pins = 0;
 
 void alarm_pin_pinalarm_reset(void) {
     for (size_t i = 0; i < 64; i++) {
@@ -110,11 +115,16 @@ void alarm_pin_pinalarm_reset(void) {
         if (!(high || low)) {
             continue;
         }
+        if (gpiote_pins & mask) {
+            nrfx_gpiote_in_event_disable((nrfx_gpiote_pin_t)i);
+            nrfx_gpiote_in_uninit((nrfx_gpiote_pin_t)i);
+        }
+        // After the uninit, which sets the pin to its default state, so a
+        // board's reset state for the pin wins.
         reset_pin_number(i);
-        nrfx_gpiote_in_event_disable((nrfx_gpiote_pin_t)i);
-        nrfx_gpiote_in_uninit((nrfx_gpiote_pin_t)i);
     }
 
+    gpiote_pins = 0;
     high_alarms = 0;
     low_alarms = 0;
     pull_pins = 0;
@@ -153,11 +163,18 @@ static void configure_pins_for_sleep(void) {
             cfg.sense = NRF_GPIOTE_POLARITY_TOGGLE;
             cfg.pull = NRF_GPIO_PIN_NOPULL;
         }
-        nrfx_err_t err = nrfx_gpiote_in_init((nrfx_gpiote_pin_t)i, &cfg,
-            pinalarm_gpiote_handler);
-        assert(err == NRFX_SUCCESS);
-        (void)err;  // In case the assert doesn't use err.
-        nrfx_gpiote_in_event_enable((nrfx_gpiote_pin_t)i, true);
+        if ((gpiote_pins & mask) == 0) {
+            nrfx_err_t err = nrfx_gpiote_in_init((nrfx_gpiote_pin_t)i, &cfg,
+                pinalarm_gpiote_handler);
+            if (err == NRFX_SUCCESS) {
+                gpiote_pins |= mask;
+            }
+        }
+        // Without a GPIOTE channel there is no event, but SENSE below can
+        // still wake the chip from deep sleep.
+        if (gpiote_pins & mask) {
+            nrfx_gpiote_in_event_enable((nrfx_gpiote_pin_t)i, true);
+        }
         if (((high_alarms & mask) != 0) && ((low_alarms & mask) == 0)) {
             nrf_gpio_cfg_sense_set((uint32_t)i, NRF_GPIO_PIN_SENSE_HIGH);
         }
@@ -169,8 +186,6 @@ static void configure_pins_for_sleep(void) {
 
 void alarm_pin_pinalarm_set_alarms(bool deep_sleep, size_t n_alarms, const mp_obj_t *alarms) {
     // Bitmask of wake up settings.
-    size_t high_count = 0;
-    size_t low_count = 0;
     int pin_number = -1;
 
     for (size_t i = 0; i < n_alarms; i++) {
@@ -183,10 +198,8 @@ void alarm_pin_pinalarm_set_alarms(bool deep_sleep, size_t n_alarms, const mp_ob
         // mp_printf(&mp_plat_print, "alarm_pin_pinalarm_set_alarms(pin#=%d, val=%d, pull=%d)\r\n", pin_number, alarm->value, alarm->pull);
         if (alarm->value) {
             high_alarms |= 1ull << pin_number;
-            high_count++;
         } else {
             low_alarms |= 1ull << pin_number;
-            low_count++;
         }
         if (alarm->pull) {
             pull_pins |= 1ull << pin_number;

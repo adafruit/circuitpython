@@ -45,8 +45,14 @@ uint8_t display_init_sequence[] = {
     0x29, 0 | DELAY, 255,
 };
 
+static fourwire_fourwire_obj_t board_display_bus;
+busdisplay_busdisplay_obj_t board_display;
+
 static void display_init(void) {
-    fourwire_fourwire_obj_t *bus = &allocate_display_bus()->fourwire_bus;
+    fourwire_fourwire_obj_t *bus = displayio_native_init(&board_display_bus, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
+    if (bus == NULL) {
+        return;
+    }
     busio_spi_obj_t *spi = &bus->inline_bus;
 
     common_hal_busio_spi_construct(
@@ -56,22 +62,24 @@ static void display_init(void) {
         NULL,           // MISO not connected
         false);         // Not half-duplex
 
-    common_hal_busio_spi_never_reset(spi);
-
     bus->base.type = &fourwire_fourwire_type;
 
     common_hal_fourwire_fourwire_construct(
         bus,
         spi,
-        &pin_GPIO1,     // DC
-        &pin_GPIO5,     // CS
-        NULL,           // RST (Reset pin tie to 0, do not set here)
+        MP_OBJ_FROM_PTR(&pin_GPIO1),     // DC
+        MP_OBJ_FROM_PTR(&pin_GPIO5),     // CS
+        mp_const_none,                   // RST (Reset pin tie to 0, do not set here)
         40000000,       // baudrate
         1,              // polarity
         0               // phase
         );
 
-    busdisplay_busdisplay_obj_t *display = &allocate_display()->display;
+    busdisplay_busdisplay_obj_t *display = displayio_native_init(&board_display, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+
+    if (display == NULL) {
+        return;
+    }
     display->base.type = &busdisplay_busdisplay_type;
 
     common_hal_busdisplay_busdisplay_construct(
@@ -104,8 +112,8 @@ static void display_init(void) {
         false,          // SH1107_addressing
         50000           // backlight pwm frequency
         );
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 
-    common_hal_never_reset_pin(&pin_GPIO4); // backlight pin
 }
 
 void board_init(void) {
@@ -114,7 +122,6 @@ void board_init(void) {
     gpio_init(PWR_PIN);
     gpio_set_dir(PWR_PIN, GPIO_OUT);
     gpio_put(PWR_PIN, 1);
-    common_hal_never_reset_pin(&pin_GPIO22);
 
     // Display
     display_init();

@@ -17,21 +17,37 @@
 
 #define CIRCUITPY_DIGITALIO_HAVE_INPUT_ONLY (1)
 
+// TinyUSB's host stack runs in a FreeRTOS task of its own that waits on its
+// event queue, instead of as a background callback of the VM. Completion
+// callbacks then run, and isochronous streams queue their next transfer, while
+// the VM is busy. See common-hal/usb_host/Port.c.
+#define CIRCUITPY_USB_HOST_TASK (CIRCUITPY_USB_HOST)
+
 #include "py/circuitpy_mpconfig.h"
 
 #define MICROPY_NLR_SETJMP                  (1)
 #define CIRCUITPY_DEFAULT_STACK_SIZE        0x6000
 
+// PSRAM can require more stack space for GC.
+#define MICROPY_ALLOC_GC_STACK_SIZE         (128)
+
 // Nearly all boards have this because it is used to enter the ROM bootloader.
 #ifndef CIRCUITPY_BOOT_BUTTON
-  #if defined(CONFIG_IDF_TARGET_ESP32C2) || defined(CONFIG_IDF_TARGET_ESP32C3) || defined(CONFIG_IDF_TARGET_ESP32C6) || defined(CONFIG_IDF_TARGET_ESP32H2)
+  #if defined(CONFIG_IDF_TARGET_ESP32C2) || defined(CONFIG_IDF_TARGET_ESP32C3) || defined(CONFIG_IDF_TARGET_ESP32C6) || defined(CONFIG_IDF_TARGET_ESP32H2) || defined(CONFIG_IDF_TARGET_ESP32C61)
     #define CIRCUITPY_BOOT_BUTTON (&pin_GPIO9)
+  #elif defined(CONFIG_IDF_TARGET_ESP32C5)
+    #define CIRCUITPY_BOOT_BUTTON (&pin_GPIO28)
+  #elif defined(CONFIG_IDF_TARGET_ESP32S31)
+    #define CIRCUITPY_BOOT_BUTTON (&pin_GPIO61)
   #elif !defined(CONFIG_IDF_TARGET_ESP32)
     #define CIRCUITPY_BOOT_BUTTON (&pin_GPIO0)
   #endif
 #endif
 
 #define CIRCUITPY_INTERNAL_NVM_START_ADDR (0x9000)
+
+// The USB task erases and rewrites a whole 4 kB sector while the VM may run.
+#define CIRCUITPY_STORAGE_MAP_GUARD_BLOCKS (4096 / FILESYSTEM_BLOCK_SIZE)
 
 // 20kB is statically allocated to nvs, but when overwriting an existing
 // item, it's temporarily necessary to store both the old and new copies.
@@ -64,4 +80,14 @@ extern portMUX_TYPE background_task_mutex;
 // Allow a different value to be specified for boards that have trouble with using the maximum power.
 #ifndef CIRCUITPY_WIFI_DEFAULT_TX_POWER
 #define CIRCUITPY_WIFI_DEFAULT_TX_POWER (20)
+#endif
+
+#ifndef CIRCUITPY_ESP32P4_SWAP_LSFS
+#define CIRCUITPY_ESP32P4_SWAP_LSFS (0)
+#endif
+
+#if MICROPY_PERSISTENT_CODE_LOAD_NATIVE
+// Loaded native code is copied out of the GC heap into executable RAM.
+void *esp_native_code_commit(void *buf, size_t len, void *reloc);
+#define MP_PLAT_COMMIT_EXEC(buf, len, reloc) esp_native_code_commit(buf, len, reloc)
 #endif

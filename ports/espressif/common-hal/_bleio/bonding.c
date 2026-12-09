@@ -95,7 +95,7 @@ static bonding_block_t *next_block(bonding_block_t *block) {
 }
 
 // Find the block with given is_central, type and ediv value.
-// If type == BLOCK_UNUSED, ediv is ignored and the the sole unused block at the end is returned.
+// If type == BLOCK_UNUSED, ediv is ignored and the sole unused block at the end is returned.
 // If not found, return NULL.
 static bonding_block_t *find_existing_block(bool is_central, bonding_block_type_t type, uint16_t ediv) {
     bonding_block_t *block = NULL;

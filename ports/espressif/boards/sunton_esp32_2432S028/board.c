@@ -6,13 +6,14 @@
 
 #include "supervisor/board.h"
 #include "mpconfigboard.h"
+
+#include "common-hal/microcontroller/Pin.h"
+#include "driver/gpio.h"
 #include "shared-bindings/board/__init__.h"
 #include "shared-bindings/microcontroller/Pin.h"
 #include "shared-module/displayio/__init__.h"
 #include "shared-module/displayio/mipi_constants.h"
-#include "driver/gpio.h"
-#include "common-hal/microcontroller/Pin.h"
-
+#include "supervisor/shared/settings.h"
 
 uint8_t display_init_sequence[] = {
     0x01, 0x80, 0x80, //   # Software reset then delay 0x80 (128ms)
@@ -40,31 +41,46 @@ uint8_t display_init_sequence[] = {
     0x29, 0x80, 0x78, //  # Display on then delay 0x78 (120ms)
 };
 
+static fourwire_fourwire_obj_t board_display_bus;
+busdisplay_busdisplay_obj_t board_display;
+
 static void display_init(void) {
-    fourwire_fourwire_obj_t *bus = &allocate_display_bus()->fourwire_bus;
+    fourwire_fourwire_obj_t *bus = displayio_native_init(&board_display_bus, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
+    if (bus == NULL) {
+        return;
+    }
     busio_spi_obj_t *spi = &bus->inline_bus;
+    mp_int_t rotation;
     common_hal_busio_spi_construct(spi, &pin_GPIO14, &pin_GPIO13, &pin_GPIO12, false);
-    common_hal_busio_spi_never_reset(spi);
 
     bus->base.type = &fourwire_fourwire_type;
     common_hal_fourwire_fourwire_construct(bus,
         spi,
-        &pin_GPIO2, // TFT_DC Command or data
-        &pin_GPIO15, // TFT_CS Chip select
-        NULL, // TFT_RST Reset
+        MP_OBJ_FROM_PTR(&pin_GPIO2), // TFT_DC Command or data
+        MP_OBJ_FROM_PTR(&pin_GPIO15), // TFT_CS Chip select
+        mp_const_none, // TFT_RST Reset
         6000000, // Baudrate
         0, // Polarity
         0); // Phase
 
-    busdisplay_busdisplay_obj_t *display = &allocate_display()->display;
+    busdisplay_busdisplay_obj_t *display = displayio_native_init(&board_display, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+
+    if (display == NULL) {
+        return;
+    }
     display->base.type = &busdisplay_busdisplay_type;
+    settings_err_t result = settings_get_int("CIRCUITPY_DISPLAY_ROTATION", &rotation);
+    if (result != SETTINGS_OK) {
+        rotation = 0;
+    }
+
     common_hal_busdisplay_busdisplay_construct(display,
         bus,
         320, // Width
         240, // Height
         0, // column start
         0, // row start
-        270, // rotation
+        rotation, // rotation
         16, // Color depth
         false, // Grayscale
         false, // pixels in a byte share a row. Only valid for depths < 8
@@ -86,9 +102,14 @@ static void display_init(void) {
         true, // backlight_on_high
         false, // SH1107_addressing
         50000); // backlight pwm frequency
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 }
 
 void board_init(void) {
+    // GPIO26 (SPEAKER) drives the speaker. Default to low, to keep noise off
+    // it.
+    espressif_board_reset_pin_number(26);
+
     display_init();
 }
 
@@ -96,8 +117,7 @@ bool espressif_board_reset_pin_number(gpio_num_t pin_number) {
     // Pull the speaker pin low to reduce noise on reset
     if (pin_number == 26) {
         // Turn on TFT
-        gpio_set_direction(pin_number, GPIO_MODE_DEF_OUTPUT);
-        gpio_set_level(pin_number, false);
+        config_pin_as_output_with_level(pin_number, false);
         return true;
     }
     return false;

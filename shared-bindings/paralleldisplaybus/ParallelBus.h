@@ -13,6 +13,7 @@
 #include "shared-module/displayio/Group.h"
 
 extern const mp_obj_type_t paralleldisplaybus_parallelbus_type;
+extern const displayio_protocol_t paralleldisplaybus_parallelbus_protocol;
 
 void common_hal_paralleldisplaybus_parallelbus_construct(paralleldisplaybus_parallelbus_obj_t *self,
     const mcu_pin_obj_t *data0, const mcu_pin_obj_t *command, const mcu_pin_obj_t *chip_select,
@@ -23,6 +24,7 @@ void common_hal_paralleldisplaybus_parallelbus_construct_nonsequential(paralleld
     const mcu_pin_obj_t *write, const mcu_pin_obj_t *read, const mcu_pin_obj_t *reset, uint32_t frequency);
 
 void common_hal_paralleldisplaybus_parallelbus_deinit(paralleldisplaybus_parallelbus_obj_t *self);
+bool common_hal_paralleldisplaybus_parallelbus_is_deinited(paralleldisplaybus_parallelbus_obj_t *self);
 
 bool common_hal_paralleldisplaybus_parallelbus_reset(mp_obj_t self);
 bool common_hal_paralleldisplaybus_parallelbus_bus_free(mp_obj_t self);
@@ -33,7 +35,3 @@ void common_hal_paralleldisplaybus_parallelbus_send(mp_obj_t self, display_byte_
     display_chip_select_behavior_t chip_select, const uint8_t *data, uint32_t data_length);
 
 void common_hal_paralleldisplaybus_parallelbus_end_transaction(mp_obj_t self);
-
-// The ParallelBus object always lives off the MP heap. So, code must collect any pointers
-// back to the MP heap manually. Otherwise they'll get freed.
-void common_hal_paralleldisplaybus_parallelbus_collect_ptrs(mp_obj_t self);

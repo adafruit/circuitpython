@@ -17,6 +17,7 @@
 
 #include "shared-bindings/microcontroller/Pin.h"
 #include "shared-bindings/digitalio/DigitalInOut.h"
+#include "shared-bindings/digitalio/DigitalInOutProtocol.h"
 #include "shared-bindings/digitalio/Direction.h"
 #include "shared-bindings/digitalio/DriveMode.h"
 #include "shared-bindings/digitalio/Pull.h"
@@ -65,14 +66,15 @@ MP_WEAK const mcu_pin_obj_t *common_hal_digitalio_validate_pin(mp_obj_t obj) {
 //|
 //|         :param ~microcontroller.Pin pin: The pin to control"""
 //|         ...
+//|
 static mp_obj_t digitalio_digitalinout_make_new(const mp_obj_type_t *type,
     size_t n_args, size_t n_kw, const mp_obj_t *args) {
     mp_arg_check_num(n_args, n_kw, 1, 1, false);
 
-    digitalio_digitalinout_obj_t *self = mp_obj_malloc(digitalio_digitalinout_obj_t, &digitalio_digitalinout_type);
-
     const mcu_pin_obj_t *pin = common_hal_digitalio_validate_pin(args[0]);
-    common_hal_digitalio_digitalinout_construct(self, pin);
+
+    digitalio_digitalinout_obj_t *self = mp_obj_malloc_with_finaliser(digitalio_digitalinout_obj_t, &digitalio_digitalinout_type);
+    check_result(common_hal_digitalio_digitalinout_construct(self, pin));
 
     return MP_OBJ_FROM_PTR(self);
 }
@@ -80,6 +82,7 @@ static mp_obj_t digitalio_digitalinout_make_new(const mp_obj_type_t *type,
 //|     def deinit(self) -> None:
 //|         """Turn off the DigitalInOut and release the pin for other use."""
 //|         ...
+//|
 static mp_obj_t digitalio_digitalinout_obj_deinit(mp_obj_t self_in) {
     digitalio_digitalinout_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_digitalio_digitalinout_deinit(self);
@@ -90,18 +93,15 @@ MP_DEFINE_CONST_FUN_OBJ_1(digitalio_digitalinout_deinit_obj, digitalio_digitalin
 //|     def __enter__(self) -> DigitalInOut:
 //|         """No-op used by Context Managers."""
 //|         ...
+//|
 //  Provided by context manager helper.
 
 //|     def __exit__(self) -> None:
 //|         """Automatically deinitializes the hardware when exiting a context. See
 //|         :ref:`lifetime-and-contextmanagers` for more info."""
 //|         ...
-static mp_obj_t digitalio_digitalinout_obj___exit__(size_t n_args, const mp_obj_t *args) {
-    (void)n_args;
-    common_hal_digitalio_digitalinout_deinit(MP_OBJ_TO_PTR(args[0]));
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(digitalio_digitalinout_obj___exit___obj, 4, 4, digitalio_digitalinout_obj___exit__);
+//|
+//  Provided by context manager helper.
 
 static inline void check_for_deinit(digitalio_digitalinout_obj_t *self) {
     if (common_hal_digitalio_digitalinout_deinited(self)) {
@@ -119,6 +119,7 @@ static inline void check_for_deinit(digitalio_digitalinout_obj_t *self) {
 //|         :param ~digitalio.DriveMode drive_mode: drive mode for the output
 //|         """
 //|         ...
+//|
 static mp_obj_t digitalio_digitalinout_switch_to_output(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     enum { ARG_value, ARG_drive_mode };
     static const mp_arg_t allowed_args[] = {
@@ -133,6 +134,8 @@ static mp_obj_t digitalio_digitalinout_switch_to_output(size_t n_args, const mp_
     digitalio_drive_mode_t drive_mode = DRIVE_MODE_PUSH_PULL;
     if (args[ARG_drive_mode].u_rom_obj == MP_ROM_PTR(&digitalio_drive_mode_open_drain_obj)) {
         drive_mode = DRIVE_MODE_OPEN_DRAIN;
+    } else if (args[ARG_drive_mode].u_rom_obj != MP_ROM_PTR(&digitalio_drive_mode_push_pull_obj)) {
+        mp_arg_error_invalid(MP_QSTR_drive_mode);
     }
     // do the transfer
     check_result(common_hal_digitalio_digitalinout_switch_to_output(self, args[ARG_value].u_bool, drive_mode));
@@ -156,6 +159,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(digitalio_digitalinout_switch_to_output_obj, 1, digit
 //|           switch.pull = digitalio.Pull.UP
 //|           print(switch.value)"""
 //|         ...
+//|
 static mp_obj_t digitalio_digitalinout_switch_to_input(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     enum { ARG_pull };
     static const mp_arg_t allowed_args[] = {
@@ -189,9 +193,9 @@ static mp_obj_t digitalio_digitalinout_obj_get_direction(mp_obj_t self_in) {
     check_for_deinit(self);
     digitalio_direction_t direction = common_hal_digitalio_digitalinout_get_direction(self);
     if (direction == DIRECTION_INPUT) {
-        return (mp_obj_t)&digitalio_direction_input_obj;
+        return MP_OBJ_FROM_PTR(&digitalio_direction_input_obj);
     }
-    return (mp_obj_t)&digitalio_direction_output_obj;
+    return MP_OBJ_FROM_PTR(&digitalio_direction_output_obj);
 }
 MP_DEFINE_CONST_FUN_OBJ_1(digitalio_digitalinout_get_direction_obj, digitalio_digitalinout_obj_get_direction);
 
@@ -253,9 +257,9 @@ static mp_obj_t digitalio_digitalinout_obj_get_drive_mode(mp_obj_t self_in) {
     }
     digitalio_drive_mode_t drive_mode = common_hal_digitalio_digitalinout_get_drive_mode(self);
     if (drive_mode == DRIVE_MODE_PUSH_PULL) {
-        return (mp_obj_t)&digitalio_drive_mode_push_pull_obj;
+        return MP_OBJ_FROM_PTR(&digitalio_drive_mode_push_pull_obj);
     }
-    return (mp_obj_t)&digitalio_drive_mode_open_drain_obj;
+    return MP_OBJ_FROM_PTR(&digitalio_drive_mode_open_drain_obj);
 }
 MP_DEFINE_CONST_FUN_OBJ_1(digitalio_digitalinout_get_drive_mode_obj, digitalio_digitalinout_obj_get_drive_mode);
 
@@ -269,6 +273,8 @@ static mp_obj_t digitalio_digitalinout_obj_set_drive_mode(mp_obj_t self_in, mp_o
     digitalio_drive_mode_t c_drive_mode = DRIVE_MODE_PUSH_PULL;
     if (drive_mode == MP_ROM_PTR(&digitalio_drive_mode_open_drain_obj)) {
         c_drive_mode = DRIVE_MODE_OPEN_DRAIN;
+    } else if (drive_mode != MP_ROM_PTR(&digitalio_drive_mode_push_pull_obj)) {
+        mp_arg_error_invalid(MP_QSTR_drive_mode);
     }
     check_result(common_hal_digitalio_digitalinout_set_drive_mode(self, c_drive_mode));
     return mp_const_none;
@@ -287,6 +293,7 @@ MP_PROPERTY_GETSET(digitalio_digitalio_drive_mode_obj,
 //|     - `None`
 //|
 //|     :raises AttributeError: if `direction` is :py:data:`~digitalio.Direction.OUTPUT`."""
+//|
 //|
 static mp_obj_t digitalio_digitalinout_obj_get_pull(mp_obj_t self_in) {
     digitalio_digitalinout_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -325,8 +332,9 @@ MP_PROPERTY_GETSET(digitalio_digitalio_pull_obj,
 static const mp_rom_map_elem_t digitalio_digitalinout_locals_dict_table[] = {
     // instance methods
     { MP_ROM_QSTR(MP_QSTR_deinit),             MP_ROM_PTR(&digitalio_digitalinout_deinit_obj) },
+    { MP_ROM_QSTR(MP_QSTR___del__), MP_ROM_PTR(&digitalio_digitalinout_deinit_obj) },
     { MP_ROM_QSTR(MP_QSTR___enter__),          MP_ROM_PTR(&default___enter___obj) },
-    { MP_ROM_QSTR(MP_QSTR___exit__),           MP_ROM_PTR(&digitalio_digitalinout_obj___exit___obj) },
+    { MP_ROM_QSTR(MP_QSTR___exit__),           MP_ROM_PTR(&default___exit___obj) },
     { MP_ROM_QSTR(MP_QSTR_switch_to_output),   MP_ROM_PTR(&digitalio_digitalinout_switch_to_output_obj) },
     { MP_ROM_QSTR(MP_QSTR_switch_to_input),    MP_ROM_PTR(&digitalio_digitalinout_switch_to_input_obj) },
 
@@ -339,12 +347,91 @@ static const mp_rom_map_elem_t digitalio_digitalinout_locals_dict_table[] = {
 
 static MP_DEFINE_CONST_DICT(digitalio_digitalinout_locals_dict, digitalio_digitalinout_locals_dict_table);
 
+// Protocol implementation - thin wrappers to match protocol signature
+void digitalinout_deinit(mp_obj_t self_in) {
+    digitalio_digitalinout_obj_t *self = MP_OBJ_TO_PTR(self_in);
+    common_hal_digitalio_digitalinout_deinit(self);
+}
+
+bool digitalinout_deinited(mp_obj_t self_in) {
+    digitalio_digitalinout_obj_t *self = MP_OBJ_TO_PTR(self_in);
+    return common_hal_digitalio_digitalinout_deinited(self);
+}
+
+digitalinout_result_t digitalinout_switch_to_input(mp_obj_t self_in, digitalio_pull_t pull) {
+    digitalio_digitalinout_obj_t *self = MP_OBJ_TO_PTR(self_in);
+    return common_hal_digitalio_digitalinout_switch_to_input(self, pull);
+}
+
+digitalinout_result_t digitalinout_switch_to_output(mp_obj_t self_in, bool value, digitalio_drive_mode_t drive_mode) {
+    digitalio_digitalinout_obj_t *self = MP_OBJ_TO_PTR(self_in);
+    return common_hal_digitalio_digitalinout_switch_to_output(self, value, drive_mode);
+}
+
+digitalio_direction_t digitalinout_get_direction(mp_obj_t self_in) {
+    digitalio_digitalinout_obj_t *self = MP_OBJ_TO_PTR(self_in);
+    return common_hal_digitalio_digitalinout_get_direction(self);
+}
+
+mp_negative_errno_t digitalinout_set_value(mp_obj_t self_in, bool value) {
+    digitalio_digitalinout_obj_t *self = MP_OBJ_TO_PTR(self_in);
+    common_hal_digitalio_digitalinout_set_value(self, value);
+    return 0;
+}
+
+mp_negative_errno_t digitalinout_get_value(mp_obj_t self_in, bool *value) {
+    digitalio_digitalinout_obj_t *self = MP_OBJ_TO_PTR(self_in);
+    *value = common_hal_digitalio_digitalinout_get_value(self);
+    return 0;
+}
+
+digitalinout_result_t digitalinout_set_drive_mode(mp_obj_t self_in, digitalio_drive_mode_t drive_mode) {
+    digitalio_digitalinout_obj_t *self = MP_OBJ_TO_PTR(self_in);
+    return common_hal_digitalio_digitalinout_set_drive_mode(self, drive_mode);
+}
+
+digitalio_drive_mode_t digitalinout_get_drive_mode(mp_obj_t self_in) {
+    digitalio_digitalinout_obj_t *self = MP_OBJ_TO_PTR(self_in);
+    return common_hal_digitalio_digitalinout_get_drive_mode(self);
+}
+
+digitalinout_result_t digitalinout_set_pull(mp_obj_t self_in, digitalio_pull_t pull) {
+    digitalio_digitalinout_obj_t *self = MP_OBJ_TO_PTR(self_in);
+    return common_hal_digitalio_digitalinout_set_pull(self, pull);
+}
+
+digitalio_pull_t digitalinout_get_pull(mp_obj_t self_in) {
+    digitalio_digitalinout_obj_t *self = MP_OBJ_TO_PTR(self_in);
+    return common_hal_digitalio_digitalinout_get_pull(self);
+}
+
+#if CIRCUITPY_DIGITALINOUT_PROTOCOL
+static const digitalinout_p_t digitalinout_digitalinout_proto = {
+    MP_PROTO_IMPLEMENT(MP_QSTR_DigitalInOut)
+    .deinit = digitalinout_deinit,
+    .deinited = digitalinout_deinited,
+    .switch_to_input = digitalinout_switch_to_input,
+    .switch_to_output = digitalinout_switch_to_output,
+    .get_direction = digitalinout_get_direction,
+    .get_value = digitalinout_get_value,
+    .set_value = digitalinout_set_value,
+    .get_drive_mode = digitalinout_get_drive_mode,
+    .set_drive_mode = digitalinout_set_drive_mode,
+    .get_pull = digitalinout_get_pull,
+    .set_pull = digitalinout_set_pull,
+};
+#endif
+
 MP_DEFINE_CONST_OBJ_TYPE(
     digitalio_digitalinout_type,
     MP_QSTR_DigitalInOut,
     MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS,
     make_new, digitalio_digitalinout_make_new,
     locals_dict, &digitalio_digitalinout_locals_dict
+    #if CIRCUITPY_DIGITALINOUT_PROTOCOL
+    ,
+    protocol, &digitalinout_digitalinout_proto
+    #endif
     );
 
 // Helper for validating digitalio.DigitalInOut arguments

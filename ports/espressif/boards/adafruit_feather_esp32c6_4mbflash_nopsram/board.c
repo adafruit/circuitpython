@@ -12,12 +12,18 @@
 bool espressif_board_reset_pin_number(gpio_num_t pin_number) {
     if (pin_number == 20) {
         // Turn on I2C power by default.
-        gpio_set_direction(pin_number, GPIO_MODE_DEF_OUTPUT);
-        gpio_set_level(pin_number, true);
+        config_pin_as_output_with_level(pin_number, true);
         return true;
     }
 
     return false;
+}
+
+void board_init(void) {
+    // GPIO20 (NEOPIXEL_I2C_POWER) powers the NeoPixel and the STEMMA QT
+    // connector. Default to high (on). After a chip reset the pin is an input
+    // with no pull-up, which leaves them unpowered.
+    espressif_board_reset_pin_number(20);
 }
 
 // Use the MP_WEAK supervisor/shared/board.c versions of routines not defined here.

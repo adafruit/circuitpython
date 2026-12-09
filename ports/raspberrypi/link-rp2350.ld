@@ -37,11 +37,6 @@ ENTRY(_entry_point)
 
 SECTIONS
 {
-    /* Second stage bootloader is prepended to the image. It must be 256 bytes big
-       and checksummed. It is usually built by the boot_stage2 target
-       in the Pico SDK
-    */
-
     .flash_begin : {
         __flash_binary_start = .;
     } > FLASH_FIRMWARE
@@ -63,9 +58,9 @@ SECTIONS
         *(.property_getset)
         __property_getset_end = .;
 
-        *(EXCLUDE_FILE(*libgcc.a: *libc.a:*lib_a-mem*.o *libm.a: *interp.o *divider.o *tusb_fifo.o *mem_ops_aeabi.o *usbh.o *string0.o) .text*)
+        *(EXCLUDE_FILE(*libgcc.a: *libc.a:*lib_a-mem*.o *libm.a: *interp.o *divider.o *pico_int64_ops_aeabi.o *tusb_fifo.o *mem_ops_aeabi.o *usbh.o *string0.o) .text*)
         /* Allow everything in usbh.o except tuh_task_event_ready because we read it from core 1. */
-        *usbh.o (.text.[_uphc]* .text.tuh_[cmvied]* .text.tuh_task_ext*)
+        *usbh.o (.text.[_uphc]* .text.tuh_[cmved]* .text.tuh_task_ext*)
         *(.fini)
         /* Pull all c'tors into .text */
         *crtbegin.o(.ctors)
@@ -83,6 +78,22 @@ SECTIONS
         *(.eh_frame*)
         . = ALIGN(4);
     } > FLASH_FIRMWARE
+
+    /* Stage 2 (the flash read setup function), generated from
+       boot_stage2/RP2350.c.jinja. On RP2350 the boot ROM does not run it.
+       The Pico SDK's startup code (crt0) runs it at boot and copies it to boot
+       RAM, and the SDK reruns it after each flash erase or program. It must
+       fit in boot RAM's 256 bytes.
+    */
+    .boot2 : {
+        . = ALIGN(4);
+        __boot2_start__ = .;
+        *(.boot2)
+        __boot2_end__ = .;
+    } > FLASH_FIRMWARE
+
+    ASSERT(__boot2_end__ - __boot2_start__ <= 256,
+        "ERROR: RP2350 stage 2 must be no more than 256 bytes in size")
 
     .rodata : {
         *(EXCLUDE_FILE(*libgcc.a: *libc.a:*lib_a-mem*.o *libm.a:) .rodata*)
@@ -204,6 +215,16 @@ SECTIONS
     } > RAM AT> RAM
     _ld_dtcm_bss_start = ADDR(.dtcm_bss);
     _ld_dtcm_bss_size = SIZEOF(.dtcm_bss);
+
+    /* Kept powered through deep sleep by pico_low_power. Holds alarm.sleep_memory. */
+    .persistent_data (NOLOAD) : {
+        . = ALIGN(4);
+        __persistent_data_start__ = .;
+        *(.uninitialized)
+        *(.persistent_data*)
+        . = ALIGN(4);
+        __persistent_data_end__ = .;
+    } > RAM
 
     .uninitialized_data (COPY): {
         . = ALIGN(4);

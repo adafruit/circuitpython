@@ -19,7 +19,10 @@
 //| See https://msgpack.org for details. The module implements a subset of the cpython
 //| module msgpack-python.
 //|
-//| Not implemented: 64-bit int, uint, float.
+//| Ints are packed in the smallest format that holds them, using the unsigned formats for
+//| values >= 0. An int that does not fit in 64 bits is passed to ``default``.
+//|
+//| Floats are always packed in the 32-bit format.
 //|
 //| For more information about working with msgpack,
 //| see `the CPython Library Documentation <https://msgpack-python.readthedocs.io/en/latest/?badge=latest>`_.
@@ -65,12 +68,13 @@
 //|
 //| """
 //|
+//|
 
 //| def pack(
 //|     obj: object,
 //|     stream: circuitpython_typing.ByteStream,
 //|     *,
-//|     default: Union[Callable[[object], None], None] = None
+//|     default: Union[Callable[[object], None], None] = None,
 //| ) -> None:
 //|     """Output object to stream in msgpack format.
 //|
@@ -81,6 +85,7 @@
 //|           a representation in msgpack format.
 //|     """
 //|     ...
+//|
 //|
 static mp_obj_t mod_msgpack_pack(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     enum { ARG_obj, ARG_buffer, ARG_default };
@@ -107,7 +112,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(mod_msgpack_pack_obj, 0, mod_msgpack_pack);
 //|     stream: circuitpython_typing.ByteStream,
 //|     *,
 //|     ext_hook: Union[Callable[[int, bytes], object], None] = None,
-//|     use_list: bool = True
+//|     use_list: bool = True,
 //| ) -> object:
 //|     """Unpack and return one object from stream.
 //|
@@ -119,6 +124,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(mod_msgpack_pack_obj, 0, mod_msgpack_pack);
 //|     :return object: object read from stream.
 //|     """
 //|     ...
+//|
 //|
 static mp_obj_t mod_msgpack_unpack(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     enum { ARG_buffer, ARG_ext_hook, ARG_use_list };

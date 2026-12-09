@@ -2,10 +2,8 @@
 This script processes the output from the C preprocessor and extracts all
 qstr. Each qstr is transformed into a qstr definition of the form 'Q(...)'.
 
-This script works with Python 3.x (CIRCUITPY-CHANGE: not 2.x)
+This script works with Python 3.3+.
 """
-
-from __future__ import print_function
 
 import io
 import os
@@ -96,10 +94,36 @@ def preprocess():
     except OSError:
         pass
 
+    # These regex's are used to filter the preprocessed data, keeping only those lines
+    # that are subsequently needed by the `process_file` step.  The regexs are kept
+    # short so they are as efficient as possible. (The stm32 port needs symbols of the
+    # form `micropy_hw_xxx` so they are also kept.)
+    re_line_file = re.compile(rb"^#(?:line)?\s+\d+\s\"")
+    re_mp_info = re.compile(rb"MP_COMP|MP_QSTR|MP_REGI|micropy_hw")
+
     def pp(flags):
         def run(files):
             try:
-                return subprocess.check_output(args.pp + flags + files)
+                filtered_lines = []
+                cmd = args.pp + flags + files
+                with subprocess.Popen(cmd, stdout=subprocess.PIPE) as proc:
+                    for line in proc.stdout:
+                        if line.isspace():
+                            pass
+                        elif re_line_file.match(line):
+                            # CIRCUITPY-CHANGE: keep every file marker, not just
+                            # the one preceding an MP symbol. CircuitPython
+                            # attributes MP_COMPRESSED_ROM_TEXT found in headers
+                            # to the enclosing C source, so process_file needs
+                            # the C source markers even when the symbol itself
+                            # comes from a header.
+                            filtered_lines.append(line)
+                        elif re_mp_info.search(line):
+                            filtered_lines.append(line)
+                    proc.wait()
+                    if proc.returncode:
+                        raise PreprocessorError("command failed: " + " ".join(cmd))
+                return b"".join(filtered_lines)
             except subprocess.CalledProcessError as er:
                 raise PreprocessorError(str(er))
 
@@ -139,7 +163,8 @@ def qstr_unescape(qstr):
     return qstr
 
 
-def process_file(f):
+# CIRCUITPY-CHANGE: output_filename as an arg
+def process_file(f, output_filename=None):
     # match gcc-like output (# n "file") and msvc-like output (#line n "file")
     re_line = re.compile(r"^#(?:line)?\s+\d+\s\"([^\"]+)\"")
     if args.mode == _MODE_QSTR:
@@ -164,7 +189,7 @@ def process_file(f):
             fname = m.group(1)
             if not is_c_source(fname) and not is_cxx_source(fname):
                 continue
-            if fname != last_fname:
+            if fname != last_fname and output_filename is None:
                 write_out(last_fname, output)
                 output = []
                 last_fname = fname
@@ -181,7 +206,10 @@ def process_file(f):
         for match in re_translate.findall(line):
             output.append('TRANSLATE("' + match[0] + '")')
 
-    if last_fname:
+    if output_filename is not None:
+        with open(output_filename, "w") as f:
+            f.write("\n".join(output) + "\n")
+    elif last_fname:
         write_out(last_fname, output)
     return ""
 
@@ -195,6 +223,11 @@ def cat_together():
     # CIRCUITPY-CHANGE: added
     outf = open(args.output_dir + "/out", "wb")
     for fname in glob.glob(args.output_dir + "/*." + args.mode):
+        with open(fname, "rb") as f:
+            lines = f.readlines()
+            all_lines += lines
+    # CIRCUITPY-CHANGE: Check for subdirectories as well.
+    for fname in glob.glob(args.output_dir + "/**/*." + args.mode):
         with open(fname, "rb") as f:
             lines = f.readlines()
             all_lines += lines
@@ -284,6 +317,9 @@ if __name__ == "__main__":
     args.input_filename = sys.argv[3]  # Unused for command=cat
     args.output_dir = sys.argv[4]
     args.output_file = None if len(sys.argv) == 5 else sys.argv[5]  # Unused for command=split
+    # CIRCUITPY-CHANGE
+    if args.output_file == "_":
+        args.output_file = None
 
     if args.mode not in (_MODE_QSTR, _MODE_COMPRESS, _MODE_MODULE, _MODE_ROOT_POINTER):
         print("error: mode %s unrecognised" % sys.argv[2])
@@ -296,7 +332,8 @@ if __name__ == "__main__":
 
     if args.command == "split":
         with io.open(args.input_filename, encoding="utf-8") as infile:
-            process_file(infile)
+            # CIRCUITPY-CHANGE: pass output_file
+            process_file(infile, args.output_file)
 
     if args.command == "cat":
         cat_together()

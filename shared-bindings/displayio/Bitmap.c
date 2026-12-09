@@ -37,8 +37,12 @@
 //|
 //|         :param int width: The number of values wide
 //|         :param int height: The number of values high
-//|         :param int value_count: The number of possible pixel values."""
+//|         :param int value_count: The minimum number of pixel values to store, from 1 to 65536. Storage is
+//|           rounded up to 1, 2, 4, 8 or 16 bits per value, so any value that fits in ``bits_per_value`` can be
+//|           stored, even one that is ``value_count`` or higher. When a `displayio.Palette` is the pixel shader,
+//|           a pixel past the end of the palette is transparent."""
 //|         ...
+//|
 static mp_obj_t displayio_bitmap_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *all_args) {
     mp_arg_check_num(n_args, n_kw, 3, 3, false);
     uint32_t width = mp_arg_validate_int_range(mp_obj_get_int(all_args[0]), 0, 32767, MP_QSTR_width);
@@ -54,7 +58,7 @@ static mp_obj_t displayio_bitmap_make_new(const mp_obj_type_t *type, size_t n_ar
         }
     }
 
-    displayio_bitmap_t *self = mp_obj_malloc(displayio_bitmap_t, &displayio_bitmap_type);
+    displayio_bitmap_t *self = mp_obj_malloc_with_finaliser(displayio_bitmap_t, &displayio_bitmap_type);
     common_hal_displayio_bitmap_construct(self, width, height, bits);
 
     return MP_OBJ_FROM_PTR(self);
@@ -96,6 +100,7 @@ MP_PROPERTY_GETTER(displayio_bitmap_height_obj,
 
 //|     bits_per_value: int
 //|     """Bits per Pixel of the bitmap. (read only)"""
+//|
 static mp_obj_t displayio_bitmap_obj_get_bits_per_value(mp_obj_t self_in) {
     displayio_bitmap_t *self = MP_OBJ_TO_PTR(self_in);
 
@@ -126,6 +131,7 @@ MP_PROPERTY_GETTER(displayio_bitmap_bits_per_value_obj,
 //|
 //|           bitmap[0,1] = 3"""
 //|         ...
+//|
 static mp_obj_t bitmap_subscr(mp_obj_t self_in, mp_obj_t index_obj, mp_obj_t value_obj) {
     if (value_obj == mp_const_none) {
         // delete item
@@ -183,6 +189,7 @@ static mp_obj_t bitmap_subscr(mp_obj_t self_in, mp_obj_t index_obj, mp_obj_t val
 //|     def fill(self, value: int) -> None:
 //|         """Fills the bitmap with the supplied palette index value."""
 //|         ...
+//|
 static mp_obj_t displayio_bitmap_obj_fill(mp_obj_t self_in, mp_obj_t value_obj) {
     displayio_bitmap_t *self = MP_OBJ_TO_PTR(self_in);
     check_for_deinit(self);
@@ -213,6 +220,7 @@ MP_DEFINE_CONST_FUN_OBJ_2(displayio_bitmap_fill_obj, displayio_bitmap_obj_fill);
 //|         notified of the "dirty rectangle" that encloses all modified
 //|         pixels."""
 //|         ...
+//|
 static mp_obj_t displayio_bitmap_obj_dirty(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     displayio_bitmap_t *self = MP_OBJ_TO_PTR(pos_args[0]);
     check_for_deinit(self);
@@ -227,14 +235,11 @@ static mp_obj_t displayio_bitmap_obj_dirty(size_t n_args, const mp_obj_t *pos_ar
     mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
     mp_arg_parse_all(n_args - 1, pos_args + 1, kw_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
 
-    displayio_area_t dirty_area = {
-        .x1 = args[ARG_x1].u_int,
-        .y1 = args[ARG_y1].u_int,
-        .x2 = args[ARG_x2].u_int == -1 ? self->width : args[ARG_x2].u_int,
-        .y2 = args[ARG_y2].u_int == -1 ? self->height : args[ARG_y2].u_int,
-    };
-
-    displayio_bitmap_set_dirty_area(self, &dirty_area);
+    displayio_bitmap_set_dirty(self,
+        args[ARG_x1].u_int,
+        args[ARG_y1].u_int,
+        args[ARG_x2].u_int == -1 ? self->width : args[ARG_x2].u_int,
+        args[ARG_y2].u_int == -1 ? self->height : args[ARG_y2].u_int);
 
     return mp_const_none;
 }
@@ -243,6 +248,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(displayio_bitmap_dirty_obj, 0, displayio_bitmap_obj_d
 //|     def deinit(self) -> None:
 //|         """Release resources allocated by Bitmap."""
 //|         ...
+//|
 //|
 static mp_obj_t displayio_bitmap_obj_deinit(mp_obj_t self_in) {
     displayio_bitmap_t *self = MP_OBJ_TO_PTR(self_in);
@@ -258,6 +264,7 @@ static const mp_rom_map_elem_t displayio_bitmap_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_fill), MP_ROM_PTR(&displayio_bitmap_fill_obj) },
     { MP_ROM_QSTR(MP_QSTR_dirty), MP_ROM_PTR(&displayio_bitmap_dirty_obj) },
     { MP_ROM_QSTR(MP_QSTR_deinit), MP_ROM_PTR(&displayio_bitmap_deinit_obj) },
+    { MP_ROM_QSTR(MP_QSTR___del__), MP_ROM_PTR(&displayio_bitmap_deinit_obj) },
 };
 static MP_DEFINE_CONST_DICT(displayio_bitmap_locals_dict, displayio_bitmap_locals_dict_table);
 

@@ -14,6 +14,10 @@
 #include "nrfx_spim.h"
 #include "nrf_gpio.h"
 
+#if CIRCUITPY_EMMCIO
+#include "common-hal/emmcio/EMMC.h"
+#endif
+
 #ifndef NRFX_SPIM3_ENABLED
 #define NRFX_SPIM3_ENABLED (0)
 #endif
@@ -59,33 +63,9 @@ static const spim_peripheral_t spim_peripherals[] = {
     #endif
 };
 
-static bool never_reset[MP_ARRAY_SIZE(spim_peripherals)];
-
 // Separate RAM area for SPIM3 transmit buffer to avoid SPIM3 hardware errata.
 // https://infocenter.nordicsemi.com/index.jsp?topic=%2Ferrata_nRF52840_Rev2%2FERR%2FnRF52840%2FRev2%2Flatest%2Fanomaly_840_198.html
 static uint8_t *spim3_transmit_buffer = (uint8_t *)SPIM3_BUFFER_RAM_START_ADDR;
-
-void spi_reset(void) {
-    for (size_t i = 0; i < MP_ARRAY_SIZE(spim_peripherals); i++) {
-        if (never_reset[i]) {
-            continue;
-        }
-        nrfx_spim_uninit(&spim_peripherals[i].spim);
-    }
-}
-
-void common_hal_busio_spi_never_reset(busio_spi_obj_t *self) {
-    for (size_t i = 0; i < MP_ARRAY_SIZE(spim_peripherals); i++) {
-        if (self->spim_peripheral == &spim_peripherals[i]) {
-            never_reset[i] = true;
-
-            never_reset_pin_number(self->clock_pin_number);
-            never_reset_pin_number(self->MOSI_pin_number);
-            never_reset_pin_number(self->MISO_pin_number);
-            break;
-        }
-    }
-}
 
 // Convert frequency to clock-speed-dependent value. Choose the next lower baudrate if in between
 // available baudrates.
@@ -125,6 +105,9 @@ static nrf_spim_frequency_t baudrate_to_spim_frequency(const uint32_t baudrate) 
 
 void common_hal_busio_spi_construct(busio_spi_obj_t *self, const mcu_pin_obj_t *clock, const mcu_pin_obj_t *mosi, const mcu_pin_obj_t *miso, bool half_duplex) {
 
+    // Ensure the object starts in its deinit state.
+    common_hal_busio_spi_mark_deinit(self);
+
     if (half_duplex) {
         mp_raise_NotImplementedError_varg(MP_ERROR_TEXT("%q"), MP_QSTR_half_duplex);
     }
@@ -132,6 +115,11 @@ void common_hal_busio_spi_construct(busio_spi_obj_t *self, const mcu_pin_obj_t *
     // Find a free instance, with most desirable (highest freq and not shared) allocated first.
     self->spim_peripheral = NULL;
     for (size_t i = 0; i < MP_ARRAY_SIZE(spim_peripherals); i++) {
+        #if CIRCUITPY_EMMCIO
+        if (spim_peripherals[i].spim.p_reg == NRF_SPIM3 && emmcio_spim3_in_use()) {
+            continue;
+        }
+        #endif
         if ((spim_peripherals[i].spim.p_reg->ENABLE & SPIM_ENABLE_ENABLE_Msk) == 0) {
             self->spim_peripheral = &spim_peripherals[i];
             break;
@@ -178,6 +166,23 @@ bool common_hal_busio_spi_deinited(busio_spi_obj_t *self) {
     return self->clock_pin_number == NO_PIN;
 }
 
+void common_hal_busio_spi_mark_deinit(busio_spi_obj_t *self) {
+    self->clock_pin_number = NO_PIN;
+}
+
+bool common_hal_busio_spi_is_moveable(busio_spi_obj_t *self) {
+    return !common_hal_busio_spi_deinited(self) && !self->has_lock;
+}
+
+bool common_hal_busio_spi_move(busio_spi_obj_t *self, busio_spi_obj_t *destination) {
+    if (!common_hal_busio_spi_is_moveable(self)) {
+        return false;
+    }
+    *destination = *self;
+    common_hal_busio_spi_mark_deinit(self);
+    return true;
+}
+
 void common_hal_busio_spi_deinit(busio_spi_obj_t *self) {
     if (common_hal_busio_spi_deinited(self)) {
         return;
@@ -188,6 +193,8 @@ void common_hal_busio_spi_deinit(busio_spi_obj_t *self) {
     reset_pin_number(self->clock_pin_number);
     reset_pin_number(self->MOSI_pin_number);
     reset_pin_number(self->MISO_pin_number);
+
+    common_hal_busio_spi_mark_deinit(self);
 }
 
 bool common_hal_busio_spi_configure(busio_spi_obj_t *self, uint32_t baudrate, uint8_t polarity, uint8_t phase, uint8_t bits) {
@@ -213,6 +220,9 @@ bool common_hal_busio_spi_configure(busio_spi_obj_t *self, uint32_t baudrate, ui
 }
 
 bool common_hal_busio_spi_try_lock(busio_spi_obj_t *self) {
+    if (common_hal_busio_spi_deinited(self)) {
+        return false;
+    }
     bool grabbed_lock = false;
     // NRFX_CRITICAL_SECTION_ENTER();
     if (!self->has_lock) {

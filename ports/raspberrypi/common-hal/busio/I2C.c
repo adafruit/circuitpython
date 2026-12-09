@@ -13,7 +13,7 @@
 #include "shared-bindings/microcontroller/Pin.h"
 #include "shared-bindings/bitbangio/I2C.h"
 
-#include "src/rp2_common/hardware_gpio/include/hardware/gpio.h"
+#include "hardware/gpio.h"
 
 // Synopsys  DW_apb_i2c  (v2.01)  IP
 
@@ -22,21 +22,14 @@
 // One second
 #define BUS_TIMEOUT_US 1000000
 
-static bool never_reset_i2c[2];
 static i2c_inst_t *i2c[2] = {i2c0, i2c1};
-
-void reset_i2c(void) {
-    for (size_t i = 0; i < 2; i++) {
-        if (never_reset_i2c[i]) {
-            continue;
-        }
-
-        i2c_deinit(i2c[i]);
-    }
-}
 
 void common_hal_busio_i2c_construct(busio_i2c_obj_t *self,
     const mcu_pin_obj_t *scl, const mcu_pin_obj_t *sda, uint32_t frequency, uint32_t timeout) {
+
+    // Ensure object starts in its deinit state.
+    common_hal_busio_i2c_mark_deinit(self);
+
     self->peripheral = NULL;
     // I2C pins have a regular pattern. SCL is always odd and SDA is even. They match up in pairs
     // so we can divide by two to get the instance. This pattern repeats.
@@ -55,7 +48,12 @@ void common_hal_busio_i2c_construct(busio_i2c_obj_t *self,
     mp_arg_validate_int_max(frequency, 1000000, MP_QSTR_frequency);
 
 
-    #if CIRCUITPY_REQUIRE_I2C_PULLUPS
+    // Don't bother to check for pull-ups when the internal pull-ups are used.
+    #if CIRCUITPY_REQUIRE_I2C_PULLUPS && !CIRCUITPY_I2C_ALLOW_INTERNAL_PULL_UP
+
+    // TODO: maybe check the pull-up efficacy with timing scaled by frequency
+    // as is done in espressif, instead of using a fixed 3us.
+
     // Test that the pins are in a high state. (Hopefully indicating they are pulled up.)
     gpio_set_function(sda->number, GPIO_FUNC_SIO);
     gpio_set_function(scl->number, GPIO_FUNC_SIO);
@@ -93,7 +91,7 @@ void common_hal_busio_i2c_construct(busio_i2c_obj_t *self,
     //
     // Do not use the default supplied clock stretching timeout here.
     // It is too short for some devices. Use the busio timeout instead.
-    shared_module_bitbangio_i2c_construct(&self->bitbangio_i2c, scl, sda,
+    shared_module_bitbangio_i2c_construct(&self->bitbangio_i2c, MP_OBJ_FROM_PTR(scl), MP_OBJ_FROM_PTR(sda),
         frequency, BUS_TIMEOUT_US);
 
     self->baudrate = i2c_init(self->peripheral, frequency);
@@ -105,6 +103,12 @@ void common_hal_busio_i2c_construct(busio_i2c_obj_t *self,
 
     gpio_set_function(self->scl_pin, GPIO_FUNC_I2C);
     gpio_set_function(self->sda_pin, GPIO_FUNC_I2C);
+
+    #if CIRCUITPY_I2C_ALLOW_INTERNAL_PULL_UP
+    // Enable the internal pull-ups only once the pins belong to the I2C peripheral.
+    gpio_pull_up(self->scl_pin);
+    gpio_pull_up(self->sda_pin);
+    #endif
 }
 
 bool common_hal_busio_i2c_deinited(busio_i2c_obj_t *self) {
@@ -115,14 +119,29 @@ void common_hal_busio_i2c_deinit(busio_i2c_obj_t *self) {
     if (common_hal_busio_i2c_deinited(self)) {
         return;
     }
-    never_reset_i2c[i2c_hw_index(self->peripheral)] = false;
 
     i2c_deinit(self->peripheral);
 
     reset_pin_number(self->sda_pin);
     reset_pin_number(self->scl_pin);
+    common_hal_busio_i2c_mark_deinit(self);
+}
+
+void common_hal_busio_i2c_mark_deinit(busio_i2c_obj_t *self) {
     self->sda_pin = NO_PIN;
-    self->scl_pin = NO_PIN;
+}
+
+bool common_hal_busio_i2c_is_moveable(busio_i2c_obj_t *self) {
+    return !common_hal_busio_i2c_deinited(self) && !self->has_lock;
+}
+
+bool common_hal_busio_i2c_move(busio_i2c_obj_t *self, busio_i2c_obj_t *destination) {
+    if (!common_hal_busio_i2c_is_moveable(self)) {
+        return false;
+    }
+    *destination = *self;
+    common_hal_busio_i2c_mark_deinit(self);
+    return true;
 }
 
 bool common_hal_busio_i2c_probe(busio_i2c_obj_t *self, uint8_t addr) {
@@ -130,6 +149,9 @@ bool common_hal_busio_i2c_probe(busio_i2c_obj_t *self, uint8_t addr) {
 }
 
 bool common_hal_busio_i2c_try_lock(busio_i2c_obj_t *self) {
+    if (common_hal_busio_i2c_deinited(self)) {
+        return false;
+    }
     bool grabbed_lock = false;
     if (!self->has_lock) {
         grabbed_lock = true;
@@ -146,7 +168,7 @@ void common_hal_busio_i2c_unlock(busio_i2c_obj_t *self) {
     self->has_lock = false;
 }
 
-static uint8_t _common_hal_busio_i2c_write(busio_i2c_obj_t *self, uint16_t addr,
+static mp_negative_errno_t _common_hal_busio_i2c_write(busio_i2c_obj_t *self, uint16_t addr,
     const uint8_t *data, size_t len, bool transmit_stop_bit) {
     if (len == 0) {
         // The RP2040 I2C peripheral will not perform 0 byte writes.
@@ -176,20 +198,20 @@ static uint8_t _common_hal_busio_i2c_write(busio_i2c_obj_t *self, uint16_t addr,
     }
     switch (result) {
         case PICO_ERROR_GENERIC:
-            return MP_ENODEV;
+            return -MP_ENODEV;
         case PICO_ERROR_TIMEOUT:
-            return MP_ETIMEDOUT;
+            return -MP_ETIMEDOUT;
         default:
-            return MP_EIO;
+            return -MP_EIO;
     }
 }
 
-uint8_t common_hal_busio_i2c_write(busio_i2c_obj_t *self, uint16_t addr,
+mp_negative_errno_t common_hal_busio_i2c_write(busio_i2c_obj_t *self, uint16_t addr,
     const uint8_t *data, size_t len) {
     return _common_hal_busio_i2c_write(self, addr, data, len, true);
 }
 
-uint8_t common_hal_busio_i2c_read(busio_i2c_obj_t *self, uint16_t addr,
+mp_negative_errno_t common_hal_busio_i2c_read(busio_i2c_obj_t *self, uint16_t addr,
     uint8_t *data, size_t len) {
     size_t result = i2c_read_timeout_us(self->peripheral, addr, data, len, false, BUS_TIMEOUT_US);
     if (result == len) {
@@ -197,27 +219,20 @@ uint8_t common_hal_busio_i2c_read(busio_i2c_obj_t *self, uint16_t addr,
     }
     switch (result) {
         case PICO_ERROR_GENERIC:
-            return MP_ENODEV;
+            return -MP_ENODEV;
         case PICO_ERROR_TIMEOUT:
-            return MP_ETIMEDOUT;
+            return -MP_ETIMEDOUT;
         default:
-            return MP_EIO;
+            return -MP_EIO;
     }
 }
 
-uint8_t common_hal_busio_i2c_write_read(busio_i2c_obj_t *self, uint16_t addr,
+mp_negative_errno_t common_hal_busio_i2c_write_read(busio_i2c_obj_t *self, uint16_t addr,
     uint8_t *out_data, size_t out_len, uint8_t *in_data, size_t in_len) {
-    uint8_t result = _common_hal_busio_i2c_write(self, addr, out_data, out_len, false);
+    mp_negative_errno_t result = _common_hal_busio_i2c_write(self, addr, out_data, out_len, false);
     if (result != 0) {
         return result;
     }
 
     return common_hal_busio_i2c_read(self, addr, in_data, in_len);
-}
-
-void common_hal_busio_i2c_never_reset(busio_i2c_obj_t *self) {
-    never_reset_i2c[i2c_hw_index(self->peripheral)] = true;
-
-    never_reset_pin_number(self->scl_pin);
-    never_reset_pin_number(self->sda_pin);
 }

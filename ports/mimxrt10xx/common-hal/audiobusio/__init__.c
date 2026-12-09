@@ -173,7 +173,6 @@ static bool i2s_clocking(I2S_Type *peripheral) {
     return false;
 }
 
-
 static bool i2s_queue_available(i2s_t *self) {
     return !self->handle.saiQueue[self->handle.queueUser].data;
 }
@@ -280,7 +279,6 @@ static void i2s_transfer_callback(I2S_Type *base, sai_handle_t *handle, status_t
     }
 }
 
-
 void port_i2s_initialize(i2s_t *self, int instance, sai_transceiver_t *config) {
     if (!i2s_in_use) {
         // need to set audio pll up!
@@ -309,7 +307,7 @@ void port_i2s_initialize(i2s_t *self, int instance, sai_transceiver_t *config) {
         mp_raise_ValueError_varg(MP_ERROR_TEXT("Invalid %q"), MP_QSTR_I2SOut);
     }
     for (size_t i = 0; i < MP_ARRAY_SIZE(self->buffers); i++) {
-        self->buffers[i] = m_malloc(AUDIO_BUFFER_FRAME_COUNT * sizeof(uint32_t));
+        self->buffers[i] = m_malloc_without_collect(AUDIO_BUFFER_FRAME_COUNT * sizeof(uint32_t));
     }
     self->peripheral = peripheral;
     SAI_Init(self->peripheral);
@@ -372,13 +370,14 @@ static void set_sai_clocking_for_sample_rate(uint32_t sample_rate) {
 }
 
 void port_i2s_play(i2s_t *self, mp_obj_t sample, bool loop) {
+    audiosample_check(sample);
     self->sample = sample;
     self->loop = loop;
-    self->bytes_per_sample = audiosample_bits_per_sample(sample) / 8;
-    self->channel_count = audiosample_channel_count(sample);
+    self->bytes_per_sample = audiosample_get_bits_per_sample(sample) / 8;
+    self->channel_count = audiosample_get_channel_count(sample);
     int instance = SAI_GetInstance(self->peripheral);
     i2s_playing |= (1 << instance);
-    uint32_t sample_rate = audiosample_sample_rate(sample);
+    uint32_t sample_rate = audiosample_get_sample_rate(sample);
     if (sample_rate != self->sample_rate) {
         if (__builtin_popcount(i2s_playing) <= 1) {
             // as this is the first/only i2s instance playing audio, we can
@@ -437,8 +436,4 @@ void port_i2s_pause(i2s_t *self) {
 
 void port_i2s_resume(i2s_t *self) {
     self->paused = false;
-}
-
-void i2s_reset() {
-// this port relies on object finalizers for reset
 }

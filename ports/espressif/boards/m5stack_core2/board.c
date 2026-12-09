@@ -310,23 +310,33 @@ static bool pmic_init(busio_i2c_obj_t *i2c) {
     return true;
 }
 
+static fourwire_fourwire_obj_t board_display_bus;
+busdisplay_busdisplay_obj_t board_display;
+
 static bool display_init(void) {
     busio_spi_obj_t *spi = common_hal_board_create_spi(0);
-    fourwire_fourwire_obj_t *bus = &allocate_display_bus()->fourwire_bus;
+    fourwire_fourwire_obj_t *bus = displayio_native_init(&board_display_bus, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
+    if (bus == NULL) {
+        return false;
+    }
     bus->base.type = &fourwire_fourwire_type;
 
     common_hal_fourwire_fourwire_construct(
         bus,
         spi,
-        &pin_GPIO15,    // DC
-        &pin_GPIO5,     // CS
-        NULL,           // RST
+        MP_OBJ_FROM_PTR(&pin_GPIO15),    // DC
+        MP_OBJ_FROM_PTR(&pin_GPIO5),     // CS
+        mp_const_none,           // RST
         32000000,       // baudrate
         0,              // polarity
         0               // phase
         );
 
-    busdisplay_busdisplay_obj_t *display = &allocate_display()->display;
+    busdisplay_busdisplay_obj_t *display = displayio_native_init(&board_display, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+
+    if (display == NULL) {
+        return false;
+    }
     display->base.type = &busdisplay_busdisplay_type;
 
     common_hal_busdisplay_busdisplay_construct(
@@ -359,6 +369,7 @@ static bool display_init(void) {
         false,          // SH1107_addressing
         50000           // backlight pwm frequency
         );
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 
     return true;
 }

@@ -6,6 +6,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "shared-module/synthio/__init__.h"
+#include "shared-bindings/audiocore/__init__.h"
 #include "shared-bindings/synthio/__init__.h"
 #include "shared-module/synthio/Biquad.h"
 #include "shared-module/synthio/Note.h"
@@ -13,18 +14,15 @@
 #include <math.h>
 #include <stdlib.h>
 
-mp_float_t synthio_global_rate_scale;
+#define MP_PI MICROPY_FLOAT_CONST(3.14159265358979323846)
+
+mp_float_t synthio_global_rate_scale, synthio_global_W_scale;
 uint8_t synthio_global_tick;
 
 static const int16_t square_wave[] = {-32768, 32767};
 
 static const uint16_t notes[] = {8372, 8870, 9397, 9956, 10548, 11175, 11840,
                                  12544, 13290, 14080, 14917, 15804}; // 9th octave
-
-
-static int64_t round_float_to_int64(mp_float_t f) {
-    return (int64_t)(f + MICROPY_FLOAT_CONST(0.5));
-}
 
 mp_float_t common_hal_synthio_midi_to_hz_float(mp_float_t arg) {
     return common_hal_synthio_voct_to_hz_float(arg / 12. - 3);
@@ -126,28 +124,24 @@ static synthio_envelope_definition_t *synthio_synth_get_note_envelope(synthio_sy
 }
 
 
-#define RANGE_LOW (-28000)
-#define RANGE_HIGH (28000)
 #define RANGE_SHIFT (16)
-#define RANGE_SCALE (0xfffffff / (32768 * CIRCUITPY_SYNTHIO_MAX_CHANNELS - RANGE_HIGH))
 
 // dynamic range compression via a downward compressor with hard knee
 //
 // When the output value is within the range +-28000 (about 85% of full scale),
 // it is unchanged. Otherwise, it undergoes a gain reduction so that the
-// largest possible values, (+32768,-32767) * CIRCUITPY_SYNTHIO_MAX_CHANNELS,
+// largest possible values, (+32768,-32767) * count,
 // still fit within the output range
 //
 // This produces a much louder overall volume with multiple voices, without
 // much additional processing.
 //
 // https://en.wikipedia.org/wiki/Dynamic_range_compression
-static
-int16_t mix_down_sample(int32_t sample) {
-    if (sample < RANGE_LOW) {
-        sample = (((sample - RANGE_LOW) * RANGE_SCALE) >> RANGE_SHIFT) + RANGE_LOW;
-    } else if (sample > RANGE_HIGH) {
-        sample = (((sample - RANGE_HIGH) * RANGE_SCALE) >> RANGE_SHIFT) + RANGE_HIGH;
+int16_t synthio_mix_down_sample(int32_t sample, int32_t scale) {
+    if (sample < SYNTHIO_MIX_DOWN_RANGE_LOW) {
+        sample = (((sample - SYNTHIO_MIX_DOWN_RANGE_LOW) * scale) >> RANGE_SHIFT) + SYNTHIO_MIX_DOWN_RANGE_LOW;
+    } else if (sample > SYNTHIO_MIX_DOWN_RANGE_HIGH) {
+        sample = (((sample - SYNTHIO_MIX_DOWN_RANGE_HIGH) * scale) >> RANGE_SHIFT) + SYNTHIO_MIX_DOWN_RANGE_HIGH;
     }
     return sample;
 }
@@ -155,7 +149,7 @@ int16_t mix_down_sample(int32_t sample) {
 static bool synth_note_into_buffer(synthio_synth_t *synth, int chan, int32_t *out_buffer32, int16_t dur, int16_t loudness[2]) {
     mp_obj_t note_obj = synth->span.note_obj[chan];
 
-    int32_t sample_rate = synth->sample_rate;
+    int32_t sample_rate = synth->base.sample_rate;
 
 
     uint32_t dds_rate;
@@ -184,23 +178,15 @@ static bool synth_note_into_buffer(synthio_synth_t *synth, int chan, int32_t *ou
         if (note->waveform_buf.buf) {
             waveform = note->waveform_buf.buf;
             waveform_length = note->waveform_buf.len;
-            if (note->waveform_loop_start > 0 && note->waveform_loop_start < waveform_length) {
-                waveform_start = note->waveform_loop_start;
-            }
-            if (note->waveform_loop_end > waveform_start && note->waveform_loop_end < waveform_length) {
-                waveform_length = note->waveform_loop_end;
-            }
+            waveform_start = (uint32_t)synthio_block_slot_get_limited(&note->waveform_loop_start, 0, waveform_length - 1);
+            waveform_length = (uint32_t)synthio_block_slot_get_limited(&note->waveform_loop_end, waveform_start + 1, waveform_length);
         }
         dds_rate = synthio_frequency_convert_scaled_to_dds((uint64_t)frequency_scaled * (waveform_length - waveform_start), sample_rate);
         if (note->ring_frequency_scaled != 0 && note->ring_waveform_buf.buf) {
             ring_waveform = note->ring_waveform_buf.buf;
             ring_waveform_length = note->ring_waveform_buf.len;
-            if (note->ring_waveform_loop_start > 0 && note->ring_waveform_loop_start < ring_waveform_length) {
-                ring_waveform_start = note->waveform_loop_start;
-            }
-            if (note->ring_waveform_loop_end > ring_waveform_start && note->ring_waveform_loop_end < ring_waveform_length) {
-                ring_waveform_length = note->ring_waveform_loop_end;
-            }
+            ring_waveform_start = (uint32_t)synthio_block_slot_get_limited(&note->ring_waveform_loop_start, 0, ring_waveform_length - 1);
+            ring_waveform_length = (uint32_t)synthio_block_slot_get_limited(&note->ring_waveform_loop_end, ring_waveform_start + 1, ring_waveform_length);
             ring_dds_rate = synthio_frequency_convert_scaled_to_dds((uint64_t)note->ring_frequency_bent * (ring_waveform_length - ring_waveform_start), sample_rate);
             uint32_t lim = ring_waveform_length << SYNTHIO_FREQUENCY_SHIFT;
             if (ring_dds_rate > lim / sizeof(int16_t)) {
@@ -213,21 +199,20 @@ static bool synth_note_into_buffer(synthio_synth_t *synth, int chan, int32_t *ou
     uint32_t lim = waveform_length << SYNTHIO_FREQUENCY_SHIFT;
     uint32_t accum = synth->accum[chan];
 
-    if (dds_rate > lim / 2) {
+    if (dds_rate > (lim - offset) / 2) {
         // beyond nyquist, can't play note
         return false;
     }
 
-    // can happen if note waveform gets set mid-note, but the expensive modulo is usually avoided
-    if (accum > lim) {
-        accum = accum % lim + offset;
+    if (accum >= lim) {
+        accum = accum < offset ? offset : offset + (accum - offset) % (lim - offset);
     }
 
     // first, fill with waveform
     for (uint16_t i = 0; i < dur; i++) {
         accum += dds_rate;
         // because dds_rate is low enough, the subtraction is guaranteed to go back into range, no expensive modulo needed
-        if (accum > lim) {
+        if (accum >= lim) {
             accum = accum - lim + offset;
         }
         int16_t idx = accum >> SYNTHIO_FREQUENCY_SHIFT;
@@ -236,31 +221,30 @@ static bool synth_note_into_buffer(synthio_synth_t *synth, int chan, int32_t *ou
     synth->accum[chan] = accum;
 
     if (ring_dds_rate) {
-        if (ring_dds_rate > lim / 2) {
+        accum = synth->ring_accum[chan];
+        offset = ring_waveform_start << SYNTHIO_FREQUENCY_SHIFT;
+        lim = ring_waveform_length << SYNTHIO_FREQUENCY_SHIFT;
+
+        if (ring_dds_rate > (lim - offset) / 2) {
             // beyond nyquist, can't play ring (but did synth main sound so
             // return true)
             return true;
         }
 
-        // now modulate by ring and accumulate
-        accum = synth->ring_accum[chan];
-        offset = ring_waveform_start << SYNTHIO_FREQUENCY_SHIFT;
-        lim = ring_waveform_length << SYNTHIO_FREQUENCY_SHIFT;
-
         // can happen if note waveform gets set mid-note, but the expensive modulo is usually avoided
-        if (accum > lim) {
-            accum = accum % lim + offset;
+        if (accum >= lim) {
+            accum = accum < offset ? offset : offset + (accum - offset) % (lim - offset);
         }
 
         for (uint16_t i = 0; i < dur; i++) {
             accum += ring_dds_rate;
             // because dds_rate is low enough, the subtraction is guaranteed to go back into range, no expensive modulo needed
-            if (accum > lim) {
+            if (accum >= lim) {
                 accum = accum - lim + offset;
             }
             int16_t idx = accum >> SYNTHIO_FREQUENCY_SHIFT;
-            int16_t wi = (ring_waveform[idx] * out_buffer32[i]) / 32768;
-            out_buffer32[i] = wi;
+            int32_t wi = (ring_waveform[idx] * out_buffer32[i]) / 32768;
+            out_buffer32[i] = wi > 32767 ? 32767 : wi;
         }
         synth->ring_accum[chan] = accum;
     }
@@ -278,17 +262,54 @@ static mp_obj_t synthio_synth_get_note_filter(mp_obj_t note_obj) {
     return mp_const_none;
 }
 
-static void sum_with_loudness(int32_t *out_buffer32, int32_t *tmp_buffer32, int16_t loudness[2], size_t dur, int synth_chan) {
+// Rather than immediately changing the loudness of audio playback, we keep a separate buffer of
+// the "active" loudness and wait until we meet the conditions of a "zero crossing". A zero crossing
+// occurs when either the current value is 0 or the value changes from negative to positive or
+// vice-versa. This is detected by keeping a copy of the previous frame of audio data and checking
+// to see if the sign of the value has changed. By only changing loudness during zero crossings, we
+// avoid audible pops/clicks which can be unpleasant.
+static void assign_loudness(int32_t word, int32_t *last_word, int16_t active_loudness[2], int16_t pending_loudness[2]) {
+    // If the active loudness already matches the pending loudness, exit early.
+    if (MP_LIKELY(active_loudness[0] == pending_loudness[0]) && MP_LIKELY(active_loudness[1] == pending_loudness[1])) {
+        return;
+    }
+
+    // Check for a zero crossing: current value is 0 or has changed sign from the previous value.
+    if (word == 0 || (*last_word != 0 && ((*last_word > 0) == (word < 0) || (*last_word < 0) == (word > 0)))) {
+        // Copy over our pending loudness. Will cause future calls to `assign_loudness` to exit
+        // early.
+        active_loudness[0] = pending_loudness[0];
+        active_loudness[1] = pending_loudness[1];
+    } else {
+        // Update our copy of the previous word for future comparisons (an initial value of 0 is
+        // ignored).
+        *last_word = word;
+    }
+}
+
+static void sum_with_loudness(int32_t *out_buffer32, int32_t *tmp_buffer32, int16_t active_loudness[2], int16_t pending_loudness[2], size_t dur, int synth_chan) {
+    int32_t word, last_word = 0;
     if (synth_chan == 1) {
         for (size_t i = 0; i < dur; i++) {
-            *out_buffer32++ += (*tmp_buffer32++ *loudness[0]) >> 16;
+            word = *tmp_buffer32++;
+            assign_loudness(word, &last_word, active_loudness, pending_loudness);
+            *out_buffer32++ += synthio_sat16((word * active_loudness[0]), 16);
         }
     } else {
         for (size_t i = 0; i < dur; i++) {
-            *out_buffer32++ += (*tmp_buffer32 * loudness[0]) >> 16;
-            *out_buffer32++ += (*tmp_buffer32++ *loudness[1]) >> 16;
+            word = *tmp_buffer32;
+            assign_loudness(word, &last_word, active_loudness, pending_loudness);
+            *out_buffer32++ += synthio_sat16((word * active_loudness[0]), 16);
+            *out_buffer32++ += synthio_sat16((word * active_loudness[1]), 16);
+            tmp_buffer32++;
         }
     }
+
+    // Force the active loudness to match the pending loudness just in case the conditions of a
+    // zero crossing weren't met within the last `SYNTHIO_MAX_DUR` frames. Will ensure minimal
+    // delay in amplitude or panning changes at the potential expensive of an audible pop.
+    active_loudness[0] = pending_loudness[0];
+    active_loudness[1] = pending_loudness[1];
 }
 
 void synthio_synth_synthesize(synthio_synth_t *synth, uint8_t **bufptr, uint32_t *buffer_length, uint8_t channel) {
@@ -299,7 +320,7 @@ void synthio_synth_synthesize(synthio_synth_t *synth, uint8_t **bufptr, uint32_t
         return;
     }
 
-    shared_bindings_synthio_lfo_tick(synth->sample_rate);
+    shared_bindings_synthio_lfo_tick(synth->base.sample_rate, SYNTHIO_MAX_DUR);
 
     synth->buffer_index = !synth->buffer_index;
     synth->other_channel = 1 - channel;
@@ -308,9 +329,9 @@ void synthio_synth_synthesize(synthio_synth_t *synth, uint8_t **bufptr, uint32_t
     uint16_t dur = MIN(SYNTHIO_MAX_DUR, synth->span.dur);
     synth->span.dur -= dur;
 
-    int32_t out_buffer32[SYNTHIO_MAX_DUR * synth->channel_count];
+    int32_t out_buffer32[SYNTHIO_MAX_DUR * synth->base.channel_count];
     int32_t tmp_buffer32[SYNTHIO_MAX_DUR];
-    memset(out_buffer32, 0, synth->channel_count * dur * sizeof(int32_t));
+    memset(out_buffer32, 0, synth->base.channel_count * dur * sizeof(int32_t));
 
     for (int chan = 0; chan < CIRCUITPY_SYNTHIO_MAX_CHANNELS; chan++) {
         mp_obj_t note_obj = synth->span.note_obj[chan];
@@ -335,19 +356,20 @@ void synthio_synth_synthesize(synthio_synth_t *synth, uint8_t **bufptr, uint32_t
         mp_obj_t filter_obj = synthio_synth_get_note_filter(note_obj);
         if (filter_obj != mp_const_none) {
             synthio_note_obj_t *note = MP_OBJ_TO_PTR(note_obj);
-            synthio_biquad_filter_samples(&note->filter_state, tmp_buffer32, dur);
+            common_hal_synthio_biquad_tick(filter_obj);
+            synthio_biquad_filter_samples(filter_obj, &note->filter_state, tmp_buffer32, dur);
         }
 
         // adjust loudness by envelope
-        sum_with_loudness(out_buffer32, tmp_buffer32, loudness, dur, synth->channel_count);
+        sum_with_loudness(out_buffer32, tmp_buffer32, synth->active_loudness[chan], loudness, dur, synth->base.channel_count);
     }
 
     int16_t *out_buffer16 = (int16_t *)(void *)synth->buffers[synth->buffer_index];
 
     // mix down audio
-    for (size_t i = 0; i < dur * synth->channel_count; i++) {
+    for (size_t i = 0; i < dur * synth->base.channel_count; i++) {
         int32_t sample = out_buffer32[i];
-        out_buffer16[i] = mix_down_sample(sample);
+        out_buffer16[i] = synthio_mix_down_sample(sample, SYNTHIO_MIX_DOWN_SCALE(CIRCUITPY_SYNTHIO_MAX_CHANNELS));
     }
 
     // advance envelope states
@@ -359,7 +381,7 @@ void synthio_synth_synthesize(synthio_synth_t *synth, uint8_t **bufptr, uint32_t
         synthio_envelope_state_step(&synth->envelope_state[chan], synthio_synth_get_note_envelope(synth, note_obj), dur);
     }
 
-    *buffer_length = synth->last_buffer_length = dur * SYNTHIO_BYTES_PER_SAMPLE * synth->channel_count;
+    *buffer_length = synth->last_buffer_length = dur * SYNTHIO_BYTES_PER_SAMPLE * synth->base.channel_count;
     *bufptr = (uint8_t *)out_buffer16;
 }
 
@@ -370,17 +392,14 @@ void synthio_synth_reset_buffer(synthio_synth_t *synth, bool single_channel_outp
     synth->other_channel = -1;
 }
 
-bool synthio_synth_deinited(synthio_synth_t *synth) {
-    return synth->buffers[0] == NULL;
-}
-
 void synthio_synth_deinit(synthio_synth_t *synth) {
     synth->buffers[0] = NULL;
     synth->buffers[1] = NULL;
+    audiosample_mark_deinit(&synth->base);
 }
 
 void synthio_synth_envelope_set(synthio_synth_t *synth, mp_obj_t envelope_obj) {
-    synthio_envelope_definition_set(&synth->global_envelope_definition, envelope_obj, synth->sample_rate);
+    synthio_envelope_definition_set(&synth->global_envelope_definition, envelope_obj, synth->base.sample_rate);
     synth->envelope_obj = envelope_obj;
 }
 
@@ -392,28 +411,20 @@ void synthio_synth_init(synthio_synth_t *synth, uint32_t sample_rate, int channe
     synthio_synth_parse_waveform(&synth->waveform_bufinfo, waveform_obj);
     mp_arg_validate_int_range(channel_count, 1, 2, MP_QSTR_channel_count);
     synth->buffer_length = SYNTHIO_MAX_DUR * SYNTHIO_BYTES_PER_SAMPLE * channel_count;
-    synth->buffers[0] = m_malloc(synth->buffer_length);
-    synth->buffers[1] = m_malloc(synth->buffer_length);
-    synth->channel_count = channel_count;
+    synth->buffers[0] = m_malloc_without_collect(synth->buffer_length);
+    synth->buffers[1] = m_malloc_without_collect(synth->buffer_length);
+    synth->base.channel_count = channel_count;
+    synth->base.single_buffer = false;
     synth->other_channel = -1;
     synth->waveform_obj = waveform_obj;
-    synth->sample_rate = sample_rate;
+    synth->base.sample_rate = sample_rate;
+    synth->base.bits_per_sample = 16;
+    synth->base.samples_signed = true;
+    synth->base.max_buffer_length = synth->buffer_length;
     synthio_synth_envelope_set(synth, envelope_obj);
 
     for (size_t i = 0; i < CIRCUITPY_SYNTHIO_MAX_CHANNELS; i++) {
         synth->span.note_obj[i] = SYNTHIO_SILENCE;
-    }
-}
-
-void synthio_synth_get_buffer_structure(synthio_synth_t *synth, bool single_channel_output,
-    bool *single_buffer, bool *samples_signed, uint32_t *max_buffer_length, uint8_t *spacing) {
-    *single_buffer = false;
-    *samples_signed = true;
-    *max_buffer_length = synth->buffer_length;
-    if (single_channel_output) {
-        *spacing = synth->channel_count;
-    } else {
-        *spacing = 1;
     }
 }
 
@@ -459,8 +470,15 @@ static int find_channel_with_note(synthio_synth_t *synth, mp_obj_t note) {
 bool synthio_span_change_note(synthio_synth_t *synth, mp_obj_t old_note, mp_obj_t new_note) {
     int channel;
     if (new_note != SYNTHIO_SILENCE && (channel = find_channel_with_note(synth, new_note)) != -1) {
-        // note already playing, re-enter attack phase
-        synth->envelope_state[channel].state = SYNTHIO_ENVELOPE_STATE_ATTACK;
+        if (synth->envelope_state[channel].level == 0) {
+            // released and already decayed to silence, but not yet reaped:
+            // treat this like a fresh press, not a swell from 0
+            synthio_envelope_state_init(&synth->envelope_state[channel], synthio_synth_get_note_envelope(synth, new_note));
+            synth->accum[channel] = 0;
+        } else {
+            // note already playing, re-enter attack phase
+            synth->envelope_state[channel].state = SYNTHIO_ENVELOPE_STATE_ATTACK;
+        }
         return true;
     }
     channel = find_channel_with_note(synth, old_note);
@@ -478,7 +496,9 @@ bool synthio_span_change_note(synthio_synth_t *synth, mp_obj_t old_note, mp_obj_
 }
 
 uint64_t synthio_frequency_convert_float_to_scaled(mp_float_t val) {
-    return round_float_to_int64(val * (1 << SYNTHIO_FREQUENCY_SHIFT));
+    // Callers limit val to 0-32767 Hz, so the rounded result is below 2^31.
+    // It is stored in int32_t fields, so a 32-bit conversion is enough.
+    return (uint32_t)(val * (1 << SYNTHIO_FREQUENCY_SHIFT) + MICROPY_FLOAT_CONST(0.5));
 }
 
 uint32_t synthio_frequency_convert_float_to_dds(mp_float_t frequency_hz, int32_t sample_rate) {
@@ -489,8 +509,10 @@ uint32_t synthio_frequency_convert_scaled_to_dds(uint64_t frequency_scaled, int3
     return (sample_rate / 2 + frequency_scaled) / sample_rate;
 }
 
-void shared_bindings_synthio_lfo_tick(uint32_t sample_rate) {
-    synthio_global_rate_scale = (mp_float_t)SYNTHIO_MAX_DUR / sample_rate;
+void shared_bindings_synthio_lfo_tick(uint32_t sample_rate, uint16_t num_samples) {
+    mp_float_t recip_sample_rate = MICROPY_FLOAT_CONST(1.) / sample_rate;
+    synthio_global_rate_scale = num_samples * recip_sample_rate;
+    synthio_global_W_scale = (2 * MP_PI) * recip_sample_rate;
     synthio_global_tick++;
 }
 

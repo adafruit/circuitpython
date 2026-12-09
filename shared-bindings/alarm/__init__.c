@@ -44,6 +44,7 @@
 //| For more information about working with alarms and light/deep sleep in CircuitPython,
 //| see `this Learn guide <https://learn.adafruit.com/deep-sleep-with-circuitpython>`_.
 //| """
+//|
 
 //| sleep_memory: SleepMemory
 //| """Memory that persists during deep sleep.
@@ -53,6 +54,7 @@
 //| """The most recently triggered alarm. If CircuitPython was sleeping, the alarm that woke it from sleep.
 //| If no alarm occurred since the last hard reset or soft restart, value is ``None``.
 //| """
+//|
 //|
 
 // wake_alarm is implemented as a dictionary entry, so there's no code here.
@@ -90,6 +92,7 @@ static void validate_objs_are_alarms(size_t n_args, const mp_obj_t *objs) {
 //|     """
 //|     ...
 //|
+//|
 static mp_obj_t alarm_light_sleep_until_alarms(size_t n_args, const mp_obj_t *args) {
     if (n_args == 0) {
         return mp_const_none;
@@ -119,6 +122,9 @@ MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(alarm_light_sleep_until_alarms_obj, 1, MP_OB
 //|
 //|     If no alarms are specified, the microcontroller will deep sleep until reset.
 //|
+//|     You cannot initiate a deep sleep from the REPL.
+//|     You must call `exit_and_deep_sleep_until_alarms()` from a program file.
+//|
 //|     :param circuitpython_typing.Alarm alarms: the alarms that can wake the microcontroller.
 //|     :param Sequence[digitalio.DigitalInOut] preserve_dios: A sequence of `DigitalInOut` objects
 //|       whose state should be preserved during deep sleep.
@@ -131,6 +137,8 @@ MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(alarm_light_sleep_until_alarms_obj, 1, MP_OB
 //|
 //|     Preserving `DigitalInOut` states during deep sleep can be used to ensure that
 //|     external or on-board devices are powered or unpowered during sleep, among other purposes.
+//|     Once the board wakes up from deep sleep, the `DigitalInOut` states are no longer preserved
+//|     and must be restored by your code.
 //|
 //|     On some microcontrollers, some pins cannot remain in their original state for hardware reasons.
 //|
@@ -148,6 +156,9 @@ MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(alarm_light_sleep_until_alarms_obj, 1, MP_OB
 //|     the connection will be maintained and the system will not go into deep sleep.**
 //|     This allows the user to interrupt an existing program with ctrl-C,
 //|     and to edit the files in CIRCUITPY, which would not be possible in true deep sleep.
+//|     When the alarm occurs, ``boot.py`` is not run again. A display set as
+//|     `supervisor.runtime.display <supervisor.Runtime.display>` stays in use,
+//|     so check that property before creating the display again.
 //|
 //|     If CircuitPython goes into a true deep sleep, and USB or BLE is reconnected,
 //|     the next deep sleep will still be a true deep sleep. You must do a hard reset
@@ -172,6 +183,7 @@ MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(alarm_light_sleep_until_alarms_obj, 1, MP_OB
 //|     """
 //|     ...
 //|
+//|
 static mp_obj_t alarm_exit_and_deep_sleep_until_alarms(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     enum { ARG_preserve_dios };
     static const mp_arg_t allowed_args[] = {
@@ -186,6 +198,11 @@ static mp_obj_t alarm_exit_and_deep_sleep_until_alarms(size_t n_args, const mp_o
 
     mp_obj_t preserve_dios = args[ARG_preserve_dios].u_obj;
     const size_t num_dios = (size_t)MP_OBJ_SMALL_INT_VALUE(mp_obj_len(preserve_dios));
+    #if !CIRCUITPY_ALARM_PRESERVE_DIOS
+    if (num_dios > 0) {
+        mp_raise_NotImplementedError_varg(MP_ERROR_TEXT("%q"), MP_QSTR_preserve_dios);
+    }
+    #endif
     digitalio_digitalinout_obj_t *dios_array[num_dios];
 
     for (mp_uint_t i = 0; i < num_dios; i++) {
@@ -196,7 +213,7 @@ static mp_obj_t alarm_exit_and_deep_sleep_until_alarms(size_t n_args, const mp_o
     common_hal_alarm_set_deep_sleep_alarms(n_args, pos_args, num_dios, dios_array);
 
     // Raise an exception, which will be processed in main.c.
-    mp_raise_type_arg(&mp_type_DeepSleepRequest, NULL);
+    mp_raise_type(&mp_type_DeepSleepRequest);
 
     // Doesn't get here.
     return mp_const_none;

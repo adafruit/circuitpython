@@ -8,8 +8,14 @@
 #include "py/runtime.h"
 #include "common-hal/audiopwmio/PWMAudioOut.h"
 #include "shared-bindings/audiopwmio/PWMAudioOut.h"
+#include "shared-bindings/microcontroller/Pin.h"
 
 #include "timers.h"
+
+// An entry is a number of sample ticks, after which the pin toggles. A HOLD entry
+// doesn't toggle: it lets a span without a transition, such as silence, be queued.
+#define HOLD (0x8000)
+#define DURATION_MASK (0x7fff)
 
 // TODO: support multiple concurrently active outputs.
 static TIM_HandleTypeDef tim_handle;
@@ -39,9 +45,9 @@ static void start_timer(audiopwmio_pwmaudioout_obj_t *self) {
         return;
     }
 
-    self->period = self->buffer[0][self->buffer_ptr[0]];
-    if (self->pin[1] && self->period > self->buffer[1][self->buffer_ptr[1]]) {
-        self->period = self->buffer[1][self->buffer_ptr[1]];
+    self->period = self->buffer[0][self->buffer_ptr[0]] & DURATION_MASK;
+    if (self->pin[1] && self->period > (self->buffer[1][self->buffer_ptr[1]] & DURATION_MASK)) {
+        self->period = self->buffer[1][self->buffer_ptr[1]] & DURATION_MASK;
     }
 
     // Set the new period
@@ -53,6 +59,22 @@ static void start_timer(audiopwmio_pwmaudioout_obj_t *self) {
     tim_handle.Instance->CR1 |= TIM_CR1_CEN; // Resume timer
     tim_handle.Instance->CR1 |= TIM_CR1_URS; // Disable non-overflow interrupts
     __HAL_TIM_ENABLE_IT(&tim_handle, TIM_IT_UPDATE);
+}
+
+static void queue_entry(audiopwmio_pwmaudioout_obj_t *self, int8_t channel, uint16_t entry, bool replicate) {
+    self->buffer[channel][self->buffer_length[channel]++] = entry;
+    if (replicate) {
+        self->buffer[1 - channel][self->buffer_length[1 - channel]++] = entry;
+    }
+}
+
+// Queue a channel's span so far as a HOLD entry. Two ticks stay pending, so a
+// transition on the next sample is queued as before.
+static void hold_span(audiopwmio_pwmaudioout_obj_t *self, int8_t channel, bool replicate) {
+    if (self->len[channel] > 2) {
+        queue_entry(self, channel, HOLD | (self->len[channel] - 2), replicate);
+        self->len[channel] = 2;
+    }
 }
 
 static bool fill_buffers(audiopwmio_pwmaudioout_obj_t *self) {
@@ -99,15 +121,23 @@ static bool fill_buffers(audiopwmio_pwmaudioout_obj_t *self) {
                 int8_t new_pos = (val > threshold) - (val < -threshold);
                 if (new_pos == -self->pos[channel]) {
                     if (self->len[channel] > 1) {
-                        self->buffer[channel][self->buffer_length[channel]++] = self->len[channel];
-                        if (replicate) {
-                            self->buffer[1 - channel][self->buffer_length[1 - channel]++] = self->len[channel];
-                        }
+                        queue_entry(self, channel, self->len[channel], replicate);
                         self->len[channel] = 0;
                     }
                     self->pos[channel] = new_pos;
                 }
-                self->len[channel]++;
+                if (++self->len[channel] == DURATION_MASK) {
+                    hold_span(self, channel, replicate);
+                }
+            }
+        }
+        // A block without a transition, such as silence, is queued as it is, so
+        // a silent source doesn't keep this loop reading forever.
+        if (get_buffer_result == GET_BUFFER_MORE_DATA) {
+            for (int8_t channel = 0; channel < effective_channels; channel++) {
+                if (!self->buffer_length[channel]) {
+                    hold_span(self, channel, replicate);
+                }
             }
         }
     } while (get_buffer_result == GET_BUFFER_MORE_DATA &&
@@ -116,10 +146,7 @@ static bool fill_buffers(audiopwmio_pwmaudioout_obj_t *self) {
     if (get_buffer_result == GET_BUFFER_DONE) {
         // It's the final countdown
         for (int8_t channel = 0; channel < effective_channels; channel++) {
-            self->buffer[channel][self->buffer_length[channel]++] = self->len[channel];
-            if (replicate) {
-                self->buffer[1 - channel][self->buffer_length[1 - channel]++] = self->len[channel];
-            }
+            queue_entry(self, channel, self->len[channel], replicate);
         }
 
         if (self->loop) {
@@ -153,17 +180,23 @@ static void pwmaudioout_event_handler(void) {
 
             bool refill = false;
 
-            active_audio->buffer[0][active_audio->buffer_ptr[0]] -= active_audio->period;
-            if (!active_audio->buffer[0][active_audio->buffer_ptr[0]]) {
-                toggle_pin(0);
+            uint16_t *entry = &active_audio->buffer[0][active_audio->buffer_ptr[0]];
+            *entry -= active_audio->period;
+            if (!(*entry & DURATION_MASK)) {
+                if (!(*entry & HOLD)) {
+                    toggle_pin(0);
+                }
                 if (++(active_audio->buffer_ptr[0]) >= active_audio->buffer_length[0]) {
                     refill = true;
                 }
             }
             if (active_audio->pin[1]) {
-                active_audio->buffer[1][active_audio->buffer_ptr[1]] -= active_audio->period;
-                if (!active_audio->buffer[1][active_audio->buffer_ptr[1]]) {
-                    toggle_pin(1);
+                entry = &active_audio->buffer[1][active_audio->buffer_ptr[1]];
+                *entry -= active_audio->period;
+                if (!(*entry & DURATION_MASK)) {
+                    if (!(*entry & HOLD)) {
+                        toggle_pin(1);
+                    }
                     if (++(active_audio->buffer_ptr[1]) >= active_audio->buffer_length[1]) {
                         refill = true;
                     }
@@ -191,6 +224,11 @@ static void pwmaudioout_event_handler(void) {
     }
 }
 
+static void mark_deinit(audiopwmio_pwmaudioout_obj_t *self) {
+    self->pin[0] = NULL;
+    self->pin[1] = NULL;
+}
+
 // Caller validates that pins are free.
 void common_hal_audiopwmio_pwmaudioout_construct(audiopwmio_pwmaudioout_obj_t *self,
     const mcu_pin_obj_t *left_channel, const mcu_pin_obj_t *right_channel, uint16_t quiescent_value) {
@@ -199,12 +237,19 @@ void common_hal_audiopwmio_pwmaudioout_construct(audiopwmio_pwmaudioout_obj_t *s
     self->pin[0] = left_channel;
     self->pin[1] = right_channel;
     set_drive_mode(left_channel, GPIO_MODE_OUTPUT_PP);
+    common_hal_mcu_pin_claim(left_channel);
     if (right_channel) {
         set_drive_mode(right_channel, GPIO_MODE_OUTPUT_PP);
+        common_hal_mcu_pin_claim(right_channel);
     }
 
     self->buffer[0] = NULL;
     self->buffer[1] = NULL;
+
+    #if MICROPY_MALLOC_USES_ALLOCATED_SIZE
+    self->buffer_size[0] = 0;
+    self->buffer_size[1] = 0;
+    #endif
 
     self->quiescent_value = quiescent_value;
 }
@@ -214,9 +259,22 @@ bool common_hal_audiopwmio_pwmaudioout_deinited(audiopwmio_pwmaudioout_obj_t *se
 }
 
 static void free_buffers(audiopwmio_pwmaudioout_obj_t *self) {
+    #if MICROPY_MALLOC_USES_ALLOCATED_SIZE
+    m_free(self->buffer[0], self->buffer_size[0]);
+    self->buffer_size[0] = 0;
+    #else
     m_free(self->buffer[0]);
+    #endif
+
     self->buffer[0] = NULL;
+
+    #if MICROPY_MALLOC_USES_ALLOCATED_SIZE
+    m_free(self->buffer[1], self->buffer_size[1]);
+    self->buffer_size[1] = 0;
+    #else
     m_free(self->buffer[1]);
+    #endif
+
     self->buffer[1] = NULL;
 }
 
@@ -228,8 +286,9 @@ void common_hal_audiopwmio_pwmaudioout_deinit(audiopwmio_pwmaudioout_obj_t *self
 
     free_buffers(self);
 
-    self->pin[0] = 0;
-    self->pin[1] = 0;
+    common_hal_reset_pin(self->pin[0]);
+    common_hal_reset_pin(self->pin[1]);
+    mark_deinit(self);
 }
 
 void common_hal_audiopwmio_pwmaudioout_play(audiopwmio_pwmaudioout_obj_t *self, mp_obj_t sample, bool loop) {
@@ -237,11 +296,14 @@ void common_hal_audiopwmio_pwmaudioout_play(audiopwmio_pwmaudioout_obj_t *self, 
     if (active_audio) {
         mp_raise_RuntimeError(MP_ERROR_TEXT("Another PWMAudioOut is already active")); // TODO
     }
+
+    audiosample_check(sample);
+
     self->sample = sample;
     self->loop = loop;
 
-    uint32_t sample_rate = audiosample_sample_rate(sample);
-    self->bytes_per_sample = audiosample_bits_per_sample(sample) / 8;
+    uint32_t sample_rate = audiosample_get_sample_rate(sample);
+    self->bytes_per_sample = audiosample_get_bits_per_sample(sample) / 8;
 
     uint32_t max_buffer_length;
     uint8_t spacing;
@@ -249,7 +311,7 @@ void common_hal_audiopwmio_pwmaudioout_play(audiopwmio_pwmaudioout_obj_t *self, 
     bool samples_signed;
     audiosample_get_buffer_structure(sample, /* single channel */ false,
         &single_buffer, &samples_signed, &max_buffer_length, &spacing);
-    self->sample_channel_count = audiosample_channel_count(sample);
+    self->sample_channel_count = audiosample_get_channel_count(sample);
     self->sample_offset = (samples_signed ? 0x8000 : 0) - self->quiescent_value;
 
     free_buffers(self);
@@ -257,11 +319,21 @@ void common_hal_audiopwmio_pwmaudioout_play(audiopwmio_pwmaudioout_obj_t *self, 
     if (max_buffer_length > UINT16_MAX) {
         mp_raise_ValueError_varg(MP_ERROR_TEXT("Buffer length %d too big. It must be less than %d"), max_buffer_length, UINT16_MAX);
     }
+
     uint16_t buffer_length = (uint16_t)max_buffer_length / self->bytes_per_sample;
-    self->buffer[0] = m_malloc(buffer_length * sizeof(uint16_t));
+    size_t buffer_size = buffer_length * sizeof(uint16_t);
+
+    self->buffer[0] = m_malloc_without_collect(buffer_size);
+    #if MICROPY_MALLOC_USES_ALLOCATED_SIZE
+    self->buffer_size[0] = buffer_size;
+    #endif
     self->buffer_ptr[0] = self->buffer_length[0] = 0;
+
     if (self->pin[1]) {
-        self->buffer[1] = m_malloc(buffer_length * sizeof(uint16_t));
+        self->buffer[1] = m_malloc_without_collect(buffer_size);
+        #if MICROPY_MALLOC_USES_ALLOCATED_SIZE
+        self->buffer_size[1] = buffer_size;
+        #endif
         self->buffer_ptr[1] = self->buffer_length[1] = 0;
     }
 
@@ -314,7 +386,6 @@ void common_hal_audiopwmio_pwmaudioout_stop(audiopwmio_pwmaudioout_obj_t *self) 
     tim_handle.Instance->CR1 &= ~TIM_CR1_CEN;
     stm_peripherals_timer_free(tim_handle.Instance);
 
-    active_audio = NULL;
     self->stopping = false;
     self->paused = false;
 
@@ -323,6 +394,8 @@ void common_hal_audiopwmio_pwmaudioout_stop(audiopwmio_pwmaudioout_obj_t *self) 
     if (self->pin[1]) {
         set_pin(1, GPIO_PIN_RESET);
     }
+
+    active_audio = NULL;
 
     // Cannot free buffers here because we may be called from
     // the interrupt handler, and the heap is not reentrant.

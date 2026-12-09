@@ -35,83 +35,88 @@
 #if MICROPY_ENABLE_COMPILER
 
 #define TAB_SIZE (8)
-
-// TODO seems that CPython allows NULL byte in the input stream
-// don't know if that's intentional or not, but we don't allow it
-
-#define MP_LEXER_EOF ((unichar)MP_READER_EOF)
+#define MP_LEXER_EOF ('\0')
+#define MP_LEXER_INVALID_BYTE ('\1')
 #define CUR_CHAR(lex) ((lex)->chr0)
 
-STATIC bool is_end(mp_lexer_t *lex) {
+static bool is_end(mp_lexer_t *lex) {
     return lex->chr0 == MP_LEXER_EOF;
 }
 
-STATIC bool is_physical_newline(mp_lexer_t *lex) {
+static bool is_physical_newline(mp_lexer_t *lex) {
     return lex->chr0 == '\n';
 }
 
-STATIC bool is_char(mp_lexer_t *lex, byte c) {
+static bool is_char(mp_lexer_t *lex, byte c) {
     return lex->chr0 == c;
 }
 
-STATIC bool is_char_or(mp_lexer_t *lex, byte c1, byte c2) {
+static bool is_char_or(mp_lexer_t *lex, byte c1, byte c2) {
     return lex->chr0 == c1 || lex->chr0 == c2;
 }
 
-STATIC bool is_char_or3(mp_lexer_t *lex, byte c1, byte c2, byte c3) {
+static bool is_char_or3(mp_lexer_t *lex, byte c1, byte c2, byte c3) {
     return lex->chr0 == c1 || lex->chr0 == c2 || lex->chr0 == c3;
 }
 
-#if MICROPY_PY_FSTRINGS
-STATIC bool is_char_or4(mp_lexer_t *lex, byte c1, byte c2, byte c3, byte c4) {
+#if MICROPY_PY_TSTRINGS
+static bool is_char_or5(mp_lexer_t *lex, byte c1, byte c2, byte c3, byte c4, byte c5) {
+    return lex->chr0 == c1 || lex->chr0 == c2 || lex->chr0 == c3 || lex->chr0 == c4 || lex->chr0 == c5;
+}
+#elif MICROPY_PY_FSTRINGS
+static bool is_char_or4(mp_lexer_t *lex, byte c1, byte c2, byte c3, byte c4) {
     return lex->chr0 == c1 || lex->chr0 == c2 || lex->chr0 == c3 || lex->chr0 == c4;
 }
 #endif
 
-STATIC bool is_char_following(mp_lexer_t *lex, byte c) {
+static bool is_char_following(mp_lexer_t *lex, byte c) {
     return lex->chr1 == c;
 }
 
-STATIC bool is_char_following_or(mp_lexer_t *lex, byte c1, byte c2) {
+static bool is_char_following_or(mp_lexer_t *lex, byte c1, byte c2) {
     return lex->chr1 == c1 || lex->chr1 == c2;
 }
 
-STATIC bool is_char_following_following_or(mp_lexer_t *lex, byte c1, byte c2) {
+static bool is_char_following_following_or(mp_lexer_t *lex, byte c1, byte c2) {
     return lex->chr2 == c1 || lex->chr2 == c2;
 }
 
-STATIC bool is_char_and(mp_lexer_t *lex, byte c1, byte c2) {
+static bool is_char_and(mp_lexer_t *lex, byte c1, byte c2) {
     return lex->chr0 == c1 && lex->chr1 == c2;
 }
 
-STATIC bool is_whitespace(mp_lexer_t *lex) {
+static bool is_whitespace(mp_lexer_t *lex) {
     return unichar_isspace(lex->chr0);
 }
 
-STATIC bool is_letter(mp_lexer_t *lex) {
+static bool is_letter(mp_lexer_t *lex) {
     return unichar_isalpha(lex->chr0);
 }
 
-STATIC bool is_digit(mp_lexer_t *lex) {
+static bool is_digit(mp_lexer_t *lex) {
     return unichar_isdigit(lex->chr0);
 }
 
-STATIC bool is_following_digit(mp_lexer_t *lex) {
+static bool is_following_digit(mp_lexer_t *lex) {
     return unichar_isdigit(lex->chr1);
 }
 
-STATIC bool is_following_base_char(mp_lexer_t *lex) {
+static bool is_following_base_char(mp_lexer_t *lex) {
     const unichar chr1 = lex->chr1 | 0x20;
     return chr1 == 'b' || chr1 == 'o' || chr1 == 'x';
 }
 
-STATIC bool is_following_odigit(mp_lexer_t *lex) {
+static bool is_following_odigit(mp_lexer_t *lex) {
     return lex->chr1 >= '0' && lex->chr1 <= '7';
 }
 
-STATIC bool is_string_or_bytes(mp_lexer_t *lex) {
+static bool is_string_or_bytes(mp_lexer_t *lex) {
     return is_char_or(lex, '\'', '\"')
-           #if MICROPY_PY_FSTRINGS
+           #if MICROPY_PY_TSTRINGS
+           || (is_char_or5(lex, 'r', 'u', 'b', 'f', 't') && is_char_following_or(lex, '\'', '\"'))
+           || (((is_char_and(lex, 'r', 'f') || is_char_and(lex, 'f', 'r') || is_char_and(lex, 'r', 't') || is_char_and(lex, 't', 'r'))
+               && is_char_following_following_or(lex, '\'', '\"')))
+           #elif MICROPY_PY_FSTRINGS
            || (is_char_or4(lex, 'r', 'u', 'b', 'f') && is_char_following_or(lex, '\'', '\"'))
            || (((is_char_and(lex, 'r', 'f') || is_char_and(lex, 'f', 'r'))
                && is_char_following_following_or(lex, '\'', '\"')))
@@ -123,15 +128,15 @@ STATIC bool is_string_or_bytes(mp_lexer_t *lex) {
 }
 
 // to easily parse utf-8 identifiers we allow any raw byte with high bit set
-STATIC bool is_head_of_identifier(mp_lexer_t *lex) {
+static bool is_head_of_identifier(mp_lexer_t *lex) {
     return is_letter(lex) || lex->chr0 == '_' || lex->chr0 >= 0x80;
 }
 
-STATIC bool is_tail_of_identifier(mp_lexer_t *lex) {
+static bool is_tail_of_identifier(mp_lexer_t *lex) {
     return is_head_of_identifier(lex) || is_digit(lex);
 }
 
-STATIC void next_char(mp_lexer_t *lex) {
+static void next_char(mp_lexer_t *lex) {
     if (lex->chr0 == '\n') {
         // a new line
         ++lex->line;
@@ -148,48 +153,54 @@ STATIC void next_char(mp_lexer_t *lex) {
     lex->chr0 = lex->chr1;
     lex->chr1 = lex->chr2;
 
-    // and add the next byte from either the fstring args or the reader
+    // and add the next byte from either inject_chrs or the reader
+    mp_uint_t chr2;
+fetch_next_byte:
     #if MICROPY_PY_FSTRINGS
-    if (lex->fstring_args_idx) {
-        // if there are saved chars, then we're currently injecting fstring args
-        if (lex->fstring_args_idx < lex->fstring_args.len) {
-            lex->chr2 = lex->fstring_args.buf[lex->fstring_args_idx++];
-        } else {
-            // no more fstring arg bytes
-            lex->chr2 = '\0';
-        }
-
-        if (lex->chr0 == '\0') {
-            // consumed all fstring data, restore saved input queue
-            lex->chr0 = lex->chr0_saved;
-            lex->chr1 = lex->chr1_saved;
-            lex->chr2 = lex->chr2_saved;
-            // stop consuming fstring arg data
-            vstr_reset(&lex->fstring_args);
-            lex->fstring_args_idx = 0;
+    if (lex->inject_chrs_idx) {
+        // if there are saved chars, then we're currently injecting them
+        chr2 = lex->inject_chrs.buf[lex->inject_chrs_idx++];
+        if (lex->inject_chrs_idx >= lex->inject_chrs.len) {
+            // consumed all injected characters, switch back to the input stream
+            vstr_reset(&lex->inject_chrs);
+            lex->inject_chrs_idx = 0;
         }
     } else
     #endif
     {
-        lex->chr2 = lex->reader.readbyte(lex->reader.data);
+        // get next byte from the reader
+        chr2 = lex->reader.readbyte(lex->reader.data);
+
+        // convert stream mp_uint_t value to lexer uint8_t value:
+        // - MP_READER_EOF indicates end-of-stream, for which lexer uses MP_LEXER_EOF
+        // - MP_LEXER_EOF is not allowed in the input stream, as is converted to
+        //   MP_LEXER_INVALID_BYTE so it's not interpreted as end-of-stream
+        // - all other byte values (1 through 255 inclusive) are passed through as-is
+        if (chr2 == MP_READER_EOF) {
+            chr2 = MP_LEXER_EOF;
+        } else if (chr2 == MP_LEXER_EOF) {
+            chr2 = MP_LEXER_INVALID_BYTE;
+        }
     }
 
     if (lex->chr1 == '\r') {
         // CR is a new line, converted to LF
         lex->chr1 = '\n';
-        if (lex->chr2 == '\n') {
+        if (chr2 == '\n') {
             // CR LF is a single new line, throw out the extra LF
-            lex->chr2 = lex->reader.readbyte(lex->reader.data);
+            goto fetch_next_byte;
         }
     }
 
     // check if we need to insert a newline at end of file
-    if (lex->chr2 == MP_LEXER_EOF && lex->chr1 != MP_LEXER_EOF && lex->chr1 != '\n') {
-        lex->chr2 = '\n';
+    if (chr2 == MP_LEXER_EOF && lex->chr1 != MP_LEXER_EOF && lex->chr1 != '\n') {
+        chr2 = '\n';
     }
+
+    lex->chr2 = chr2;
 }
 
-STATIC void indent_push(mp_lexer_t *lex, size_t indent) {
+static void indent_push(mp_lexer_t *lex, size_t indent) {
     if (lex->num_indent_level >= lex->alloc_indent_level) {
         lex->indent_level = m_renew(uint16_t, lex->indent_level, lex->alloc_indent_level, lex->alloc_indent_level + MICROPY_ALLOC_LEXEL_INDENT_INC);
         lex->alloc_indent_level += MICROPY_ALLOC_LEXEL_INDENT_INC;
@@ -197,11 +208,11 @@ STATIC void indent_push(mp_lexer_t *lex, size_t indent) {
     lex->indent_level[lex->num_indent_level++] = indent;
 }
 
-STATIC size_t indent_top(mp_lexer_t *lex) {
+static size_t indent_top(mp_lexer_t *lex) {
     return lex->indent_level[lex->num_indent_level - 1];
 }
 
-STATIC void indent_pop(mp_lexer_t *lex) {
+static void indent_pop(mp_lexer_t *lex) {
     lex->num_indent_level -= 1;
 }
 
@@ -211,7 +222,7 @@ STATIC void indent_pop(mp_lexer_t *lex) {
 //     c<op> = continue with <op>, if this opchar matches then continue matching
 // this means if the start of two ops are the same then they are equal til the last char
 
-STATIC const char *const tok_enc =
+static const char *const tok_enc =
     "()[]{},;~"   // singles
     ":e="         // : :=
     "<e=c<e="     // < <= << <<=
@@ -228,8 +239,7 @@ STATIC const char *const tok_enc =
     "=e="         // = ==
     "!.";         // start of special cases: != . ...
 
-// TODO static assert that number of tokens is less than 256 so we can safely make this table with byte sized entries
-STATIC const uint8_t tok_enc_kind[] = {
+static const uint8_t tok_enc_kind[] = {
     MP_TOKEN_DEL_PAREN_OPEN, MP_TOKEN_DEL_PAREN_CLOSE,
     MP_TOKEN_DEL_BRACKET_OPEN, MP_TOKEN_DEL_BRACKET_CLOSE,
     MP_TOKEN_DEL_BRACE_OPEN, MP_TOKEN_DEL_BRACE_CLOSE,
@@ -252,7 +262,7 @@ STATIC const uint8_t tok_enc_kind[] = {
 
 // must have the same order as enum in lexer.h
 // must be sorted according to strcmp
-STATIC const char *const tok_kw[] = {
+static const char *const tok_kw[] = {
     "False",
     "None",
     "True",
@@ -296,7 +306,7 @@ STATIC const char *const tok_kw[] = {
 // This is called with CUR_CHAR() before first hex digit, and should return with
 // it pointing to last hex digit
 // num_digits must be greater than zero
-STATIC bool get_hex(mp_lexer_t *lex, size_t num_digits, mp_uint_t *result) {
+static bool get_hex(mp_lexer_t *lex, size_t num_digits, mp_uint_t *result) {
     mp_uint_t num = 0;
     while (num_digits-- != 0) {
         next_char(lex);
@@ -310,7 +320,7 @@ STATIC bool get_hex(mp_lexer_t *lex, size_t num_digits, mp_uint_t *result) {
     return true;
 }
 
-STATIC void parse_string_literal(mp_lexer_t *lex, bool is_raw, bool is_fstring) {
+static void parse_string_literal(mp_lexer_t *lex, bool is_raw, bool is_fstring, bool is_tstring) {
     // get first quoting character
     char quote_char = '\'';
     if (is_char(lex, '\"')) {
@@ -334,26 +344,61 @@ STATIC void parse_string_literal(mp_lexer_t *lex, bool is_raw, bool is_fstring) 
     #if MICROPY_PY_FSTRINGS
     if (is_fstring) {
         // assume there's going to be interpolation, so prep the injection data
-        // fstring_args_idx==0 && len(fstring_args)>0 means we're extracting the args.
-        // only when fstring_args_idx>0 will we consume the arg data
-        // note: lex->fstring_args will be empty already (it's reset when finished)
-        vstr_add_str(&lex->fstring_args, ".format(");
+        // len(fstring_args)>0 means we're extracting the args.
+        // lex->fstring_args is reset when finished, so at this point there are two cases:
+        // - lex->fstring_args is empty: start of a new f-string
+        // - lex->fstring_args is non-empty: concatenation of adjacent f-strings
+        if (vstr_len(&lex->fstring_args) == 0) {
+            vstr_add_str(&lex->fstring_args, ".format(");
+        }
     }
+    #endif
+    #if MICROPY_PY_TSTRINGS
+    if (is_tstring) {
+        if (vstr_len(&lex->fstring_args) == 0) {
+            vstr_add_byte(&lex->vstr, '(');
+            vstr_add_byte(&lex->vstr, '(');
+            for (size_t q = 0; q < num_quotes; ++q) {
+                vstr_add_byte(&lex->vstr, quote_char);
+            }
+        }
+    }
+    #endif
+
+    #if MICROPY_PY_TSTRINGS
+    size_t tstring_num_interpolations = 0;
+    size_t end_of_format_index = 0;
+    size_t nested_formatting_in_tstring = 0;
+    bool nested_formatting_needs_fstring = false;
     #endif
 
     while (!is_end(lex) && (num_quotes > 1 || !is_char(lex, '\n')) && n_closing < num_quotes) {
         if (is_char(lex, quote_char)) {
             n_closing += 1;
             vstr_add_char(&lex->vstr, CUR_CHAR(lex));
+        #if MICROPY_PY_TSTRINGS
+        } else if (is_tstring && is_char(lex, '\n')) {
+            // handle multi-line t-strings
+            vstr_add_byte(&lex->vstr, '\\');
+            vstr_add_byte(&lex->vstr, 'n');
+        #endif
         } else {
             n_closing = 0;
 
             #if MICROPY_PY_FSTRINGS
-            while (is_fstring && is_char(lex, '{')) {
+            while ((is_fstring || is_tstring) && is_char(lex, '{')) {
+                #if MICROPY_PY_TSTRINGS
+                if (nested_formatting_in_tstring) {
+                    ++nested_formatting_in_tstring;
+                    break;
+                }
+                #endif
                 next_char(lex);
                 if (is_char(lex, '{')) {
                     // "{{" is passed through unchanged to be handled by str.format
-                    vstr_add_byte(&lex->vstr, '{');
+                    if (!is_tstring) {
+                        vstr_add_byte(&lex->vstr, '{');
+                    }
                     next_char(lex);
                 } else {
                     // wrap each argument in (), e.g.
@@ -390,23 +435,102 @@ STATIC void parse_string_literal(mp_lexer_t *lex, bool is_raw, bool is_fstring) 
                         vstr_add_byte(&lex->fstring_args, c);
                         next_char(lex);
                     }
+                    #if MICROPY_PY_TSTRINGS
+                    bool was_debug = false;
+                    #endif
                     if (lex->fstring_args.buf[lex->fstring_args.len - 1] == '=') {
                         // if the last character of the arg was '=', then inject "arg=" before the '{'.
                         // f'{a=}' --> 'a={}'.format(a)
                         vstr_add_strn(&lex->vstr, lex->fstring_args.buf + i, lex->fstring_args.len - i);
                         // remove the trailing '='
                         lex->fstring_args.len--;
+                        #if MICROPY_PY_TSTRINGS
+                        was_debug = true;
+                        #endif
+                    }
+                    #if MICROPY_PY_TSTRINGS
+                    if (is_tstring) {
+                        // truncate trailing spaces
+                        while (lex->fstring_args.len && unichar_isspace(lex->fstring_args.buf[lex->fstring_args.len - 1])) {
+                            lex->fstring_args.len--;
+                        }
+                    }
+                    #endif
+                    if (lex->fstring_args.len == i) {
+                        // empty format, eg f'{}'
+                        // (should apply to both f-strings and t-strings, needs test)
+                        lex->tok_kind = MP_TOKEN_MALFORMED_FSTRING;
                     }
                     // close the paren-wrapped arg to .format().
                     vstr_add_byte(&lex->fstring_args, ')');
                     // comma-separate args to .format().
                     vstr_add_byte(&lex->fstring_args, ',');
+                    #if MICROPY_PY_TSTRINGS
+                    if (is_tstring) {
+                        // start the interpolation part
+
+                        // duplicate expression to a string
+                        vstr_add_byte(&lex->fstring_args, quote_char);
+                        size_t nn = lex->fstring_args.len - i - 3;
+                        for (size_t j = 0; j < nn; ++j) {
+                            byte b = lex->fstring_args.buf[i + j];
+                            if (b == quote_char) {
+                                vstr_add_byte(&lex->fstring_args, '\\');
+                            } else if (b == '\\') {
+                                vstr_add_byte(&lex->fstring_args, '\\');
+                            }
+                            vstr_add_byte(&lex->fstring_args, b);
+                        }
+                        vstr_add_byte(&lex->fstring_args, quote_char);
+                        vstr_add_byte(&lex->fstring_args, ',');
+
+                        // start next part of string as next __template__ argument
+                        for (size_t q = 0; q < num_quotes; ++q) {
+                            vstr_add_byte(&lex->vstr, quote_char);
+                        }
+                        vstr_add_byte(&lex->vstr, ',');
+                        for (size_t q = 0; q < num_quotes; ++q) {
+                            vstr_add_byte(&lex->vstr, quote_char);
+                        }
+
+                        // process conv and format spec
+                        if (is_char(lex, '!')) {
+                            next_char(lex);
+                            vstr_add_byte(&lex->fstring_args, quote_char);
+                            vstr_add_byte(&lex->fstring_args, CUR_CHAR(lex));
+                            next_char(lex);
+                            vstr_add_byte(&lex->fstring_args, quote_char);
+                            vstr_add_byte(&lex->fstring_args, ',');
+                        } else if (was_debug && !is_char(lex, ':')) {
+                            vstr_add_str(&lex->fstring_args, "'r',");
+                        } else {
+                            vstr_add_str(&lex->fstring_args, "None,");
+                        }
+
+                        // start format str
+                        if (is_char(lex, ':')) {
+                            next_char(lex);
+                        }
+                        nested_formatting_in_tstring = 1;
+                        end_of_format_index = lex->vstr.len;
+                    }
+                    #endif
                 }
                 vstr_add_byte(&lex->vstr, '{');
+                goto continue_outer;
             }
             #endif
 
-            if (is_char(lex, '\\')) {
+            if (is_tstring && is_char(lex, '\\')) {
+                // it'll be reparsed as a string
+                vstr_add_byte(&lex->vstr, '\\');
+                if (is_raw) {
+                    vstr_add_byte(&lex->vstr, '\\');
+                } else {
+                    next_char(lex);
+                    vstr_add_byte(&lex->vstr, CUR_CHAR(lex));
+                }
+            } else if (is_char(lex, '\\')) {
                 next_char(lex);
                 unichar c = CUR_CHAR(lex);
                 if (is_raw) {
@@ -414,11 +538,9 @@ STATIC void parse_string_literal(mp_lexer_t *lex, bool is_raw, bool is_fstring) 
                     vstr_add_char(&lex->vstr, '\\');
                 } else {
                     switch (c) {
-                        // note: "c" can never be MP_LEXER_EOF because next_char
-                        // always inserts a newline at the end of the input stream
                         case '\n':
-                            c = MP_LEXER_EOF;
-                            break;                          // backslash escape the newline, just ignore it
+                            // backslash escape the newline, just ignore it
+                            goto continue_parsing_string_literal;
                         case '\\':
                             break;
                         case '\'':
@@ -489,33 +611,61 @@ STATIC void parse_string_literal(mp_lexer_t *lex, bool is_raw, bool is_fstring) 
                             break;
                     }
                 }
-                if (c != MP_LEXER_EOF) {
-                    #if MICROPY_PY_BUILTINS_STR_UNICODE
-                    if (c < 0x110000 && lex->tok_kind == MP_TOKEN_STRING) {
-                        // Valid unicode character in a str object.
-                        vstr_add_char(&lex->vstr, c);
-                    } else if (c < 0x100 && lex->tok_kind == MP_TOKEN_BYTES) {
-                        // Valid byte in a bytes object.
-                        vstr_add_byte(&lex->vstr, c);
-                    }
-                    #else
-                    if (c < 0x100) {
-                        // Without unicode everything is just added as an 8-bit byte.
-                        vstr_add_byte(&lex->vstr, c);
-                    }
-                    #endif
-                    else {
-                        // Character out of range; this raises a generic SyntaxError.
-                        lex->tok_kind = MP_TOKEN_INVALID;
-                    }
+                #if MICROPY_PY_BUILTINS_STR_UNICODE
+                if (c < 0x110000 && lex->tok_kind == MP_TOKEN_STRING) {
+                    // Valid unicode character in a str object.
+                    vstr_add_char(&lex->vstr, c);
+                } else if (c < 0x100 && lex->tok_kind == MP_TOKEN_BYTES) {
+                    // Valid byte in a bytes object.
+                    vstr_add_byte(&lex->vstr, c);
                 }
+                #else
+                if (c < 0x100) {
+                    // Without unicode everything is just added as an 8-bit byte.
+                    vstr_add_byte(&lex->vstr, c);
+                }
+                #endif
+                else {
+                    // Character out of range; this raises a generic SyntaxError.
+                    lex->tok_kind = MP_TOKEN_INVALID;
+                }
+            #if MICROPY_PY_TSTRINGS
+            } else if (is_tstring && nested_formatting_in_tstring && is_char(lex, '}')) {
+                if (--nested_formatting_in_tstring > 0) {
+                    nested_formatting_needs_fstring = true;
+                    vstr_add_byte(&lex->vstr, CUR_CHAR(lex));
+                } else {
+                    // finished the current interpolation
+                    ++tstring_num_interpolations;
+                    if (nested_formatting_needs_fstring) {
+                        vstr_add_byte(&lex->fstring_args, 'f');
+                        nested_formatting_needs_fstring = false;
+                    }
+                    vstr_add_byte(&lex->fstring_args, quote_char);
+                    vstr_add_strn(&lex->fstring_args, lex->vstr.buf + end_of_format_index + 1, lex->vstr.len - end_of_format_index - 1);
+                    lex->vstr.len = end_of_format_index;
+                    vstr_add_byte(&lex->fstring_args, quote_char);
+                    vstr_add_byte(&lex->fstring_args, ',');
+                }
+            #endif
             } else {
                 // Add the "character" as a byte so that we remain 8-bit clean.
                 // This way, strings are parsed correctly whether or not they contain utf-8 chars.
                 vstr_add_byte(&lex->vstr, CUR_CHAR(lex));
+                #if MICROPY_PY_TSTRINGS
+                if (is_tstring && is_char_and(lex, '}', '}')) {
+                    next_char(lex);
+                } else if (is_tstring && is_char(lex, '}')) {
+                    lex->tok_kind = MP_TOKEN_MALFORMED_FSTRING;
+                }
+                #endif
             }
         }
+    continue_parsing_string_literal:
         next_char(lex);
+        #if MICROPY_PY_FSTRINGS
+    continue_outer:;
+        #endif
     }
 
     // check we got the required end quotes
@@ -523,13 +673,28 @@ STATIC void parse_string_literal(mp_lexer_t *lex, bool is_raw, bool is_fstring) 
         lex->tok_kind = MP_TOKEN_LONELY_STRING_OPEN;
     }
 
-    // cut off the end quotes from the token text
-    vstr_cut_tail_bytes(&lex->vstr, n_closing);
+    #if MICROPY_PY_TSTRINGS
+    if (is_tstring) {
+        if (nested_formatting_in_tstring > 0) {
+            lex->tok_kind = MP_TOKEN_MALFORMED_FSTRING;
+        }
+
+        if (1 + tstring_num_interpolations * 4 > 255) {
+            // too many arguments for function call, so wrap interpolations in a tuple
+            vstr_ins_byte(&lex->fstring_args, 0, '(');
+            vstr_add_byte(&lex->fstring_args, ')');
+        }
+    } else
+    #endif
+    {
+        // cut off the end quotes from the token text
+        vstr_cut_tail_bytes(&lex->vstr, n_closing);
+    }
 }
 
 // This function returns whether it has crossed a newline or not.
 // It therefore always return true if stop_at_newline is true
-STATIC bool skip_whitespace(mp_lexer_t *lex, bool stop_at_newline) {
+static bool skip_whitespace(mp_lexer_t *lex, bool stop_at_newline) {
     while (!is_end(lex)) {
         if (is_physical_newline(lex)) {
             if (stop_at_newline && lex->nested_bracket_level == 0) {
@@ -556,23 +721,6 @@ STATIC bool skip_whitespace(mp_lexer_t *lex, bool stop_at_newline) {
 }
 
 void mp_lexer_to_next(mp_lexer_t *lex) {
-    #if MICROPY_PY_FSTRINGS
-    if (lex->fstring_args.len && lex->fstring_args_idx == 0) {
-        // moving onto the next token means the literal string is complete.
-        // switch into injecting the format args.
-        vstr_add_byte(&lex->fstring_args, ')');
-        lex->chr0_saved = lex->chr0;
-        lex->chr1_saved = lex->chr1;
-        lex->chr2_saved = lex->chr2;
-        lex->chr0 = lex->fstring_args.buf[0];
-        lex->chr1 = lex->fstring_args.buf[1];
-        lex->chr2 = lex->fstring_args.buf[2];
-        // we've already extracted 3 chars, but setting this non-zero also
-        // means we'll start consuming the fstring data
-        lex->fstring_args_idx = 3;
-    }
-    #endif
-
     // start new token text
     vstr_reset(&lex->vstr);
 
@@ -632,11 +780,16 @@ void mp_lexer_to_next(mp_lexer_t *lex) {
         // MP_TOKEN_END is used to indicate that this is the first string token
         lex->tok_kind = MP_TOKEN_END;
 
+        #if MICROPY_PY_TSTRINGS
+        bool had_tstring = false;
+        #endif
+
         // Loop to accumulate string/bytes literals
         do {
             // parse type codes
             bool is_raw = false;
             bool is_fstring = false;
+            bool is_tstring = false;
             mp_token_kind_t kind = MP_TOKEN_STRING;
             int n_char = 0;
             if (is_char(lex, 'u')) {
@@ -656,22 +809,42 @@ void mp_lexer_to_next(mp_lexer_t *lex) {
                     n_char = 2;
                 }
                 #if MICROPY_PY_FSTRINGS
-                if (is_char_following(lex, 'f')) {
-                    // raw-f-strings unsupported, immediately return (invalid) token.
-                    lex->tok_kind = MP_TOKEN_FSTRING_RAW;
-                    break;
+                else if (is_char_following(lex, 'f')) {
+                    is_fstring = true;
+                    n_char = 2;
+                }
+                #endif
+                #if MICROPY_PY_TSTRINGS
+                else if (is_char_following(lex, 't')) {
+                    is_tstring = true;
+                    n_char = 2;
                 }
                 #endif
             }
             #if MICROPY_PY_FSTRINGS
             else if (is_char(lex, 'f')) {
-                if (is_char_following(lex, 'r')) {
-                    // raw-f-strings unsupported, immediately return (invalid) token.
-                    lex->tok_kind = MP_TOKEN_FSTRING_RAW;
-                    break;
-                }
-                n_char = 1;
                 is_fstring = true;
+                n_char = 1;
+                if (is_char_following(lex, 'r')) {
+                    is_raw = true;
+                    n_char = 2;
+                }
+            }
+            #endif
+            #if MICROPY_PY_TSTRINGS
+            else if (is_char(lex, 't')) {
+                is_tstring = true;
+                n_char = 1;
+                if (is_char_following(lex, 'r')) {
+                    is_raw = true;
+                    n_char = 2;
+                }
+            }
+            #endif
+
+            #if MICROPY_PY_TSTRINGS
+            if (is_tstring) {
+                had_tstring = true;
             }
             #endif
 
@@ -692,12 +865,51 @@ void mp_lexer_to_next(mp_lexer_t *lex) {
             }
 
             // Parse the literal
-            parse_string_literal(lex, is_raw, is_fstring);
+            parse_string_literal(lex, is_raw, is_fstring, is_tstring);
 
             // Skip whitespace so we can check if there's another string following
             skip_whitespace(lex, true);
 
         } while (is_string_or_bytes(lex));
+
+        #if MICROPY_PY_TSTRINGS
+        if (had_tstring) {
+            vstr_add_byte(&lex->vstr, ',');
+            vstr_add_byte(&lex->vstr, ')');
+            vstr_add_byte(&lex->vstr, ',');
+            vstr_ins_strn(&lex->fstring_args, 0, lex->vstr.buf, lex->vstr.len);
+            if (lex->tok_kind > MP_TOKEN_MALFORMED_FSTRING) {
+                // next token is __template__ for the function
+                lex->tok_kind = MP_TOKEN_NAME;
+                vstr_reset(&lex->vstr);
+                vstr_add_str(&lex->vstr, "__template__");
+            }
+        }
+        #endif
+
+        #if MICROPY_PY_FSTRINGS
+        if (lex->fstring_args.len) {
+            // If there was an f-string then it's now complete.
+            // Switch into injecting the format args.
+            vstr_add_byte(&lex->fstring_args, ')');
+            if (lex->inject_chrs_idx == 0) {
+                // switch from stream to inject_chrs
+                char *s = vstr_add_len(&lex->inject_chrs, 3);
+                s[0] = lex->chr0;
+                s[1] = lex->chr1;
+                s[2] = lex->chr2;
+            } else {
+                // already consuming from inject_chrs, rewind cached chars to insert new ones
+                assert(lex->inject_chrs_idx >= 3);
+                lex->inject_chrs_idx -= 3;
+            }
+            vstr_ins_strn(&lex->inject_chrs, lex->inject_chrs_idx, lex->fstring_args.buf, lex->fstring_args.len);
+            vstr_reset(&lex->fstring_args);
+            lex->chr0 = lex->inject_chrs.buf[lex->inject_chrs_idx++];
+            lex->chr1 = lex->inject_chrs.buf[lex->inject_chrs_idx++];
+            lex->chr2 = lex->inject_chrs.buf[lex->inject_chrs_idx++];
+        }
+        #endif
 
     } else if (is_head_of_identifier(lex)) {
         lex->tok_kind = MP_TOKEN_NAME;
@@ -771,6 +983,9 @@ void mp_lexer_to_next(mp_lexer_t *lex) {
 
     } else {
         // search for encoded delimiter or operator
+
+        // assert that the token enum value fits in a byte, so they all fit in tok_enc_kind
+        MP_STATIC_ASSERT(MP_TOKEN_NUMBER_OF <= 256);
 
         const char *t = tok_enc;
         size_t tok_enc_index = 0;
@@ -853,8 +1068,9 @@ mp_lexer_t *mp_lexer_new(qstr src_name, mp_reader_t reader) {
     lex->indent_level = m_new(uint16_t, lex->alloc_indent_level);
     vstr_init(&lex->vstr, 32);
     #if MICROPY_PY_FSTRINGS
+    vstr_init(&lex->inject_chrs, 0);
+    lex->inject_chrs_idx = 0;
     vstr_init(&lex->fstring_args, 0);
-    lex->fstring_args_idx = 0;
     #endif
 
     // store sentinel for first indentation level
@@ -911,6 +1127,7 @@ void mp_lexer_free(mp_lexer_t *lex) {
         lex->reader.close(lex->reader.data);
         vstr_clear(&lex->vstr);
         #if MICROPY_PY_FSTRINGS
+        vstr_clear(&lex->inject_chrs);
         vstr_clear(&lex->fstring_args);
         #endif
         m_del(uint16_t, lex->indent_level, lex->alloc_indent_level);

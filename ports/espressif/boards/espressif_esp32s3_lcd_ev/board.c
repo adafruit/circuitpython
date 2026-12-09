@@ -15,7 +15,7 @@
 #include "shared-module/displayio/__init__.h"
 #include "boards/espressif_esp32s3_lcd_ev/board.h"
 
-#define MP_DEFINE_BYTES_OBJ(obj_name, bin) mp_obj_str_t obj_name = {{&mp_type_bytes}, 0, sizeof(bin) - 1, (const byte *)bin}
+#define MP_DEFINE_BYTES_OBJ_WITH_NULL(obj_name, bin) mp_obj_str_t obj_name = {{&mp_type_bytes}, 0, sizeof(bin) - 1, (const byte *)bin}
 
 static const uint8_t display_init_sequence[] = {
     0xf0, 5, 0x55, 0xaa, 0x52, 0x08, 0x00,
@@ -66,14 +66,14 @@ static const uint8_t display_init_sequence[] = {
     0x29, 0x0,
     0, // trailing NUL for Python bytes() representation
 };
-MP_DEFINE_BYTES_OBJ(display_init_byte_obj, display_init_sequence);
+MP_DEFINE_BYTES_OBJ_WITH_NULL(display_init_byte_obj, display_init_sequence);
 
 static const char i2c_bus_init_sequence[] = {
     2, 3, 0xf1, // set GPIO direction
     2, 2, 0, // disable all output inversion
     0, // trailing NUL for Python bytes() representation
 };
-MP_DEFINE_BYTES_OBJ(i2c_init_byte_obj, i2c_bus_init_sequence);
+MP_DEFINE_BYTES_OBJ_WITH_NULL(i2c_init_byte_obj, i2c_bus_init_sequence);
 
 static const mcu_pin_obj_t *red_pins[] = {
     &pin_GPIO1, &pin_GPIO2, &pin_GPIO42, &pin_GPIO41, &pin_GPIO40
@@ -84,8 +84,14 @@ static const mcu_pin_obj_t *green_pins[] = {
 static const mcu_pin_obj_t *blue_pins[] = {
     &pin_GPIO10, &pin_GPIO11, &pin_GPIO12, &pin_GPIO13, &pin_GPIO14
 };
+static dotclockframebuffer_framebuffer_obj_t board_display_bus;
+framebufferio_framebufferdisplay_obj_t board_display;
+
 void board_init(void) {
-    dotclockframebuffer_framebuffer_obj_t *framebuffer = &allocate_display_bus_or_raise()->dotclock;
+    dotclockframebuffer_framebuffer_obj_t *framebuffer = displayio_native_init(&board_display_bus, &dotclockframebuffer_framebuffer_type, 0, MP_OBJ_NULL, true);
+    if (framebuffer == NULL) {
+        return;
+    }
     framebuffer->base.type = &dotclockframebuffer_framebuffer_type;
 
     common_hal_dotclockframebuffer_framebuffer_construct(
@@ -105,7 +111,11 @@ void board_init(void) {
         /* overscan_left */ 0
         );
 
-    framebufferio_framebufferdisplay_obj_t *disp = &allocate_display_or_raise()->framebuffer_display;
+    framebufferio_framebufferdisplay_obj_t *disp = displayio_native_init(&board_display, &framebufferio_framebufferdisplay_type, 0, MP_OBJ_FROM_PTR(framebuffer), true);
+
+    if (disp == NULL) {
+        return;
+    }
     disp->base.type = &framebufferio_framebufferdisplay_type;
     common_hal_framebufferio_framebufferdisplay_construct(
         disp,
@@ -113,6 +123,7 @@ void board_init(void) {
         0,
         true
         );
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(disp), false);
 
     busio_i2c_obj_t i2c;
     i2c.base.type = &busio_i2c_type;

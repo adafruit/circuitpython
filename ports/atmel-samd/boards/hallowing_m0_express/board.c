@@ -28,7 +28,7 @@ uint8_t display_init_sequence[] = {
     0xc3, 2, 0x8a, 0x2a,
     0xc4, 2, 0x8a, 0xee,
     0xc5, 1, 0x0e, // _VMCTR1 VCOMH = 4V, VOML = -1.1V
-    0x2a, 0, // _INVOFF
+    0x20, 0, // _INVOFF
     0x36, 1, 0x18, // _MADCTL bottom to top refresh
     // 1 clk cycle nonoverlap, 2 cycle gate rise, 3 cycle osc equalie,
     // fix on VTL
@@ -47,21 +47,31 @@ uint8_t display_init_sequence[] = {
     0x29, 0 | DELAY, 100, // _DISPON
 };
 
+static fourwire_fourwire_obj_t display_bus;
+busdisplay_busdisplay_obj_t board_display;
+
 void board_init(void) {
-    fourwire_fourwire_obj_t *bus = &allocate_display_bus()->fourwire_bus;
+    fourwire_fourwire_obj_t *bus = displayio_native_init(&display_bus, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
+    if (bus == NULL) {
+        return;
+    }
     bus->base.type = &fourwire_fourwire_type;
     busio_spi_obj_t *spi = common_hal_board_create_spi(0);
-    common_hal_busio_spi_never_reset(spi);
     common_hal_fourwire_fourwire_construct(bus,
         spi,
-        &pin_PA28, // Command or data
-        &pin_PA01, // Chip select
-        &pin_PA27, // Reset
+        MP_OBJ_FROM_PTR(&pin_PA28), // Command or data
+        MP_OBJ_FROM_PTR(&pin_PA01), // Chip select
+        MP_OBJ_FROM_PTR(&pin_PA27), // Reset
         12000000, // Baudrate
         0, // Polarity
         0); // Phase
 
-    busdisplay_busdisplay_obj_t *display = &allocate_display()->display;
+    busdisplay_busdisplay_obj_t *display = displayio_native_init(
+        &board_display, &busdisplay_busdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+
+    if (display == NULL) {
+        return;
+    }
     display->base.type = &busdisplay_busdisplay_type;
     common_hal_busdisplay_busdisplay_construct(display,
         bus,
@@ -91,6 +101,7 @@ void board_init(void) {
         true, // backlight_on_high
         false, // not SH1107
         50000); // backlight pwm frequency
+    common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
 }
 
 // Use the MP_WEAK supervisor/shared/board.c versions of routines not defined here.

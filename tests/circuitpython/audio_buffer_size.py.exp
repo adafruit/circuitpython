@@ -1,0 +1,15 @@
+Chorus ['buffer_size must be >= 4', 'buffer_size must be >= 4', 'buffer_size must be >= 4', 'Buffer must be a multiple of 4 bytes', 'ok']
+Echo ['buffer_size must be >= 4', 'buffer_size must be >= 4', 'buffer_size must be >= 4', 'Buffer must be a multiple of 4 bytes', 'ok']
+Flanger ['buffer_size must be >= 4', 'buffer_size must be >= 4', 'buffer_size must be >= 4', 'Buffer must be a multiple of 4 bytes', 'ok']
+GranularPitchShift ['buffer_size must be >= 4', 'buffer_size must be >= 4', 'buffer_size must be >= 4', 'Buffer must be a multiple of 4 bytes', 'ok']
+MultiTapDelay ['buffer_size must be >= 4', 'buffer_size must be >= 4', 'buffer_size must be >= 4', 'Buffer must be a multiple of 4 bytes', 'ok']
+PitchShift ['buffer_size must be >= 4', 'buffer_size must be >= 4', 'buffer_size must be >= 4', 'Buffer must be a multiple of 4 bytes', 'ok']
+Distortion ['buffer_size must be >= 4', 'buffer_size must be >= 4', 'buffer_size must be >= 4', 'Buffer must be a multiple of 4 bytes', 'ok']
+Filter ['buffer_size must be >= 4', 'buffer_size must be >= 4', 'buffer_size must be >= 4', 'Buffer must be a multiple of 4 bytes', 'ok']
+Phaser ['buffer_size must be >= 4', 'buffer_size must be >= 4', 'buffer_size must be >= 4', 'Buffer must be a multiple of 4 bytes', 'ok']
+Freeverb ['buffer_size must be >= 4', 'buffer_size must be >= 4', 'buffer_size must be >= 4', 'Buffer must be a multiple of 4 bytes', 'ok']
+Mixer -4 ValueError buffer_size must be >= 8
+Mixer 0 ValueError buffer_size must be >= 8
+Mixer 4 ValueError buffer_size must be >= 8
+Mixer 7 ValueError buffer_size must be >= 8
+Mixer 8 ok

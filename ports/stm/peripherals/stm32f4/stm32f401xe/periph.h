@@ -18,7 +18,7 @@ extern SPI_TypeDef *mcu_spi_banks[4];
 extern const mcu_periph_obj_t mcu_spi_sck_list[9];
 extern const mcu_periph_obj_t mcu_spi_mosi_list[9];
 extern const mcu_periph_obj_t mcu_spi_miso_list[8];
-extern const mcu_periph_obj_t mcu_spi_nss_list[9];
+extern const mcu_periph_obj_t mcu_spi_nss_list[8];
 
 // UART
 extern USART_TypeDef *mcu_uart_banks[MAX_UART];
@@ -32,3 +32,12 @@ extern const mcu_periph_obj_t mcu_uart_rx_list[6];
 #define TIM_PIN_ARRAY_LEN 44
 extern TIM_TypeDef *mcu_tim_banks[TIM_BANK_ARRAY_LEN];
 extern const mcu_tim_pin_obj_t mcu_tim_pin_list[TIM_PIN_ARRAY_LEN];
+
+// SDIO
+extern SDIO_TypeDef *mcu_sdio_banks[1];
+extern const mcu_periph_obj_t mcu_sdio_clock_list[1];
+extern const mcu_periph_obj_t mcu_sdio_command_list[1];
+extern const mcu_periph_obj_t mcu_sdio_data0_list[1];
+extern const mcu_periph_obj_t mcu_sdio_data1_list[1];
+extern const mcu_periph_obj_t mcu_sdio_data2_list[1];
+extern const mcu_periph_obj_t mcu_sdio_data3_list[1];

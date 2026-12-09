@@ -12,8 +12,8 @@
 #include "shared-bindings/pwmio/PWMOut.h"
 #include "shared-module/rgbmatrix/RGBMatrix.h"
 
-#include "src/rp2_common/hardware_pwm/include/hardware/pwm.h"
-#include "src/rp2_common/hardware_irq/include/hardware/irq.h"
+#include "hardware/pwm.h"
+#include "hardware/irq.h"
 
 void *common_hal_rgbmatrix_timer_allocate(rgbmatrix_rgbmatrix_obj_t *self) {
     // Choose a PWM channel based on the first RGB pin
@@ -50,5 +50,10 @@ void common_hal_rgbmatrix_timer_free(void *ptr) {
     irq_set_enabled(PWM_IRQ_WRAP, false);
     pwm_clear_irq(slice);
     pwmout_free(slice, channel);
-    return;
+    // Protomatter installs an exclusive wrap handler. Remove it, so something
+    // else (countio) can install its own later.
+    irq_handler_t handler = irq_get_exclusive_handler(PWM_IRQ_WRAP);
+    if (handler != NULL) {
+        irq_remove_handler(PWM_IRQ_WRAP, handler);
+    }
 }

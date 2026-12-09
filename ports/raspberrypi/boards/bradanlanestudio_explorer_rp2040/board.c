@@ -26,9 +26,9 @@
 #include "shared-module/displayio/__init__.h"
 #include "supervisor/shared/board.h"
 
-#include "src/rp2_common/hardware_gpio/include/hardware/gpio.h"
+#include "hardware/gpio.h"
 
-#include "src/rp2_common/hardware_adc/include/hardware/adc.h"
+#include "hardware/adc.h"
 #define ADC_FIRST_PIN_NUMBER 26
 #define ADC_PIN_COUNT 4
 extern void common_hal_mcu_delay_us(uint32_t);
@@ -200,21 +200,27 @@ bool board_reset_pin_number(uint8_t pin_number) {
     return false;
 }
 
+static fourwire_fourwire_obj_t board_display_bus;
+epaperdisplay_epaperdisplay_obj_t board_display;
+
 void board_init(void) {
     board_reset_pin_number(DISPLAY_EN_PIN);
     _set_vid(); // sets vid_setting global
 
-    fourwire_fourwire_obj_t *bus = &allocate_display_bus()->fourwire_bus;
+    fourwire_fourwire_obj_t *bus = displayio_native_init(&board_display_bus, &fourwire_fourwire_type, 0, MP_OBJ_NULL, true);
+
+    if (bus == NULL) {
+        return;
+    }
     busio_spi_obj_t *spi = &bus->inline_bus;
     common_hal_busio_spi_construct(spi, &pin_GPIO14, &pin_GPIO15, NULL, false);
-    common_hal_busio_spi_never_reset(spi);
 
     bus->base.type = &fourwire_fourwire_type;
     common_hal_fourwire_fourwire_construct(bus,
         spi,
-        &pin_GPIO11, // DEFAULT_SPI_BUS_DC,                                                             // EPD_DC Command or data
-        &pin_GPIO13, // DEFAULT_SPI_BUS_CS,                                                             // EPD_CS Chip select
-        &pin_GPIO10, // DEFAULT_SPI_BUS_RESET,                                                          // EPD_RST Reset
+        MP_OBJ_FROM_PTR(&pin_GPIO11), // DEFAULT_SPI_BUS_DC,                                                             // EPD_DC Command or data
+        MP_OBJ_FROM_PTR(&pin_GPIO13), // DEFAULT_SPI_BUS_CS,                                                             // EPD_CS Chip select
+        MP_OBJ_FROM_PTR(&pin_GPIO10), // DEFAULT_SPI_BUS_RESET,                                                          // EPD_RST Reset
         1000000,                                                                                        // Baudrate
         0,                                                                                              // Polarity
         0);                                                                                             // Phase
@@ -225,7 +231,10 @@ void board_init(void) {
     epaperdisplay_epaperdisplay_obj_t *display = NULL;
 
     // Set up the DisplayIO epaper object
-    display = &allocate_display()->epaper_display;
+    display = displayio_native_init(&board_display, &epaperdisplay_epaperdisplay_type, 0, MP_OBJ_FROM_PTR(bus), true);
+    if (display == NULL) {
+        return;
+    }
     display->base.type = &epaperdisplay_epaperdisplay_type;
 
     // default to no rotation
@@ -251,84 +260,76 @@ void board_init(void) {
     if ((vid_setting == 1) ||   // DCNextGen SSD1681 BWR rotated 270
         (vid_setting == 3) ||   // Explorer  SSD1681 BW  rotated 0
         (vid_setting == 4)) {   // Explorer  SSD1681 BWR rotated 0
-        common_hal_epaperdisplay_epaperdisplay_construct(
-            display,
-            bus,
-            _start_sequence_ssd1681, sizeof(_start_sequence_ssd1681),
-            1.0,         // start up time
-            _stop_sequence_ssd1681, sizeof(_stop_sequence_ssd1681),
-            WIDTH,                                                                                          // width
-            HEIGHT,                                                                                         // height
-            WIDTH,                                                                                          // ram_width
-            HEIGHT + 0x60,                                                                                  // ram_height RAM is actually only 200 bits high but we use 296 to match the 9 bits
-            0,                                                                                              // colstart
-            0,                                                                                              // rowstart
-            rotation,                                                                                       // rotation
-            SSD_SET_RAMXPOS,                                                                                // set_column_window_command
-            SSD_SET_RAMYPOS,                                                                                // set_row_window_command
-            SSD_SET_RAMXCOUNT,                                                                              // set_current_column_command
-            SSD_SET_RAMYCOUNT,                                                                              // set_current_row_command
-            SSD_WRITE_RAM_BLK,                                                                              // write_black_ram_command
-            false,                                                                                          // black_bits_inverted
-            SSD_WRITE_RAM_RED,                                                                              // write_color_ram_command
-            false,                                                                                          // color_bits_inverted
-            0xFF0000,                                                                                       // highlight_color (RED for tri-color display)
-            _refresh_sequence_ssd1681, sizeof(_refresh_sequence_ssd1681),                                   // refresh_display_command
-            refresh_time,                                                                                   // refresh_time
-            &pin_GPIO9, // DEFAULT_SPI_BUS_BUSY,                                                            // busy_pin
-            true,                                                                                           // busy_state
-            seconds_per_frame,                                                                              // seconds_per_frame (does not seem the user can change this)
-            true,                                                                                           // always_toggle_chip_select
-            false,                                                                                          // not grayscale
-            false,                                                                                          // not acep
-            false,                                                                                          // not two_byte_sequence_length
-            true);                                                                                          // address_little_endian
+        epaperdisplay_construct_args_t args = EPAPERDISPLAY_CONSTRUCT_ARGS_DEFAULTS;
+        args.bus = bus;
+        args.start_sequence = _start_sequence_ssd1681;
+        args.start_sequence_len = sizeof(_start_sequence_ssd1681);
+        args.start_up_time = 1.0;
+        args.stop_sequence = _stop_sequence_ssd1681;
+        args.stop_sequence_len = sizeof(_stop_sequence_ssd1681);
+        args.width = WIDTH;
+        args.height = HEIGHT;
+        args.ram_width = WIDTH;
+        args.ram_height = HEIGHT + 0x60;
+        args.rotation = rotation;
+        args.set_column_window_command = SSD_SET_RAMXPOS;
+        args.set_row_window_command = SSD_SET_RAMYPOS;
+        args.set_current_column_command = SSD_SET_RAMXCOUNT;
+        args.set_current_row_command = SSD_SET_RAMYCOUNT;
+        args.write_black_ram_command = SSD_WRITE_RAM_BLK;
+        args.write_color_ram_command = SSD_WRITE_RAM_RED;
+        args.highlight_color = 0xFF0000;
+        args.refresh_sequence = _refresh_sequence_ssd1681;
+        args.refresh_sequence_len = sizeof(_refresh_sequence_ssd1681);
+        args.refresh_time = refresh_time;
+        args.busy_pin = &pin_GPIO9;
+        args.busy_state = true;
+        args.seconds_per_frame = seconds_per_frame;
+        args.always_toggle_chip_select = true;
+        args.address_little_endian = true;
+        common_hal_epaperdisplay_epaperdisplay_construct(display, &args);
+        common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
     } else if (vid_setting == 2) {  // Explorer SSD1608 BW
-        common_hal_epaperdisplay_epaperdisplay_construct(
-            display,
-            bus,
-            _start_sequence_ssd1608, sizeof(_start_sequence_ssd1608),
-            1.0,         // start up time
-            _stop_sequence_ssd1608, sizeof(_stop_sequence_ssd1608),
-            WIDTH,                                                                                          // width
-            HEIGHT,                                                                                         // height
-            WIDTH,                                                                                          // ram_width
-            HEIGHT /* + 0x60 */,                                                                             // ram_height RAM is actually only 200 bits high but we use 296 to match the 9 bits
-            0,                                                                                              // colstart
-            0,                                                                                              // rowstart
-            rotation,                                                                                       // rotation
-            SSD_SET_RAMXPOS,                                                                                // set_column_window_command
-            SSD_SET_RAMYPOS,                                                                                // set_row_window_command
-            SSD_SET_RAMXCOUNT,                                                                              // set_current_column_command
-            SSD_SET_RAMYCOUNT,                                                                              // set_current_row_command
-            SSD_WRITE_RAM_BLK,                                                                              // write_black_ram_command
-            false,                                                                                          // black_bits_inverted
-            NO_COMMAND,                                                                                     // write_color_ram_command
-            false,                                                                                          // color_bits_inverted
-            0x000000,                                                                                       // highlight_color (RED for tri-color display)
-            _refresh_sequence_ssd1608, sizeof(_refresh_sequence_ssd1608),                                   // refresh_display_command
-            refresh_time,                                                                                   // refresh_time
-            &pin_GPIO9, // DEFAULT_SPI_BUS_BUSY,                                                            // busy_pin
-            true,                                                                                           // busy_state
-            seconds_per_frame,                                                                              // seconds_per_frame (does not seem the user can change this)
-            true,                                                                                           // always_toggle_chip_select
-            false,                                                                                          // not grayscale
-            false,                                                                                          // not acep
-            false,                                                                                          // not two_byte_sequence_length
-            true);                                                                                          // address_little_endian
+        epaperdisplay_construct_args_t args = EPAPERDISPLAY_CONSTRUCT_ARGS_DEFAULTS;
+        args.bus = bus;
+        args.start_sequence = _start_sequence_ssd1608;
+        args.start_sequence_len = sizeof(_start_sequence_ssd1608);
+        args.start_up_time = 1.0;
+        args.stop_sequence = _stop_sequence_ssd1608;
+        args.stop_sequence_len = sizeof(_stop_sequence_ssd1608);
+        args.width = WIDTH;
+        args.height = HEIGHT;
+        args.ram_width = WIDTH;
+        args.ram_height = HEIGHT;
+        args.rotation = rotation;
+        args.set_column_window_command = SSD_SET_RAMXPOS;
+        args.set_row_window_command = SSD_SET_RAMYPOS;
+        args.set_current_column_command = SSD_SET_RAMXCOUNT;
+        args.set_current_row_command = SSD_SET_RAMYCOUNT;
+        args.write_black_ram_command = SSD_WRITE_RAM_BLK;
+        args.write_color_ram_command = NO_COMMAND;
+        args.refresh_sequence = _refresh_sequence_ssd1608;
+        args.refresh_sequence_len = sizeof(_refresh_sequence_ssd1608);
+        args.refresh_time = refresh_time;
+        args.busy_pin = &pin_GPIO9;
+        args.busy_state = true;
+        args.seconds_per_frame = seconds_per_frame;
+        args.always_toggle_chip_select = true;
+        args.address_little_endian = true;
+        common_hal_epaperdisplay_epaperdisplay_construct(display, &args);
+        common_hal_supervisor_runtime_set_display(MP_OBJ_FROM_PTR(display), false);
     } else {
         // what should happen if this firmware is installed on some other board?
         // currently, we mark the display as None
         display->base.type = &mp_type_NoneType;
     }
-
 }
 
 void board_deinit(void) {
     if ((vid_setting == 1) || (vid_setting == 2)) {
         // we initialized an ePaper display so we can de-init it
-        epaperdisplay_epaperdisplay_obj_t *display = &displays[0].epaper_display;
-        if (display->base.type == &epaperdisplay_epaperdisplay_type) {
+        epaperdisplay_epaperdisplay_obj_t *display = &board_display;
+        if (display != NULL && display->base.type == &epaperdisplay_epaperdisplay_type) {
             while (common_hal_epaperdisplay_epaperdisplay_get_busy(display)) {
                 // RUN_BACKGROUND_TASKS;
             }

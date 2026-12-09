@@ -42,13 +42,14 @@
 // stack already by the caller.
 #if defined(__x86_64__)
 
-STATIC void gc_helper_get_regs(gc_helper_regs_t arr) {
-    register long rbx asm ("rbx");
-    register long rbp asm ("rbp");
-    register long r12 asm ("r12");
-    register long r13 asm ("r13");
-    register long r14 asm ("r14");
-    register long r15 asm ("r15");
+// CIRCUITPY-CHANGE: use __asm__ instead of asm
+static void gc_helper_get_regs(gc_helper_regs_t arr) {
+    register long rbx __asm__ ("rbx");
+    register long rbp __asm__ ("rbp");
+    register long r12 __asm__ ("r12");
+    register long r13 __asm__ ("r13");
+    register long r14 __asm__ ("r14");
+    register long r15 __asm__ ("r15");
     #ifdef __clang__
     // TODO:
     // This is dirty workaround for Clang. It tries to get around
@@ -56,12 +57,12 @@ STATIC void gc_helper_get_regs(gc_helper_regs_t arr) {
     // Application of this patch here is random, and done only to unbreak
     // MacOS build. Better, cross-arch ways to deal with Clang issues should
     // be found.
-    asm ("" : "=r" (rbx));
-    asm ("" : "=r" (rbp));
-    asm ("" : "=r" (r12));
-    asm ("" : "=r" (r13));
-    asm ("" : "=r" (r14));
-    asm ("" : "=r" (r15));
+    __asm__ ("" : "=r" (rbx));
+    __asm__ ("" : "=r" (rbp));
+    __asm__ ("" : "=r" (r12));
+    __asm__ ("" : "=r" (r13));
+    __asm__ ("" : "=r" (r14));
+    __asm__ ("" : "=r" (r15));
     #endif
     arr[0] = rbx;
     arr[1] = rbp;
@@ -73,11 +74,11 @@ STATIC void gc_helper_get_regs(gc_helper_regs_t arr) {
 
 #elif defined(__i386__)
 
-STATIC void gc_helper_get_regs(gc_helper_regs_t arr) {
-    register long ebx asm ("ebx");
-    register long esi asm ("esi");
-    register long edi asm ("edi");
-    register long ebp asm ("ebp");
+static void gc_helper_get_regs(gc_helper_regs_t arr) {
+    register long ebx __asm__ ("ebx");
+    register long esi __asm__ ("esi");
+    register long edi __asm__ ("edi");
+    register long ebp __asm__ ("ebp");
     #ifdef __clang__
     // TODO:
     // This is dirty workaround for Clang. It tries to get around
@@ -85,10 +86,10 @@ STATIC void gc_helper_get_regs(gc_helper_regs_t arr) {
     // Application of this patch here is random, and done only to unbreak
     // MacOS build. Better, cross-arch ways to deal with Clang issues should
     // be found.
-    asm ("" : "=r" (ebx));
-    asm ("" : "=r" (esi));
-    asm ("" : "=r" (edi));
-    asm ("" : "=r" (ebp));
+    __asm__ ("" : "=r" (ebx));
+    __asm__ ("" : "=r" (esi));
+    __asm__ ("" : "=r" (edi));
+    __asm__ ("" : "=r" (ebp));
     #endif
     arr[0] = ebx;
     arr[1] = esi;
@@ -100,17 +101,21 @@ STATIC void gc_helper_get_regs(gc_helper_regs_t arr) {
 
 // Fallback implementation, prefer gchelper_thumb1.s or gchelper_thumb2.s
 
-STATIC void gc_helper_get_regs(gc_helper_regs_t arr) {
-    register long r4 asm ("r4");
-    register long r5 asm ("r5");
-    register long r6 asm ("r6");
-    register long r7 asm ("r7");
-    register long r8 asm ("r8");
-    register long r9 asm ("r9");
-    register long r10 asm ("r10");
-    register long r11 asm ("r11");
-    register long r12 asm ("r12");
-    register long r13 asm ("r13");
+static void gc_helper_get_regs(gc_helper_regs_t arr) {
+    #ifdef __clang__
+    #pragma clang diagnostic push
+    #pragma clang diagnostic ignored "-Wuninitialized"
+    #endif
+    register long r4 __asm__ ("r4");
+    register long r5 __asm__ ("r5");
+    register long r6 __asm__ ("r6");
+    register long r7 __asm__ ("r7");
+    register long r8 __asm__ ("r8");
+    register long r9 __asm__ ("r9");
+    register long r10 __asm__ ("r10");
+    register long r11 __asm__ ("r11");
+    register long r12 __asm__ ("r12");
+    register long r13 __asm__ ("r13");
     arr[0] = r4;
     arr[1] = r5;
     arr[2] = r6;
@@ -121,22 +126,25 @@ STATIC void gc_helper_get_regs(gc_helper_regs_t arr) {
     arr[7] = r11;
     arr[8] = r12;
     arr[9] = r13;
+    #ifdef __clang__
+    #pragma clang diagnostic pop
+    #endif
 }
 
 #elif defined(__aarch64__)
 
-STATIC void gc_helper_get_regs(gc_helper_regs_t arr) {
-    const register long x19 asm ("x19");
-    const register long x20 asm ("x20");
-    const register long x21 asm ("x21");
-    const register long x22 asm ("x22");
-    const register long x23 asm ("x23");
-    const register long x24 asm ("x24");
-    const register long x25 asm ("x25");
-    const register long x26 asm ("x26");
-    const register long x27 asm ("x27");
-    const register long x28 asm ("x28");
-    const register long x29 asm ("x29");
+static void gc_helper_get_regs(gc_helper_regs_t arr) {
+    const register long x19 __asm__ ("x19");
+    const register long x20 __asm__ ("x20");
+    const register long x21 __asm__ ("x21");
+    const register long x22 __asm__ ("x22");
+    const register long x23 __asm__ ("x23");
+    const register long x24 __asm__ ("x24");
+    const register long x25 __asm__ ("x25");
+    const register long x26 __asm__ ("x26");
+    const register long x27 __asm__ ("x27");
+    const register long x28 __asm__ ("x28");
+    const register long x29 __asm__ ("x29");
     arr[0] = x19;
     arr[1] = x20;
     arr[2] = x21;
@@ -150,6 +158,105 @@ STATIC void gc_helper_get_regs(gc_helper_regs_t arr) {
     arr[10] = x29;
 }
 
+#elif defined(__riscv) && (__riscv_xlen <= 64)
+
+// Fallback implementation for RV32I and RV64I, prefer gchelper_rv32i.s
+// for RV32I targets or gchelper_rv64i.s for RV64I targets.
+
+static void gc_helper_get_regs(gc_helper_regs_t arr) {
+    register uintptr_t s0 __asm__ ("x8");
+    register uintptr_t s1 __asm__ ("x9");
+    register uintptr_t s2 __asm__ ("x18");
+    register uintptr_t s3 __asm__ ("x19");
+    register uintptr_t s4 __asm__ ("x20");
+    register uintptr_t s5 __asm__ ("x21");
+    register uintptr_t s6 __asm__ ("x22");
+    register uintptr_t s7 __asm__ ("x23");
+    register uintptr_t s8 __asm__ ("x24");
+    register uintptr_t s9 __asm__ ("x25");
+    register uintptr_t s10 __asm__ ("x26");
+    register uintptr_t s11 __asm__ ("x27");
+    arr[0] = s0;
+    arr[1] = s1;
+    arr[2] = s2;
+    arr[3] = s3;
+    arr[4] = s4;
+    arr[5] = s5;
+    arr[6] = s6;
+    arr[7] = s7;
+    arr[8] = s8;
+    arr[9] = s9;
+    arr[10] = s10;
+    arr[11] = s11;
+}
+
+#elif defined(__loongarch__) && defined(__loongarch64)
+
+// Fallback implementation for LOONG64, prefer gchelper_loong64.s.
+static void gc_helper_get_regs(gc_helper_regs_t arr) {
+    register uintptr_t s0 asm ("r23");
+    register uintptr_t s1 asm ("r24");
+    register uintptr_t s2 asm ("r25");
+    register uintptr_t s3 asm ("r26");
+    register uintptr_t s4 asm ("r27");
+    register uintptr_t s5 asm ("r28");
+    register uintptr_t s6 asm ("r29");
+    register uintptr_t s7 asm ("r30");
+    register uintptr_t s8 asm ("r31");
+    register uintptr_t s9 asm ("r22");
+    arr[0] = s0;
+    arr[1] = s1;
+    arr[2] = s2;
+    arr[3] = s3;
+    arr[4] = s4;
+    arr[5] = s5;
+    arr[6] = s6;
+    arr[7] = s7;
+    arr[8] = s8;
+    arr[9] = s9;
+}
+
+#elif defined(__powerpc__) && defined(__powerpc64__)
+
+static void gc_helper_get_regs(gc_helper_regs_t arr) {
+    register uintptr_t r14 __asm("r14");
+    register uintptr_t r15 __asm("r15");
+    register uintptr_t r16 __asm("r16");
+    register uintptr_t r17 __asm("r17");
+    register uintptr_t r18 __asm("r18");
+    register uintptr_t r19 __asm("r19");
+    register uintptr_t r20 __asm("r20");
+    register uintptr_t r21 __asm("r21");
+    register uintptr_t r22 __asm("r22");
+    register uintptr_t r23 __asm("r23");
+    register uintptr_t r24 __asm("r24");
+    register uintptr_t r25 __asm("r25");
+    register uintptr_t r26 __asm("r26");
+    register uintptr_t r27 __asm("r27");
+    register uintptr_t r28 __asm("r28");
+    register uintptr_t r29 __asm("r29");
+    register uintptr_t r30 __asm("r30");
+    register uintptr_t r31 __asm("r31");
+    arr[0] = r14;
+    arr[1] = r15;
+    arr[2] = r16;
+    arr[3] = r17;
+    arr[4] = r18;
+    arr[5] = r19;
+    arr[6] = r20;
+    arr[7] = r21;
+    arr[8] = r22;
+    arr[9] = r23;
+    arr[10] = r24;
+    arr[11] = r25;
+    arr[12] = r26;
+    arr[13] = r27;
+    arr[14] = r28;
+    arr[15] = r29;
+    arr[16] = r30;
+    arr[17] = r31;
+}
+
 #else
 
 #error "Architecture not supported for gc_helper_get_regs. Set MICROPY_GCREGS_SETJMP to use the fallback implementation."
@@ -161,7 +268,7 @@ STATIC void gc_helper_get_regs(gc_helper_regs_t arr) {
 // Even if we have specific support for an architecture, it is
 // possible to force use of setjmp-based implementation.
 
-STATIC void gc_helper_get_regs(gc_helper_regs_t arr) {
+static void gc_helper_get_regs(gc_helper_regs_t arr) {
     setjmp(arr);
 }
 

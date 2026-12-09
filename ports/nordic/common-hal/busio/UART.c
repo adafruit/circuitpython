@@ -36,8 +36,6 @@ static nrfx_uarte_t nrfx_uartes[] = {
     #endif
 };
 
-static bool never_reset[NRFX_UARTE0_ENABLED + NRFX_UARTE1_ENABLED];
-
 static uint32_t get_nrf_baud(uint32_t baudrate) {
 
     static const struct {
@@ -111,28 +109,9 @@ static void uart_callback_irq(const nrfx_uarte_event_t *event, void *context) {
     }
 }
 
-void uart_reset(void) {
-    for (size_t i = 0; i < MP_ARRAY_SIZE(nrfx_uartes); i++) {
-        if (never_reset[i]) {
-            continue;
-        }
-        nrfx_uarte_uninit(&nrfx_uartes[i]);
-    }
-}
-
-void common_hal_busio_uart_never_reset(busio_uart_obj_t *self) {
-    // Don't never reset objects on the heap.
-    if (gc_alloc_possible() && gc_nbytes(self) > 0) {
-        return;
-    }
-    for (size_t i = 0; i < MP_ARRAY_SIZE(nrfx_uartes); i++) {
-        if (self->uarte == &nrfx_uartes[i]) {
-            never_reset[i] = true;
-            break;
-        }
-    }
-    never_reset_pin_number(self->tx_pin_number);
-    never_reset_pin_number(self->rx_pin_number);
+// Mark the object deinited. A zeroed object also reads as deinited.
+static void mark_deinit(busio_uart_obj_t *self) {
+    self->uarte = NULL;
 }
 
 void common_hal_busio_uart_construct(busio_uart_obj_t *self,
@@ -143,23 +122,14 @@ void common_hal_busio_uart_construct(busio_uart_obj_t *self,
     mp_float_t timeout, uint16_t receiver_buffer_size, byte *receiver_buffer,
     bool sigint_enabled) {
 
+    // Ensure the object starts in its deinit state, so its finaliser does
+    // nothing if this raises before the UART is set up.
+    mark_deinit(self);
+
     mp_arg_validate_int(bits, 8, MP_QSTR_bits);
 
     if ((rs485_dir != NULL) || (rs485_invert)) {
         mp_raise_NotImplementedError(MP_ERROR_TEXT("RS485"));
-    }
-
-    // Find a free UART peripheral.
-    self->uarte = NULL;
-    for (size_t i = 0; i < MP_ARRAY_SIZE(nrfx_uartes); i++) {
-        if ((nrfx_uartes[i].p_reg->ENABLE & UARTE_ENABLE_ENABLE_Msk) == 0) {
-            self->uarte = &nrfx_uartes[i];
-            break;
-        }
-    }
-
-    if (self->uarte == NULL) {
-        mp_raise_ValueError(MP_ERROR_TEXT("All UART peripherals are in use"));
     }
 
     // shared-bindings checks that TX and RX are not both None, so we don't need to check here.
@@ -168,6 +138,19 @@ void common_hal_busio_uart_construct(busio_uart_obj_t *self,
 
     if (parity == BUSIO_UART_PARITY_ODD) {
         mp_raise_ValueError(MP_ERROR_TEXT("Odd parity is not supported"));
+    }
+
+    // Find a free UART peripheral.
+    nrfx_uarte_t *uarte = NULL;
+    for (size_t i = 0; i < MP_ARRAY_SIZE(nrfx_uartes); i++) {
+        if ((nrfx_uartes[i].p_reg->ENABLE & UARTE_ENABLE_ENABLE_Msk) == 0) {
+            uarte = &nrfx_uartes[i];
+            break;
+        }
+    }
+
+    if (uarte == NULL) {
+        mp_raise_ValueError(MP_ERROR_TEXT("All UART peripherals are in use"));
     }
 
     bool hwfc = rts != NULL || cts != NULL;
@@ -182,27 +165,34 @@ void common_hal_busio_uart_construct(busio_uart_obj_t *self,
         .interrupt_priority = NRFX_UARTE_DEFAULT_CONFIG_IRQ_PRIORITY,
         .hal_cfg = {
             .hwfc = hwfc ? NRF_UARTE_HWFC_ENABLED : NRF_UARTE_HWFC_DISABLED,
-            .parity = (parity == BUSIO_UART_PARITY_NONE) ? NRF_UARTE_PARITY_EXCLUDED : NRF_UARTE_PARITY_INCLUDED
+            .parity = (parity == BUSIO_UART_PARITY_NONE) ? NRF_UARTE_PARITY_EXCLUDED : NRF_UARTE_PARITY_INCLUDED,
+            .stop = (stop == 2 ? NRF_UARTE_STOP_TWO : NRF_UARTE_STOP_ONE),
         }
     };
 
-    _VERIFY_ERR(nrfx_uarte_init(self->uarte, &config, uart_callback_irq));
-
-    // Init buffer for rx
+    // Init buffer for rx. Allocate it before the UARTE is enabled, in case the allocate fails.
     if (rx != NULL) {
         // Use the provided buffer when given.
         if (receiver_buffer != NULL) {
             ringbuf_init(&self->ringbuf, receiver_buffer, receiver_buffer_size);
         } else {
             if (!ringbuf_alloc(&self->ringbuf, receiver_buffer_size)) {
-                nrfx_uarte_uninit(self->uarte);
                 m_malloc_fail(receiver_buffer_size);
             }
         }
+    }
 
+    _VERIFY_ERR(nrfx_uarte_init(uarte, &config, uart_callback_irq));
+
+    if (rx != NULL) {
         self->rx_pin_number = rx->number;
         claim_pin(rx);
+    } else {
+        self->rx_pin_number = NO_PIN;
     }
+
+    // The object is live from here.
+    self->uarte = uarte;
 
     if (tx != NULL) {
         self->tx_pin_number = tx->number;
@@ -235,7 +225,7 @@ void common_hal_busio_uart_construct(busio_uart_obj_t *self,
 }
 
 bool common_hal_busio_uart_deinited(busio_uart_obj_t *self) {
-    return self->rx_pin_number == NO_PIN;
+    return self->uarte == NULL;
 }
 
 void common_hal_busio_uart_deinit(busio_uart_obj_t *self) {
@@ -250,13 +240,7 @@ void common_hal_busio_uart_deinit(busio_uart_obj_t *self) {
         self->rts_pin_number = NO_PIN;
         self->cts_pin_number = NO_PIN;
         ringbuf_deinit(&self->ringbuf);
-
-        for (size_t i = 0; i < MP_ARRAY_SIZE(nrfx_uartes); i++) {
-            if (self->uarte == &nrfx_uartes[i]) {
-                never_reset[i] = false;
-                break;
-            }
-        }
+        mark_deinit(self);
     }
 }
 
@@ -325,7 +309,7 @@ size_t common_hal_busio_uart_write(busio_uart_obj_t *self, const uint8_t *data, 
     if (!nrfx_is_in_ram(data)) {
         // Allocate long strings on the heap.
         if (len > 128 && gc_alloc_possible()) {
-            tx_buf = (uint8_t *)m_malloc(len);
+            tx_buf = (uint8_t *)m_malloc_without_collect(len);
         } else {
             tx_buf = alloca(len);
         }
@@ -346,7 +330,7 @@ size_t common_hal_busio_uart_write(busio_uart_obj_t *self, const uint8_t *data, 
         RUN_BACKGROUND_TASKS;
     }
 
-    if (!nrfx_is_in_ram(data) && gc_alloc_possible() && gc_nbytes(tx_buf) > 0) {
+    if (!nrfx_is_in_ram(data) && gc_alloc_possible() && gc_ptr_on_heap(tx_buf)) {
         gc_free(tx_buf);
     }
 

@@ -12,6 +12,9 @@ CIRCUITPY_OPTIMIZE_PROPERTY_FLASH_SIZE ?= 1
 CIRCUITPY_LTO = 1
 
 CIRCUITPY_KEYPAD_DEMUX ?= 0
+CIRCUITPY_LVFONTIO ?= 0
+
+CIRCUITPY_DIGITALINOUT_PROTOCOL = 0
 
 ######################################################################
 # Put samd21-only choices here.
@@ -36,6 +39,8 @@ CIRCUITPY_BUILTINS_POW3 ?= 0
 CIRCUITPY_BUSDEVICE ?= 0
 CIRCUITPY_COMPUTED_GOTO_SAVE_SPACE ?= 1
 CIRCUITPY_COUNTIO ?= 0
+CIRCUITPY_PERSIST_USER_DISPLAY ?= 0
+CIRCUITPY_EPAPERDISPLAY_FAST ?= 0
 # Not enough RAM for framebuffers
 CIRCUITPY_FRAMEBUFFERIO ?= 0
 CIRCUITPY_FREQUENCYIO ?= 0
@@ -45,10 +50,11 @@ CIRCUITPY_I2CTARGET ?= 0
 CIRCUITPY_JSON ?= 0
 CIRCUITPY_KEYPAD ?= 0
 CIRCUITPY_MSGPACK ?= 0
-CIRCUITPY_OS_GETENV ?= 0
 CIRCUITPY_PIXELMAP ?= 0
 CIRCUITPY_RE ?= 0
 CIRCUITPY_SDCARDIO ?= 0
+CIRCUITPY_SETTINGS_TOML ?= 0
+CIRCUITPY_SPITARGET ?= 0
 CIRCUITPY_SYNTHIO ?= 0
 CIRCUITPY_TOUCHIO_USE_NATIVE ?= 1
 CIRCUITPY_TRACEBACK ?= 0
@@ -57,6 +63,9 @@ CIRCUITPY_VECTORIO = 0
 CIRCUITPY_ZLIB = 0
 
 # Turn off a few more things that don't fit in 192kB
+
+CIRCUITPY_TERMINALIO_VT100 = 0
+CIRCUITPY_TILEPALETTEMAPPER = 0
 
 ifeq ($(INTERNAL_FLASH_FILESYSTEM),1)
 CIRCUITPY_ONEWIREIO ?= 0
@@ -88,11 +97,15 @@ endif # samd21
 ######################################################################
 
 ######################################################################
-# Put samd51-only choices here.
+# Put samx5x-only choices here.
 
-ifeq ($(CHIP_FAMILY),samd51)
+ifneq ($(filter $(CHIP_FAMILY),samd51 same51 same54),)
+CIRCUITPY_BUSIO_SPI_ASYNC ?= 1
 
-# No native touchio on SAMD51.
+# The 24 KB stack has room for a larger display refresh buffer.
+CIRCUITPY_DISPLAY_AREA_BUFFER_SIZE ?= 2048
+
+# No native touchio on SAMx5x.
 CIRCUITPY_TOUCHIO_USE_NATIVE = 0
 
 ifeq ($(CIRCUITPY_FULL_BUILD),0)
@@ -112,14 +125,25 @@ endif
 CIRCUITPY_ALARM ?= 1
 # Not enough room for both bitmaptools and bitmapfilter on most boards.
 CIRCUITPY_BITMAPFILTER ?= 0
+# Fast e-paper only fits on chips with 1MB flash.
+ifeq ($(HAS_1MB_FLASH),0)
+CIRCUITPY_EPAPERDISPLAY_FAST ?= 0
+endif
 CIRCUITPY_FLOPPYIO ?= $(CIRCUITPY_FULL_BUILD)
 CIRCUITPY_FRAMEBUFFERIO ?= $(CIRCUITPY_FULL_BUILD)
+CIRCUITPY_LOAD_NATIVE ?= 1
 CIRCUITPY_MAX3421E ?= $(HAS_1MB_FLASH)
 CIRCUITPY_PS2IO ?= 1
 CIRCUITPY_RGBMATRIX ?= $(CIRCUITPY_FRAMEBUFFERIO)
 CIRCUITPY_SAMD ?= 1
+CIRCUITPY_SPITARGET ?= 1
 CIRCUITPY_SYNTHIO_MAX_CHANNELS = 12
+# Trade some speed for flash only where flash is tight.
+ifeq ($(HAS_1MB_FLASH),0)
+CIRCUITPY_COMPUTED_GOTO_SAVE_SPACE ?= 1
+CIRCUITPY_LTO_PARTITION ?= one
 CIRCUITPY_ULAB_OPTIMIZE_SIZE ?= 1
+endif
 CIRCUITPY_WATCHDOG ?= 1
 
 ifeq ($(CHIP_VARIANT),SAMD51G19A)
@@ -127,32 +151,7 @@ ifeq ($(CHIP_VARIANT),SAMD51G19A)
 CIRCUITPY_AUDIOBUSIO = 0
 endif
 
-endif # samd51
-######################################################################
-
-######################################################################
-# Put same51-only choices here.
-
-ifeq ($(CHIP_FAMILY),same51)
-
-# No native touchio on SAME51.
-CIRCUITPY_TOUCHIO_USE_NATIVE = 0
-
-ifeq ($(CIRCUITPY_FULL_BUILD),0)
-CIRCUITPY_LTO_PARTITION ?= one
-endif
-
-# The ?='s allow overriding in mpconfigboard.mk.
-
-CIRCUITPY_ALARM ?= 1
-CIRCUITPY_PS2IO ?= 1
-CIRCUITPY_SAMD ?= 1
-CIRCUITPY_FLOPPYIO ?= $(CIRCUITPY_FULL_BUILD)
-CIRCUITPY_FRAMEBUFFERIO ?= $(CIRCUITPY_FULL_BUILD)
-CIRCUITPY_RGBMATRIX ?= $(CIRCUITPY_FRAMEBUFFERIO)
-CIRCUITPY_ULAB_OPTIMIZE_SIZE ?= 1
-
-endif # same51
+endif # samx5x
 ######################################################################
 
 CIRCUITPY_BUILD_EXTENSIONS ?= uf2

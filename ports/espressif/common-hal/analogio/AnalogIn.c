@@ -23,14 +23,20 @@
 
 #define DEFAULT_VREF        1100
 #define NO_OF_SAMPLES       2
-#define ATTENUATION         ADC_ATTEN_DB_11
+#define ATTENUATION         ADC_ATTEN_DB_12
 #if defined(CONFIG_IDF_TARGET_ESP32)
 #define DATA_WIDTH          ADC_BITWIDTH_12
 #elif defined(CONFIG_IDF_TARGET_ESP32C2)
 #define DATA_WIDTH          ADC_BITWIDTH_12
 #elif defined(CONFIG_IDF_TARGET_ESP32C3)
 #define DATA_WIDTH          ADC_BITWIDTH_12
+#elif defined(CONFIG_IDF_TARGET_ESP32C5)
+#define DATA_WIDTH          ADC_BITWIDTH_12
 #elif defined(CONFIG_IDF_TARGET_ESP32C6)
+#define DATA_WIDTH          ADC_BITWIDTH_12
+#elif defined(CONFIG_IDF_TARGET_ESP32C61)
+#define DATA_WIDTH          ADC_BITWIDTH_12
+#elif defined(CONFIG_IDF_TARGET_ESP32P4)
 #define DATA_WIDTH          ADC_BITWIDTH_12
 #elif defined(CONFIG_IDF_TARGET_ESP32S2)
 #define DATA_WIDTH          ADC_BITWIDTH_13
@@ -86,7 +92,6 @@ uint16_t common_hal_analogio_analogin_get_value(analogio_analogin_obj_t *self) {
     adc_cali_check_scheme(&supported_schemes);
     adc_cali_scheme_ver_t calibration_scheme = 0;
     adc_cali_handle_t calibration;
-
     #if defined(ADC_CALI_SCHEME_CURVE_FITTING_SUPPORTED) && ADC_CALI_SCHEME_CURVE_FITTING_SUPPORTED
     adc_cali_curve_fitting_config_t config = {
         .unit_id = self->pin->adc_index,
@@ -136,7 +141,6 @@ uint16_t common_hal_analogio_analogin_get_value(analogio_analogin_obj_t *self) {
     int voltage;
     adc_cali_raw_to_voltage(calibration, adc_reading, &voltage);
 
-
     #if defined(ADC_CALI_SCHEME_CURVE_FITTING_SUPPORTED) && ADC_CALI_SCHEME_CURVE_FITTING_SUPPORTED
     if (calibration_scheme == ADC_CALI_SCHEME_VER_CURVE_FITTING) {
         adc_cali_delete_scheme_curve_fitting(calibration);
@@ -148,6 +152,14 @@ uint16_t common_hal_analogio_analogin_get_value(analogio_analogin_obj_t *self) {
     }
     #endif
     adc_oneshot_del_unit(adc_handle);
+
+    // Some chips (e.g. ESP32-P4) have a full-scale range above 3.3V at 12 dB attenuation,
+    // so the calibrated voltage can exceed 3300 mV. Clamp to avoid uint16_t wraparound.
+    if (voltage < 0) {
+        voltage = 0;
+    } else if (voltage > 3300) {
+        voltage = 3300;
+    }
     return voltage * ((1 << 16) - 1) / 3300;
 }
 

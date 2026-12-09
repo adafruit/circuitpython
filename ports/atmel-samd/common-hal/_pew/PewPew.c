@@ -38,7 +38,7 @@ void pewpew_interrupt_handler(uint8_t index) {
     tc->COUNT16.INTFLAG.reg = TC_INTFLAG_MC0;
 }
 
-void pew_init() {
+void pew_init(void) {
     pew_obj_t *pew = MP_STATE_VM(pew_singleton);
 
     common_hal_digitalio_digitalinout_switch_to_input(pew->buttons, PULL_UP);
@@ -97,14 +97,24 @@ void pew_init() {
     }
 }
 
-void pew_reset(void) {
-    if (pewpew_tc_index != 0xff) {
-        tc_reset(tc_insts[pewpew_tc_index]);
-        pewpew_tc_index = 0xff;
+void pew_deinit(void) {
+    if (pewpew_tc_index == 0xff) {
+        return;
     }
+    Tc *tc = tc_insts[pewpew_tc_index];
+    tc->COUNT16.INTENCLR.reg = TC_INTENCLR_MC0;
+    tc_disable_interrupts(pewpew_tc_index);
+    tc_reset(tc);
+    set_timer_handler(true, pewpew_tc_index, TC_HANDLER_NO_INTERRUPT);
+    turn_off_clocks(TIMER_TYPE_TC, pewpew_tc_index);
+    pewpew_tc_index = 0xff;
+}
+
+void pew_reset(void) {
+    pew_deinit();
     MP_STATE_VM(pew_singleton) = NULL;
 }
 
-uint16_t pew_get_ticks() {
+uint16_t pew_get_ticks(void) {
     return pewpew_ticks;
 }

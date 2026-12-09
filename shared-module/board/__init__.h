@@ -6,4 +6,5 @@
 
 #pragma once
 
+// Unlock board buses without deinitializing them.
 void reset_board_buses(void);
