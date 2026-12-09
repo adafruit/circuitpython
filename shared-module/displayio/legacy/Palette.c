@@ -53,6 +53,14 @@ uint32_t common_hal_displayio_palette_get_color(displayio_palette_t *self, uint3
     return self->colors[palette_index].rgb888;
 }
 
+bool displayio_palette_needs_refresh(displayio_palette_t *self, displayio_palette_state_t last_state) {
+    return self->change_count != last_state;
+}
+
+displayio_palette_state_t displayio_palette_finish_refresh(displayio_palette_t *self) {
+    return self->change_count;
+}
+
 void displayio_palette_get_color(displayio_palette_t *self, const _displayio_colorspace_t *colorspace, const displayio_input_pixel_t *input_pixel, displayio_output_pixel_t *output_color) {
     uint32_t palette_index = input_pixel->pixel;
     if (palette_index >= self->color_count || self->colors[palette_index].transparent) {

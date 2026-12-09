@@ -841,7 +841,7 @@ void displayio_tilegrid_finish_refresh(displayio_tilegrid_t *self) {
     self->full_change = false;
     self->partial_change = false;
     if (mp_obj_is_type(self->pixel_shader, &displayio_palette_type)) {
-        self->palette_change_count = ((displayio_palette_t *)self->pixel_shader)->change_count;
+        self->palette_state = displayio_palette_finish_refresh(self->pixel_shader);
     } else if (mp_obj_is_type(self->pixel_shader, &displayio_colorconverter_type)) {
         displayio_colorconverter_finish_refresh(self->pixel_shader);
     }
@@ -895,7 +895,7 @@ displayio_area_t *displayio_tilegrid_get_refresh_areas(displayio_tilegrid_t *sel
 
     self->full_change = self->full_change ||
         (mp_obj_is_type(self->pixel_shader, &displayio_palette_type) &&
-            ((displayio_palette_t *)self->pixel_shader)->change_count != self->palette_change_count) ||
+            displayio_palette_needs_refresh(self->pixel_shader, self->palette_state)) ||
         (mp_obj_is_type(self->pixel_shader, &displayio_colorconverter_type) &&
             displayio_colorconverter_needs_refresh(self->pixel_shader));
 

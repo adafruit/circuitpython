@@ -494,7 +494,7 @@ void vectorio_vector_shape_finish_refresh(vectorio_vector_shape_t *self) {
     VECTORIO_SHAPE_DEBUG("%p finish_refresh now:{(%3d,%3d), (%3d,%3d)}\n", self, self->ephemeral_dirty_area.x1, self->ephemeral_dirty_area.y1, self->ephemeral_dirty_area.x2, self->ephemeral_dirty_area.y2);
 
     if (mp_obj_is_type(self->pixel_shader, &displayio_palette_type)) {
-        self->palette_change_count = ((displayio_palette_t *)self->pixel_shader)->change_count;
+        self->palette_state = displayio_palette_finish_refresh(self->pixel_shader);
     } else if (mp_obj_is_type(self->pixel_shader, &displayio_colorconverter_type)) {
         displayio_colorconverter_finish_refresh(self->pixel_shader);
     }
@@ -504,7 +504,7 @@ void vectorio_vector_shape_finish_refresh(vectorio_vector_shape_t *self) {
 // Assembles a singly linked list of dirty areas from all components on the display.
 displayio_area_t *vectorio_vector_shape_get_refresh_areas(vectorio_vector_shape_t *self, displayio_area_t *tail) {
     if (self->current_area_dirty
-        || (mp_obj_is_type(self->pixel_shader, &displayio_palette_type) && ((displayio_palette_t *)self->pixel_shader)->change_count != self->palette_change_count)
+        || (mp_obj_is_type(self->pixel_shader, &displayio_palette_type) && displayio_palette_needs_refresh(self->pixel_shader, self->palette_state))
         || (mp_obj_is_type(self->pixel_shader, &displayio_colorconverter_type) && displayio_colorconverter_needs_refresh(self->pixel_shader))
         ) {
         if (!displayio_area_empty(&self->ephemeral_dirty_area)) {
