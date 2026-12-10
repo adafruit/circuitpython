@@ -56,7 +56,19 @@ static void _write(const uint8_t *data, size_t len) {
     while (dma_channel_is_busy(channel)) {
         tud_task();
     }
-    // The last bytes leave the FIFO, and what came back in is dropped as spi_write_blocking does.
+    pb_spi_finish();
+}
+
+spi_inst_t *pb_spi_bus(void) {
+    return _bus;
+}
+
+// After a DMA write: the last bytes leave the FIFO, and what came back in is dropped as
+// spi_write_blocking does.
+void pb_spi_finish(void) {
+    if (_bus == NULL) {
+        return;
+    }
     while (spi_is_busy(_bus)) {
     }
     while (spi_is_readable(_bus)) {
@@ -151,8 +163,11 @@ size_t pb_handle_spi(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) {
             }
             return 1 + want;
         }
+        case PB_SPI_WRITE_Z:
+            return pb_z_write(in, len, out);
         case PB_SPI_STOP:
             pb_spi_off();
+            out[0] = pb_z_take_error();
             return 1;
         default:
             out[0] = PB_BAD_COMMAND;

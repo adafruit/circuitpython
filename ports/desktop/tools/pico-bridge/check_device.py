@@ -4,7 +4,7 @@ Without PORT it takes the bridge's CDC 0 by VID:PID (pyserial). A wire from GP2 
 loopback line meaningful; without it GP3 reads its pull-down (0).
 """
 
-import os, sys, time
+import os, sys, time, zlib
 
 import serial
 from serial.tools import list_ports
@@ -117,7 +117,7 @@ def check_i2c(b):
     check("GP4 free again", b.call(pb.GPIO_CONFIG, bytes([4, 0]))[0] == pb.OK)
 
 
-def check_spi(b):
+def check_spi(b, caps):
     # SPI0: SCK GP18, MOSI GP19, no MISO (a display's pins).
     b.call(pb.RESET, u32(0))
     cfg = lambda sck, mosi, miso, hz=24000000, mode=0, bits=8: b.call(
@@ -142,7 +142,24 @@ def check_spi(b):
             n += 1
         ok = all(p[:1] == bytes([pb.OK]) for p in b.replies(n))
     fps = frames / (time.perf_counter() - t)
-    check("240x240 RGB565 frames: %.1f fps, at least 5" % fps, ok and fps >= 5)
+    # USB is the limit: about 500 KB/s from Windows, 4.3 fps here.
+    check("240x240 RGB565 frames: %.1f fps, at least 4" % fps, ok and fps >= 4)
+    if caps & pb.CAP_SPI_Z:
+        # The same frames compressed (raw deflate, each chunk on its own).
+        co = zlib.compressobj(1, zlib.DEFLATED, -12)
+        z = (pb.PAYLOAD_MAX).to_bytes(2, "little") + co.compress(frame[: pb.PAYLOAD_MAX]) + co.flush()
+        t = time.perf_counter()
+        for _ in range(frames):
+            n = 0
+            for at in range(0, len(frame), pb.PAYLOAD_MAX):
+                b.send(pb.SPI_WRITE_Z, z)
+                n += 1
+            ok = all(p[:1] == bytes([pb.OK]) for p in b.replies(n))
+        ok = ok and b.call(pb.GPIO_READ, bytes([2]))[0] == pb.OK  # waits until they are out
+        fps = frames / (time.perf_counter() - t)
+        check("the same frames compressed: %.1f fps, at least 10" % fps, ok and fps >= 10)
+        b.call(pb.SPI_WRITE_Z, (100).to_bytes(2, "little") + bytes([0xFF, 0xFF]))
+        check("a broken compressed write: SPI deinit says so", b.call(pb.SPI_STOP)[0] == pb.BAD_ARG)
     check("SPI deinit", b.call(pb.SPI_STOP)[0] == pb.OK)
 
 
@@ -158,7 +175,7 @@ def main():
         check_i2c(b)
     check("SPI in the capabilities", caps & pb.CAP_SPI)
     if caps & pb.CAP_SPI:
-        check_spi(b)
+        check_spi(b, caps)
 
 
 if __name__ == "__main__":

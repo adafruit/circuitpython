@@ -23,7 +23,7 @@ static bool _ble_up;
 
 static uint32_t _capabilities(void) {
     return PB_CAP_GPIO | PB_CAP_I2C | PB_CAP_SPI | PB_CAP_ADC | PB_CAP_PWM | PB_CAP_NEOPIXEL
-           | PB_CAP_UART | PB_CAP_ENCODER | PB_CAP_PULSE | PB_CAP_ONEWIRE | PB_CAP_COUNT | (_ble_up ? PB_CAP_BLE : 0);
+           | PB_CAP_UART | PB_CAP_ENCODER | PB_CAP_PULSE | PB_CAP_ONEWIRE | PB_CAP_COUNT | PB_CAP_SPI_Z | (_ble_up ? PB_CAP_BLE : 0);
 }
 
 static size_t _handle_system(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) {
@@ -104,6 +104,9 @@ static void _send(const uint8_t *data, size_t len) {
 static void _serve(void) {
     uint8_t seq = pb_frame_seq(&_reader);
     uint8_t cmd = pb_frame_cmd(&_reader);
+    if (cmd != PB_SPI_WRITE_Z) {
+        pb_z_drain();
+    }
     pb_handler_t handler = _handler(cmd);
     size_t n;
     if (handler == NULL) {
@@ -147,11 +150,13 @@ int main(void) {
     #if PB_HAS_BLE
     _ble_up = pb_ble_init();
     #endif
+    pb_z_init();
     tusb_init();
     uint8_t chunk[512];
     uint64_t last_byte = 0;
     for (;;) {
         tud_task();
+        pb_z_pump();
         pb_edges_poll();
         if (_reader.have > 0 && time_us_64() - last_byte > PARTIAL_FRAME_US) {
             pb_reader_next(&_reader);
