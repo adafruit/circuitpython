@@ -481,6 +481,9 @@ static mp_uint_t lwip_tcp_send(socketpool_socket_obj_t *socket, const byte *buf,
 
     MICROPY_PY_LWIP_ENTER
 
+    // Use one timeout budget for waiting on send space and for queueing the write.
+    mp_uint_t start = mp_hal_ticks_ms();
+
     // If the socket is still connecting then don't let data be written to it.
     // Otherwise, get the number of available bytes in the output buffer.
     u16_t available = 0;
@@ -496,7 +499,6 @@ static mp_uint_t lwip_tcp_send(socketpool_socket_obj_t *socket, const byte *buf,
             return MP_STREAM_ERROR;
         }
 
-        mp_uint_t start = mp_hal_ticks_ms();
         // Assume that STATE_PEER_CLOSED may mean half-closed connection, where peer closed it
         // sending direction, but not receiving. Consequently, check for both STATE_CONNECTED
         // and STATE_PEER_CLOSED as normal conditions and still waiting for buffers to be sent.
@@ -525,19 +527,25 @@ static mp_uint_t lwip_tcp_send(socketpool_socket_obj_t *socket, const byte *buf,
     // Note: if the socket is non-blocking then this code will actually block until
     // there's enough memory to do the write, but by this stage we have already
     // committed to being able to write the data.
-    err_t err;
+    bool timed_out = false;
+    err_t err = ERR_MEM;
     for (int i = 0; i < 200; ++i) {
+        if (socket->timeout != (unsigned)-1 && mp_hal_ticks_ms() - start > socket->timeout) {
+            timed_out = true;
+            break;
+        }
         err = tcp_write(socket->pcb.tcp, buf, write_len, TCP_WRITE_FLAG_COPY);
         if (err != ERR_MEM) {
             break;
         }
-        if (err == ERR_MEM && write_len > TCP_MSS) {
+        if (write_len > TCP_MSS) {
             // Decreasing the amount sent to the next lower number of MSS
             write_len = (write_len - 1) / TCP_MSS * TCP_MSS;
             continue;
         }
-        err = tcp_output(socket->pcb.tcp);
-        if (err != ERR_OK) {
+        err_t output_err = tcp_output(socket->pcb.tcp);
+        if (output_err != ERR_OK) {
+            err = output_err;
             break;
         }
         MICROPY_PY_LWIP_EXIT
@@ -552,6 +560,11 @@ static mp_uint_t lwip_tcp_send(socketpool_socket_obj_t *socket, const byte *buf,
     }
 
     MICROPY_PY_LWIP_EXIT
+
+    if (timed_out) {
+        *_errno = MP_ETIMEDOUT;
+        return MP_STREAM_ERROR;
+    }
 
     if (err != ERR_OK) {
         *_errno = error_lookup_table[-err];
