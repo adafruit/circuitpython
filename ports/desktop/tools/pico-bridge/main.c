@@ -148,7 +148,7 @@ int main(void) {
     _ble_up = pb_ble_init();
     #endif
     tusb_init();
-    uint8_t chunk[64];
+    uint8_t chunk[512];
     uint64_t last_byte = 0;
     for (;;) {
         tud_task();

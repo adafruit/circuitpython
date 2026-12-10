@@ -22,6 +22,11 @@
 - `make LVGL=1` builds the lab on CircuitPython's LVGL display core, as the ESP32-P4 boards have
   it (experimental, not in the releases; [Building the lab](docs/building.md#the-lvgl-build-experimental)).
 
+### Changed
+
+- The Pico bridge's firmware writes SPI by DMA while it takes in the next request, so a long SPI
+  write runs at the speed of USB: 240x240 RGB565 frames 3.6 → 4.3 fps on a Pico W under Windows.
+
 ## 1.0.0
 
 Built on CircuitPython 11.0.0. 1.0 freezes the lab's interfaces: the command line, the board

@@ -4,8 +4,10 @@
 //
 // SPDX-License-Identifier: MIT
 
+#include "hardware/dma.h"
 #include "hardware/gpio.h"
 #include "hardware/spi.h"
+#include "tusb.h"
 
 #include "bridge_fw.h"
 
@@ -39,6 +41,28 @@ void pb_spi_off(void) {
 // GPn carries SPI(n / 8 % 2); n % 4 is its role: 0 MISO, 2 SCK, 3 MOSI.
 static bool _role_ok(uint8_t pin, uint8_t role, uint8_t block) {
     return pin == PB_NO_PIN || (pb_pin_ok(pin) && pin % 4 == role && pin / 8 % 2 == block);
+}
+
+// The bytes go out by DMA while USB is serviced, so the next frame arrives during this one.
+static void _write(const uint8_t *data, size_t len) {
+    static int channel = -1;
+    if (channel < 0) {
+        channel = dma_claim_unused_channel(true);
+    }
+    dma_channel_config c = dma_channel_get_default_config(channel);
+    channel_config_set_transfer_data_size(&c, DMA_SIZE_8);
+    channel_config_set_dreq(&c, spi_get_dreq(_bus, true));
+    dma_channel_configure(channel, &c, &spi_get_hw(_bus)->dr, data, len, true);
+    while (dma_channel_is_busy(channel)) {
+        tud_task();
+    }
+    // The last bytes leave the FIFO, and what came back in is dropped as spi_write_blocking does.
+    while (spi_is_busy(_bus)) {
+    }
+    while (spi_is_readable(_bus)) {
+        (void)spi_get_hw(_bus)->dr;
+    }
+    spi_get_hw(_bus)->icr = SPI_SSPICR_RORIC_BITS;
 }
 
 size_t pb_handle_spi(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) {
@@ -108,7 +132,7 @@ size_t pb_handle_spi(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) {
                 out[0] = PB_BAD_ARG;
                 return 1;
             }
-            spi_write_blocking(_bus, in, len);
+            _write(in, len);
             return 1;
         case PB_SPI_TRANSFER: {
             size_t want = len >= 3 ? (size_t)(in[1] | in[2] << 8) : 0;
