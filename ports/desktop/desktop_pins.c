@@ -221,6 +221,12 @@ bool desktop_pin_backend_lost(void) {
     return desktop_pin_backend->lost != NULL && desktop_pin_backend->lost();
 }
 
+void desktop_pin_backend_flush(void) {
+    if (desktop_pin_backend->flush != NULL) {
+        desktop_pin_backend->flush();
+    }
+}
+
 void desktop_pin_backend_raise_if_lost(void) {
     if (desktop_pin_backend_lost()) {
         mp_raise_OSError_msg_varg(MP_ERROR_TEXT("%s lost; restart the program"), desktop_pin_backend->name);

@@ -6,6 +6,8 @@ in (tools/pico-bridge) the hardware tier runs; it is skipped when there is none.
 through the environment:
   PICO_LOOP=GP2,GP3      a wire between two pins (digital loopback both ways)
   PICO_BME280=0x77       a BME280 on GP4 (SDA) / GP5 (SCL)
+  PICO_SCK_COUNT=GP18,GP3   SPI0 SCK wired to a countio pin (an odd GP)
+  PICO_SPI_LOOP=GP10,GP11,GP12   SCK, MOSI, MISO of one SPI with MOSI wired to MISO
 """
 
 import os, subprocess, sys, time
@@ -588,6 +590,48 @@ def hardware_tier():
             "loop",
         )
         check("loopback %s -> %s" % (a, b), "loop [True, False, True]" in text, text)
+    count = os.environ.get("PICO_SCK_COUNT")
+    if count:
+        # Writes the program does not wait for still happen, in order, before a later read.
+        sck, cnt = count.split(",")
+        ok, text = run_with(
+            {},
+            "import board, busio, countio, digitalio\n"
+            "c = countio.Counter(board.%s, edge=countio.Edge.RISE)\n"
+            "o = digitalio.DigitalInOut(board.%s)\no.switch_to_output(False)\n"
+            "for _ in range(500):\n    o.value = True\n    o.value = False\n"
+            "n1 = c.count\no.deinit()\n"
+            "spi = busio.SPI(board.%s, MOSI=board.GP19)\nspi.try_lock()\nspi.configure(baudrate=1000000)\n"
+            "c.reset()\nspi.write(bytes(5000))\nn2 = c.count\nprint('count', n1, n2)\n"
+            % (cnt, sck, sck),
+            "count",
+            timeout=20,
+        )
+        check(
+            "500 pin pulses and 5000 SPI bytes counted on %s" % cnt,
+            "count 500 40000" in text,
+            text,
+        )
+    sloop = os.environ.get("PICO_SPI_LOOP")
+    if sloop:
+        sck, mosi, miso = sloop.split(",")
+        ok, text = run_with(
+            {},
+            "import board, busio\n"
+            "spi = busio.SPI(board.%s, MOSI=board.%s, MISO=board.%s)\nspi.try_lock()\n"
+            "spi.configure(baudrate=8000000)\n"
+            "out = bytes((i * 7 + 3) & 255 for i in range(10000))\ninp = bytearray(len(out))\n"
+            "spi.write_readinto(out, inp)\nspi.write(bytes(range(256)) * 20)\n"
+            "b = bytearray(16)\nspi.readinto(b, write_value=0x5A)\n"
+            "print('sloop', inp == out, b == bytes([0x5A] * 16))\n" % (sck, mosi, miso),
+            "sloop",
+            timeout=20,
+        )
+        check(
+            "SPI loopback %s -> %s, also after a write" % (mosi, miso),
+            "sloop True True" in text,
+            text,
+        )
     bme = os.environ.get("PICO_BME280")
     if bme:
         ok, text = run_with(

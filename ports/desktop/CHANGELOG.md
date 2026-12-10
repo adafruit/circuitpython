@@ -26,6 +26,9 @@
 
 - The Pico bridge's firmware writes SPI by DMA while it takes in the next request, so a long SPI
   write runs at the speed of USB: 240x240 RGB565 frames 3.6 → 4.3 fps on a Pico W under Windows.
+- `--board pico` gathers the requests it does not wait for (pin writes, SPI writes) into one USB
+  write, sent before it waits for a reply, before a delay and from the background task: a
+  displayio refresh of a 240x240 ST7789 takes 302 ms in place of 567 ms.
 
 ## 1.0.0
 

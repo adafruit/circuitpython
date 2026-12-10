@@ -20,7 +20,7 @@
 
 #define REPLY_MS 2000                   // an SPI write of 4 KB at a slow clock is well inside this
 #define HELLO_MS 300
-#define MAX_UNANSWERED 32               // unwaited requests before their replies are read
+#define MAX_UNANSWERED 200              // unwaited requests before the older half of their replies is read
 
 static serial_host_t _port = { .handle = -1 };
 static bool _open;
@@ -67,11 +67,17 @@ static bool _w_board(void) {
     return _board == PB_BOARD_PICO_W || _board == PB_BOARD_PICO2_W;
 }
 
+// Requests not waited for gather here and go out in one write: before a reply is waited for, when
+// full, and from pico_bridge_flush() (a delay, the VM's background task).
+static uint8_t _out[16384];
+static size_t _out_len;
+
 static void _set_lost(const char *why) {
     if (!_lost) {
         fprintf(stderr, "circuitpython: Pico bridge lost: %s\n", why);
     }
     _lost = true;
+    _out_len = 0;
 }
 
 static bool _lost_now(void) {
@@ -93,6 +99,18 @@ static bool _write_all(const uint8_t *data, size_t len) {
         len -= (size_t)n;
     }
     return true;
+}
+
+static bool _flush(void) {
+    size_t n = _out_len;
+    _out_len = 0;
+    return n == 0 || _write_all(_out, n);
+}
+
+static void _backend_flush(void) {
+    if (_open && !_lost) {
+        _flush();
+    }
 }
 
 // The next reply frame into _reader; false after timeout_ms or a broken stream.
@@ -121,6 +139,9 @@ static bool _next_frame(int timeout_ms) {
 
 // The reply to the oldest request sent; false when none came or it is out of step.
 static bool _reply(int timeout_ms, uint8_t expect_seq) {
+    if (!_flush()) {
+        return false;
+    }
     if (!_next_frame(timeout_ms)) {
         _set_lost("no answer");
         return false;
@@ -171,20 +192,20 @@ static bool _drain(unsigned keep) {
 }
 
 static bool _send(uint8_t cmd, const uint8_t *payload, size_t len) {
-    static uint8_t frame[PB_HEADER + PB_PAYLOAD_MAX];
     if (_lost || !_open) {
         return false;
     }
-    if (_unanswered >= MAX_UNANSWERED && !_drain(0)) {
+    if (_unanswered >= MAX_UNANSWERED && !_drain(MAX_UNANSWERED / 2)) {
         return false;
     }
-    size_t n = pb_frame_encode(frame, sizeof(frame), (uint8_t)(_seq + 1), cmd, payload, len);
+    if (sizeof(_out) - _out_len < PB_HEADER + len && !_flush()) {
+        return false;
+    }
+    size_t n = pb_frame_encode(_out + _out_len, sizeof(_out) - _out_len, (uint8_t)(_seq + 1), cmd, payload, len);
     if (n == 0) {
         return false;
     }
-    if (!_write_all(frame, n)) {
-        return false;
-    }
+    _out_len += n;
     _seq++;
     _unanswered++;
     return true;
@@ -215,7 +236,7 @@ bool pico_bridge_request(uint8_t cmd, const uint8_t *payload, size_t len, uint8_
 
 // HELLO's reply, skipping anything left over from an earlier session until the deadline.
 static bool _hello(uint8_t *reply, size_t cap, size_t *got) {
-    if (!_send(PB_HELLO, NULL, 0)) {
+    if (!_send(PB_HELLO, NULL, 0) || !_flush()) {
         return false;
     }
     uint64_t end = port_get_raw_ticks(NULL) + HELLO_MS * 1024 / 1000;
@@ -1060,6 +1081,7 @@ const desktop_pin_backend_t desktop_pico_backend = {
     .write = _backend_write,
     .read = _backend_read,
     .lost = _lost_now,
+    .flush = _backend_flush,
     .pin_ok = _pin_ok,
     .release = _backend_release,
     .i2c = &_i2c_ops,

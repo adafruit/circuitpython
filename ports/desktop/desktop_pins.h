@@ -133,6 +133,7 @@ typedef struct {
     bool (*write)(uint8_t pin, bool value);    // false = device lost
     bool (*read)(uint8_t pin, bool *level);    // false = device lost
     bool (*lost)(void);                        // NULL = never
+    void (*flush)(void);                       // sends writes it holds back; NULL = none held
     bool (*pin_ok)(uint8_t pin);               // digitalio may take this pin; NULL = every pin
     // A pin given up (a deinit): back to how the board had it, without taking it over when it was
     // never ours. NULL = configure it as an input.
@@ -164,6 +165,8 @@ NORETURN void desktop_raise_bus_error(void);
 extern const desktop_pin_backend_t desktop_virtual_backend;
 
 bool desktop_pin_backend_lost(void);
+// Writes the backend holds back go out (before a delay, from the background task).
+void desktop_pin_backend_flush(void);
 // OSError("FT232H lost; restart the program") when it is.
 void desktop_pin_backend_raise_if_lost(void);
 // NotImplementedError with the backend's reason when it lacks the feature.

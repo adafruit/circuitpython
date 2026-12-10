@@ -10,6 +10,7 @@
 #include "airlift.h"
 #include "ble_host.h"
 #include "control_api.h"
+#include "desktop_pins.h"
 #include "epaper_virtual.h"
 #include "playbook.h"
 #include "record.h"
@@ -43,6 +44,7 @@ void port_background_tick(void) {
 }
 
 void port_background_task(void) {
+    desktop_pin_backend_flush();
     after_run_task();
     control_api_vm_task();
     airlift_vm_task();

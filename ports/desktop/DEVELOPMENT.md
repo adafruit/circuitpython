@@ -194,8 +194,11 @@ provider.
 port. The protocol is in `tools/pico-bridge/protocol.h`: each request is a frame (length,
 sequence, command, payload) and gets one reply, status first, in order. `frame.c` is compiled
 into both the firmware and the port; `bridge.py` is the same in Python for the tests and
-`check_device.py`. Pin writes and SPI writes are sent without waiting; every read waits and
-checks the earlier replies first, so a failed write shows at the next read. A bus on pins the
+`check_device.py`. Pin writes and SPI writes are sent without waiting, gathered into one USB
+write that goes out before a reply is waited for, before a delay (`common_hal_mcu_delay_us`) and
+from the VM's background task; every read waits and checks the earlier replies first, so a failed
+write shows at the next read. A displayio refresh is one small request after another (each row:
+CS, DC, the window, 480 bytes), so gathering them halved its time. A bus on pins the
 program picks uses `DESKTOP_BUS_CHOSEN_PIN` and the ops' `use_pins()`. `tests/test_pico.py` runs
 against a pretend bridge on a pty (`tests/fake_pico_bridge.py`) on Linux and macOS, and on a real
 one when it is plugged in; `tests/bench_pico.py` measures. Build the firmware with
