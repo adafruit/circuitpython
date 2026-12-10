@@ -87,6 +87,7 @@ const iobroker_instance_t iobroker_spi_buses[];   // ...
 const iobroker_instance_t iobroker_uart_buses[];  // ...
 const iobroker_instance_t iobroker_pwm_buses[];   // ...
 const struct device * const iobroker_gpio_port_devices[];  // + _indexes[] and _count
+const uint32_t iobroker_gpio_port_addrs[];  // register bases, same order
 const iobroker_package_pin_t iobroker_package_pins[];   // + _pin_count
 const uint16_t iobroker_reserved_pads[];   // + _pin_count
 ```
@@ -134,7 +135,10 @@ The GPIO controller table pairs each controller device with its hardware
 port index. The indexes define the global pin numbering (index * 32 + pin
 within the port) shared with the pin objects, and let the module resolve a
 global pin number back to the controller device and pin number that
-Zephyr's GPIO API takes.
+Zephyr's GPIO API takes. `iobroker_gpio_port_regs()` looks up a controller
+device in the same table and returns its register base, or `NULL` if it has
+no entry. Timing-critical code can use this after `iobroker_gpio_allocate()`
+to bit-bang through SoC-specific registers while holding the pin claim.
 
 ## nRF serial instances
 

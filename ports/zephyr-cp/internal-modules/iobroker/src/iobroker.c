@@ -38,6 +38,15 @@ int iobroker_gpio_split(uint16_t number, const struct device **port_out,
     return -EINVAL;
 }
 
+void *iobroker_gpio_port_regs(const struct device *port) {
+    for (size_t i = 0; i < iobroker_gpio_port_count; i++) {
+        if (iobroker_gpio_port_devices[i] == port) {
+            return (void *)(uintptr_t)iobroker_gpio_port_addrs[i];
+        }
+    }
+    return NULL;
+}
+
 int iobroker_gpio_package_pin(uint8_t port, gpio_pin_t pin,
     package_pin_t *package_pin_out) {
     uint16_t gpio_pad = (uint16_t)((uint32_t)port * 32U + pin);

@@ -514,6 +514,9 @@ async def build_circuitpython():  # noqa: C901
             zephyr_dts_to_cp_board(zephyr_board, portdir, builddir, zephyrbuilddir, mpconfigboard)
         )
     board_info = board_autogen_task.result()
+    # The neopixel module owns its platform support list in its Kconfig.
+    zephyr_config = (zephyrbuilddir / ".config").read_text().splitlines()
+    board_info["neopixel_write"] = "CONFIG_NEOPIXEL=y" in zephyr_config
     if mpconfigboard_fn is None:
         mpconfigboard_fn = (
             portdir / "boards" / board_info["vendor_id"] / board / "circuitpython.toml"

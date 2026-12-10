@@ -46,6 +46,7 @@ LOG_MODULE_REGISTER(neopixel, CONFIG_LOG_DEFAULT_LEVEL);
 #define MAGIC_T1H  (12UL | 0x8000)  // 0.75 us high
 #define CTOPVAL    20UL             // 1.25 us period
 
+#if defined(CONFIG_PWM_NRFX)
 // PWM instances enabled in the devicetree, with their register blocks. The
 // iobroker hands out the Zephyr device; the HAL uses the registers. Zephyr
 // has no public way to get a device's register address, but the devicetree
@@ -70,68 +71,68 @@ static NRF_PWM_Type *pwm_regs_for(const struct device *dev) {
     }
     return NULL;
 }
+#endif // CONFIG_PWM_NRFX
 
-// Fallback when no PWM instance is free or none can reach the pin: bit-bang the waveform with
-// interrupts locked, timed by the DWT cycle counter. The cycle counts are
-// ports/nordic's 64 MHz values (71 per bit, 18 high for a zero, 41 high for
-// a one) expressed as dividers of SystemCoreClock: a 1.11 us bit interval,
-// 0.28 us and 0.64 us high, which the loop's own overhead stretches by a few
-// cycles each.
-//
-// The Bluetooth controller's radio interrupts are zero-latency
-// (CONFIG_ZERO_LATENCY_IRQS) so they still preempt the locked section. A
-// preempted bit runs long and may have latched garbage, so, in the spirit of
-// ports/nordic's resend after SoftDevice preemption, every bit period is
-// checked and the frame is resent after the strip's reset period when any
-// bit ran more than twice its nominal length. The check is per bit rather
-// than per frame because a few tens of microseconds of interrupt is a small
-// fraction of a long frame but a whole latch period for the strip.
+// Fallback when no PWM instance is free or none can reach the pin. The DWT
+// cycle counter supplies timing. Zero-latency Bluetooth radio interrupts can
+// still preempt the locked section; the shared loop detects an overlong bit
+// and resends the frame after the strip's reset period.
 //
 // This is the vendor-specific register poking that Zephyr's proposed fast
 // GPIO API (https://github.com/zephyrproject-rtos/zephyr/issues/106831)
 // would replace; switch to that API once it lands.
 #define BITBANG_MAX_ATTEMPTS 8
 
+typedef NRF_GPIO_Type *neopixel_bitbang_context_t;
+
+static ALWAYS_INLINE int nrf_set(neopixel_bitbang_context_t port, uint32_t mask) {
+    port->OUTSET = mask;
+    return 0;
+}
+
+static ALWAYS_INLINE int nrf_clear(neopixel_bitbang_context_t port, uint32_t mask) {
+    port->OUTCLR = mask;
+    return 0;
+}
+
+static ALWAYS_INLINE void nrf_delay(neopixel_bitbang_context_t port, uint32_t ticks) {
+    (void)port;
+    const uint32_t start = DWT->CYCCNT;
+    while (DWT->CYCCNT - start < ticks) {
+    }
+}
+
+static ALWAYS_INLINE uint32_t nrf_now(neopixel_bitbang_context_t port) {
+    (void)port;
+    return DWT->CYCCNT;
+}
+
+static ALWAYS_INLINE uint32_t nrf_elapsed(neopixel_bitbang_context_t port, uint32_t start) {
+    (void)port;
+    return DWT->CYCCNT - start;
+}
+
+#define NEOPIXEL_BITBANG_SET(context, mask) nrf_set(context, mask)
+#define NEOPIXEL_BITBANG_CLEAR(context, mask) nrf_clear(context, mask)
+#define NEOPIXEL_BITBANG_DELAY(context, ticks) nrf_delay(context, ticks)
+#define NEOPIXEL_BITBANG_NOW(context) nrf_now(context)
+#define NEOPIXEL_BITBANG_ELAPSED(context, start) nrf_elapsed(context, start)
+#include "../../neopixel_bitbang.h"
+
 static int bitbang_send(NRF_GPIO_Type *port, uint32_t mask, const uint8_t *pixels,
     size_t num_bytes) {
-    uint32_t interval = SystemCoreClock / 900000;
-    uint32_t t0 = SystemCoreClock / 3500000;
-    uint32_t t1 = SystemCoreClock / 1560000;
-    uint32_t limit = interval * 2;
-
     CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
     DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
 
-    for (int attempt = 0; attempt < BITBANG_MAX_ATTEMPTS; attempt++) {
-        bool preempted = false;
-        unsigned int key = irq_lock();
-        for (size_t n = 0; n < num_bytes; n++) {
-            uint8_t pix = pixels[n];
-            for (uint8_t bit_mask = 0x80; bit_mask > 0; bit_mask >>= 1) {
-                uint32_t high = (pix & bit_mask) ? t1 : t0;
-                uint32_t start = DWT->CYCCNT;
-                port->OUTSET = mask;
-                while (DWT->CYCCNT - start < high) {
-                }
-                port->OUTCLR = mask;
-                while (DWT->CYCCNT - start < interval) {
-                }
-                if (DWT->CYCCNT - start > limit) {
-                    preempted = true;
-                }
-            }
-        }
-        irq_unlock(key);
-        if (!preempted) {
-            return 0;
-        }
-        // Let the strip latch whatever it got, then send the whole frame again.
-        k_busy_wait(300);
+    int ret = neopixel_bitbang_send(port, mask, pixels, num_bytes,
+        neopixel_bitbang_ws2812_timing(SystemCoreClock), BITBANG_MAX_ATTEMPTS);
+    if (ret == -EIO) {
+        LOG_WRN("bit-bang frame preempted %d times; giving up", BITBANG_MAX_ATTEMPTS);
     }
-    LOG_WRN("bit-bang frame preempted %d times; giving up", BITBANG_MAX_ATTEMPTS);
-    return -EIO;
+    return ret;
 }
 
+#if defined(CONFIG_PWM_NRFX)
 static int pwm_send(NRF_PWM_Type *pwm, const uint8_t *pixels, size_t num_bytes,
     uint16_t *sequence) {
     size_t pos = 0;
@@ -166,19 +167,7 @@ static int pwm_send(NRF_PWM_Type *pwm, const uint8_t *pixels, size_t num_bytes,
     nrf_pwm_disable(pwm);
     return 0;
 }
-
-// Register block of a GPIO controller, from iobroker's controller table.
-// Zephyr's GPIO API is too slow to bit-bang with: a gpio_port_set_bits_raw()
-// call takes about 31 cycles on the nRF52840 at 64 MHz, more than a zero
-// bit's 18-cycle high time, where a register write takes about 3.
-static NRF_GPIO_Type *gpio_regs_for(const struct device *port) {
-    for (size_t i = 0; i < iobroker_gpio_port_count; i++) {
-        if (iobroker_gpio_port_devices[i] == port) {
-            return (NRF_GPIO_Type *)iobroker_gpio_port_addrs[i];
-        }
-    }
-    return NULL;
-}
+#endif // CONFIG_PWM_NRFX
 
 // Whether the CPU can bit-bang the waveform on a GPIO port. On nRF54L the P0
 // port sits in the low-power (LP) domain, which runs at 16 MHz asynchronously
@@ -198,6 +187,7 @@ static bool port_can_bitbang(NRF_GPIO_Type *port) {
     #endif
 }
 
+#if defined(CONFIG_PWM_NRFX)
 // Send on an allocated PWM instance: initializing the device connects OUT0 to
 // the pin through its pinctrl state, driven low until the sequence starts.
 static int pwm_send_on(const struct device *dev, const uint8_t *pixels, size_t num_bytes,
@@ -214,9 +204,13 @@ static int pwm_send_on(const struct device *dev, const uint8_t *pixels, size_t n
     }
     return pwm_send(pwm, pixels, num_bytes, sequence);
 }
+#endif // CONFIG_PWM_NRFX
 
 // Bit-bang on the pin as a GPIO output, allocated from iobroker for the frame.
-// A pin whose port is too slow to bit-bang on gets -EINVAL.
+// Zephyr's GPIO API is too slow for this: a gpio_port_set_bits_raw() call takes
+// about 31 cycles on the nRF52840 at 64 MHz, more than a zero bit's 18-cycle
+// high time, where a register write takes about 3. A pin whose port is too slow
+// to bit-bang on gets -EINVAL.
 static int bitbang_send_on(package_pin_t pin, const uint8_t *pixels, size_t num_bytes) {
     const struct device *port;
     gpio_pin_t number;
@@ -224,7 +218,7 @@ static int bitbang_send_on(package_pin_t pin, const uint8_t *pixels, size_t num_
     if (ret < 0) {
         return ret;
     }
-    NRF_GPIO_Type *regs = gpio_regs_for(port);
+    NRF_GPIO_Type *regs = iobroker_gpio_port_regs(port);
     if (regs == NULL) {
         LOG_WRN("%s has no register entry", port->name);
         ret = -ENODEV;
@@ -247,6 +241,7 @@ int neopixel_send(package_pin_t pin, const uint8_t *pixels, size_t num_bytes,
         return -EINVAL;
     }
 
+    #if defined(CONFIG_PWM_NRFX)
     // An exclusive channel gets a group of its own, which on nRF is a whole
     // PWM instance: the sequence drives all of the instance's outputs
     // (NRF_PWM_LOAD_COMMON), and only this pin's output is connected. The
@@ -260,14 +255,16 @@ int neopixel_send(package_pin_t pin, const uint8_t *pixels, size_t num_bytes,
         (void)iobroker_pwm_channel_release(dev, channel);
         return ret;
     }
-    if (ret == -ENODEV || ret == -EINVAL) {
-        // Every instance is busy (pwmio or something else is holding them all),
-        // or none can reach this pin (nRF54L PWMs drive only their own power
-        // domain's pads): bit-bang instead. That locks ordinary interrupts for
-        // the frame; the zero-latency radio interrupt can still preempt it and
-        // glitch the output, which bitbang_send() detects and resends. A pin
-        // with no GPIO, or on a port too slow to bit-bang, gets -EINVAL.
-        return bitbang_send_on(pin, pixels, num_bytes);
+    if (ret != -ENODEV && ret != -EINVAL) {
+        return ret;
     }
-    return ret;
+    #endif // CONFIG_PWM_NRFX
+
+    // No PWM driver is available, every instance is busy, or none can reach
+    // this pin (nRF54L PWMs drive only their own power domain's pads):
+    // bit-bang instead. That locks ordinary interrupts for the frame; the
+    // zero-latency radio interrupt can still preempt it and glitch the output,
+    // which the shared bit-bang loop detects and resends. A pin with no GPIO,
+    // or on a port too slow to bit-bang, gets -EINVAL.
+    return bitbang_send_on(pin, pixels, num_bytes);
 }
