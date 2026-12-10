@@ -338,7 +338,7 @@ void tud_msc_capacity_cb(uint8_t lun, uint32_t *block_count, uint16_t *block_siz
 }
 
 bool tud_msc_is_writable_cb(uint8_t lun) {
-    if (lun >= LUN_COUNT) {
+    if (lun >= LUN_COUNT || ejected[lun]) {
         return false;
     }
 
