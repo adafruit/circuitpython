@@ -271,6 +271,7 @@ class Lab:
         self.name = f"{self.profile['board'] or os.path.basename(profile)} ({self.profile['version']}), in the Lab"
 
     def run(self, probe, files, parts=False):
+        self.failure = None
         content = {CODE: probe.encode()}
         if self.profile["mpy_code"] == "ram":
             content["settings.toml"] = b"CIRCUITPY_STORAGE_MAP_FILE = false\n"
@@ -317,10 +318,18 @@ class Lab:
             end = time.time() + 20
             while time.time() < end and b"@@END" not in b"".join(out) and p.poll() is None:
                 time.sleep(0.02)
+            code = p.poll()
             p.kill()
             p.wait()
             t.join(2)
-            result = parse(b"".join(out).decode("utf-8", "replace"))
+            text = b"".join(out).decode("utf-8", "replace")
+            result = parse(text)
+            if result is None:
+                how = "ran out of time (20 s)" if code is None else f"exited with code {code}"
+                tail = "\n".join(text.strip().splitlines()[-10:])
+                self.failure = f"{self.program} {how}" + (
+                    f", its output ends:\n{tail}" if tail else ", with no output"
+                )
             if parts and result and os.path.exists(listing):
                 with open(listing, encoding="utf-8", errors="replace") as fh:
                     before, after = measure_parts.snapshots(fh.read())
@@ -458,7 +467,10 @@ def measure(where, libraries, module, parts=False):
             *more,
         )
         if r is None:
-            raise SystemExit(f"{module}: the program printed no result")
+            why = getattr(where, "failure", None)
+            raise SystemExit(
+                f"{module}: the program printed no result" + (f"; {why}" if why else "")
+            )
         return r
 
     while True:
