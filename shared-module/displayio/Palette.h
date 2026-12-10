@@ -51,11 +51,16 @@ typedef struct {
     bool opaque;
 } displayio_output_pixel_t;
 
+// Opaque record of a palette's state when a user last drew it. Each TileGrid and
+// VectorShape keeps its own, so a palette shared by several displays redraws on all of them.
+typedef uint16_t displayio_palette_state_t;
+
 typedef struct displayio_palette {
     mp_obj_base_t base;
     _displayio_color_t *colors;
     uint32_t color_count;
-    bool needs_refresh;
+    // Incremented on every change. Read only through the refresh helpers below.
+    displayio_palette_state_t change_count;
     bool dither;
 } displayio_palette_t;
 
@@ -63,5 +68,11 @@ typedef struct displayio_palette {
 #if !CIRCUITPY_DISPLAYIO_LVGL
 void displayio_palette_get_color(displayio_palette_t *palette, const _displayio_colorspace_t *colorspace, const displayio_input_pixel_t *input_pixel, displayio_output_pixel_t *output_color);
 #endif
-bool displayio_palette_needs_refresh(displayio_palette_t *self);
-void displayio_palette_finish_refresh(displayio_palette_t *self);
+
+// Returns true if the palette changed since last_state was returned by
+// displayio_palette_finish_refresh. Does not modify the palette.
+bool displayio_palette_needs_refresh(displayio_palette_t *self, displayio_palette_state_t last_state);
+
+// Returns the palette's current state, to be stored by the caller and passed to
+// the next displayio_palette_needs_refresh call. Does not modify the palette.
+displayio_palette_state_t displayio_palette_finish_refresh(displayio_palette_t *self);
