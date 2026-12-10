@@ -530,7 +530,8 @@ static mp_uint_t lwip_tcp_send(socketpool_socket_obj_t *socket, const byte *buf,
     bool timed_out = false;
     err_t err = ERR_MEM;
     for (int i = 0; i < 200; ++i) {
-        if (socket->timeout != (unsigned)-1 && mp_hal_ticks_ms() - start > socket->timeout) {
+        if (socket->timeout != 0 && socket->timeout != (unsigned)-1 &&
+            mp_hal_ticks_ms() - start > socket->timeout) {
             timed_out = true;
             break;
         }
