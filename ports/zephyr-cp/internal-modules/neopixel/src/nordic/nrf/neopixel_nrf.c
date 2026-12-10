@@ -46,6 +46,7 @@ LOG_MODULE_REGISTER(neopixel, CONFIG_LOG_DEFAULT_LEVEL);
 #define MAGIC_T1H  (12UL | 0x8000)  // 0.75 us high
 #define CTOPVAL    20UL             // 1.25 us period
 
+#if defined(CONFIG_PWM_NRFX)
 // PWM instances enabled in the devicetree, with their register blocks. The
 // iobroker hands out the Zephyr device; the HAL uses the registers. Zephyr
 // has no public way to get a device's register address, but the devicetree
@@ -70,6 +71,7 @@ static NRF_PWM_Type *pwm_regs_for(const struct device *dev) {
     }
     return NULL;
 }
+#endif // CONFIG_PWM_NRFX
 
 // Fallback when no PWM instance is free or none can reach the pin. The DWT
 // cycle counter supplies timing. Zero-latency Bluetooth radio interrupts can
@@ -130,6 +132,7 @@ static int bitbang_send(NRF_GPIO_Type *port, uint32_t mask, const uint8_t *pixel
     return ret;
 }
 
+#if defined(CONFIG_PWM_NRFX)
 static int pwm_send(NRF_PWM_Type *pwm, const uint8_t *pixels, size_t num_bytes,
     uint16_t *sequence) {
     size_t pos = 0;
@@ -164,6 +167,7 @@ static int pwm_send(NRF_PWM_Type *pwm, const uint8_t *pixels, size_t num_bytes,
     nrf_pwm_disable(pwm);
     return 0;
 }
+#endif // CONFIG_PWM_NRFX
 
 // Whether the CPU can bit-bang the waveform on a GPIO port. On nRF54L the P0
 // port sits in the low-power (LP) domain, which runs at 16 MHz asynchronously
@@ -183,6 +187,7 @@ static bool port_can_bitbang(NRF_GPIO_Type *port) {
     #endif
 }
 
+#if defined(CONFIG_PWM_NRFX)
 // Send on an allocated PWM instance: initializing the device connects OUT0 to
 // the pin through its pinctrl state, driven low until the sequence starts.
 static int pwm_send_on(const struct device *dev, const uint8_t *pixels, size_t num_bytes,
@@ -199,6 +204,7 @@ static int pwm_send_on(const struct device *dev, const uint8_t *pixels, size_t n
     }
     return pwm_send(pwm, pixels, num_bytes, sequence);
 }
+#endif // CONFIG_PWM_NRFX
 
 // Bit-bang on the pin as a GPIO output, allocated from iobroker for the frame.
 // Zephyr's GPIO API is too slow for this: a gpio_port_set_bits_raw() call takes
@@ -235,6 +241,7 @@ int neopixel_send(package_pin_t pin, const uint8_t *pixels, size_t num_bytes,
         return -EINVAL;
     }
 
+    #if defined(CONFIG_PWM_NRFX)
     // An exclusive channel gets a group of its own, which on nRF is a whole
     // PWM instance: the sequence drives all of the instance's outputs
     // (NRF_PWM_LOAD_COMMON), and only this pin's output is connected. The
@@ -248,14 +255,16 @@ int neopixel_send(package_pin_t pin, const uint8_t *pixels, size_t num_bytes,
         (void)iobroker_pwm_channel_release(dev, channel);
         return ret;
     }
-    if (ret == -ENODEV || ret == -EINVAL) {
-        // Every instance is busy (pwmio or something else is holding them all),
-        // or none can reach this pin (nRF54L PWMs drive only their own power
-        // domain's pads): bit-bang instead. That locks ordinary interrupts for
-        // the frame; the zero-latency radio interrupt can still preempt it and
-        // glitch the output, which bitbang_send() detects and resends. A pin
-        // with no GPIO, or on a port too slow to bit-bang, gets -EINVAL.
-        return bitbang_send_on(pin, pixels, num_bytes);
+    if (ret != -ENODEV && ret != -EINVAL) {
+        return ret;
     }
-    return ret;
+    #endif // CONFIG_PWM_NRFX
+
+    // No PWM driver is available, every instance is busy, or none can reach
+    // this pin (nRF54L PWMs drive only their own power domain's pads):
+    // bit-bang instead. That locks ordinary interrupts for the frame; the
+    // zero-latency radio interrupt can still preempt it and glitch the output,
+    // which the shared bit-bang loop detects and resends. A pin with no GPIO,
+    // or on a port too slow to bit-bang, gets -EINVAL.
+    return bitbang_send_on(pin, pixels, num_bytes);
 }
