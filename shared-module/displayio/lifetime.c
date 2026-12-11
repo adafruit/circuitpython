@@ -100,10 +100,8 @@ static bool bus_has_display(mp_obj_t bus) {
     return false;
 }
 
-// Parenthesizing the name stops the displayio_native_init() macro in
-// lifetime.h from expanding in this definition.
-void *(displayio_native_init)(void *native, const mp_obj_type_t *type,
-    size_t size, mp_obj_t bus, bool board) {
+static void *native_init(void *native, const mp_obj_type_t *type,
+    size_t size, mp_obj_t bus, bool board, bool internal) {
     bool static_allocation = native != NULL;
     #if CIRCUITPY_PERSIST_USER_DISPLAY
     displayio_proxy_t *volatile proxy = NULL;
@@ -113,17 +111,30 @@ void *(displayio_native_init)(void *native, const mp_obj_type_t *type,
         // Allocate the proxy first so its finalizer can clean up if driver
         // construction fails after the native allocation succeeds.
         proxy = displayio_proxy_new(type);
-        native = port_malloc_zero(size, false);
+        native = port_malloc_zero(size, internal);
         if (native == NULL) {
             mp_raise_msg(&mp_type_MemoryError, NULL);
         }
         #else
         // Without persistence the native object is itself a GC object.
-        #if MICROPY_ENABLE_FINALISER
-        native = m_malloc_with_finaliser(size);
-        #else
-        native = m_malloc(size);
+        #if MICROPY_GC_INTERNAL_AREAS
+        if (internal) {
+            gc_internal_memory_enter();
+        }
         #endif
+        #if MICROPY_ENABLE_FINALISER
+        native = m_malloc_helper(size, M_MALLOC_COLLECT | M_MALLOC_WITH_FINALISER);
+        #else
+        native = m_malloc_helper(size, M_MALLOC_COLLECT);
+        #endif
+        #if MICROPY_GC_INTERNAL_AREAS
+        if (internal) {
+            gc_internal_memory_exit();
+        }
+        #endif
+        if (native == NULL) {
+            m_malloc_fail(size);
+        }
         memset(native, 0, size);
         #endif
     }
@@ -147,6 +158,18 @@ void *(displayio_native_init)(void *native, const mp_obj_type_t *type,
     display->bus = bus;
     display->board = board;
     return native;
+}
+
+// Parenthesizing the name stops the macro in lifetime.h from expanding in
+// this definition.
+void *(displayio_native_init)(void *native, const mp_obj_type_t *type,
+    size_t size, mp_obj_t bus, bool board) {
+    return native_init(native, type, size, bus, board, false);
+}
+
+void *displayio_native_malloc(const mp_obj_type_t *type,
+    size_t size, mp_obj_t bus, bool internal) {
+    return native_init(NULL, type, size, bus, false, internal);
 }
 
 mp_obj_t displayio_register(mp_obj_t native) {

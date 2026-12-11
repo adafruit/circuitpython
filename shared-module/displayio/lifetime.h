@@ -73,6 +73,11 @@ const displayio_protocol_t *displayio_get_protocol(mp_obj_t obj);
 // so bindings can use it to retrieve the Python proxy.
 void *displayio_native_init(void *native, const mp_obj_type_t *type,
     size_t size, mp_obj_t bus, bool board);
+
+// Allocate and prepare a native object explicitly. Set internal to force the
+// native allocation into internal RAM in either allocation mode.
+void *displayio_native_malloc(const mp_obj_type_t *type,
+    size_t size, mp_obj_t bus, bool internal);
 #if !CIRCUITPY_PERSIST_DISPLAY
 // A board display must outlive the VM, so fail the build if a board creates
 // one while CIRCUITPY_BOARD_DISPLAY is 0.
