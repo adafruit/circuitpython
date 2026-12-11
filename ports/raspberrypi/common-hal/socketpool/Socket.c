@@ -523,10 +523,13 @@ static mp_uint_t lwip_tcp_send(socketpool_socket_obj_t *socket, const byte *buf,
     u16_t write_len = MIN(available, len);
 
     // If tcp_write returns ERR_MEM then there's currently not enough memory to
-    // queue the write, so wait and keep trying until it succeeds (with 10s limit).
+    // queue the write. If this socket has data queued, ACKs for that data
+    // will free memory, so wait and keep trying until the write succeeds, the
+    // timeout passes, the connection fails, or the user interrupts. If nothing
+    // is queued, waiting cannot help, so fail with ENOMEM.
     int retry_errno = 0;
     err_t err = ERR_MEM;
-    for (int i = 0; i < 200; ++i) {
+    for (;;) {
         err = tcp_write(socket->pcb.tcp, buf, write_len, TCP_WRITE_FLAG_COPY);
         if (err != ERR_MEM) {
             break;
@@ -539,6 +542,11 @@ static mp_uint_t lwip_tcp_send(socketpool_socket_obj_t *socket, const byte *buf,
         err_t output_err = tcp_output(socket->pcb.tcp);
         if (output_err != ERR_OK) {
             err = output_err;
+            break;
+        }
+        // With nothing queued on this socket, no ACK will free memory for it,
+        // and waiting could hang. Fail with ENOMEM (err is still ERR_MEM).
+        if (tcp_sndqueuelen(socket->pcb.tcp) == 0) {
             break;
         }
         // A non-blocking socket does not wait for memory. tcp_write() queued
@@ -556,6 +564,11 @@ static mp_uint_t lwip_tcp_send(socketpool_socket_obj_t *socket, const byte *buf,
         }
         MICROPY_PY_LWIP_EXIT
         mp_hal_delay_ms(50);
+        // Raise a pending KeyboardInterrupt, as poll_sockets() does, so that
+        // Ctrl-C can end a wait that has no timeout.
+        if (MP_STATE_THREAD(mp_pending_exception) != MP_OBJ_NULL) {
+            mp_handle_pending(true);
+        }
         MICROPY_PY_LWIP_REENTER
         // The connection may have failed while unlocked; pcb.tcp is then NULL.
         STREAM_ERROR_CHECK_WITH_LOCK(socket);
