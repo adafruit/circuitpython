@@ -45,6 +45,10 @@
 //| def I2C() -> busio.I2C:
 //|     """Returns the `busio.I2C` object for the board's designated I2C bus(es).
 //|     The object created is a singleton, and uses the default parameter values for `busio.I2C`.
+//|
+//|     The bus object is not released when the program ends. Its peripheral and pins
+//|     stay claimed when the next program runs. Calling ``board.I2C()`` again returns the same object.
+//|     Call ``board.I2C().deinit()`` to free the pins for other uses or to save power.
 //|     """
 //|     ...
 //|
@@ -64,6 +68,10 @@ MP_DEFINE_CONST_FUN_OBJ_0(board_i2c_obj, board_i2c_0);
 //| def SPI() -> busio.SPI:
 //|     """Returns the `busio.SPI` object for the board's designated SPI bus(es).
 //|     The object created is a singleton, and uses the default parameter values for `busio.SPI`.
+//|
+//|     The bus object is not released when the program ends. Its peripheral and pins
+//|     stay claimed when the next program runs. Calling ``board.SPI()`` again returns the same object.
+//|     Call ``board.SPI().deinit()`` to free the pins for other uses or to save power.
 //|     """
 //|     ...
 //|
@@ -83,6 +91,10 @@ MP_DEFINE_CONST_FUN_OBJ_0(board_spi_obj, board_spi_0);
 //| def UART() -> busio.UART:
 //|     """Returns the `busio.UART` object for the board's designated UART bus(es).
 //|     The object created is a singleton, and uses the default parameter values for `busio.UART`.
+//|
+//|     The bus object is not released when the program ends. Its peripheral and pins
+//|     stay claimed when the next program runs. Calling ``board.UART()`` again returns the same object.
+//|     Call ``board.UART().deinit()`` to free the pins for other uses or to save power.
 //|     """
 //|     ...
 //|
