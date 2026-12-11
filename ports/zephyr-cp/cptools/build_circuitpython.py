@@ -383,15 +383,17 @@ def determine_enabled_modules(board_info, portdir, srcdir):
         enabled_modules.add("hashlib")
         module_reasons["hashlib"] = "Zephyr networking enabled"
 
-    if board_info.get("wifi", False):
-        enabled_modules.add("ssl")
-        module_reasons["ssl"] = "Zephyr wifi enabled"
-    elif board_info.get("ethernet", False):
-        enabled_modules.add("ssl")
-        module_reasons["ssl"] = "Zephyr ethernet enabled"
-    elif board_info.get("hostnetwork", False):
-        enabled_modules.add("ssl")
-        module_reasons["ssl"] = "Zephyr hostnetwork enabled"
+    # A board.conf can leave out TLS, and so ssl, with CONFIG_ZCP_MBEDTLS_TLS=n.
+    if board_info["mbedtls_tls"]:
+        if board_info.get("wifi", False):
+            enabled_modules.add("ssl")
+            module_reasons["ssl"] = "Zephyr wifi enabled"
+        elif board_info.get("ethernet", False):
+            enabled_modules.add("ssl")
+            module_reasons["ssl"] = "Zephyr ethernet enabled"
+        elif board_info.get("hostnetwork", False):
+            enabled_modules.add("ssl")
+            module_reasons["ssl"] = "Zephyr hostnetwork enabled"
 
     # Iterate the shared-bindings directory in a stable (sorted) order. Several
     # modules can enable the same reverse dependency, and the "reason" comment
