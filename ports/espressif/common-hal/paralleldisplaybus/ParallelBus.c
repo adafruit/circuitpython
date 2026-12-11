@@ -50,7 +50,8 @@ void common_hal_paralleldisplaybus_parallelbus_construct_nonsequential(paralleld
     self->config.wr_gpio_num = common_hal_mcu_pin_number(write);   // write strobe
     self->config.clk_src = LCD_CLK_SRC_DEFAULT;
     self->config.bus_width = n_pins;
-    self->config.max_transfer_bytes = 512;
+    // displayio sends up to one area buffer per transfer. ESP-IDF rejects anything larger.
+    self->config.max_transfer_bytes = CIRCUITPY_DISPLAY_AREA_BUFFER_SIZE;
     for (uint8_t i = 0; i < n_pins; i++) {
         self->config.data_gpio_nums[i] = common_hal_mcu_pin_number(data_pins[i]);
     }
