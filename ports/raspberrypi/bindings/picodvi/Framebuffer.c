@@ -124,7 +124,8 @@ static mp_obj_t picodvi_framebuffer_make_new(const mp_obj_type_t *type, size_t n
     const mcu_pin_obj_t *blue_dp = validate_obj_is_free_pin(args[ARG_blue_dp].u_obj, MP_QSTR_blue_dp);
     const mcu_pin_obj_t *blue_dn = validate_obj_is_free_pin(args[ARG_blue_dn].u_obj, MP_QSTR_blue_dn);
 
-    picodvi_framebuffer_obj_t *self = displayio_native_init(NULL, &picodvi_framebuffer_type, sizeof(*self), MP_OBJ_NULL, false);
+    picodvi_framebuffer_obj_t *self = displayio_native_malloc(&picodvi_framebuffer_type,
+        sizeof(*self), MP_OBJ_NULL, true);
 
     common_hal_picodvi_framebuffer_construct(self,
         width, height,
