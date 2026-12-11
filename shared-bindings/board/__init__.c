@@ -47,8 +47,8 @@
 //|     The object created is a singleton, and uses the default parameter values for `busio.I2C`.
 //|
 //|     The bus object is not released when the program ends. Its peripheral and pins
-//|     stay claimed in the next program, and calling ``board.I2C()`` again returns the same object.
-//|     Call ``board.I2C().deinit()`` to free the pins for `busio.I2C` or to save power.
+//|     stay claimed when the next program runs. Calling ``board.I2C()`` again returns the same object.
+//|     Call ``board.I2C().deinit()`` to free the pins for other uses or to save power.
 //|     """
 //|     ...
 //|
