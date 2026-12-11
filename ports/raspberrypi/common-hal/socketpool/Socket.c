@@ -523,18 +523,13 @@ static mp_uint_t lwip_tcp_send(socketpool_socket_obj_t *socket, const byte *buf,
     u16_t write_len = MIN(available, len);
 
     // If tcp_write returns ERR_MEM then there's currently not enough memory to
-    // queue the write, so wait and keep trying until it succeeds (with 10s limit).
-    // Note: if the socket is non-blocking then this code will actually block until
-    // there's enough memory to do the write, but by this stage we have already
-    // committed to being able to write the data.
-    bool timed_out = false;
+    // queue the write. If this socket has data queued, ACKs for that data
+    // will free memory, so wait and keep trying until the write succeeds, the
+    // timeout passes, the connection fails, or the user interrupts. If nothing
+    // is queued, waiting cannot help, so fail with ENOMEM.
+    int retry_errno = 0;
     err_t err = ERR_MEM;
-    for (int i = 0; i < 200; ++i) {
-        if (socket->timeout != 0 && socket->timeout != (unsigned)-1 &&
-            mp_hal_ticks_ms() - start > socket->timeout) {
-            timed_out = true;
-            break;
-        }
+    for (;;) {
         err = tcp_write(socket->pcb.tcp, buf, write_len, TCP_WRITE_FLAG_COPY);
         if (err != ERR_MEM) {
             break;
@@ -549,9 +544,34 @@ static mp_uint_t lwip_tcp_send(socketpool_socket_obj_t *socket, const byte *buf,
             err = output_err;
             break;
         }
+        // With nothing queued on this socket, no ACK will free memory for it,
+        // and waiting could hang. Fail with ENOMEM (err is still ERR_MEM).
+        if (tcp_sndqueuelen(socket->pcb.tcp) == 0) {
+            break;
+        }
+        // A non-blocking socket does not wait for memory. tcp_write() queued
+        // nothing, so EAGAIN loses no data.
+        if (socket->timeout == 0) {
+            retry_errno = MP_EAGAIN;
+            break;
+        }
+        // Check the timeout only after a write has been tried, so a send that
+        // waited for space until just past its deadline still gets one try.
+        if (socket->timeout != (unsigned)-1 &&
+            mp_hal_ticks_ms() - start > socket->timeout) {
+            retry_errno = MP_ETIMEDOUT;
+            break;
+        }
         MICROPY_PY_LWIP_EXIT
         mp_hal_delay_ms(50);
+        // Raise a pending KeyboardInterrupt, as poll_sockets() does, so that
+        // Ctrl-C can end a wait that has no timeout.
+        if (MP_STATE_THREAD(mp_pending_exception) != MP_OBJ_NULL) {
+            mp_handle_pending(true);
+        }
         MICROPY_PY_LWIP_REENTER
+        // The connection may have failed while unlocked; pcb.tcp is then NULL.
+        STREAM_ERROR_CHECK_WITH_LOCK(socket);
     }
 
     // Use nagle algorithm to determine when to send segment buffer (can be
@@ -562,8 +582,8 @@ static mp_uint_t lwip_tcp_send(socketpool_socket_obj_t *socket, const byte *buf,
 
     MICROPY_PY_LWIP_EXIT
 
-    if (timed_out) {
-        *_errno = MP_ETIMEDOUT;
+    if (retry_errno != 0) {
+        *_errno = retry_errno;
         return MP_STREAM_ERROR;
     }
 
@@ -1318,7 +1338,10 @@ bool common_hal_socketpool_writable(socketpool_socket_obj_t *self) {
 
     switch (self->type) {
         case SOCKETPOOL_SOCK_STREAM: {
-            result = tcp_sndbuf(self->pcb.tcp) != 0;
+            // tcp_write() also fails with ERR_MEM when the send queue is
+            // full. A write of up to one segment can add two pbufs to it.
+            result = tcp_sndbuf(self->pcb.tcp) != 0 &&
+                tcp_sndqueuelen(self->pcb.tcp) + 2 <= TCP_SND_QUEUELEN;
             break;
         }
         case SOCKETPOOL_SOCK_DGRAM:
