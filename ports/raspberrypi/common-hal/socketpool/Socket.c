@@ -1338,7 +1338,10 @@ bool common_hal_socketpool_writable(socketpool_socket_obj_t *self) {
 
     switch (self->type) {
         case SOCKETPOOL_SOCK_STREAM: {
-            result = tcp_sndbuf(self->pcb.tcp) != 0;
+            // tcp_write() also fails with ERR_MEM when the send queue is
+            // full. A write of up to one segment can add two pbufs to it.
+            result = tcp_sndbuf(self->pcb.tcp) != 0 &&
+                tcp_sndqueuelen(self->pcb.tcp) + 2 <= TCP_SND_QUEUELEN;
             break;
         }
         case SOCKETPOOL_SOCK_DGRAM:
