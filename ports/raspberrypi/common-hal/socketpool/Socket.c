@@ -557,6 +557,8 @@ static mp_uint_t lwip_tcp_send(socketpool_socket_obj_t *socket, const byte *buf,
         MICROPY_PY_LWIP_EXIT
         mp_hal_delay_ms(50);
         MICROPY_PY_LWIP_REENTER
+        // The connection may have failed while unlocked; pcb.tcp is then NULL.
+        STREAM_ERROR_CHECK_WITH_LOCK(socket);
     }
 
     // Use nagle algorithm to determine when to send segment buffer (can be
