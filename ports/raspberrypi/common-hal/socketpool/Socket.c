@@ -530,11 +530,6 @@ static mp_uint_t lwip_tcp_send(socketpool_socket_obj_t *socket, const byte *buf,
     bool timed_out = false;
     err_t err = ERR_MEM;
     for (int i = 0; i < 200; ++i) {
-        if (socket->timeout != 0 && socket->timeout != (unsigned)-1 &&
-            mp_hal_ticks_ms() - start > socket->timeout) {
-            timed_out = true;
-            break;
-        }
         err = tcp_write(socket->pcb.tcp, buf, write_len, TCP_WRITE_FLAG_COPY);
         if (err != ERR_MEM) {
             break;
@@ -547,6 +542,13 @@ static mp_uint_t lwip_tcp_send(socketpool_socket_obj_t *socket, const byte *buf,
         err_t output_err = tcp_output(socket->pcb.tcp);
         if (output_err != ERR_OK) {
             err = output_err;
+            break;
+        }
+        // Check the timeout only after a write has been tried, so a send that
+        // waited for space until just past its deadline still gets one try.
+        if (socket->timeout != 0 && socket->timeout != (unsigned)-1 &&
+            mp_hal_ticks_ms() - start > socket->timeout) {
+            timed_out = true;
             break;
         }
         MICROPY_PY_LWIP_EXIT
