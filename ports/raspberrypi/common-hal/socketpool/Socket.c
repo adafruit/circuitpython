@@ -524,10 +524,7 @@ static mp_uint_t lwip_tcp_send(socketpool_socket_obj_t *socket, const byte *buf,
 
     // If tcp_write returns ERR_MEM then there's currently not enough memory to
     // queue the write, so wait and keep trying until it succeeds (with 10s limit).
-    // Note: if the socket is non-blocking then this code will actually block until
-    // there's enough memory to do the write, but by this stage we have already
-    // committed to being able to write the data.
-    bool timed_out = false;
+    int retry_errno = 0;
     err_t err = ERR_MEM;
     for (int i = 0; i < 200; ++i) {
         err = tcp_write(socket->pcb.tcp, buf, write_len, TCP_WRITE_FLAG_COPY);
@@ -544,11 +541,17 @@ static mp_uint_t lwip_tcp_send(socketpool_socket_obj_t *socket, const byte *buf,
             err = output_err;
             break;
         }
+        // A non-blocking socket does not wait for memory. tcp_write() queued
+        // nothing, so EAGAIN loses no data.
+        if (socket->timeout == 0) {
+            retry_errno = MP_EAGAIN;
+            break;
+        }
         // Check the timeout only after a write has been tried, so a send that
         // waited for space until just past its deadline still gets one try.
-        if (socket->timeout != 0 && socket->timeout != (unsigned)-1 &&
+        if (socket->timeout != (unsigned)-1 &&
             mp_hal_ticks_ms() - start > socket->timeout) {
-            timed_out = true;
+            retry_errno = MP_ETIMEDOUT;
             break;
         }
         MICROPY_PY_LWIP_EXIT
@@ -564,8 +567,8 @@ static mp_uint_t lwip_tcp_send(socketpool_socket_obj_t *socket, const byte *buf,
 
     MICROPY_PY_LWIP_EXIT
 
-    if (timed_out) {
-        *_errno = MP_ETIMEDOUT;
+    if (retry_errno != 0) {
+        *_errno = retry_errno;
         return MP_STREAM_ERROR;
     }
 
