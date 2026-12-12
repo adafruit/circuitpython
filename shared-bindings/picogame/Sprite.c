@@ -599,7 +599,7 @@ static MP_DEFINE_CONST_DICT(picogame_sprite_locals_dict, picogame_sprite_locals_
 MP_DEFINE_CONST_OBJ_TYPE(
     picogame_sprite_type,
     MP_QSTR_Sprite,
-    MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS,
+    MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS | MP_TYPE_FLAG_NOT_SUBCLASSABLE,
     make_new, picogame_sprite_make_new,
     locals_dict, &picogame_sprite_locals_dict
     );

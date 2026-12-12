@@ -161,7 +161,7 @@ static MP_DEFINE_CONST_DICT(picogame_framebuffer_locals_dict, picogame_framebuff
 MP_DEFINE_CONST_OBJ_TYPE(
     picogame_framebuffer_type,
     MP_QSTR_Framebuffer,
-    MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS,
+    MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS | MP_TYPE_FLAG_NOT_SUBCLASSABLE,
     make_new, picogame_framebuffer_make_new,
     locals_dict, &picogame_framebuffer_locals_dict
     );

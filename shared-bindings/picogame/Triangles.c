@@ -94,7 +94,7 @@ static MP_DEFINE_CONST_DICT(picogame_triangles_locals_dict, picogame_triangles_l
 MP_DEFINE_CONST_OBJ_TYPE(
     picogame_triangles_type,
     MP_QSTR_Triangles,
-    MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS,
+    MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS | MP_TYPE_FLAG_NOT_SUBCLASSABLE,
     make_new, picogame_triangles_make_new,
     locals_dict, &picogame_triangles_locals_dict
     );

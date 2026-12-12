@@ -225,7 +225,7 @@ static MP_DEFINE_CONST_DICT(picogame_stripdraw_locals_dict, picogame_stripdraw_l
 MP_DEFINE_CONST_OBJ_TYPE(
     picogame_stripdraw_type,
     MP_QSTR_StripDraw,
-    MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS,
+    MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS | MP_TYPE_FLAG_NOT_SUBCLASSABLE,
     make_new, picogame_stripdraw_make_new,
     locals_dict, &picogame_stripdraw_locals_dict
     );

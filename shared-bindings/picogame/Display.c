@@ -122,7 +122,7 @@ static MP_DEFINE_CONST_DICT(picogame_display_locals_dict, picogame_display_local
 MP_DEFINE_CONST_OBJ_TYPE(
     picogame_display_type,
     MP_QSTR_Display,
-    MP_TYPE_FLAG_NONE,
+    MP_TYPE_FLAG_NOT_SUBCLASSABLE,
     make_new, picogame_display_make_new,
     locals_dict, &picogame_display_locals_dict
     );
