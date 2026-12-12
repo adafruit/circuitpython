@@ -591,7 +591,6 @@ static mp_obj_t picogame3d_raycast(size_t n_args, const mp_obj_t *args) {
     ncols = picogame_imin(ncols, (int)(di.len >> 2));
     for (int c = 0; c < ncols; c++) {
         int mapx = imapx0;
-        int mapy = imapy0;
         int32_t ax = rdx < 0 ? -rdx : rdx;
         int32_t ay = rdy < 0 ? -rdy : rdy;
         // deltaDist = 2^32 / |rayDir|, capped at DD_CAP. ax < 256 is exactly the capped
@@ -628,7 +627,6 @@ static mp_obj_t picogame3d_raycast(size_t n_args, const mp_obj_t *args) {
                 side = 0;
             } else {
                 sidey += ddy;
-                mapy += stepy;
                 off += stepy_off;
                 side = 1;
             }
