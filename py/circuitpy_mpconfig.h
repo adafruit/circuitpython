@@ -101,6 +101,7 @@ extern void common_hal_mcu_enable_interrupts(void);
 #define MICROPY_GC_ALLOC_THRESHOLD       (0)
 #define MICROPY_GC_SPLIT_HEAP            (1)
 #define MICROPY_GC_SPLIT_HEAP_AUTO       (1)
+#define MICROPY_GC_SPLIT_HEAP_AUTO_MIN_FREE_DIVISOR (CIRCUITPY_GC_SPLIT_HEAP_MIN_FREE_DIVISOR)
 #define MP_PLAT_ALLOC_HEAP(size) port_malloc(size, false)
 #define MP_PLAT_FREE_HEAP(ptr) port_free(ptr)
 #define MICROPY_GC_INTERNAL_AREAS        (CIRCUITPY_INTERNAL_MEMORY)
