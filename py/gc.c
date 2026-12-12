@@ -1300,6 +1300,26 @@ void *gc_alloc(size_t n_bytes, unsigned int alloc_flags) {
         DEBUG_printf("gc_alloc(" UINT_FMT "): no free mem, triggering GC\n", n_bytes);
         gc_collect();
         collected = 1;
+        // CIRCUITPY-CHANGE: if the collection left the heap nearly full, add an area now, even if
+        // this allocation fits. Otherwise each collection may free just enough for the next few
+        // allocations, and the heap never grows.
+        //
+        // Internal areas have their own growth policy.
+        #if MICROPY_GC_SPLIT_HEAP_AUTO && MICROPY_GC_SPLIT_HEAP_AUTO_MIN_FREE_DIVISOR
+        bool grow_early = true;
+        #if MICROPY_GC_INTERNAL_AREAS
+        grow_early = !want_internal;
+        #endif
+        if (grow_early) {
+            gc_info_t info;
+            gc_info_fast(&info);
+            if (info.free < info.total / MICROPY_GC_SPLIT_HEAP_AUTO_MIN_FREE_DIVISOR
+                && gc_try_add_heap(n_bytes)) {
+                // The new area is big enough for this allocation, so don't add another below.
+                added = true;
+            }
+        }
+        #endif
         GC_ENTER();
     }
 
