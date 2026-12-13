@@ -93,6 +93,7 @@ void common_hal_paralleldisplaybus_parallelbus_construct_nonsequential(paralleld
 
     self->reset_pin_number = NO_PIN;
     if (reset != NULL) {
+        config_pin_as_output_with_level(reset->number, true);
         self->reset_pin_number = reset->number;
     }
 
