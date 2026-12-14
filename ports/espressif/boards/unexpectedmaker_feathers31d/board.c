@@ -64,14 +64,25 @@ static volatile bool pulsing = false;
 static int64_t pulse_start_us = 0;
 static int64_t last_release_us = 0;
 static uint32_t last_frame_index = 0;
+// On battery: the USB switch button is held down.
+static bool button_down = false;
+// On battery: the button moved the latch to OTG, so switch it back to USJ.
+static bool undo_press = false;
+// The current pulse puts the latch back after a button press, so it ends in
+// the remembered mode.
+static bool undo_pulse = false;
 
 // End a pulse: IO40 back to an input. The latch has toggled, so flip the
-// remembered mode.
+// remembered mode, unless the pulse was undoing a button press.
 static void usb_sw_release(void) {
     gpio_set_direction(USB_SW_PIN, GPIO_MODE_INPUT);
     pulsing = false;
     last_release_us = esp_timer_get_time();
-    usb_sw_state.mode = (usb_sw_state.mode == USB_MODE_OTG) ? USB_MODE_USJ : USB_MODE_OTG;
+    if (undo_pulse) {
+        undo_pulse = false;
+    } else {
+        usb_sw_state.mode = (usb_sw_state.mode == USB_MODE_OTG) ? USB_MODE_USJ : USB_MODE_OTG;
+    }
 }
 
 // Drive IO40 low. usb_sw_check() releases it after PULSE_LOW_US.
@@ -90,8 +101,9 @@ static uint32_t usj_frame_index(void) {
     return USB_SERIAL_JTAG.fram_num.sof_frame_index;
 }
 
-// Timer callback. Finishes a pulse, tracks the mode while 5V is present, and
-// switches to USJ on battery and back to OTG when 5V returns.
+// Timer callback. Finishes a pulse, tracks the mode while 5V is present,
+// switches to USJ on battery and back to OTG when 5V returns, and undoes
+// button presses on battery.
 static void usb_sw_check(void *arg) {
     (void)arg;
     int64_t now = esp_timer_get_time();
@@ -107,6 +119,39 @@ static void usb_sw_check(void *arg) {
     uint32_t frame_index = usj_frame_index();
     bool usj_active = frame_index != last_frame_index;
     last_frame_index = frame_index;
+
+    // On battery the latch belongs in USJ. IO40 low while we aren't pulsing
+    // is the USB switch button, and a press toggles the latch.
+    if (!vbus) {
+        if (!gpio_get_level(USB_SW_PIN)) {
+            button_down = true;
+            return;
+        }
+        if (button_down) {
+            button_down = false;
+            last_release_us = now;
+            if (usb_sw_state.mode == USB_MODE_USJ) {
+                // The press moved it to OTG and lit the LED: switch it back.
+                undo_press = true;
+            } else {
+                // Just unplugged and not switched yet: the press moved it to
+                // USJ, so treat it as our switch.
+                usb_sw_state.mode = USB_MODE_USJ;
+                usb_sw_state.fw_switched = true;
+            }
+        }
+        if (undo_press) {
+            if (now - last_release_us >= PULSE_GAP_US) {
+                undo_press = false;
+                undo_pulse = true;
+                usb_sw_start_pulse();
+            }
+            return;
+        }
+    } else {
+        button_down = false;
+        undo_press = false;
+    }
 
     if (now - last_release_us < SETTLE_US) {
         return;
@@ -205,6 +250,9 @@ void board_init(void) {
 
     usb_sw_pins_init();
     last_frame_index = usj_frame_index();
+    button_down = false;
+    undo_press = false;
+    undo_pulse = false;
 
     // board_init() also runs after a fake deep sleep.
     if (usb_sw_timer == NULL) {
