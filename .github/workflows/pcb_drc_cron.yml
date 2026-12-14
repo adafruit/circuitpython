@@ -2,8 +2,6 @@
 #
 # SPDX-License-Identifier: MIT
 
-# Runs adabot's PCB DRC check. It lives here, not in adabot, because GitHub
-# turns off scheduled workflows in repos with no recent commits.
 name: PCB DRC
 
 on:
