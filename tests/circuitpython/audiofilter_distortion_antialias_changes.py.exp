@@ -1,0 +1,15 @@
+play ok
+play hard clip ok
+mix 0 to 0.05 ok
+mix 0 to 1 ok
+soft_clip off ok
+soft_clip on ok
+drive ok
+CLIP to OVERDRIVE ok
+OVERDRIVE to CLIP ok
+CLIP to WAVESHAPE ok
+LOFI to CLIP ok
+CLIP to LOFI ok
+antialias on ok
+stereo antialias on ok
+stereo LOFI to CLIP ok
