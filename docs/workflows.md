@@ -455,6 +455,21 @@ Serves a basic serial terminal program when a `GET` request is received without 
 
 This is an authenticated endpoint in both modes.
 
+#### `/cp/serial/ticket`
+
+The hosted CircuitPython Code Editor can request a serial ticket with a bodyless `POST` and
+the Web Workflow password in an HTTP Basic `Authorization` header. The board accepts this request
+from `https://code.circuitpython.org` and `https://code-beta.circuitpython.org` on boards that
+can generate random bytes for the ticket. An `OPTIONS` request from either origin allows the
+browser's CORS preflight.
+
+The response is a 32-character hexadecimal ticket. It expires after 15 seconds, and requesting a new
+ticket replaces any unused ticket on that board. Pass `circuitpython-serial-v1` and
+`ticket.<ticket>` as the WebSocket subprotocols when connecting to `/cp/serial/` from the same
+editor origin. The board consumes the ticket when it accepts the upgrade and selects
+`circuitpython-serial-v1` as the subprotocol. Basic authentication remains available for clients
+that can send an Authorization header with the upgrade.
+
 #### `/cp/version.json`
 
 Returns information about the device.
