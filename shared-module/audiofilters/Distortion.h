@@ -38,6 +38,8 @@ typedef struct {
     bool soft_clip;
     bool antialias;
     audiofilters_distortion_antialias_t antialias_state[2];
+    mp_float_t antialias_drive; // the CLIP drive that antialias_state was computed with
+    bool antialias_curve_changed; // the mode changed since antialias_state was computed
     synthio_block_slot_t mix;
 
     int8_t *buffer[2];

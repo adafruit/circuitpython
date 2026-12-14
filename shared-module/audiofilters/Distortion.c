@@ -74,6 +74,8 @@ void common_hal_audiofilters_distortion_construct(audiofilters_distortion_obj_t 
     self->soft_clip = soft_clip;
     self->antialias = antialias;
     memset(self->antialias_state, 0, sizeof(self->antialias_state));
+    self->antialias_drive = MICROPY_FLOAT_CONST(0.0);
+    self->antialias_curve_changed = false;
 }
 
 void common_hal_audiofilters_distortion_deinit(audiofilters_distortion_obj_t *self) {
@@ -111,6 +113,11 @@ audiofilters_distortion_mode common_hal_audiofilters_distortion_get_mode(audiofi
 }
 
 void common_hal_audiofilters_distortion_set_mode(audiofilters_distortion_obj_t *self, audiofilters_distortion_mode arg) {
+    if (arg != self->mode) {
+        // The state holds an integral for CLIP and an output value for the other modes, so it is
+        // computed again for the new curve at the start of the next buffer
+        self->antialias_curve_changed = true;
+    }
     self->mode = arg;
 }
 
@@ -198,6 +205,11 @@ static mp_float_t antialias_average(mp_float_t input, mp_float_t integral, mp_fl
     return value;
 }
 
+// The raspberrypi port builds with -funswitch-loops. Without this attribute, GCC copies the
+// sample loop for each value of antialias, which adds about 500 bytes. Clang does not know it.
+#if defined(__GNUC__) && !defined(__clang__)
+__attribute__((optimize("no-unswitch-loops")))
+#endif
 audioio_get_buffer_result_t audiofilters_distortion_get_buffer(audiofilters_distortion_obj_t *self, bool single_channel_output, uint8_t channel,
     uint8_t **buffer, uint32_t *buffer_length) {
 
@@ -291,8 +303,31 @@ audioio_get_buffer_result_t audiofilters_distortion_get_buffer(audiofilters_dist
             }
 
             bool antialias = self->antialias && self->mode != DISTORTION_MODE_LOFI;
+            mp_float_t integral_scale = MICROPY_FLOAT_CONST(1.0) / (drive + MICROPY_FLOAT_CONST(1.0));
 
-            if (mix <= MICROPY_FLOAT_CONST(0.01)) { // if mix is zero pure sample only
+            // When the curve has changed, what is kept from the previous sample belongs to the old
+            // curve, and the first sample would average two different curves.
+            // drive is compared with memcmp, as in synthio's Biquad, because -Wfloat-equal forbids ==.
+            uint8_t restart_channels = 0;
+            if (antialias && (self->antialias_curve_changed || (self->mode == DISTORTION_MODE_CLIP && memcmp(&drive, &self->antialias_drive, sizeof(mp_float_t)) != 0))) {
+                if (self->mode == DISTORTION_MODE_CLIP) {
+                    // Compute the integral at the previous input again with the new curve
+                    for (uint8_t c = 0; c < self->base.channel_count; c++) {
+                        audiofilters_distortion_antialias_t *state = &self->antialias_state[c];
+                        mp_float_t magnitude = MICROPY_FLOAT_C_FUN(fabs)(state->distortion_input);
+                        state->distortion_previous = MICROPY_FLOAT_C_FUN(pow)(magnitude, drive) * magnitude * integral_scale;
+                    }
+                } else {
+                    // The first sample of each channel is not averaged
+                    restart_channels = self->base.channel_count;
+                }
+                self->antialias_curve_changed = false;
+            }
+            self->antialias_drive = drive;
+
+            // The shortcut does not keep the anti-aliasing state up to date, so it is not used
+            // with antialias: the first sample after mix goes back up would click.
+            if (mix <= MICROPY_FLOAT_CONST(0.01) && !antialias) { // if mix is zero pure sample only
                 for (uint32_t i = 0; i < n; i++) {
                     if (MP_LIKELY(self->base.bits_per_sample == 16)) {
                         word_buffer[i] = sample_src[i];
@@ -327,18 +362,18 @@ audioio_get_buffer_result_t audiofilters_distortion_get_buffer(audiofilters_dist
                     if (self->mode != DISTORTION_MODE_LOFI || self->soft_clip) {
                         // Convert sample to float
                         mp_float_t wordf = word / MICROPY_FLOAT_CONST(32768.0);
+                        mp_float_t curve_input = wordf;
 
                         switch (self->mode) {
                             case DISTORTION_MODE_CLIP: {
-                                mp_float_t input = wordf;
                                 wordf = MICROPY_FLOAT_C_FUN(pow)(MICROPY_FLOAT_C_FUN(fabs)(wordf), drive);
                                 if (word < 0) {
                                     wordf *= MICROPY_FLOAT_CONST(-1.0);
                                 }
                                 if (antialias) {
                                     // The integral of sign(x) * |x| ^ drive is |x| ^ (drive + 1) / (drive + 1)
-                                    mp_float_t integral = wordf * input / (drive + MICROPY_FLOAT_CONST(1.0));
-                                    wordf = antialias_average(input, integral, wordf, &state->distortion_input, &state->distortion_previous);
+                                    mp_float_t integral = wordf * curve_input * integral_scale;
+                                    wordf = antialias_average(curve_input, integral, wordf, &state->distortion_input, &state->distortion_previous);
                                 }
                             } break;
                             case DISTORTION_MODE_LOFI:
@@ -358,7 +393,12 @@ audioio_get_buffer_result_t audiofilters_distortion_get_buffer(audiofilters_dist
                         if (antialias && self->mode != DISTORTION_MODE_CLIP) {
                             // These curves have no simple integral, average the values at both ends
                             mp_float_t value = wordf;
-                            wordf = MICROPY_FLOAT_CONST(0.5) * (wordf + state->distortion_previous);
+                            if (restart_channels) {
+                                restart_channels--;
+                            } else {
+                                wordf = MICROPY_FLOAT_CONST(0.5) * (wordf + state->distortion_previous);
+                            }
+                            state->distortion_input = curve_input; // for a change to CLIP
                             state->distortion_previous = value;
                         }
 
