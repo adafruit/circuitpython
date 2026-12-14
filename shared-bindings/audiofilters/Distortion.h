@@ -13,7 +13,7 @@ extern const mp_obj_type_t audiofilters_distortion_mode_type;
 
 void common_hal_audiofilters_distortion_construct(audiofilters_distortion_obj_t *self,
     mp_obj_t drive, mp_obj_t pre_gain, mp_obj_t post_gain,
-    audiofilters_distortion_mode mode, bool soft_clip, mp_obj_t mix,
+    audiofilters_distortion_mode mode, bool soft_clip, bool antialias, mp_obj_t mix,
     uint32_t buffer_size, uint8_t bits_per_sample, bool samples_signed,
     uint8_t channel_count, uint32_t sample_rate);
 
@@ -33,6 +33,9 @@ void common_hal_audiofilters_distortion_set_mode(audiofilters_distortion_obj_t *
 
 bool common_hal_audiofilters_distortion_get_soft_clip(audiofilters_distortion_obj_t *self);
 void common_hal_audiofilters_distortion_set_soft_clip(audiofilters_distortion_obj_t *self, bool soft_clip);
+
+bool common_hal_audiofilters_distortion_get_antialias(audiofilters_distortion_obj_t *self);
+void common_hal_audiofilters_distortion_set_antialias(audiofilters_distortion_obj_t *self, bool antialias);
 
 mp_obj_t common_hal_audiofilters_distortion_get_mix(audiofilters_distortion_obj_t *self);
 void common_hal_audiofilters_distortion_set_mix(audiofilters_distortion_obj_t *self, mp_obj_t arg);
