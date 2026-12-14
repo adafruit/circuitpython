@@ -475,6 +475,13 @@ static bool gc_try_add_heap(size_t failed_alloc) {
     // - If the new heap won't fit in the available free space, add the largest
     //   new heap that will fit (this may lead to failed system heap allocations
     //   elsewhere, but some allocation will likely fail in this circumstance!)
+    //
+    // - CIRCUITPY-CHANGE: if early growth is on
+    //   (MICROPY_GC_SPLIT_HEAP_AUTO_MIN_FREE_DIVISOR), take at most half of the
+    //   available free space, unless the allocation itself needs more. Early
+    //   growth adds areas before any allocation has failed, and taking all of
+    //   the free space can leave too little for allocations outside the GC
+    //   heap, such as TLS buffers.
 
     // Compute total number of blocks in the current heap.
     size_t total_blocks = 0;
@@ -490,6 +497,10 @@ static bool gc_try_add_heap(size_t failed_alloc) {
     DEBUG_printf("total_heap " UINT_FMT " bytes\n", total_heap);
 
     size_t to_alloc = MIN(avail, MAX(total_heap, needed));
+    // CIRCUITPY-CHANGE
+    #if MICROPY_GC_SPLIT_HEAP_AUTO_MIN_FREE_DIVISOR
+    to_alloc = MAX(needed, MIN(to_alloc, avail / 2));
+    #endif
 
     mp_state_mem_area_t *new_heap = MP_PLAT_ALLOC_HEAP(to_alloc);
 
