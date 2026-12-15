@@ -656,7 +656,9 @@ rectangle = vectorio.Rectangle(pixel_shader=palette, width=80, height=40, x=10, 
     radius=12, color_index=1, outline_width=4, outline_color_index=2)
 group.append(rectangle)
 
-# A hollow one: transparent fill, so only the outline is drawn.
+# A hollow one: transparent fill, so only the outline is drawn. A blue square is behind it.
+group.append(vectorio.Rectangle(pixel_shader=palette, width=20, height=20, x=140, y=20,
+    color_index=3))
 hollow = vectorio.Rectangle(pixel_shader=palette, width=80, height=40, x=110, y=10,
     radius=12, color_index=0, outline_width=4, outline_color_index=2)
 group.append(hollow)
@@ -788,6 +790,7 @@ def test_vectorio_radius_and_outline_render(circuitpython):
 
     red = (255, 0, 0)
     green = (0, 255, 0)
+    blue = (0, 0, 255)
     black = (0, 0, 0)
 
     def pixel(x, y):
@@ -810,8 +813,9 @@ def test_vectorio_radius_and_outline_render(circuitpython):
     assert pixel(14, 14) == green
     assert pixel(18, 18) == red
 
-    # A transparent fill leaves only the outline.
-    assert pixel(150, 30) == black
+    # A transparent fill leaves only the outline and shows what is behind.
+    assert pixel(150, 30) == blue
+    assert pixel(130, 30) == black
     assert pixel(150, 11) == green
     assert pixel(111, 30) == green
     assert pixel(110, 10) == black
