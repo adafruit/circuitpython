@@ -11,8 +11,6 @@
 #define MICROPY_HW_BOARD_NAME       "Heltec Vision Master E290"
 #define MICROPY_HW_MCU_NAME         "ESP32S3"
 
-#define CIRCUITPY_BOOT_BUTTON (&pin_GPIO0)
-
 #define CIRCUITPY_BOARD_SPI         (2)
 #define CIRCUITPY_BOARD_SPI_PIN     { \
         {.clock = &pin_GPIO2, .mosi = &pin_GPIO1, .miso = NULL}, \

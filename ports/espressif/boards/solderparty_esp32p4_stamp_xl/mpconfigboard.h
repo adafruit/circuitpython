@@ -11,8 +11,6 @@
 #define MICROPY_HW_BOARD_NAME       "ESP32-P4 Stamp XL"
 #define MICROPY_HW_MCU_NAME         "ESP32P4"
 
-#define CIRCUITPY_BOOT_BUTTON       (&pin_GPIO0)
-
 #define DEFAULT_UART_BUS_RX         (&pin_GPIO38)
 #define DEFAULT_UART_BUS_TX         (&pin_GPIO37)
 
