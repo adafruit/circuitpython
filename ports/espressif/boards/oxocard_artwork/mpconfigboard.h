@@ -26,6 +26,9 @@
         { .clock = &pin_GPIO7,  .mosi = &pin_GPIO5,  .miso = &pin_GPIO8  }}
 // clang-format on
 
+// For entering safe mode and BLE discovery mode.
+#define CIRCUITPY_BOOT_BUTTON       (&pin_GPIO0)
+
 // UART pins attached to the USB-serial converter chip
 #define CIRCUITPY_CONSOLE_UART_TX (&pin_GPIO1)
 #define CIRCUITPY_CONSOLE_UART_RX (&pin_GPIO3)
