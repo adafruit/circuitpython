@@ -8,7 +8,7 @@
 
 // Micropython setup
 
-#define MICROPY_HW_BOARD_NAME       "Heltec Vison Master E290"
+#define MICROPY_HW_BOARD_NAME       "Heltec Vision Master E290"
 #define MICROPY_HW_MCU_NAME         "ESP32S3"
 
 #define CIRCUITPY_BOOT_BUTTON (&pin_GPIO0)

@@ -8,7 +8,7 @@
 
 // Micropython setup
 
-#define MICROPY_HW_BOARD_NAME       "Espressif ESP32 DevKitc V4 WROOM-32E"
+#define MICROPY_HW_BOARD_NAME       "Espressif ESP32 DevKitC V4 WROOM-32E"
 #define MICROPY_HW_MCU_NAME         "ESP32"
 
 #define CIRCUITPY_BOARD_I2C         (1)
