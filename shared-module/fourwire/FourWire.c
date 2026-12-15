@@ -217,6 +217,8 @@ void common_hal_fourwire_fourwire_construct(fourwire_fourwire_obj_t *self,
     uint8_t polarity, uint8_t phase) {
 
     self->deinited = false;
+    // board.c constructs inline_bus without its type.
+    self->inline_bus.base.type = &busio_spi_type;
     mp_obj_t single_chip_select = chip_select;
     mp_obj_t *chip_selects = &single_chip_select;
     #if CIRCUITPY_FOURWIRE_MULTI
