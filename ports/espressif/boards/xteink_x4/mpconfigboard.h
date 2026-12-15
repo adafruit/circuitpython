@@ -14,5 +14,5 @@
 #define CIRCUITPY_BOARD_SPI         (1)
 #define CIRCUITPY_BOARD_SPI_PIN     {{.clock = &pin_GPIO8, .mosi = &pin_GPIO10, .miso = &pin_GPIO7}}
 
-// For entering safe mode
+// For entering safe mode and BLE discovery mode.
 #define CIRCUITPY_BOOT_BUTTON       (&pin_GPIO3)

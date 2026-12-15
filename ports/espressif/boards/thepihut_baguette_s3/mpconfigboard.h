@@ -25,5 +25,5 @@
 #define CIRCUITPY_BOARD_UART        (1)
 #define CIRCUITPY_BOARD_UART_PIN    {{.tx = &pin_GPIO43, .rx = &pin_GPIO44}}
 
-// For entering safe mode
+// For entering safe mode and BLE discovery mode.
 #define CIRCUITPY_BOOT_BUTTON       (&pin_GPIO0)

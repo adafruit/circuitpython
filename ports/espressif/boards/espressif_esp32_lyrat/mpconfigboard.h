@@ -21,7 +21,7 @@
 
 #define CIRCUITPY_BOARD_UART        (0)
 
-// For entering safe mode, use Rec button
+// For entering safe mode and BLE discovery mode.
 #define CIRCUITPY_BOOT_BUTTON       (&pin_GPIO36)
 
 // Explanation of how a user got into safe mode

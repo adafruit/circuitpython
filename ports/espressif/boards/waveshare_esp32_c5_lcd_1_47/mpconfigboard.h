@@ -14,7 +14,7 @@
 #define MICROPY_HW_BOARD_NAME "Waveshare ESP32-C5 LCD 1.47"
 #define MICROPY_HW_MCU_NAME "ESP32-C5"
 
-// For entering safe mode, use BOOT button
+// For entering safe mode and BLE discovery mode.
 #define CIRCUITPY_BOOT_BUTTON       (&pin_GPIO28)
 
 // Waveshare onboard NeoPixel on GPIO8
