@@ -1429,16 +1429,17 @@ static void super_attr(mp_obj_t self_in, qstr attr, mp_obj_t *dest) {
             // changes to mp_obj_instance_load_attr may require changes
             // here...
             #if MICROPY_PY_BUILTINS_PROPERTY
+            // Bind properties and descriptors to the instance, not to the super object.
             if (mp_obj_is_property(member)) {
-                dest[0] = mp_obj_property_load(member, self_in);
+                dest[0] = mp_obj_property_load(member, self->obj);
             }
             #endif
             #if MICROPY_PY_DESCRIPTORS
             mp_obj_t attr_get_method[4];
             mp_load_method_maybe(member, MP_QSTR___get__, attr_get_method);
             if (attr_get_method[0] != MP_OBJ_NULL) {
-                attr_get_method[2] = self_in;
-                attr_get_method[3] = MP_OBJ_FROM_PTR(mp_obj_get_type(self_in));
+                attr_get_method[2] = self->obj;
+                attr_get_method[3] = MP_OBJ_FROM_PTR(mp_obj_get_type(self->obj));
                 dest[0] = mp_call_method_n_kw(2, 0, attr_get_method);
             }
             #endif
