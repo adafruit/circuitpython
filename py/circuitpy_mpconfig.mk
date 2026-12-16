@@ -299,6 +299,17 @@ CFLAGS += -DCIRCUITPY_DISPLAYIO=$(CIRCUITPY_DISPLAYIO)
 CIRCUITPY_PERSIST_USER_DISPLAY ?= 1
 CFLAGS += -DCIRCUITPY_PERSIST_USER_DISPLAY=$(CIRCUITPY_PERSIST_USER_DISPLAY)
 
+# 1 if the board creates a built-in display in board_init(). By default, it is
+# detected by looking for MP_QSTR_DISPLAY in the board's pins.c.
+ifndef CIRCUITPY_BOARD_DISPLAY
+ifneq ($(wildcard boards/$(BOARD)/pins.c),)
+CIRCUITPY_BOARD_DISPLAY := $(if $(shell grep -lw MP_QSTR_DISPLAY boards/$(BOARD)/pins.c),1,0)
+else
+CIRCUITPY_BOARD_DISPLAY := 1
+endif
+endif
+CFLAGS += -DCIRCUITPY_BOARD_DISPLAY=$(CIRCUITPY_BOARD_DISPLAY)
+
 # Select the displayio compositing core implementation: 0 = legacy scanline core (default),
 # 1 = LVGL-based core (shared-module/displayio/lvgl). The LVGL variant requires LVGL be
 # available to the port at build time.
@@ -314,6 +325,12 @@ CFLAGS += -DCIRCUITPY_BUSDISPLAY=$(CIRCUITPY_BUSDISPLAY)
 
 CIRCUITPY_FOURWIRE ?= $(CIRCUITPY_DISPLAYIO)
 CFLAGS += -DCIRCUITPY_FOURWIRE=$(CIRCUITPY_FOURWIRE)
+
+# A FourWire bus may be given several SPI buses and chip selects. The same data goes out on every
+# bus at once while all of the chip selects are asserted together. Small boards that need the
+# space can set this to 0 in mpconfigboard.mk.
+CIRCUITPY_FOURWIRE_MULTI ?= 1
+CFLAGS += -DCIRCUITPY_FOURWIRE_MULTI=$(CIRCUITPY_FOURWIRE_MULTI)
 
 # QSPI bus protocol for quad-SPI displays (like RM690B0)
 CIRCUITPY_QSPIBUS ?= 0
@@ -395,6 +412,10 @@ CFLAGS += -DCIRCUITPY_ESPCAMERA=$(CIRCUITPY_ESPCAMERA)
 
 CIRCUITPY__EVE ?= 0
 CFLAGS += -DCIRCUITPY__EVE=$(CIRCUITPY__EVE)
+
+# microcontroller.internal_memory: a program can ask for allocations in internal RAM.
+CIRCUITPY_INTERNAL_MEMORY ?= 0
+CFLAGS += -DCIRCUITPY_INTERNAL_MEMORY=$(CIRCUITPY_INTERNAL_MEMORY)
 
 CIRCUITPY_FLOPPYIO ?= 0
 CFLAGS += -DCIRCUITPY_FLOPPYIO=$(CIRCUITPY_FLOPPYIO)
@@ -697,7 +718,8 @@ CFLAGS += -DCIRCUITPY_PICOGAME_RGB444=$(CIRCUITPY_PICOGAME_RGB444)
 CIRCUITPY_PICOGAME_FRAMEBUFFER ?= 0
 CFLAGS += -DCIRCUITPY_PICOGAME_FRAMEBUFFER=$(CIRCUITPY_PICOGAME_FRAMEBUFFER)
 # Perspective and 3D drawing for picogame canvases (mode7, road, raycast, project).
-CIRCUITPY_PICOGAME3D ?= $(CIRCUITPY_PICOGAME)
+# Off by default; gaming boards turn it on.
+CIRCUITPY_PICOGAME3D ?= 0
 CFLAGS += -DCIRCUITPY_PICOGAME3D=$(CIRCUITPY_PICOGAME3D)
 
 CIRCUITPY_STATUS_BAR ?= 1

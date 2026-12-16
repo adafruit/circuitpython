@@ -35,10 +35,8 @@ static mp_obj_t keypad_generic_get_key_count(mp_obj_t self_in) {
 
     return MP_OBJ_NEW_SMALL_INT(common_hal_keypad_generic_get_key_count(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(keypad_generic_get_key_count_obj, keypad_generic_get_key_count);
 
-MP_PROPERTY_GETTER(keypad_generic_key_count_obj,
-    (mp_obj_t)&keypad_generic_get_key_count_obj);
+MP_PROPERTY_GETTER_FN(keypad_generic_key_count_obj, keypad_generic_get_key_count);
 
 static mp_obj_t keypad_generic_get_events(mp_obj_t self_in) {
     keypad_keymatrix_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -46,10 +44,8 @@ static mp_obj_t keypad_generic_get_events(mp_obj_t self_in) {
 
     return common_hal_keypad_generic_get_events(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(keypad_generic_get_events_obj, keypad_generic_get_events);
 
-MP_PROPERTY_GETTER(keypad_generic_events_obj,
-    (mp_obj_t)&keypad_generic_get_events_obj);
+MP_PROPERTY_GETTER_FN(keypad_generic_events_obj, keypad_generic_get_events);
 
 //| """Support for scanning keys and key matrices
 //|

@@ -159,3 +159,22 @@ def test_ctrl_d_soft_reload(circuitpython):
     # The soft reload should restart the code before "done" is printed
     assert "done" in output
     assert output.count("first run") > 1
+
+
+CPU_READINGS_CODE = """import microcontroller
+
+print(f"temperature: {microcontroller.cpu.temperature}")
+print(f"voltage: {microcontroller.cpu.voltage}")
+print("done")
+"""
+
+
+@pytest.mark.circuitpy_drive({"code.py": CPU_READINGS_CODE})
+def test_cpu_temperature_and_voltage_are_none(circuitpython):
+    """Readings the port does not take are None, not a fixed 0.0 or 3.3."""
+    circuitpython.wait_until_done()
+
+    output = circuitpython.serial.all_output
+    assert "temperature: None" in output
+    assert "voltage: None" in output
+    assert "done" in output

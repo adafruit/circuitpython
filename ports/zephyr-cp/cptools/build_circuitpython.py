@@ -383,15 +383,17 @@ def determine_enabled_modules(board_info, portdir, srcdir):
         enabled_modules.add("hashlib")
         module_reasons["hashlib"] = "Zephyr networking enabled"
 
-    if board_info.get("wifi", False):
-        enabled_modules.add("ssl")
-        module_reasons["ssl"] = "Zephyr wifi enabled"
-    elif board_info.get("ethernet", False):
-        enabled_modules.add("ssl")
-        module_reasons["ssl"] = "Zephyr ethernet enabled"
-    elif board_info.get("hostnetwork", False):
-        enabled_modules.add("ssl")
-        module_reasons["ssl"] = "Zephyr hostnetwork enabled"
+    # A board.conf can leave out TLS, and so ssl, with CONFIG_ZCP_MBEDTLS_TLS=n.
+    if board_info["mbedtls_tls"]:
+        if board_info.get("wifi", False):
+            enabled_modules.add("ssl")
+            module_reasons["ssl"] = "Zephyr wifi enabled"
+        elif board_info.get("ethernet", False):
+            enabled_modules.add("ssl")
+            module_reasons["ssl"] = "Zephyr ethernet enabled"
+        elif board_info.get("hostnetwork", False):
+            enabled_modules.add("ssl")
+            module_reasons["ssl"] = "Zephyr hostnetwork enabled"
 
     # Iterate the shared-bindings directory in a stable (sorted) order. Several
     # modules can enable the same reverse dependency, and the "reason" comment
@@ -469,6 +471,10 @@ async def build_circuitpython():  # noqa: C901
         # The command runs through a shell, so escape the quotes for it.
         circuitpython_flags.append(f'-DLV_CONF_PATH=\\"{lv_conf_path}\\"')
     circuitpython_flags.append(f"-DCIRCUITPY_USB_HOST={1 if usb_host else 0}")
+    # native_sim has one kind of RAM. The port sets a piece of it aside as "internal RAM"
+    # so that microcontroller.internal_memory can be tested there.
+    internal_memory = "native_sim" in board
+    circuitpython_flags.append(f"-DCIRCUITPY_INTERNAL_MEMORY={1 if internal_memory else 0}")
     circuitpython_flags.append(f"-DCIRCUITPY_BOARD_ID='\"{board}\"'")
     circuitpython_flags.append(f"-DCIRCUITPY_TRANSLATE_OBJECT={1 if lto else 0}")
     circuitpython_flags.append("-DINTERNAL_FLASH_FILESYSTEM")
@@ -510,6 +516,9 @@ async def build_circuitpython():  # noqa: C901
             zephyr_dts_to_cp_board(zephyr_board, portdir, builddir, zephyrbuilddir, mpconfigboard)
         )
     board_info = board_autogen_task.result()
+    # The neopixel module owns its platform support list in its Kconfig.
+    zephyr_config = (zephyrbuilddir / ".config").read_text().splitlines()
+    board_info["neopixel_write"] = "CONFIG_NEOPIXEL=y" in zephyr_config
     if mpconfigboard_fn is None:
         mpconfigboard_fn = (
             portdir / "boards" / board_info["vendor_id"] / board / "circuitpython.toml"
@@ -878,6 +887,9 @@ async def build_circuitpython():  # noqa: C901
     circuitpython_flags.append(
         f"-DCIRCUITPY_WIFI_PING={1 if mpconfigboard.get('CIRCUITPY_WIFI_PING', True) else 0}"
     )
+    # Make radio.mac_address and radio.mac_address_ap settable. Boards whose Wi-Fi driver
+    # can't change the MAC address raise an error from the setter.
+    circuitpython_flags.append("-DCIRCUITPY_WIFI_RADIO_SETTABLE_MAC_ADDRESS=1")
 
     # The busio and async_spi modules both name common-hal/async_spi/SPI.c.
     hal_source = list(dict.fromkeys(hal_source))

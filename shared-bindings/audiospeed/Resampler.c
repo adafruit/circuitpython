@@ -82,10 +82,8 @@ static mp_obj_t audiospeed_resampler_obj_get_rate(mp_obj_t self_in) {
     audiosample_check_for_deinit(&self->base.base);
     return common_hal_audiospeed_resampler_get_rate(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiospeed_resampler_get_rate_obj, audiospeed_resampler_obj_get_rate);
 
-MP_PROPERTY_GETTER(audiospeed_resampler_rate_obj,
-    (mp_obj_t)&audiospeed_resampler_get_rate_obj);
+MP_PROPERTY_GETTER_FN(audiospeed_resampler_rate_obj, audiospeed_resampler_obj_get_rate);
 
 static const mp_rom_map_elem_t audiospeed_resampler_locals_dict_table[] = {
     // Methods

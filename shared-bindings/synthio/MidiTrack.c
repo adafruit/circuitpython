@@ -133,7 +133,6 @@ static mp_obj_t synthio_miditrack_obj_get_tempo(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_int(common_hal_synthio_miditrack_get_tempo(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(synthio_miditrack_get_tempo_obj, synthio_miditrack_obj_get_tempo);
 
 static mp_obj_t synthio_miditrack_obj_set_tempo(mp_obj_t self_in, mp_obj_t arg) {
     synthio_miditrack_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -141,10 +140,9 @@ static mp_obj_t synthio_miditrack_obj_set_tempo(mp_obj_t self_in, mp_obj_t arg) 
     common_hal_synthio_miditrack_set_tempo(self, mp_obj_get_int(arg));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(synthio_miditrack_set_tempo_obj, synthio_miditrack_obj_set_tempo);
-MP_PROPERTY_GETSET(synthio_miditrack_tempo_obj,
-    (mp_obj_t)&synthio_miditrack_get_tempo_obj,
-    (mp_obj_t)&synthio_miditrack_set_tempo_obj);
+MP_PROPERTY_GETSET_FN(synthio_miditrack_tempo_obj,
+    synthio_miditrack_obj_get_tempo,
+    synthio_miditrack_obj_set_tempo);
 
 //|     error_location: Optional[int]
 //|     """Offset, in bytes within the midi data, of a decoding error"""
@@ -159,10 +157,9 @@ static mp_obj_t synthio_miditrack_obj_get_error_location(mp_obj_t self_in) {
     }
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_1(synthio_miditrack_get_error_location_obj, synthio_miditrack_obj_get_error_location);
 
-MP_PROPERTY_GETTER(synthio_miditrack_error_location_obj,
-    (mp_obj_t)&synthio_miditrack_get_error_location_obj);
+MP_PROPERTY_GETTER_FN(synthio_miditrack_error_location_obj,
+    synthio_miditrack_obj_get_error_location);
 
 static const mp_rom_map_elem_t synthio_miditrack_locals_dict_table[] = {
     // Methods

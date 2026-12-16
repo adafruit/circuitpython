@@ -58,8 +58,8 @@ static mp_obj_t cryptography_hazmat_primitives_asymmetric_rsa_digitalsignatureke
     cryptography_hazmat_primitives_asymmetric_rsa_digitalsignaturekey_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return MP_OBJ_NEW_SMALL_INT(common_hal_cryptography_hazmat_primitives_asymmetric_rsa_digitalsignaturekey_get_key_size(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(cryptography_hazmat_primitives_asymmetric_rsa_digitalsignaturekey_get_key_size_obj, cryptography_hazmat_primitives_asymmetric_rsa_digitalsignaturekey_get_key_size);
-MP_PROPERTY_GETTER(cryptography_hazmat_primitives_asymmetric_rsa_digitalsignaturekey_key_size_obj, (mp_obj_t)&cryptography_hazmat_primitives_asymmetric_rsa_digitalsignaturekey_get_key_size_obj);
+MP_PROPERTY_GETTER_FN(cryptography_hazmat_primitives_asymmetric_rsa_digitalsignaturekey_key_size_obj,
+    cryptography_hazmat_primitives_asymmetric_rsa_digitalsignaturekey_get_key_size);
 
 //|     def sign(
 //|         self,

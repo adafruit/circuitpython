@@ -1,5 +1,6 @@
-@ Thin replacements for libgcc soft-float and bit helpers on Cortex-M0+. Each builds on a
-@ libgcc routine the firmware links anyway, so the larger archive member is never pulled in.
+@ Thin replacements for libgcc soft-float, division and bit helpers on Cortex-M0+. Each
+@ builds on a libgcc routine the firmware links anyway, so the larger archive member is
+@ never pulled in.
 @ Results are bit-identical to libgcc's, including NaN handling.
 
     .syntax unified
@@ -111,3 +112,35 @@ __ffssi2:
 1:
     bx lr
     .size __ffssi2, . - __ffssi2
+
+@ int __aeabi_idiv(int a, int b), and __aeabi_idivmod, which also returns a % b in r1:
+@ the unsigned division of the magnitudes, with the signs put back. The quotient is
+@ negative when the signs differ; the remainder has the sign of a, as in C.
+    .section .text.__aeabi_idivmod,"ax",%progbits
+    .global __aeabi_idivmod
+    .type __aeabi_idivmod, %function
+    .thumb_func
+__aeabi_idivmod:
+    .global __aeabi_idiv
+    .type __aeabi_idiv, %function
+    .thumb_func
+__aeabi_idiv:
+    .global __divsi3
+    .type __divsi3, %function
+    .thumb_func
+__divsi3:
+    push {r4, r5, lr}
+    asrs r4, r0, #31
+    asrs r5, r1, #31
+    eors r0, r4
+    subs r0, r0, r4
+    eors r1, r5
+    subs r1, r1, r5
+    eors r5, r4
+    bl __aeabi_uidivmod
+    eors r0, r5
+    subs r0, r0, r5
+    eors r1, r4
+    subs r1, r1, r4
+    pop {r4, r5, pc}
+    .size __aeabi_idivmod, . - __aeabi_idivmod

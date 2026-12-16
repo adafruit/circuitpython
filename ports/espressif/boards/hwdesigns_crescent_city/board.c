@@ -62,7 +62,7 @@ void board_init(void) {
         false);         // not half duplex
 
     common_hal_fourwire_fourwire_construct(bus,
-        spi,
+        MP_OBJ_FROM_PTR(spi),
         MP_OBJ_FROM_PTR(&pin_GPIO9),    // OLED_DC
         MP_OBJ_FROM_PTR(&pin_GPIO10),   // OLED_CS
         MP_OBJ_FROM_PTR(&pin_GPIO14),   // OLED_RESET
@@ -114,7 +114,12 @@ void board_deinit(void) {
     // displayio.release_displays() and deinitialized it).
     if (oled_bus != NULL &&
         oled_bus->base.type == &fourwire_fourwire_type &&
+        #if CIRCUITPY_FOURWIRE_MULTI
+        oled_bus->bus_count > 0 &&
+        MP_OBJ_TO_PTR(oled_bus->gc_pointers->buses[0]) == &oled_bus->inline_bus) {
+        #else
         oled_bus->bus == &oled_bus->inline_bus) {
+        #endif
         mp_obj_t bus = MP_OBJ_FROM_PTR(oled_bus);
         uint8_t display_off = 0xAE;
         // Single attempt: never hold up deep sleep if the bus is busy.

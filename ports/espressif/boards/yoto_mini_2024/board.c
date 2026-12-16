@@ -128,7 +128,7 @@ void board_init(void) {
 
     common_hal_fourwire_fourwire_construct(
         bus,
-        spi,
+        MP_OBJ_FROM_PTR(spi),
         ioexpander.pins->items[1],    // DC
         ioexpander.pins->items[0],     // CS
         ioexpander.pins->items[2],    // RST

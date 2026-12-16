@@ -499,26 +499,22 @@ static MP_DEFINE_CONST_FUN_OBJ_3(canvas_move_obj, canvas_move);
 static mp_obj_t canvas_get_x(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(cv_self(self_in)->x);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(canvas_get_x_obj, canvas_get_x);
-MP_PROPERTY_GETTER(canvas_x_obj, (mp_obj_t)&canvas_get_x_obj);
+MP_PROPERTY_GETTER_FN(canvas_x_obj, canvas_get_x);
 
 static mp_obj_t canvas_get_y(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(cv_self(self_in)->y);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(canvas_get_y_obj, canvas_get_y);
-MP_PROPERTY_GETTER(canvas_y_obj, (mp_obj_t)&canvas_get_y_obj);
+MP_PROPERTY_GETTER_FN(canvas_y_obj, canvas_get_y);
 
 static mp_obj_t canvas_get_width(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(cv_self(self_in)->w);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(canvas_get_width_obj, canvas_get_width);
-MP_PROPERTY_GETTER(canvas_width_obj, (mp_obj_t)&canvas_get_width_obj);
+MP_PROPERTY_GETTER_FN(canvas_width_obj, canvas_get_width);
 
 static mp_obj_t canvas_get_height(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(cv_self(self_in)->h);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(canvas_get_height_obj, canvas_get_height);
-MP_PROPERTY_GETTER(canvas_height_obj, (mp_obj_t)&canvas_get_height_obj);
+MP_PROPERTY_GETTER_FN(canvas_height_obj, canvas_get_height);
 
 static const mp_rom_map_elem_t picogame_canvas_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_clear), MP_ROM_PTR(&canvas_clear_obj) },

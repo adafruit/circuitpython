@@ -84,9 +84,11 @@ static mp_obj_t audiomixer_mixer_make_new(const mp_obj_type_t *type, size_t n_ar
     if (bits_per_sample != 8 && bits_per_sample != 16) {
         mp_raise_ValueError(MP_ERROR_TEXT("bits_per_sample must be 8 or 16"));
     }
+    // buffer_size is split into two buffers, each rounded down to a multiple of 4 bytes.
+    mp_int_t buffer_size = mp_arg_validate_int_min(args[ARG_buffer_size].u_int, 8, MP_QSTR_buffer_size);
     audiomixer_mixer_obj_t *self =
         mp_obj_malloc_var_with_finaliser(audiomixer_mixer_obj_t, voice, mp_obj_t, voice_count, &audiomixer_mixer_type);
-    common_hal_audiomixer_mixer_construct(self, voice_count, args[ARG_buffer_size].u_int, bits_per_sample, args[ARG_samples_signed].u_bool, channel_count, sample_rate);
+    common_hal_audiomixer_mixer_construct(self, voice_count, buffer_size, bits_per_sample, args[ARG_samples_signed].u_bool, channel_count, sample_rate);
 
     for (int v = 0; v < voice_count; v++) {
         self->voice[v] = MP_OBJ_TYPE_GET_SLOT(&audiomixer_mixervoice_type, make_new)(&audiomixer_mixervoice_type, 0, 0, NULL);
@@ -132,10 +134,8 @@ static mp_obj_t audiomixer_mixer_obj_get_playing(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_audiomixer_mixer_get_playing(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiomixer_mixer_get_playing_obj, audiomixer_mixer_obj_get_playing);
 
-MP_PROPERTY_GETTER(audiomixer_mixer_playing_obj,
-    (mp_obj_t)&audiomixer_mixer_get_playing_obj);
+MP_PROPERTY_GETTER_FN(audiomixer_mixer_playing_obj, audiomixer_mixer_obj_get_playing);
 
 //|     sample_rate: int
 //|     """32 bit value that dictates how quickly samples are played in Hertz (cycles per second)."""
@@ -153,10 +153,8 @@ static mp_obj_t audiomixer_mixer_obj_get_voice(mp_obj_t self_in) {
     check_for_deinit(self);
     return self->voice_tuple;
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiomixer_mixer_get_voice_obj, audiomixer_mixer_obj_get_voice);
 
-MP_PROPERTY_GETTER(audiomixer_mixer_voice_obj,
-    (mp_obj_t)&audiomixer_mixer_get_voice_obj);
+MP_PROPERTY_GETTER_FN(audiomixer_mixer_voice_obj, audiomixer_mixer_obj_get_voice);
 
 //|     def play(
 //|         self, sample: circuitpython_typing.AudioSample, *, voice: int = 0, loop: bool = False

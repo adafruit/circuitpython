@@ -63,6 +63,10 @@ void common_hal_busio_spi_construct(busio_spi_obj_t *self,
     // Ensure the object starts in its deinit state.
     common_hal_busio_spi_mark_deinit(self);
 
+    if (half_duplex) {
+        mp_raise_NotImplementedError_varg(MP_ERROR_TEXT("%q"), MP_QSTR_half_duplex);
+    }
+
     // Assign SPI ID based on pins
     int spi_id = pinsToSpi(mosi, miso, sck);
     if (spi_id == -1) {

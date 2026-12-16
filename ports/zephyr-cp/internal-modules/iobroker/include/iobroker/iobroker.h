@@ -125,6 +125,16 @@ extern const uint8_t iobroker_gpio_port_indexes[];
 extern const uint32_t iobroker_gpio_port_addrs[];
 extern const size_t iobroker_gpio_port_count;
 
+// Memory-mapped register base of a GPIO controller returned by
+// iobroker_gpio_split() or iobroker_gpio_allocate(). This lets timing-critical
+// code use SoC-specific registers directly instead of the GPIO driver API.
+// TODO: Replace this with Zephyr's fast GPIO API once it lands:
+// https://github.com/zephyrproject-rtos/zephyr/issues/106831
+// https://github.com/zephyrproject-rtos/zephyr/pull/110787
+// Returns NULL when the controller has no entry in the generated board table.
+// The lookup does not claim the port or any of its pins.
+void *iobroker_gpio_port_regs(const struct device *port);
+
 // Resolve a global pin number to its GPIO controller device and the pin
 // number within that controller (the two values Zephyr's GPIO API takes).
 // Returns 0, or -EINVAL when no controller covers the number.

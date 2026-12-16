@@ -40,8 +40,8 @@ static mp_obj_t cryptography_hazmat_primitives_asymmetric_ec_secp256r1_make_new(
 static mp_obj_t cryptography_hazmat_primitives_asymmetric_ec_secp256r1_get_name(mp_obj_t self_in) {
     return MP_OBJ_NEW_QSTR(MP_QSTR_secp256r1);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(cryptography_hazmat_primitives_asymmetric_ec_secp256r1_get_name_obj, cryptography_hazmat_primitives_asymmetric_ec_secp256r1_get_name);
-MP_PROPERTY_GETTER(cryptography_hazmat_primitives_asymmetric_ec_secp256r1_name_obj, (mp_obj_t)&cryptography_hazmat_primitives_asymmetric_ec_secp256r1_get_name_obj);
+MP_PROPERTY_GETTER_FN(cryptography_hazmat_primitives_asymmetric_ec_secp256r1_name_obj,
+    cryptography_hazmat_primitives_asymmetric_ec_secp256r1_get_name);
 
 //|     key_size: int
 //|     """``256``. Mirrors
@@ -50,8 +50,8 @@ MP_PROPERTY_GETTER(cryptography_hazmat_primitives_asymmetric_ec_secp256r1_name_o
 static mp_obj_t cryptography_hazmat_primitives_asymmetric_ec_secp256r1_get_key_size(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(256);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(cryptography_hazmat_primitives_asymmetric_ec_secp256r1_get_key_size_obj, cryptography_hazmat_primitives_asymmetric_ec_secp256r1_get_key_size);
-MP_PROPERTY_GETTER(cryptography_hazmat_primitives_asymmetric_ec_secp256r1_key_size_obj, (mp_obj_t)&cryptography_hazmat_primitives_asymmetric_ec_secp256r1_get_key_size_obj);
+MP_PROPERTY_GETTER_FN(cryptography_hazmat_primitives_asymmetric_ec_secp256r1_key_size_obj,
+    cryptography_hazmat_primitives_asymmetric_ec_secp256r1_get_key_size);
 
 static const mp_rom_map_elem_t cryptography_hazmat_primitives_asymmetric_ec_secp256r1_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_name), MP_ROM_PTR(&cryptography_hazmat_primitives_asymmetric_ec_secp256r1_name_obj) },
@@ -99,8 +99,8 @@ static mp_obj_t cryptography_hazmat_primitives_asymmetric_ec_ecdsa_get_algorithm
     cryptography_hazmat_primitives_asymmetric_ec_ecdsa_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return self->algorithm;
 }
-MP_DEFINE_CONST_FUN_OBJ_1(cryptography_hazmat_primitives_asymmetric_ec_ecdsa_get_algorithm_obj, cryptography_hazmat_primitives_asymmetric_ec_ecdsa_get_algorithm);
-MP_PROPERTY_GETTER(cryptography_hazmat_primitives_asymmetric_ec_ecdsa_algorithm_obj, (mp_obj_t)&cryptography_hazmat_primitives_asymmetric_ec_ecdsa_get_algorithm_obj);
+MP_PROPERTY_GETTER_FN(cryptography_hazmat_primitives_asymmetric_ec_ecdsa_algorithm_obj,
+    cryptography_hazmat_primitives_asymmetric_ec_ecdsa_get_algorithm);
 
 static const mp_rom_map_elem_t cryptography_hazmat_primitives_asymmetric_ec_ecdsa_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_algorithm), MP_ROM_PTR(&cryptography_hazmat_primitives_asymmetric_ec_ecdsa_algorithm_obj) },

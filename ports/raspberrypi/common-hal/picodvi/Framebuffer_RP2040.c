@@ -229,7 +229,7 @@ void common_hal_picodvi_framebuffer_construct(picodvi_framebuffer_obj_t *self,
     if (!pwmio_claim_slice_ab_channels(slice)) {
         mp_raise_ValueError(MP_ERROR_TEXT("All timers for this pin are in use"));
     }
-    uint32_t *framebuffer = (uint32_t *)port_malloc(total_allocation_size, true);
+    uint32_t *framebuffer = (uint32_t *)port_malloc_zero(total_allocation_size, true);
     if (framebuffer == NULL) {
         pwmio_release_slice_ab_channels(slice);
         m_malloc_fail(total_allocation_size);

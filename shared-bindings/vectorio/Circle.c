@@ -134,7 +134,6 @@ static mp_obj_t vectorio_circle_obj_get_radius(mp_obj_t self_in) {
     vectorio_circle_t *self = native_circle(self_in);
     return mp_obj_new_int(common_hal_vectorio_circle_get_radius(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(vectorio_circle_get_radius_obj, vectorio_circle_obj_get_radius);
 
 static mp_obj_t vectorio_circle_obj_set_radius(mp_obj_t self_in, mp_obj_t radius) {
     vectorio_circle_t *self = native_circle(self_in);
@@ -144,11 +143,10 @@ static mp_obj_t vectorio_circle_obj_set_radius(mp_obj_t self_in, mp_obj_t radius
     common_hal_vectorio_circle_set_radius(self, new_radius);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(vectorio_circle_set_radius_obj, vectorio_circle_obj_set_radius);
 
-MP_PROPERTY_GETSET(vectorio_circle_radius_obj,
-    (mp_obj_t)&vectorio_circle_get_radius_obj,
-    (mp_obj_t)&vectorio_circle_set_radius_obj);
+MP_PROPERTY_GETSET_FN(vectorio_circle_radius_obj,
+    vectorio_circle_obj_get_radius,
+    vectorio_circle_obj_set_radius);
 
 //|     color_index: int
 //|     """The color_index of the circle as 0 based index of the palette."""
@@ -156,18 +154,16 @@ static mp_obj_t vectorio_circle_obj_get_color_index(mp_obj_t self_in) {
     vectorio_circle_t *self = native_circle(self_in);
     return mp_obj_new_int(common_hal_vectorio_circle_get_color_index(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(vectorio_circle_get_color_index_obj, vectorio_circle_obj_get_color_index);
 
 static mp_obj_t vectorio_circle_obj_set_color_index(mp_obj_t self_in, mp_obj_t color_index) {
     vectorio_circle_t *self = native_circle(self_in);
     common_hal_vectorio_circle_set_color_index(self, mp_obj_get_int(color_index));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(vectorio_circle_set_color_index_obj, vectorio_circle_obj_set_color_index);
 
-MP_PROPERTY_GETSET(vectorio_circle_color_index_obj,
-    (mp_obj_t)&vectorio_circle_get_color_index_obj,
-    (mp_obj_t)&vectorio_circle_set_color_index_obj);
+MP_PROPERTY_GETSET_FN(vectorio_circle_color_index_obj,
+    vectorio_circle_obj_get_color_index,
+    vectorio_circle_obj_set_color_index);
 
 //|     outline_width: int
 //|     """The width of the ring in pixels. The ring is drawn inside the circle, so it never
@@ -176,7 +172,6 @@ static mp_obj_t vectorio_circle_obj_get_outline_width(mp_obj_t self_in) {
     vectorio_circle_t *self = native_circle(self_in);
     return mp_obj_new_int(common_hal_vectorio_circle_get_outline_width(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(vectorio_circle_get_outline_width_obj, vectorio_circle_obj_get_outline_width);
 
 static mp_obj_t vectorio_circle_obj_set_outline_width(mp_obj_t self_in, mp_obj_t outline_width) {
     vectorio_circle_t *self = native_circle(self_in);
@@ -185,11 +180,10 @@ static mp_obj_t vectorio_circle_obj_set_outline_width(mp_obj_t self_in, mp_obj_t
     common_hal_vectorio_circle_set_outline_width(self, new_outline_width);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(vectorio_circle_set_outline_width_obj, vectorio_circle_obj_set_outline_width);
 
-MP_PROPERTY_GETSET(vectorio_circle_outline_width_obj,
-    (mp_obj_t)&vectorio_circle_get_outline_width_obj,
-    (mp_obj_t)&vectorio_circle_set_outline_width_obj);
+MP_PROPERTY_GETSET_FN(vectorio_circle_outline_width_obj,
+    vectorio_circle_obj_get_outline_width,
+    vectorio_circle_obj_set_outline_width);
 
 //|     outline_color_index: Optional[int]
 //|     """The 0 based palette index of the ring color, or ``None`` for no ring. Only used when
@@ -198,7 +192,6 @@ static mp_obj_t vectorio_circle_obj_get_outline_color_index(mp_obj_t self_in) {
     vectorio_circle_t *self = native_circle(self_in);
     return outline_color_index_to_obj(common_hal_vectorio_circle_get_outline_color_index(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(vectorio_circle_get_outline_color_index_obj, vectorio_circle_obj_get_outline_color_index);
 
 static mp_obj_t vectorio_circle_obj_set_outline_color_index(mp_obj_t self_in, mp_obj_t outline_color_index) {
     vectorio_circle_t *self = native_circle(self_in);
@@ -206,11 +199,10 @@ static mp_obj_t vectorio_circle_obj_set_outline_color_index(mp_obj_t self_in, mp
         parse_outline_color_index(outline_color_index));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(vectorio_circle_set_outline_color_index_obj, vectorio_circle_obj_set_outline_color_index);
 
-MP_PROPERTY_GETSET(vectorio_circle_outline_color_index_obj,
-    (mp_obj_t)&vectorio_circle_get_outline_color_index_obj,
-    (mp_obj_t)&vectorio_circle_set_outline_color_index_obj);
+MP_PROPERTY_GETSET_FN(vectorio_circle_outline_color_index_obj,
+    vectorio_circle_obj_get_outline_color_index,
+    vectorio_circle_obj_set_outline_color_index);
 
 
 // Documentation for properties inherited from VectorShape.

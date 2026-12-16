@@ -155,10 +155,9 @@ static mp_obj_t i2cioexpander_ioexpander_obj_get_input_value(mp_obj_t self_in) {
     }
     return MP_OBJ_NEW_SMALL_INT(value);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(i2cioexpander_ioexpander_get_input_value_obj, i2cioexpander_ioexpander_obj_get_input_value);
 
-MP_PROPERTY_GETTER(i2cioexpander_ioexpander_input_value_obj,
-    (mp_obj_t)&i2cioexpander_ioexpander_get_input_value_obj);
+MP_PROPERTY_GETTER_FN(i2cioexpander_ioexpander_input_value_obj,
+    i2cioexpander_ioexpander_obj_get_input_value);
 
 //|     @property
 //|     def output_value(self) -> int:
@@ -174,7 +173,6 @@ static mp_obj_t i2cioexpander_ioexpander_obj_get_output_value(mp_obj_t self_in) 
     common_hal_i2cioexpander_ioexpander_get_output_value(self, &value);
     return mp_obj_new_int(value);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(i2cioexpander_ioexpander_get_output_value_obj, i2cioexpander_ioexpander_obj_get_output_value);
 
 static mp_obj_t i2cioexpander_ioexpander_obj_set_output_value(mp_obj_t self_in, mp_obj_t value) {
     i2cioexpander_ioexpander_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -185,11 +183,10 @@ static mp_obj_t i2cioexpander_ioexpander_obj_set_output_value(mp_obj_t self_in, 
     }
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(i2cioexpander_ioexpander_set_output_value_obj, i2cioexpander_ioexpander_obj_set_output_value);
 
-MP_PROPERTY_GETSET(i2cioexpander_ioexpander_output_value_obj,
-    (mp_obj_t)&i2cioexpander_ioexpander_get_output_value_obj,
-    (mp_obj_t)&i2cioexpander_ioexpander_set_output_value_obj);
+MP_PROPERTY_GETSET_FN(i2cioexpander_ioexpander_output_value_obj,
+    i2cioexpander_ioexpander_obj_get_output_value,
+    i2cioexpander_ioexpander_obj_set_output_value);
 
 //|     @property
 //|     def output_mask(self) -> int:
@@ -205,7 +202,6 @@ static mp_obj_t i2cioexpander_ioexpander_obj_get_output_mask(mp_obj_t self_in) {
     common_hal_i2cioexpander_ioexpander_get_output_mask(self, &output_mask);
     return mp_obj_new_int(output_mask);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(i2cioexpander_ioexpander_get_output_mask_obj, i2cioexpander_ioexpander_obj_get_output_mask);
 
 static mp_obj_t i2cioexpander_ioexpander_obj_set_output_mask(mp_obj_t self_in, mp_obj_t value) {
     i2cioexpander_ioexpander_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -216,11 +212,10 @@ static mp_obj_t i2cioexpander_ioexpander_obj_set_output_mask(mp_obj_t self_in, m
     }
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(i2cioexpander_ioexpander_set_output_mask_obj, i2cioexpander_ioexpander_obj_set_output_mask);
 
-MP_PROPERTY_GETSET(i2cioexpander_ioexpander_output_mask_obj,
-    (mp_obj_t)&i2cioexpander_ioexpander_get_output_mask_obj,
-    (mp_obj_t)&i2cioexpander_ioexpander_set_output_mask_obj);
+MP_PROPERTY_GETSET_FN(i2cioexpander_ioexpander_output_mask_obj,
+    i2cioexpander_ioexpander_obj_get_output_mask,
+    i2cioexpander_ioexpander_obj_set_output_mask);
 
 //|     @property
 //|     def pins(self) -> Tuple[IOPin, ...]:
@@ -232,10 +227,8 @@ static mp_obj_t i2cioexpander_ioexpander_obj_get_pins(mp_obj_t self_in) {
     check_for_deinit(self);
     return common_hal_i2cioexpander_ioexpander_get_pins(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(i2cioexpander_ioexpander_get_pins_obj, i2cioexpander_ioexpander_obj_get_pins);
 
-MP_PROPERTY_GETTER(i2cioexpander_ioexpander_pins_obj,
-    (mp_obj_t)&i2cioexpander_ioexpander_get_pins_obj);
+MP_PROPERTY_GETTER_FN(i2cioexpander_ioexpander_pins_obj, i2cioexpander_ioexpander_obj_get_pins);
 
 static const mp_rom_map_elem_t i2cioexpander_ioexpander_locals_dict_table[] = {
     // Methods

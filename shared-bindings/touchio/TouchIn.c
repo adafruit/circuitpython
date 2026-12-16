@@ -98,10 +98,8 @@ static mp_obj_t touchio_touchin_obj_get_value(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_touchio_touchin_get_value(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(touchio_touchin_get_value_obj, touchio_touchin_obj_get_value);
 
-MP_PROPERTY_GETTER(touchio_touchin_value_obj,
-    (mp_obj_t)&touchio_touchin_get_value_obj);
+MP_PROPERTY_GETTER_FN(touchio_touchin_value_obj, touchio_touchin_obj_get_value);
 
 
 //|     raw_value: int
@@ -112,10 +110,7 @@ static mp_obj_t touchio_touchin_obj_get_raw_value(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(common_hal_touchio_touchin_get_raw_value(self));
 }
 
-MP_DEFINE_CONST_FUN_OBJ_1(touchio_touchin_get_raw_value_obj, touchio_touchin_obj_get_raw_value);
-
-MP_PROPERTY_GETTER(touchio_touchin_raw_value_obj,
-    (mp_obj_t)&touchio_touchin_get_raw_value_obj);
+MP_PROPERTY_GETTER_FN(touchio_touchin_raw_value_obj, touchio_touchin_obj_get_raw_value);
 
 
 //|     threshold: Optional[int]
@@ -139,8 +134,6 @@ static mp_obj_t touchio_touchin_obj_get_threshold(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(common_hal_touchio_touchin_get_threshold(self));
 }
 
-MP_DEFINE_CONST_FUN_OBJ_1(touchio_touchin_get_threshold_obj, touchio_touchin_obj_get_threshold);
-
 static mp_obj_t touchio_touchin_obj_set_threshold(mp_obj_t self_in, mp_obj_t threshold_obj) {
     touchio_touchin_obj_t *self = MP_OBJ_TO_PTR(self_in);
     check_for_deinit(self);
@@ -150,11 +143,9 @@ static mp_obj_t touchio_touchin_obj_set_threshold(mp_obj_t self_in, mp_obj_t thr
     return mp_const_none;
 }
 
-MP_DEFINE_CONST_FUN_OBJ_2(touchio_touchin_set_threshold_obj, touchio_touchin_obj_set_threshold);
-
-MP_PROPERTY_GETSET(touchio_touchin_threshold_obj,
-    (mp_obj_t)&touchio_touchin_get_threshold_obj,
-    (mp_obj_t)&touchio_touchin_set_threshold_obj);
+MP_PROPERTY_GETSET_FN(touchio_touchin_threshold_obj,
+    touchio_touchin_obj_get_threshold,
+    touchio_touchin_obj_set_threshold);
 
 
 static const mp_rom_map_elem_t touchio_touchin_locals_dict_table[] = {

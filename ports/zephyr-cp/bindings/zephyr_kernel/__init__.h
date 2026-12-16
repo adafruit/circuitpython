@@ -12,4 +12,4 @@
 #include "common-hal/zephyr_kernel/__init__.h"
 
 void raise_zephyr_error(int err);
-#define CHECK_ZEPHYR_RESULT(x) do { int res = (x); if (res < 0) raise_zephyr_error(res); } while (0)
+#define CHECK_ZEPHYR_RESULT(x) do { int CHECK_ZEPHYR_RESULT_res = (x); if (CHECK_ZEPHYR_RESULT_res < 0) raise_zephyr_error(CHECK_ZEPHYR_RESULT_res); } while (0)

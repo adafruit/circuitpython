@@ -181,10 +181,8 @@ static mp_obj_t audiotap_tap_obj_get_playing(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_audiotap_tap_get_playing(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiotap_tap_get_playing_obj, audiotap_tap_obj_get_playing);
 
-MP_PROPERTY_GETTER(audiotap_tap_playing_obj,
-    (mp_obj_t)&audiotap_tap_get_playing_obj);
+MP_PROPERTY_GETTER_FN(audiotap_tap_playing_obj, audiotap_tap_obj_get_playing);
 
 //|     available: int
 //|     """The number of samples waiting to be read with `readinto`. (read-only)"""
@@ -194,10 +192,8 @@ static mp_obj_t audiotap_tap_obj_get_available(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_int_from_uint(common_hal_audiotap_tap_get_available(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiotap_tap_get_available_obj, audiotap_tap_obj_get_available);
 
-MP_PROPERTY_GETTER(audiotap_tap_available_obj,
-    (mp_obj_t)&audiotap_tap_get_available_obj);
+MP_PROPERTY_GETTER_FN(audiotap_tap_available_obj, audiotap_tap_obj_get_available);
 
 //|     overflow: bool
 //|     """True if audio was dropped since the last time this was checked,
@@ -208,10 +204,8 @@ static mp_obj_t audiotap_tap_obj_get_overflow(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_audiotap_tap_get_overflow(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiotap_tap_get_overflow_obj, audiotap_tap_obj_get_overflow);
 
-MP_PROPERTY_GETTER(audiotap_tap_overflow_obj,
-    (mp_obj_t)&audiotap_tap_get_overflow_obj);
+MP_PROPERTY_GETTER_FN(audiotap_tap_overflow_obj, audiotap_tap_obj_get_overflow);
 
 //|     def readinto(self, buffer: WriteableBuffer) -> int:
 //|         """Copies the oldest audio waiting into ``buffer`` and returns the number

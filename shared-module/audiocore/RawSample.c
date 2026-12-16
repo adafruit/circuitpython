@@ -40,6 +40,10 @@ void common_hal_audioio_rawsample_deinit(audioio_rawsample_obj_t *self) {
 void audioio_rawsample_reset_buffer(audioio_rawsample_obj_t *self,
     bool single_channel_output,
     uint8_t channel) {
+    // With single_channel_output the channels share buffer_index and only alternate it.
+    if (!single_channel_output) {
+        self->buffer_index = 0;
+    }
 }
 
 audioio_get_buffer_result_t audioio_rawsample_get_buffer(audioio_rawsample_obj_t *self,
@@ -64,7 +68,18 @@ audioio_get_buffer_result_t audioio_rawsample_get_buffer(audioio_rawsample_obj_t
         } else {
             *buffer = self->buffer + self->base.max_buffer_length / 2 * self->buffer_index;
         }
-        self->buffer_index = 1 - self->buffer_index;
+        if (single_channel_output) {
+            // Each channel calls get_buffer() in turn and they share buffer_index, so keep alternating.
+            self->buffer_index = 1 - self->buffer_index;
+            return GET_BUFFER_DONE;
+        }
+        // The sample is the first half followed by the second, so a non-looping player stops after
+        // the second half. A looping player calls reset_buffer() and goes on with the first half.
+        if (self->buffer_index == 0) {
+            self->buffer_index = 1;
+            return GET_BUFFER_MORE_DATA;
+        }
+        self->buffer_index = 0;
         return GET_BUFFER_DONE;
     }
 }

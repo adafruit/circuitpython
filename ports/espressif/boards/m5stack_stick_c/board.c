@@ -158,7 +158,7 @@ static bool display_init(void) {
 
     common_hal_fourwire_fourwire_construct(
         bus,
-        spi,
+        MP_OBJ_FROM_PTR(spi),
         MP_OBJ_FROM_PTR(&pin_GPIO23),    // DC
         MP_OBJ_FROM_PTR(&pin_GPIO5),     // CS
         MP_OBJ_FROM_PTR(&pin_GPIO18),    // RST

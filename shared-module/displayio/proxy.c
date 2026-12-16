@@ -71,6 +71,11 @@ mp_obj_t displayio_proxy_init(mp_obj_t native) {
     if (native == MP_OBJ_NULL) {
         return mp_const_none;
     }
+    #if !CIRCUITPY_PERSIST_DISPLAY
+    // No display outlives the VM, so each native object is its own Python
+    // object. It has no VM references to set up.
+    return native;
+    #else
     displayio_native_link_t *link = displayio_native_get_link(native);
     if (link->static_allocation) {
         // The board object is its own Python object. Only its references
@@ -101,12 +106,16 @@ mp_obj_t displayio_proxy_init(mp_obj_t native) {
     #else
     return native;
     #endif
+    #endif
 }
 
 mp_obj_t displayio_proxy(mp_obj_t native) {
     if (native == MP_OBJ_NULL) {
         return mp_const_none;
     }
+    #if !CIRCUITPY_PERSIST_DISPLAY
+    return native;
+    #else
     displayio_native_link_t *link = displayio_native_get_link(native);
     if (link->static_allocation) {
         return native;
@@ -115,6 +124,7 @@ mp_obj_t displayio_proxy(mp_obj_t native) {
     return link->vm_root;
     #else
     return native;
+    #endif
     #endif
 }
 
@@ -148,6 +158,12 @@ mp_obj_t displayio_unary_op(mp_unary_op_t op, mp_obj_t obj) {
 }
 
 void *displayio_proxy_gc_heap_pointers(mp_obj_t native) {
+    #if !CIRCUITPY_PERSIST_DISPLAY
+    // No display outlives the VM, so no object keeps its VM references in a
+    // separate allocation.
+    (void)native;
+    return NULL;
+    #else
     displayio_native_link_t *link = displayio_native_get_link(native);
     #if CIRCUITPY_PERSIST_USER_DISPLAY
     if (!link->static_allocation && link->vm_root != MP_OBJ_NULL) {
@@ -155,9 +171,14 @@ void *displayio_proxy_gc_heap_pointers(mp_obj_t native) {
     }
     #endif
     return MP_OBJ_TO_PTR(link->vm_root);
+    #endif
 }
 
 void displayio_proxy_invalidate(mp_obj_t native) {
+    #if !CIRCUITPY_PERSIST_DISPLAY
+    // Nothing sets vm_root when no display outlives the VM.
+    (void)native;
+    #else
     displayio_native_link_t *link = displayio_native_get_link(native);
     #if CIRCUITPY_PERSIST_USER_DISPLAY
     if (!link->static_allocation && link->vm_root != MP_OBJ_NULL) {
@@ -167,4 +188,5 @@ void displayio_proxy_invalidate(mp_obj_t native) {
     }
     #endif
     link->vm_root = MP_OBJ_NULL;
+    #endif
 }

@@ -169,17 +169,13 @@ static mp_obj_t synthio_math_get_a(mp_obj_t self_in) {
     synthio_math_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_synthio_math_get_input_obj(self, 0);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(synthio_math_get_a_obj, synthio_math_get_a);
 
 static mp_obj_t synthio_math_set_a(mp_obj_t self_in, mp_obj_t arg) {
     synthio_math_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_synthio_math_set_input_obj(self, 0, arg, MP_QSTR_a);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(synthio_math_set_a_obj, synthio_math_set_a);
-MP_PROPERTY_GETSET(synthio_math_a_obj,
-    (mp_obj_t)&synthio_math_get_a_obj,
-    (mp_obj_t)&synthio_math_set_a_obj);
+MP_PROPERTY_GETSET_FN(synthio_math_a_obj, synthio_math_get_a, synthio_math_set_a);
 
 
 //|     b: BlockInput
@@ -188,17 +184,13 @@ static mp_obj_t synthio_math_get_b(mp_obj_t self_in) {
     synthio_math_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_synthio_math_get_input_obj(self, 1);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(synthio_math_get_b_obj, synthio_math_get_b);
 
 static mp_obj_t synthio_math_set_b(mp_obj_t self_in, mp_obj_t arg) {
     synthio_math_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_synthio_math_set_input_obj(self, 1, arg, MP_QSTR_b);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(synthio_math_set_b_obj, synthio_math_set_b);
-MP_PROPERTY_GETSET(synthio_math_b_obj,
-    (mp_obj_t)&synthio_math_get_b_obj,
-    (mp_obj_t)&synthio_math_set_b_obj);
+MP_PROPERTY_GETSET_FN(synthio_math_b_obj, synthio_math_get_b, synthio_math_set_b);
 
 
 //|     c: BlockInput
@@ -207,17 +199,13 @@ static mp_obj_t synthio_math_get_c(mp_obj_t self_in) {
     synthio_math_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_synthio_math_get_input_obj(self, 2);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(synthio_math_get_c_obj, synthio_math_get_c);
 
 static mp_obj_t synthio_math_set_c(mp_obj_t self_in, mp_obj_t arg) {
     synthio_math_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_synthio_math_set_input_obj(self, 2, arg, MP_QSTR_c);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(synthio_math_set_c_obj, synthio_math_set_c);
-MP_PROPERTY_GETSET(synthio_math_c_obj,
-    (mp_obj_t)&synthio_math_get_c_obj,
-    (mp_obj_t)&synthio_math_set_c_obj);
+MP_PROPERTY_GETSET_FN(synthio_math_c_obj, synthio_math_get_c, synthio_math_set_c);
 
 
 //|     operation: MathOperation
@@ -226,17 +214,15 @@ static mp_obj_t synthio_math_get_operation(mp_obj_t self_in) {
     synthio_math_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return cp_enum_find(&synthio_math_operation_type, common_hal_synthio_math_get_operation(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(synthio_math_get_operation_obj, synthio_math_get_operation);
 
 static mp_obj_t synthio_math_set_operation(mp_obj_t self_in, mp_obj_t arg) {
     synthio_math_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_synthio_math_set_operation(self, cp_enum_value(&synthio_math_operation_type, arg, MP_QSTR_operation));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(synthio_math_set_operation_obj, synthio_math_set_operation);
-MP_PROPERTY_GETSET(synthio_math_operation_obj,
-    (mp_obj_t)&synthio_math_get_operation_obj,
-    (mp_obj_t)&synthio_math_set_operation_obj);
+MP_PROPERTY_GETSET_FN(synthio_math_operation_obj,
+    synthio_math_get_operation,
+    synthio_math_set_operation);
 
 
 
@@ -249,10 +235,8 @@ static mp_obj_t synthio_math_get_value(mp_obj_t self_in) {
     synthio_math_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_float(common_hal_synthio_math_get_value(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(synthio_math_get_value_obj, synthio_math_get_value);
 
-MP_PROPERTY_GETTER(synthio_math_value_obj,
-    (mp_obj_t)&synthio_math_get_value_obj);
+MP_PROPERTY_GETTER_FN(synthio_math_value_obj, synthio_math_get_value);
 
 
 static void math_print(const mp_print_t *print, mp_obj_t self_in, mp_print_kind_t kind) {

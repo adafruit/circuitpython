@@ -13,9 +13,9 @@
 #include "shared-bindings/picogame/Bitmap.h"
 #include "shared-bindings/picogame/Sprite.h"
 #include "shared-bindings/picogame/Display.h"
+#include "shared-module/displayio/proxy.h"      // unwrap the proxy of a surviving display
 #if CIRCUITPY_PICOGAME_FAST_DISPLAY
 #include "shared-module/picogame/Display.h"        // its struct (pg_get_display unwraps the wrapper)
-#include "shared-module/displayio/proxy.h"      // unwrap the proxy of a surviving display
 #endif
 #include "shared-bindings/picogame/Scene.h"
 #include "shared-bindings/picogame/Tilemap.h"

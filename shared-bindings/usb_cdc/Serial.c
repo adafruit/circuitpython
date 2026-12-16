@@ -138,10 +138,8 @@ static mp_obj_t usb_cdc_serial_get_connected(mp_obj_t self_in) {
     usb_cdc_serial_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_bool(common_hal_usb_cdc_serial_get_connected(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(usb_cdc_serial_get_connected_obj, usb_cdc_serial_get_connected);
 
-MP_PROPERTY_GETTER(usb_cdc_serial_connected_obj,
-    (mp_obj_t)&usb_cdc_serial_get_connected_obj);
+MP_PROPERTY_GETTER_FN(usb_cdc_serial_connected_obj, usb_cdc_serial_get_connected);
 
 //|     in_waiting: int
 //|     """Returns the number of bytes waiting to be read on the USB serial input. (read-only)"""
@@ -149,10 +147,8 @@ static mp_obj_t usb_cdc_serial_get_in_waiting(mp_obj_t self_in) {
     usb_cdc_serial_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_int(common_hal_usb_cdc_serial_get_in_waiting(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(usb_cdc_serial_get_in_waiting_obj, usb_cdc_serial_get_in_waiting);
 
-MP_PROPERTY_GETTER(usb_cdc_serial_in_waiting_obj,
-    (mp_obj_t)&usb_cdc_serial_get_in_waiting_obj);
+MP_PROPERTY_GETTER_FN(usb_cdc_serial_in_waiting_obj, usb_cdc_serial_get_in_waiting);
 
 //|     out_waiting: int
 //|     """Returns the number of bytes waiting to be written on the USB serial output. (read-only)"""
@@ -161,10 +157,8 @@ static mp_obj_t usb_cdc_serial_get_out_waiting(mp_obj_t self_in) {
     usb_cdc_serial_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_int(common_hal_usb_cdc_serial_get_out_waiting(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(usb_cdc_serial_get_out_waiting_obj, usb_cdc_serial_get_out_waiting);
 
-MP_PROPERTY_GETTER(usb_cdc_serial_out_waiting_obj,
-    (mp_obj_t)&usb_cdc_serial_get_out_waiting_obj);
+MP_PROPERTY_GETTER_FN(usb_cdc_serial_out_waiting_obj, usb_cdc_serial_get_out_waiting);
 
 //|     def reset_input_buffer(self) -> None:
 //|         """Clears any unread bytes."""
@@ -196,7 +190,6 @@ static mp_obj_t usb_cdc_serial_get_timeout(mp_obj_t self_in) {
     mp_float_t timeout = common_hal_usb_cdc_serial_get_timeout(self);
     return (timeout < 0.0f) ? mp_const_none : mp_obj_new_float(timeout);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(usb_cdc_serial_get_timeout_obj, usb_cdc_serial_get_timeout);
 
 static mp_obj_t usb_cdc_serial_set_timeout(mp_obj_t self_in, mp_obj_t timeout_in) {
     usb_cdc_serial_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -204,11 +197,10 @@ static mp_obj_t usb_cdc_serial_set_timeout(mp_obj_t self_in, mp_obj_t timeout_in
         timeout_in == mp_const_none ? -1.0f : mp_obj_get_float(timeout_in));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(usb_cdc_serial_set_timeout_obj, usb_cdc_serial_set_timeout);
 
-MP_PROPERTY_GETSET(usb_cdc_serial_timeout_obj,
-    (mp_obj_t)&usb_cdc_serial_get_timeout_obj,
-    (mp_obj_t)&usb_cdc_serial_set_timeout_obj);
+MP_PROPERTY_GETSET_FN(usb_cdc_serial_timeout_obj,
+    usb_cdc_serial_get_timeout,
+    usb_cdc_serial_set_timeout);
 
 //|     write_timeout: Optional[float]
 //|     """The initial value of `write_timeout` is ``None``. If ``None``, wait indefinitely to finish
@@ -221,7 +213,6 @@ static mp_obj_t usb_cdc_serial_get_write_timeout(mp_obj_t self_in) {
     mp_float_t write_timeout = common_hal_usb_cdc_serial_get_write_timeout(self);
     return (write_timeout < 0.0f) ? mp_const_none : mp_obj_new_float(write_timeout);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(usb_cdc_serial_get_write_timeout_obj, usb_cdc_serial_get_write_timeout);
 
 static mp_obj_t usb_cdc_serial_set_write_timeout(mp_obj_t self_in, mp_obj_t write_timeout_in) {
     usb_cdc_serial_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -229,11 +220,10 @@ static mp_obj_t usb_cdc_serial_set_write_timeout(mp_obj_t self_in, mp_obj_t writ
         write_timeout_in == mp_const_none ? -1.0f : mp_obj_get_float(write_timeout_in));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(usb_cdc_serial_set_write_timeout_obj, usb_cdc_serial_set_write_timeout);
 
-MP_PROPERTY_GETSET(usb_cdc_serial_write_timeout_obj,
-    (mp_obj_t)&usb_cdc_serial_get_write_timeout_obj,
-    (mp_obj_t)&usb_cdc_serial_set_write_timeout_obj);
+MP_PROPERTY_GETSET_FN(usb_cdc_serial_write_timeout_obj,
+    usb_cdc_serial_get_write_timeout,
+    usb_cdc_serial_set_write_timeout);
 
 
 static const mp_rom_map_elem_t usb_cdc_serial_locals_dict_table[] = {

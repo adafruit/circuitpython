@@ -8,6 +8,10 @@ on:
   schedule:
     - cron: 0 5 * * *
 
+# The checkout and the tag push use adabot's token, not this workflow's token.
+permissions:
+  contents: read
+
 jobs:
   check-repo-owner:
     # This job is so the entire workflow will end successfully and give some

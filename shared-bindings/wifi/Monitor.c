@@ -61,18 +61,16 @@ static mp_obj_t wifi_monitor_make_new(const mp_obj_type_t *type, size_t n_args, 
 static mp_obj_t wifi_monitor_obj_get_channel(mp_obj_t self_in) {
     return common_hal_wifi_monitor_get_channel(self_in);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_monitor_get_channel_obj, wifi_monitor_obj_get_channel);
 
 static mp_obj_t wifi_monitor_obj_set_channel(mp_obj_t self_in, mp_obj_t channel) {
     mp_int_t c = mp_arg_validate_int_range(mp_obj_get_int(channel), 1, 165, MP_QSTR_channel);
     common_hal_wifi_monitor_set_channel(self_in, c);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(wifi_monitor_set_channel_obj, wifi_monitor_obj_set_channel);
 
-MP_PROPERTY_GETSET(wifi_monitor_channel_obj,
-    (mp_obj_t)&wifi_monitor_get_channel_obj,
-    (mp_obj_t)&wifi_monitor_set_channel_obj);
+MP_PROPERTY_GETSET_FN(wifi_monitor_channel_obj,
+    wifi_monitor_obj_get_channel,
+    wifi_monitor_obj_set_channel);
 
 //|     queue: int
 //|     """The queue size for buffering the packet."""
@@ -80,10 +78,8 @@ MP_PROPERTY_GETSET(wifi_monitor_channel_obj,
 static mp_obj_t wifi_monitor_obj_get_queue(mp_obj_t self_in) {
     return common_hal_wifi_monitor_get_queue(self_in);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_monitor_get_queue_obj, wifi_monitor_obj_get_queue);
 
-MP_PROPERTY_GETTER(wifi_monitor_queue_obj,
-    (mp_obj_t)&wifi_monitor_get_queue_obj);
+MP_PROPERTY_GETTER_FN(wifi_monitor_queue_obj, wifi_monitor_obj_get_queue);
 
 //|     def deinit(self) -> None:
 //|         """De-initialize `wifi.Monitor` singleton."""

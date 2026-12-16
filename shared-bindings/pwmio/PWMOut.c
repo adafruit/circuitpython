@@ -196,7 +196,6 @@ static mp_obj_t pwmio_pwmout_obj_get_duty_cycle(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_pwmio_pwmout_get_duty_cycle(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(pwmio_pwmout_get_duty_cycle_obj, pwmio_pwmout_obj_get_duty_cycle);
 
 static mp_obj_t pwmio_pwmout_obj_set_duty_cycle(mp_obj_t self_in, mp_obj_t duty_cycle) {
     pwmio_pwmout_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -208,11 +207,10 @@ static mp_obj_t pwmio_pwmout_obj_set_duty_cycle(mp_obj_t self_in, mp_obj_t duty_
     common_hal_pwmio_pwmout_set_duty_cycle(self, duty);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(pwmio_pwmout_set_duty_cycle_obj, pwmio_pwmout_obj_set_duty_cycle);
 
-MP_PROPERTY_GETSET(pwmio_pwmout_duty_cycle_obj,
-    (mp_obj_t)&pwmio_pwmout_get_duty_cycle_obj,
-    (mp_obj_t)&pwmio_pwmout_set_duty_cycle_obj);
+MP_PROPERTY_GETSET_FN(pwmio_pwmout_duty_cycle_obj,
+    pwmio_pwmout_obj_get_duty_cycle,
+    pwmio_pwmout_obj_set_duty_cycle);
 
 //|     frequency: int
 //|     """32 bit value that dictates the PWM frequency in Hertz (cycles per
@@ -231,7 +229,6 @@ static mp_obj_t pwmio_pwmout_obj_get_frequency(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_pwmio_pwmout_get_frequency(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(pwmio_pwmout_get_frequency_obj, pwmio_pwmout_obj_get_frequency);
 
 static mp_obj_t pwmio_pwmout_obj_set_frequency(mp_obj_t self_in, mp_obj_t frequency) {
     pwmio_pwmout_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -246,11 +243,10 @@ static mp_obj_t pwmio_pwmout_obj_set_frequency(mp_obj_t self_in, mp_obj_t freque
     common_hal_pwmio_pwmout_set_frequency(self, freq);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(pwmio_pwmout_set_frequency_obj, pwmio_pwmout_obj_set_frequency);
 
-MP_PROPERTY_GETSET(pwmio_pwmout_frequency_obj,
-    (mp_obj_t)&pwmio_pwmout_get_frequency_obj,
-    (mp_obj_t)&pwmio_pwmout_set_frequency_obj);
+MP_PROPERTY_GETSET_FN(pwmio_pwmout_frequency_obj,
+    pwmio_pwmout_obj_get_frequency,
+    pwmio_pwmout_obj_set_frequency);
 
 static const mp_rom_map_elem_t pwmio_pwmout_locals_dict_table[] = {
     // Methods

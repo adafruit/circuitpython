@@ -90,13 +90,14 @@ static mp_obj_t audiofilters_phaser_make_new(const mp_obj_type_t *type, size_t n
         mp_raise_ValueError(MP_ERROR_TEXT("bits_per_sample must be 8 or 16"));
     }
 
+    mp_int_t buffer_size = audiosample_validate_buffer_size(args[ARG_buffer_size].u_int, channel_count, bits_per_sample);
     audiofilters_phaser_obj_t *self = mp_obj_malloc_with_finaliser(audiofilters_phaser_obj_t, &audiofilters_phaser_type);
     common_hal_audiofilters_phaser_construct(self,
         args[ARG_frequency].u_obj,
         args[ARG_feedback].u_obj,
         args[ARG_mix].u_obj,
         args[ARG_stages].u_int,
-        args[ARG_buffer_size].u_int,
+        buffer_size,
         bits_per_sample,
         args[ARG_samples_signed].u_bool,
         channel_count,
@@ -139,18 +140,16 @@ static void check_for_deinit(audiofilters_phaser_obj_t *self) {
 static mp_obj_t audiofilters_phaser_obj_get_frequency(mp_obj_t self_in) {
     return common_hal_audiofilters_phaser_get_frequency(self_in);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiofilters_phaser_get_frequency_obj, audiofilters_phaser_obj_get_frequency);
 
 static mp_obj_t audiofilters_phaser_obj_set_frequency(mp_obj_t self_in, mp_obj_t frequency_in) {
     audiofilters_phaser_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiofilters_phaser_set_frequency(self, frequency_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiofilters_phaser_set_frequency_obj, audiofilters_phaser_obj_set_frequency);
 
-MP_PROPERTY_GETSET(audiofilters_phaser_frequency_obj,
-    (mp_obj_t)&audiofilters_phaser_get_frequency_obj,
-    (mp_obj_t)&audiofilters_phaser_set_frequency_obj);
+MP_PROPERTY_GETSET_FN(audiofilters_phaser_frequency_obj,
+    audiofilters_phaser_obj_get_frequency,
+    audiofilters_phaser_obj_set_frequency);
 
 
 //|     feedback: synthio.BlockInput
@@ -158,18 +157,16 @@ MP_PROPERTY_GETSET(audiofilters_phaser_frequency_obj,
 static mp_obj_t audiofilters_phaser_obj_get_feedback(mp_obj_t self_in) {
     return common_hal_audiofilters_phaser_get_feedback(self_in);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiofilters_phaser_get_feedback_obj, audiofilters_phaser_obj_get_feedback);
 
 static mp_obj_t audiofilters_phaser_obj_set_feedback(mp_obj_t self_in, mp_obj_t feedback_in) {
     audiofilters_phaser_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiofilters_phaser_set_feedback(self, feedback_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiofilters_phaser_set_feedback_obj, audiofilters_phaser_obj_set_feedback);
 
-MP_PROPERTY_GETSET(audiofilters_phaser_feedback_obj,
-    (mp_obj_t)&audiofilters_phaser_get_feedback_obj,
-    (mp_obj_t)&audiofilters_phaser_set_feedback_obj);
+MP_PROPERTY_GETSET_FN(audiofilters_phaser_feedback_obj,
+    audiofilters_phaser_obj_get_feedback,
+    audiofilters_phaser_obj_set_feedback);
 
 
 //|     mix: synthio.BlockInput
@@ -177,18 +174,16 @@ MP_PROPERTY_GETSET(audiofilters_phaser_feedback_obj,
 static mp_obj_t audiofilters_phaser_obj_get_mix(mp_obj_t self_in) {
     return common_hal_audiofilters_phaser_get_mix(self_in);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiofilters_phaser_get_mix_obj, audiofilters_phaser_obj_get_mix);
 
 static mp_obj_t audiofilters_phaser_obj_set_mix(mp_obj_t self_in, mp_obj_t mix_in) {
     audiofilters_phaser_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiofilters_phaser_set_mix(self, mix_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiofilters_phaser_set_mix_obj, audiofilters_phaser_obj_set_mix);
 
-MP_PROPERTY_GETSET(audiofilters_phaser_mix_obj,
-    (mp_obj_t)&audiofilters_phaser_get_mix_obj,
-    (mp_obj_t)&audiofilters_phaser_set_mix_obj);
+MP_PROPERTY_GETSET_FN(audiofilters_phaser_mix_obj,
+    audiofilters_phaser_obj_get_mix,
+    audiofilters_phaser_obj_set_mix);
 
 
 //|     stages: int
@@ -196,18 +191,16 @@ MP_PROPERTY_GETSET(audiofilters_phaser_mix_obj,
 static mp_obj_t audiofilters_phaser_obj_get_stages(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(common_hal_audiofilters_phaser_get_stages(self_in));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiofilters_phaser_get_stages_obj, audiofilters_phaser_obj_get_stages);
 
 static mp_obj_t audiofilters_phaser_obj_set_stages(mp_obj_t self_in, mp_obj_t stages_in) {
     audiofilters_phaser_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiofilters_phaser_set_stages(self, mp_obj_get_int(stages_in));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiofilters_phaser_set_stages_obj, audiofilters_phaser_obj_set_stages);
 
-MP_PROPERTY_GETSET(audiofilters_phaser_stages_obj,
-    (mp_obj_t)&audiofilters_phaser_get_stages_obj,
-    (mp_obj_t)&audiofilters_phaser_set_stages_obj);
+MP_PROPERTY_GETSET_FN(audiofilters_phaser_stages_obj,
+    audiofilters_phaser_obj_get_stages,
+    audiofilters_phaser_obj_set_stages);
 
 
 //|     playing: bool
@@ -218,10 +211,8 @@ static mp_obj_t audiofilters_phaser_obj_get_playing(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_audiofilters_phaser_get_playing(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiofilters_phaser_get_playing_obj, audiofilters_phaser_obj_get_playing);
 
-MP_PROPERTY_GETTER(audiofilters_phaser_playing_obj,
-    (mp_obj_t)&audiofilters_phaser_get_playing_obj);
+MP_PROPERTY_GETTER_FN(audiofilters_phaser_playing_obj, audiofilters_phaser_obj_get_playing);
 
 //|     def play(self, sample: circuitpython_typing.AudioSample, *, loop: bool = False) -> Phaser:
 //|         """Plays the sample once when loop=False and continuously when loop=True.

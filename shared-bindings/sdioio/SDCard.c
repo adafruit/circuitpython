@@ -195,10 +195,8 @@ static mp_obj_t sdioio_sdcard_obj_get_frequency(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_sdioio_sdcard_get_frequency(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(sdioio_sdcard_get_frequency_obj, sdioio_sdcard_obj_get_frequency);
 
-MP_PROPERTY_GETTER(sdioio_sdcard_frequency_obj,
-    (mp_obj_t)&sdioio_sdcard_get_frequency_obj);
+MP_PROPERTY_GETTER_FN(sdioio_sdcard_frequency_obj, sdioio_sdcard_obj_get_frequency);
 
 //|     width: int
 //|     """The actual SDIO bus width, in bits"""
@@ -208,10 +206,8 @@ static mp_obj_t sdioio_sdcard_obj_get_width(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_sdioio_sdcard_get_width(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(sdioio_sdcard_get_width_obj, sdioio_sdcard_obj_get_width);
 
-MP_PROPERTY_GETTER(sdioio_sdcard_width_obj,
-    (mp_obj_t)&sdioio_sdcard_get_width_obj);
+MP_PROPERTY_GETTER_FN(sdioio_sdcard_width_obj, sdioio_sdcard_obj_get_width);
 
 //|     def deinit(self) -> None:
 //|         """Disable permanently.

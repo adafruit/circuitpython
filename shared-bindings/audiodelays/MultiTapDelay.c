@@ -104,8 +104,9 @@ static mp_obj_t audiodelays_multi_tap_delay_make_new(const mp_obj_type_t *type, 
         mp_raise_ValueError(MP_ERROR_TEXT("bits_per_sample must be 8 or 16"));
     }
 
+    mp_int_t buffer_size = audiosample_validate_buffer_size(args[ARG_buffer_size].u_int, channel_count, bits_per_sample);
     audiodelays_multi_tap_delay_obj_t *self = mp_obj_malloc_with_finaliser(audiodelays_multi_tap_delay_obj_t, &audiodelays_multi_tap_delay_type);
-    common_hal_audiodelays_multi_tap_delay_construct(self, max_delay_ms, args[ARG_delay_ms].u_obj, args[ARG_decay].u_obj, args[ARG_mix].u_obj, args[ARG_taps].u_obj, args[ARG_buffer_size].u_int, bits_per_sample, args[ARG_samples_signed].u_bool, channel_count, sample_rate);
+    common_hal_audiodelays_multi_tap_delay_construct(self, max_delay_ms, args[ARG_delay_ms].u_obj, args[ARG_decay].u_obj, args[ARG_mix].u_obj, args[ARG_taps].u_obj, buffer_size, bits_per_sample, args[ARG_samples_signed].u_bool, channel_count, sample_rate);
 
     return MP_OBJ_FROM_PTR(self);
 }
@@ -146,54 +147,48 @@ static mp_obj_t audiodelays_multi_tap_delay_obj_get_delay_ms(mp_obj_t self_in) {
     audiodelays_multi_tap_delay_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_float(common_hal_audiodelays_multi_tap_delay_get_delay_ms(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_multi_tap_delay_get_delay_ms_obj, audiodelays_multi_tap_delay_obj_get_delay_ms);
 
 static mp_obj_t audiodelays_multi_tap_delay_obj_set_delay_ms(mp_obj_t self_in, mp_obj_t delay_ms_in) {
     audiodelays_multi_tap_delay_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiodelays_multi_tap_delay_set_delay_ms(self, delay_ms_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiodelays_multi_tap_delay_set_delay_ms_obj, audiodelays_multi_tap_delay_obj_set_delay_ms);
 
-MP_PROPERTY_GETSET(audiodelays_multi_tap_delay_delay_ms_obj,
-    (mp_obj_t)&audiodelays_multi_tap_delay_get_delay_ms_obj,
-    (mp_obj_t)&audiodelays_multi_tap_delay_set_delay_ms_obj);
+MP_PROPERTY_GETSET_FN(audiodelays_multi_tap_delay_delay_ms_obj,
+    audiodelays_multi_tap_delay_obj_get_delay_ms,
+    audiodelays_multi_tap_delay_obj_set_delay_ms);
 
 //|     decay: synthio.BlockInput
 //|     """The rate the echo fades between 0 and 1 where 0 is instant and 1 is never."""
 static mp_obj_t audiodelays_multi_tap_delay_obj_get_decay(mp_obj_t self_in) {
     return common_hal_audiodelays_multi_tap_delay_get_decay(self_in);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_multi_tap_delay_get_decay_obj, audiodelays_multi_tap_delay_obj_get_decay);
 
 static mp_obj_t audiodelays_multi_tap_delay_obj_set_decay(mp_obj_t self_in, mp_obj_t decay_in) {
     audiodelays_multi_tap_delay_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiodelays_multi_tap_delay_set_decay(self, decay_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiodelays_multi_tap_delay_set_decay_obj, audiodelays_multi_tap_delay_obj_set_decay);
 
-MP_PROPERTY_GETSET(audiodelays_multi_tap_delay_decay_obj,
-    (mp_obj_t)&audiodelays_multi_tap_delay_get_decay_obj,
-    (mp_obj_t)&audiodelays_multi_tap_delay_set_decay_obj);
+MP_PROPERTY_GETSET_FN(audiodelays_multi_tap_delay_decay_obj,
+    audiodelays_multi_tap_delay_obj_get_decay,
+    audiodelays_multi_tap_delay_obj_set_decay);
 
 //|     mix: synthio.BlockInput
 //|     """The mix of the effect between 0 and 1 where 0 is only sample, 0.5 is an equal mix of the sample and the effect and 1 is all effect."""
 static mp_obj_t audiodelays_multi_tap_delay_obj_get_mix(mp_obj_t self_in) {
     return common_hal_audiodelays_multi_tap_delay_get_mix(self_in);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_multi_tap_delay_get_mix_obj, audiodelays_multi_tap_delay_obj_get_mix);
 
 static mp_obj_t audiodelays_multi_tap_delay_obj_set_mix(mp_obj_t self_in, mp_obj_t mix_in) {
     audiodelays_multi_tap_delay_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiodelays_multi_tap_delay_set_mix(self, mix_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiodelays_multi_tap_delay_set_mix_obj, audiodelays_multi_tap_delay_obj_set_mix);
 
-MP_PROPERTY_GETSET(audiodelays_multi_tap_delay_mix_obj,
-    (mp_obj_t)&audiodelays_multi_tap_delay_get_mix_obj,
-    (mp_obj_t)&audiodelays_multi_tap_delay_set_mix_obj);
+MP_PROPERTY_GETSET_FN(audiodelays_multi_tap_delay_mix_obj,
+    audiodelays_multi_tap_delay_obj_get_mix,
+    audiodelays_multi_tap_delay_obj_set_mix);
 
 //|     taps: Tuple[float|int|Tuple[float|int, float|int], ...]
 //|     """The position or position and level of delay taps.
@@ -205,18 +200,16 @@ MP_PROPERTY_GETSET(audiodelays_multi_tap_delay_mix_obj,
 static mp_obj_t audiodelays_multi_tap_delay_obj_get_taps(mp_obj_t self_in) {
     return common_hal_audiodelays_multi_tap_delay_get_taps(self_in);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_multi_tap_delay_get_taps_obj, audiodelays_multi_tap_delay_obj_get_taps);
 
 static mp_obj_t audiodelays_multi_tap_delay_obj_set_taps(mp_obj_t self_in, mp_obj_t taps_in) {
     audiodelays_multi_tap_delay_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiodelays_multi_tap_delay_set_taps(self, taps_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiodelays_multi_tap_delay_set_taps_obj, audiodelays_multi_tap_delay_obj_set_taps);
 
-MP_PROPERTY_GETSET(audiodelays_multi_tap_delay_taps_obj,
-    (mp_obj_t)&audiodelays_multi_tap_delay_get_taps_obj,
-    (mp_obj_t)&audiodelays_multi_tap_delay_set_taps_obj);
+MP_PROPERTY_GETSET_FN(audiodelays_multi_tap_delay_taps_obj,
+    audiodelays_multi_tap_delay_obj_get_taps,
+    audiodelays_multi_tap_delay_obj_set_taps);
 
 
 
@@ -228,10 +221,9 @@ static mp_obj_t audiodelays_multi_tap_delay_obj_get_playing(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_audiodelays_multi_tap_delay_get_playing(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_multi_tap_delay_get_playing_obj, audiodelays_multi_tap_delay_obj_get_playing);
 
-MP_PROPERTY_GETTER(audiodelays_multi_tap_delay_playing_obj,
-    (mp_obj_t)&audiodelays_multi_tap_delay_get_playing_obj);
+MP_PROPERTY_GETTER_FN(audiodelays_multi_tap_delay_playing_obj,
+    audiodelays_multi_tap_delay_obj_get_playing);
 
 //|     def play(self, sample: circuitpython_typing.AudioSample, *, loop: bool = False) -> MultiTapDelay:
 //|         """Plays the sample once when loop=False and continuously when loop=True.

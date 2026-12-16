@@ -162,10 +162,8 @@ static mp_obj_t picodvi_audioout_obj_get_playing(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_picodvi_audioout_get_playing(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(picodvi_audioout_get_playing_obj, picodvi_audioout_obj_get_playing);
 
-MP_PROPERTY_GETTER(picodvi_audioout_playing_obj,
-    (mp_obj_t)&picodvi_audioout_get_playing_obj);
+MP_PROPERTY_GETTER_FN(picodvi_audioout_playing_obj, picodvi_audioout_obj_get_playing);
 
 //|     def pause(self) -> None:
 //|         """Stops playback temporarily while remembering the position. Use `resume` to resume playback."""
@@ -205,10 +203,8 @@ static mp_obj_t picodvi_audioout_obj_get_paused(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_picodvi_audioout_get_paused(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(picodvi_audioout_get_paused_obj, picodvi_audioout_obj_get_paused);
 
-MP_PROPERTY_GETTER(picodvi_audioout_paused_obj,
-    (mp_obj_t)&picodvi_audioout_get_paused_obj);
+MP_PROPERTY_GETTER_FN(picodvi_audioout_paused_obj, picodvi_audioout_obj_get_paused);
 #endif // CIRCUITPY_PICODVI_AUDIOOUT
 
 static const mp_rom_map_elem_t picodvi_audioout_locals_dict_table[] = {

@@ -182,10 +182,8 @@ static mp_obj_t espulp_ulp_get_arch(mp_obj_t self_in) {
 
     return cp_enum_find(&espulp_architecture_type, self->arch);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(espulp_ulp_get_arch_obj, espulp_ulp_get_arch);
 
-MP_PROPERTY_GETTER(espulp_ulp_arch_obj,
-    (mp_obj_t)&espulp_ulp_get_arch_obj);
+MP_PROPERTY_GETTER_FN(espulp_ulp_arch_obj, espulp_ulp_get_arch);
 
 static const mp_rom_map_elem_t espulp_ulp_locals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_deinit),              MP_ROM_PTR(&espulp_ulp_deinit_obj) },

@@ -94,6 +94,7 @@ static mp_obj_t audiodelays_pitch_shift_make_new(const mp_obj_type_t *type, size
         mp_raise_ValueError(MP_ERROR_TEXT("bits_per_sample must be 8 or 16"));
     }
 
+    mp_int_t buffer_size = audiosample_validate_buffer_size(args[ARG_buffer_size].u_int, channel_count, bits_per_sample);
     audiodelays_pitch_shift_obj_t *self =
         mp_obj_malloc_with_finaliser(audiodelays_pitch_shift_obj_t, &audiodelays_pitch_shift_type);
     common_hal_audiodelays_pitch_shift_construct(self,
@@ -101,7 +102,7 @@ static mp_obj_t audiodelays_pitch_shift_make_new(const mp_obj_type_t *type, size
         args[ARG_mix].u_obj,
         args[ARG_window].u_int,
         args[ARG_overlap].u_int,
-        args[ARG_buffer_size].u_int,
+        buffer_size,
         bits_per_sample,
         args[ARG_samples_signed].u_bool,
         channel_count,
@@ -153,18 +154,16 @@ static mp_obj_t audiodelays_pitch_shift_obj_get_semitones(mp_obj_t self_in) {
     audiodelays_pitch_shift_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_audiodelays_pitch_shift_get_semitones(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_pitch_shift_get_semitones_obj, audiodelays_pitch_shift_obj_get_semitones);
 
 static mp_obj_t audiodelays_pitch_shift_obj_set_semitones(mp_obj_t self_in, mp_obj_t semitones_in) {
     audiodelays_pitch_shift_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiodelays_pitch_shift_set_semitones(self, semitones_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiodelays_pitch_shift_set_semitones_obj, audiodelays_pitch_shift_obj_set_semitones);
 
-MP_PROPERTY_GETSET(audiodelays_pitch_shift_semitones_obj,
-    (mp_obj_t)&audiodelays_pitch_shift_get_semitones_obj,
-    (mp_obj_t)&audiodelays_pitch_shift_set_semitones_obj);
+MP_PROPERTY_GETSET_FN(audiodelays_pitch_shift_semitones_obj,
+    audiodelays_pitch_shift_obj_get_semitones,
+    audiodelays_pitch_shift_obj_set_semitones);
 
 
 //|     mix: synthio.BlockInput
@@ -172,18 +171,16 @@ MP_PROPERTY_GETSET(audiodelays_pitch_shift_semitones_obj,
 static mp_obj_t audiodelays_pitch_shift_obj_get_mix(mp_obj_t self_in) {
     return common_hal_audiodelays_pitch_shift_get_mix(self_in);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_pitch_shift_get_mix_obj, audiodelays_pitch_shift_obj_get_mix);
 
 static mp_obj_t audiodelays_pitch_shift_obj_set_mix(mp_obj_t self_in, mp_obj_t mix_in) {
     audiodelays_pitch_shift_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiodelays_pitch_shift_set_mix(self, mix_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiodelays_pitch_shift_set_mix_obj, audiodelays_pitch_shift_obj_set_mix);
 
-MP_PROPERTY_GETSET(audiodelays_pitch_shift_mix_obj,
-    (mp_obj_t)&audiodelays_pitch_shift_get_mix_obj,
-    (mp_obj_t)&audiodelays_pitch_shift_set_mix_obj);
+MP_PROPERTY_GETSET_FN(audiodelays_pitch_shift_mix_obj,
+    audiodelays_pitch_shift_obj_get_mix,
+    audiodelays_pitch_shift_obj_set_mix);
 
 
 //|     freeze: bool
@@ -193,7 +190,6 @@ MP_PROPERTY_GETSET(audiodelays_pitch_shift_mix_obj,
 static mp_obj_t audiodelays_pitch_shift_obj_get_freeze(mp_obj_t self_in) {
     return mp_obj_new_bool(common_hal_audiodelays_pitch_shift_get_freeze(self_in));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_pitch_shift_get_freeze_obj, audiodelays_pitch_shift_obj_get_freeze);
 
 static mp_obj_t audiodelays_pitch_shift_obj_set_freeze(mp_obj_t self_in, mp_obj_t freeze_in) {
     audiodelays_pitch_shift_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -201,11 +197,10 @@ static mp_obj_t audiodelays_pitch_shift_obj_set_freeze(mp_obj_t self_in, mp_obj_
     common_hal_audiodelays_pitch_shift_set_freeze(self, freeze);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiodelays_pitch_shift_set_freeze_obj, audiodelays_pitch_shift_obj_set_freeze);
 
-MP_PROPERTY_GETSET(audiodelays_pitch_shift_freeze_obj,
-    (mp_obj_t)&audiodelays_pitch_shift_get_freeze_obj,
-    (mp_obj_t)&audiodelays_pitch_shift_set_freeze_obj);
+MP_PROPERTY_GETSET_FN(audiodelays_pitch_shift_freeze_obj,
+    audiodelays_pitch_shift_obj_get_freeze,
+    audiodelays_pitch_shift_obj_set_freeze);
 
 
 //|     playing: bool
@@ -216,10 +211,8 @@ static mp_obj_t audiodelays_pitch_shift_obj_get_playing(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_audiodelays_pitch_shift_get_playing(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_pitch_shift_get_playing_obj, audiodelays_pitch_shift_obj_get_playing);
 
-MP_PROPERTY_GETTER(audiodelays_pitch_shift_playing_obj,
-    (mp_obj_t)&audiodelays_pitch_shift_get_playing_obj);
+MP_PROPERTY_GETTER_FN(audiodelays_pitch_shift_playing_obj, audiodelays_pitch_shift_obj_get_playing);
 
 
 //|     def play(self, sample: circuitpython_typing.AudioSample, *, loop: bool = False) -> PitchShift:

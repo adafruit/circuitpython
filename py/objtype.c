@@ -32,6 +32,8 @@
 
 #include "py/objtype.h"
 #include "py/runtime.h"
+// CIRCUITPY-CHANGE
+#include "py/objproperty.h"
 
 #if MICROPY_DEBUG_VERBOSE // print debugging info
 #define DEBUG_PRINT (1)
@@ -196,7 +198,7 @@ static void mp_obj_class_lookup(struct class_lookup_data *lookup, const mp_obj_t
                     // do a lookup, not a (base) type in which we found the class method.
                     const mp_obj_type_t *org_type = (const mp_obj_type_t *)lookup->obj;
                     mp_convert_member_lookup(MP_OBJ_NULL, org_type, elem->value, lookup->dest);
-                } else if (mp_obj_is_type(elem->value, &mp_type_property)) {
+                } else if (mp_obj_is_property(elem->value)) {
                     // CIRCUITPY-CHANGE: CircuitPython uses properties on native classes, so we always return them.
                     lookup->dest[0] = elem->value;
                     return;
@@ -651,7 +653,7 @@ static void mp_obj_instance_load_attr(mp_obj_t self_in, qstr attr, mp_obj_t *des
         }
 
         #if MICROPY_PY_BUILTINS_PROPERTY
-        if (mp_obj_is_type(member, &mp_type_property)) {
+        if (mp_obj_is_property(member)) {
             // object member is a property; delegate the load to the property
             // Note: This is an optimisation for code size and execution time.
             // The proper way to do it is have the functionality just below
@@ -659,15 +661,8 @@ static void mp_obj_instance_load_attr(mp_obj_t self_in, qstr attr, mp_obj_t *des
             // be called by the descriptor code down below.  But that way
             // requires overhead for the nested mp_call's and overhead for
             // the code.
-            // CIRCUITPY-CHANGE: mp_obj_property_get arg
-            size_t n_proxy;
-            const mp_obj_t *proxy = mp_obj_property_get(member, &n_proxy);
-            if (proxy[0] == mp_const_none) {
-                // CIRCUITPY-CHANGE: more specific mp_raise
-                mp_raise_AttributeError(MP_ERROR_TEXT("unreadable attribute"));
-            } else {
-                dest[0] = mp_call_function_n_kw(proxy[0], 1, 0, &self_in);
-            }
+            // CIRCUITPY-CHANGE: shared with native properties
+            dest[0] = mp_obj_property_load(member, self_in);
             return;
         }
         #endif
@@ -741,7 +736,7 @@ static bool mp_obj_instance_store_attr(mp_obj_t self_in, qstr attr, mp_obj_t val
 
     if (member[0] != MP_OBJ_NULL) {
         #if MICROPY_PY_BUILTINS_PROPERTY
-        if (mp_obj_is_type(member[0], &mp_type_property)) {
+        if (mp_obj_is_property(member[0])) {
             // attribute exists and is a property; delegate the store/delete
             // Note: This is an optimisation for code size and execution time.
             // The proper way to do it is have the functionality just below in
@@ -749,29 +744,8 @@ static bool mp_obj_instance_store_attr(mp_obj_t self_in, qstr attr, mp_obj_t val
             // would be called by the descriptor code down below.  But that way
             // requires overhead for the nested mp_call's and overhead for
             // the code.
-            // CIRCUITPY-CHANGE: variable number of proxies
-            size_t n_proxy;
-            const mp_obj_t *proxy = mp_obj_property_get(member[0], &n_proxy);
-            mp_obj_t dest[2] = {self_in, value};
-            if (value == MP_OBJ_NULL) {
-                // delete attribute
-                if (n_proxy < 3 || proxy[2] == mp_const_none) {
-                    // TODO better error message?
-                    return false;
-                } else {
-                    mp_call_function_n_kw(proxy[2], 1, 0, dest);
-                    return true;
-                }
-            } else {
-                // store attribute
-                if (n_proxy < 2 || proxy[1] == mp_const_none) {
-                    // TODO better error message?
-                    return false;
-                } else {
-                    mp_call_function_n_kw(proxy[1], 2, 0, dest);
-                    return true;
-                }
-            }
+            // CIRCUITPY-CHANGE: shared with native properties
+            return mp_obj_property_store(member[0], self_in, value);
         }
         #endif
 
@@ -991,7 +965,7 @@ static bool check_for_special_accessors(mp_obj_t key, mp_obj_t value) {
     }
     #endif
     #if MICROPY_PY_BUILTINS_PROPERTY
-    if (mp_obj_is_type(value, &mp_type_property)) {
+    if (mp_obj_is_property(value)) {
         return true;
     }
     #endif
@@ -1455,14 +1429,8 @@ static void super_attr(mp_obj_t self_in, qstr attr, mp_obj_t *dest) {
             // changes to mp_obj_instance_load_attr may require changes
             // here...
             #if MICROPY_PY_BUILTINS_PROPERTY
-            if (mp_obj_is_type(member, &mp_type_property)) {
-                size_t n_proxy;
-                const mp_obj_t *proxy = mp_obj_property_get(member, &n_proxy);
-                if (proxy[0] == mp_const_none) {
-                    mp_raise_AttributeError(MP_ERROR_TEXT("unreadable attribute"));
-                } else {
-                    dest[0] = mp_call_function_n_kw(proxy[0], 1, 0, &self_in);
-                }
+            if (mp_obj_is_property(member)) {
+                dest[0] = mp_obj_property_load(member, self_in);
             }
             #endif
             #if MICROPY_PY_DESCRIPTORS

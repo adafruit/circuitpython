@@ -7,6 +7,10 @@
 
 #pragma once
 
+// Defines CONFIG_IDF_TARGET_* and other CONFIG_* values tested below.
+// Without it, those tests silently see the values as undefined.
+#include "sdkconfig.h"
+
 // Enable for debugging.
 // #define CIRCUITPY_VERBOSE_BLE               (1)
 

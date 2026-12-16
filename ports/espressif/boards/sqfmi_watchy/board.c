@@ -148,7 +148,7 @@ void board_init(void) {
 
     common_hal_fourwire_fourwire_construct(
         bus,
-        spi,
+        MP_OBJ_FROM_PTR(spi),
         MP_OBJ_FROM_PTR(&pin_GPIO10), // EPD_DC Command or data
         MP_OBJ_FROM_PTR(&pin_GPIO5), // EPD_CS Chip select
         MP_OBJ_FROM_PTR(&pin_GPIO9), // EPD_RST Reset

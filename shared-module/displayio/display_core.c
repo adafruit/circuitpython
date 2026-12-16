@@ -39,6 +39,10 @@ void displayio_display_core_construct(displayio_display_core_t *self,
     self->deinited = false;
     #if CIRCUITPY_DISPLAYIO_LVGL
     self->lv_display = NULL;
+    #else
+    // Overwrite whatever is in the panel or framebuffer on the first refresh,
+    // even if no root group is ever set.
+    self->full_refresh = true;
     #endif
 
     supervisor_start_terminal(width, height);

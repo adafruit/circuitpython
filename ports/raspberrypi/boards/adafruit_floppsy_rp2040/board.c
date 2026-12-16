@@ -39,7 +39,7 @@ void board_init(void) {
     }
     bus->base.type = &fourwire_fourwire_type;
     common_hal_fourwire_fourwire_construct(bus,
-        spi,
+        MP_OBJ_FROM_PTR(spi),
         MP_OBJ_FROM_PTR(CIRCUITPY_BOARD_TFT_DC),
         MP_OBJ_FROM_PTR(CIRCUITPY_BOARD_TFT_CS),
         mp_const_none, // TFT_RESET Reset

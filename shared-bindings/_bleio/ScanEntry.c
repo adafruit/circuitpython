@@ -57,10 +57,8 @@ static mp_obj_t bleio_scanentry_get_address(mp_obj_t self_in) {
     bleio_scanentry_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_bleio_scanentry_get_address(self);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(bleio_scanentry_get_address_obj, bleio_scanentry_get_address);
 
-MP_PROPERTY_GETTER(bleio_scanentry_address_obj,
-    (mp_obj_t)&bleio_scanentry_get_address_obj);
+MP_PROPERTY_GETTER_FN(bleio_scanentry_address_obj, bleio_scanentry_get_address);
 
 //|     advertisement_bytes: bytes
 //|     """All the advertisement data present in the packet, returned as a ``bytes`` object. (read-only)"""
@@ -68,10 +66,8 @@ static mp_obj_t scanentry_get_advertisement_bytes(mp_obj_t self_in) {
     bleio_scanentry_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_bleio_scanentry_get_advertisement_bytes(self);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(bleio_scanentry_get_advertisement_bytes_obj, scanentry_get_advertisement_bytes);
 
-MP_PROPERTY_GETTER(bleio_scanentry_advertisement_bytes_obj,
-    (mp_obj_t)&bleio_scanentry_get_advertisement_bytes_obj);
+MP_PROPERTY_GETTER_FN(bleio_scanentry_advertisement_bytes_obj, scanentry_get_advertisement_bytes);
 
 //|     rssi: int
 //|     """The signal strength of the device at the time of the scan, in integer dBm. (read-only)"""
@@ -79,10 +75,8 @@ static mp_obj_t scanentry_get_rssi(mp_obj_t self_in) {
     bleio_scanentry_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_int(common_hal_bleio_scanentry_get_rssi(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(bleio_scanentry_get_rssi_obj, scanentry_get_rssi);
 
-MP_PROPERTY_GETTER(bleio_scanentry_rssi_obj,
-    (mp_obj_t)&bleio_scanentry_get_rssi_obj);
+MP_PROPERTY_GETTER_FN(bleio_scanentry_rssi_obj, scanentry_get_rssi);
 
 //|     connectable: bool
 //|     """True if the device can be connected to. (read-only)"""
@@ -90,10 +84,8 @@ static mp_obj_t scanentry_get_connectable(mp_obj_t self_in) {
     bleio_scanentry_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_bool(common_hal_bleio_scanentry_get_connectable(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(bleio_scanentry_get_connectable_obj, scanentry_get_connectable);
 
-MP_PROPERTY_GETTER(bleio_scanentry_connectable_obj,
-    (mp_obj_t)&bleio_scanentry_get_connectable_obj);
+MP_PROPERTY_GETTER_FN(bleio_scanentry_connectable_obj, scanentry_get_connectable);
 
 //|     scan_response: bool
 //|     """True if the entry was a scan response. (read-only)"""
@@ -103,10 +95,8 @@ static mp_obj_t scanentry_get_scan_response(mp_obj_t self_in) {
     bleio_scanentry_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_bool(common_hal_bleio_scanentry_get_scan_response(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(bleio_scanentry_get_scan_response_obj, scanentry_get_scan_response);
 
-MP_PROPERTY_GETTER(bleio_scanentry_scan_response_obj,
-    (mp_obj_t)&bleio_scanentry_get_scan_response_obj);
+MP_PROPERTY_GETTER_FN(bleio_scanentry_scan_response_obj, scanentry_get_scan_response);
 
 static const mp_rom_map_elem_t bleio_scanentry_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_address),             MP_ROM_PTR(&bleio_scanentry_address_obj) },

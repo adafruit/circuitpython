@@ -71,7 +71,6 @@ static mp_obj_t picogame_triangles_make_new(const mp_obj_type_t *type, size_t n_
 static mp_obj_t tri_get_count(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(((picogame_triangles_obj_t *)MP_OBJ_TO_PTR(self_in))->count);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(tri_get_count_obj, tri_get_count);
 static mp_obj_t tri_set_count(mp_obj_t self_in, mp_obj_t v) {
     picogame_triangles_obj_t *self = MP_OBJ_TO_PTR(self_in);
     int n = mp_obj_get_int(v);
@@ -85,8 +84,7 @@ static mp_obj_t tri_set_count(mp_obj_t self_in, mp_obj_t v) {
     picogame_dirty_union(&self->dx1, 0, 0, 32767, 32767);   // clipped to the play rect later
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(tri_set_count_obj, tri_set_count);
-MP_PROPERTY_GETSET(tri_count_obj, (mp_obj_t)&tri_get_count_obj, (mp_obj_t)&tri_set_count_obj);
+MP_PROPERTY_GETSET_FN(tri_count_obj, tri_get_count, tri_set_count);
 
 static const mp_rom_map_elem_t picogame_triangles_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_count), MP_ROM_PTR(&tri_count_obj) },

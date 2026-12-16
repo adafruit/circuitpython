@@ -13,7 +13,7 @@
 
 #include <neopixel/neopixel.h>
 
-#if !defined(CONFIG_SOC_FAMILY_NORDIC_NRF)
+#if !defined(CONFIG_NEOPIXEL)
 
 int neopixel_send(package_pin_t pin, const uint8_t *pixels, size_t num_bytes,
     void *pattern_buffer, size_t pattern_buffer_size) {
@@ -25,4 +25,4 @@ int neopixel_send(package_pin_t pin, const uint8_t *pixels, size_t num_bytes,
     return -ENOSYS;
 }
 
-#endif // !CONFIG_SOC_FAMILY_NORDIC_NRF
+#endif // no SoC transmit implementation

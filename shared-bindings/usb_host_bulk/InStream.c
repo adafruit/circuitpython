@@ -212,10 +212,9 @@ static mp_obj_t usb_host_bulk_instream_obj_get_in_waiting(mp_obj_t self_in) {
     usb_host_bulk_instream_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_int_from_uint(common_hal_usb_host_bulk_instream_get_in_waiting(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(usb_host_bulk_instream_get_in_waiting_obj, usb_host_bulk_instream_obj_get_in_waiting);
 
-MP_PROPERTY_GETTER(usb_host_bulk_instream_in_waiting_obj,
-    (mp_obj_t)&usb_host_bulk_instream_get_in_waiting_obj);
+MP_PROPERTY_GETTER_FN(usb_host_bulk_instream_in_waiting_obj,
+    usb_host_bulk_instream_obj_get_in_waiting);
 
 //|     lost_packets: int
 //|     """Packets dropped because the ring was full, meaning reads were not frequent
@@ -226,10 +225,9 @@ static mp_obj_t usb_host_bulk_instream_obj_get_lost_packets(mp_obj_t self_in) {
     usb_host_bulk_instream_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_int_from_uint(common_hal_usb_host_bulk_instream_get_lost_packets(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(usb_host_bulk_instream_get_lost_packets_obj, usb_host_bulk_instream_obj_get_lost_packets);
 
-MP_PROPERTY_GETTER(usb_host_bulk_instream_lost_packets_obj,
-    (mp_obj_t)&usb_host_bulk_instream_get_lost_packets_obj);
+MP_PROPERTY_GETTER_FN(usb_host_bulk_instream_lost_packets_obj,
+    usb_host_bulk_instream_obj_get_lost_packets);
 
 //|     def reset_input_buffer(self) -> None:
 //|         """Discard every byte waiting in the ring. Raises `ValueError` once the stream

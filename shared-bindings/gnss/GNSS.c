@@ -105,10 +105,8 @@ static mp_obj_t gnss_obj_get_latitude(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_float(common_hal_gnss_get_latitude(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(gnss_get_latitude_obj, gnss_obj_get_latitude);
 
-MP_PROPERTY_GETTER(gnss_latitude_obj,
-    (mp_obj_t)&gnss_get_latitude_obj);
+MP_PROPERTY_GETTER_FN(gnss_latitude_obj, gnss_obj_get_latitude);
 
 //|     longitude: float
 //|     """Longitude of current position in degrees (float)."""
@@ -117,10 +115,8 @@ static mp_obj_t gnss_obj_get_longitude(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_float(common_hal_gnss_get_longitude(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(gnss_get_longitude_obj, gnss_obj_get_longitude);
 
-MP_PROPERTY_GETTER(gnss_longitude_obj,
-    (mp_obj_t)&gnss_get_longitude_obj);
+MP_PROPERTY_GETTER_FN(gnss_longitude_obj, gnss_obj_get_longitude);
 
 //|     altitude: float
 //|     """Altitude of current position in meters (float)."""
@@ -129,10 +125,8 @@ static mp_obj_t gnss_obj_get_altitude(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_float(common_hal_gnss_get_altitude(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(gnss_get_altitude_obj, gnss_obj_get_altitude);
 
-MP_PROPERTY_GETTER(gnss_altitude_obj,
-    (mp_obj_t)&gnss_get_altitude_obj);
+MP_PROPERTY_GETTER_FN(gnss_altitude_obj, gnss_obj_get_altitude);
 
 //|     timestamp: time.struct_time
 //|     """Time when the position data was updated."""
@@ -143,10 +137,8 @@ static mp_obj_t gnss_obj_get_timestamp(mp_obj_t self_in) {
     common_hal_gnss_get_timestamp(self, &tm);
     return struct_time_from_tm(&tm);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(gnss_get_timestamp_obj, gnss_obj_get_timestamp);
 
-MP_PROPERTY_GETTER(gnss_timestamp_obj,
-    (mp_obj_t)&gnss_get_timestamp_obj);
+MP_PROPERTY_GETTER_FN(gnss_timestamp_obj, gnss_obj_get_timestamp);
 
 //|     fix: PositionFix
 //|     """Fix mode."""
@@ -157,10 +149,8 @@ static mp_obj_t gnss_obj_get_fix(mp_obj_t self_in) {
     check_for_deinit(self);
     return gnss_positionfix_type_to_obj(common_hal_gnss_get_fix(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(gnss_get_fix_obj, gnss_obj_get_fix);
 
-MP_PROPERTY_GETTER(gnss_fix_obj,
-    (mp_obj_t)&gnss_get_fix_obj);
+MP_PROPERTY_GETTER_FN(gnss_fix_obj, gnss_obj_get_fix);
 
 static const mp_rom_map_elem_t gnss_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_deinit), MP_ROM_PTR(&gnss_deinit_obj) },

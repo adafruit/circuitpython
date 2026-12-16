@@ -378,8 +378,23 @@ static bool mp3file_set_file_and_get_frame_info(audiomp3_mp3file_obj_t *self, mp
     memset(self->pcm_buffer[0], 0, MAX_BUFFER_LEN);
     memset(self->pcm_buffer[1], 0, MAX_BUFFER_LEN);
 
-    /* important to do this - DSP primitives assume a bunch of state variables are 0 on first use */
+    // Reset the decoder's state for a new stream.
+    //
+    // The allocator may not have zeroed it, and a previous file may have left
+    // state behind. MP3Decode() reads these MP3DecInfo fields before writing
+    // them, so they must start at zero:
+    //   bitrate          - not written for free-bitrate frames
+    //   freeBitrateFlag  - set on the first free-bitrate frame
+    //   freeBitrateSlots - goes with freeBitrateFlag
+    //   mainDataBytes    - bytes in the bit reservoir, mainBuf
+    // The other fields are written for each frame before they are read.
+    //
+    // DSP primitives expect the substructures to start at zero too.
     struct _MP3DecInfo *decoder = self->decoder;
+    decoder->bitrate = 0;
+    decoder->freeBitrateFlag = 0;
+    decoder->freeBitrateSlots = 0;
+    decoder->mainDataBytes = 0;
     memset(decoder->FrameHeaderPS, 0, sizeof(FrameHeader));
     memset(decoder->SideInfoPS, 0, sizeof(SideInfo));
     memset(decoder->ScaleFactorInfoPS, 0, sizeof(ScaleFactorInfo));

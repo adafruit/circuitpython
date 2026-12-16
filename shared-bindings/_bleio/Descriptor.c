@@ -129,10 +129,8 @@ static mp_obj_t bleio_descriptor_get_uuid(mp_obj_t self_in) {
     bleio_uuid_obj_t *uuid = common_hal_bleio_descriptor_get_uuid(self);
     return uuid ? MP_OBJ_FROM_PTR(uuid) : mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_1(bleio_descriptor_get_uuid_obj, bleio_descriptor_get_uuid);
 
-MP_PROPERTY_GETTER(bleio_descriptor_uuid_obj,
-    (mp_obj_t)&bleio_descriptor_get_uuid_obj);
+MP_PROPERTY_GETTER_FN(bleio_descriptor_uuid_obj, bleio_descriptor_get_uuid);
 
 //|     characteristic: Characteristic
 //|     """The Characteristic this Descriptor is a part of."""
@@ -141,10 +139,8 @@ static mp_obj_t bleio_descriptor_get_characteristic(mp_obj_t self_in) {
 
     return common_hal_bleio_descriptor_get_characteristic(self);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(bleio_descriptor_get_characteristic_obj, bleio_descriptor_get_characteristic);
 
-MP_PROPERTY_GETTER(bleio_descriptor_characteristic_obj,
-    (mp_obj_t)&bleio_descriptor_get_characteristic_obj);
+MP_PROPERTY_GETTER_FN(bleio_descriptor_characteristic_obj, bleio_descriptor_get_characteristic);
 
 //|     value: bytearray
 //|     """The value of this descriptor."""
@@ -157,7 +153,6 @@ static mp_obj_t bleio_descriptor_get_value(mp_obj_t self_in) {
     size_t actual_len = common_hal_bleio_descriptor_get_value(self, temp, sizeof(temp));
     return mp_obj_new_bytearray(actual_len, temp);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(bleio_descriptor_get_value_obj, bleio_descriptor_get_value);
 
 static mp_obj_t bleio_descriptor_set_value(mp_obj_t self_in, mp_obj_t value_in) {
     bleio_descriptor_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -169,11 +164,10 @@ static mp_obj_t bleio_descriptor_set_value(mp_obj_t self_in, mp_obj_t value_in) 
 
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(bleio_descriptor_set_value_obj, bleio_descriptor_set_value);
 
-MP_PROPERTY_GETSET(bleio_descriptor_value_obj,
-    (mp_obj_t)&bleio_descriptor_get_value_obj,
-    (mp_obj_t)&bleio_descriptor_set_value_obj);
+MP_PROPERTY_GETSET_FN(bleio_descriptor_value_obj,
+    bleio_descriptor_get_value,
+    bleio_descriptor_set_value);
 
 static const mp_rom_map_elem_t bleio_descriptor_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_add_to_characteristic), MP_ROM_PTR(&bleio_descriptor_add_to_characteristic_obj) },

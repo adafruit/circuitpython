@@ -96,8 +96,9 @@ static mp_obj_t audiodelays_chorus_make_new(const mp_obj_type_t *type, size_t n_
         mp_raise_ValueError(MP_ERROR_TEXT("bits_per_sample must be 8 or 16"));
     }
 
+    mp_int_t buffer_size = audiosample_validate_buffer_size(args[ARG_buffer_size].u_int, channel_count, bits_per_sample);
     audiodelays_chorus_obj_t *self = mp_obj_malloc_with_finaliser(audiodelays_chorus_obj_t, &audiodelays_chorus_type);
-    common_hal_audiodelays_chorus_construct(self, max_delay_ms, args[ARG_delay_ms].u_obj, args[ARG_voices].u_obj, args[ARG_mix].u_obj, args[ARG_buffer_size].u_int, bits_per_sample, args[ARG_samples_signed].u_bool, channel_count, sample_rate);
+    common_hal_audiodelays_chorus_construct(self, max_delay_ms, args[ARG_delay_ms].u_obj, args[ARG_voices].u_obj, args[ARG_mix].u_obj, buffer_size, bits_per_sample, args[ARG_samples_signed].u_bool, channel_count, sample_rate);
 
     return MP_OBJ_FROM_PTR(self);
 }
@@ -144,54 +145,48 @@ static mp_obj_t audiodelays_chorus_obj_get_delay_ms(mp_obj_t self_in) {
 
     return common_hal_audiodelays_chorus_get_delay_ms(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_chorus_get_delay_ms_obj, audiodelays_chorus_obj_get_delay_ms);
 
 static mp_obj_t audiodelays_chorus_obj_set_delay_ms(mp_obj_t self_in, mp_obj_t delay_ms_in) {
     audiodelays_chorus_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiodelays_chorus_set_delay_ms(self, delay_ms_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiodelays_chorus_set_delay_ms_obj, audiodelays_chorus_obj_set_delay_ms);
 
-MP_PROPERTY_GETSET(audiodelays_chorus_delay_ms_obj,
-    (mp_obj_t)&audiodelays_chorus_get_delay_ms_obj,
-    (mp_obj_t)&audiodelays_chorus_set_delay_ms_obj);
+MP_PROPERTY_GETSET_FN(audiodelays_chorus_delay_ms_obj,
+    audiodelays_chorus_obj_get_delay_ms,
+    audiodelays_chorus_obj_set_delay_ms);
 
 //|     voices: synthio.BlockInput
 //|     """The number of voices playing split evenly over the delay buffer."""
 static mp_obj_t audiodelays_chorus_obj_get_voices(mp_obj_t self_in) {
     return common_hal_audiodelays_chorus_get_voices(self_in);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_chorus_get_voices_obj, audiodelays_chorus_obj_get_voices);
 
 static mp_obj_t audiodelays_chorus_obj_set_voices(mp_obj_t self_in, mp_obj_t voices_in) {
     audiodelays_chorus_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiodelays_chorus_set_voices(self, voices_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiodelays_chorus_set_voices_obj, audiodelays_chorus_obj_set_voices);
 
-MP_PROPERTY_GETSET(audiodelays_chorus_voices_obj,
-    (mp_obj_t)&audiodelays_chorus_get_voices_obj,
-    (mp_obj_t)&audiodelays_chorus_set_voices_obj);
+MP_PROPERTY_GETSET_FN(audiodelays_chorus_voices_obj,
+    audiodelays_chorus_obj_get_voices,
+    audiodelays_chorus_obj_set_voices);
 
 //|     mix: synthio.BlockInput
 //|     """The rate the echo mix between 0 and 1 where 0 is only sample and 1 is all effect."""
 static mp_obj_t audiodelays_chorus_obj_get_mix(mp_obj_t self_in) {
     return common_hal_audiodelays_chorus_get_mix(self_in);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_chorus_get_mix_obj, audiodelays_chorus_obj_get_mix);
 
 static mp_obj_t audiodelays_chorus_obj_set_mix(mp_obj_t self_in, mp_obj_t mix_in) {
     audiodelays_chorus_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiodelays_chorus_set_mix(self, mix_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiodelays_chorus_set_mix_obj, audiodelays_chorus_obj_set_mix);
 
-MP_PROPERTY_GETSET(audiodelays_chorus_mix_obj,
-    (mp_obj_t)&audiodelays_chorus_get_mix_obj,
-    (mp_obj_t)&audiodelays_chorus_set_mix_obj);
+MP_PROPERTY_GETSET_FN(audiodelays_chorus_mix_obj,
+    audiodelays_chorus_obj_get_mix,
+    audiodelays_chorus_obj_set_mix);
 
 //|     playing: bool
 //|     """True when the effect is playing a sample. (read-only)"""
@@ -201,10 +196,8 @@ static mp_obj_t audiodelays_chorus_obj_get_playing(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_audiodelays_chorus_get_playing(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_chorus_get_playing_obj, audiodelays_chorus_obj_get_playing);
 
-MP_PROPERTY_GETTER(audiodelays_chorus_playing_obj,
-    (mp_obj_t)&audiodelays_chorus_get_playing_obj);
+MP_PROPERTY_GETTER_FN(audiodelays_chorus_playing_obj, audiodelays_chorus_obj_get_playing);
 
 //|     def play(self, sample: circuitpython_typing.AudioSample, *, loop: bool = False) -> Chorus:
 //|         """Plays the sample once when loop=False and continuously when loop=True.

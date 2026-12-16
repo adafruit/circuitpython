@@ -153,10 +153,9 @@ static mp_obj_t bleio_characteristic_buffer_obj_get_in_waiting(mp_obj_t self_in)
     }
     return MP_OBJ_NEW_SMALL_INT(available);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(bleio_characteristic_buffer_get_in_waiting_obj, bleio_characteristic_buffer_obj_get_in_waiting);
 
-MP_PROPERTY_GETTER(bleio_characteristic_buffer_in_waiting_obj,
-    (mp_obj_t)&bleio_characteristic_buffer_get_in_waiting_obj);
+MP_PROPERTY_GETTER_FN(bleio_characteristic_buffer_in_waiting_obj,
+    bleio_characteristic_buffer_obj_get_in_waiting);
 
 //|     def reset_input_buffer(self) -> None:
 //|         """Discard any unread characters in the input buffer."""

@@ -81,18 +81,16 @@ static mp_obj_t pixelmap_pixelmap_auto_write_get(const mp_obj_t self_in) {
     pixelmap_pixelmap_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_bool(shared_module_pixelmap_pixelmap_auto_write_get(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(pixelmap_pixelmap_auto_write_get_obj, pixelmap_pixelmap_auto_write_get);
 
 static mp_obj_t pixelmap_pixelmap_auto_write_set(const mp_obj_t self_in, const mp_obj_t arg) {
     pixelmap_pixelmap_obj_t *self = MP_OBJ_TO_PTR(self_in);
     shared_module_pixelmap_pixelmap_auto_write_set(self, mp_obj_is_true(arg));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(pixelmap_pixelmap_auto_write_set_obj, pixelmap_pixelmap_auto_write_set);
 
-MP_PROPERTY_GETSET(pixelmap_pixelmap_auto_write_obj,
-    (mp_obj_t)&pixelmap_pixelmap_auto_write_get_obj,
-    (mp_obj_t)&pixelmap_pixelmap_auto_write_set_obj);
+MP_PROPERTY_GETSET_FN(pixelmap_pixelmap_auto_write_obj,
+    pixelmap_pixelmap_auto_write_get,
+    pixelmap_pixelmap_auto_write_set);
 
 //|     bpp: int
 //|     """The number of bytes per pixel in the buffer (read-only)"""
@@ -100,10 +98,8 @@ static mp_obj_t pixelmap_pixelmap_obj_get_bpp(mp_obj_t self_in) {
     pixelmap_pixelmap_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return MP_OBJ_NEW_SMALL_INT(common_hal_adafruit_pixelbuf_pixelbuf_get_bpp(self->pixelbuf));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(pixelmap_pixelmap_get_bpp_obj, pixelmap_pixelmap_obj_get_bpp);
 
-MP_PROPERTY_GETTER(pixelmap_pixelmap_bpp_obj,
-    (mp_obj_t)&pixelmap_pixelmap_get_bpp_obj);
+MP_PROPERTY_GETTER_FN(pixelmap_pixelmap_bpp_obj, pixelmap_pixelmap_obj_get_bpp);
 
 //|     byteorder: str
 //|     """byteorder string for the buffer (read-only)"""
@@ -111,9 +107,7 @@ static mp_obj_t pixelmap_pixelmap_obj_get_byteorder(mp_obj_t self_in) {
     pixelmap_pixelmap_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_adafruit_pixelbuf_pixelbuf_get_byteorder_string(self->pixelbuf);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(pixelmap_pixelmap_get_byteorder, pixelmap_pixelmap_obj_get_byteorder);
-MP_PROPERTY_GETTER(pixelmap_pixelmap_byteorder_obj,
-    (mp_obj_t)&pixelmap_pixelmap_get_byteorder);
+MP_PROPERTY_GETTER_FN(pixelmap_pixelmap_byteorder_obj, pixelmap_pixelmap_obj_get_byteorder);
 
 //|
 //|     def fill(self, color: PixelType) -> None:

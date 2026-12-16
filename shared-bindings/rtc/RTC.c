@@ -61,7 +61,6 @@ static mp_obj_t rtc_rtc_obj_get_datetime(mp_obj_t self_in) {
     common_hal_rtc_get_time(&tm);
     return struct_time_from_tm(&tm);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(rtc_rtc_get_datetime_obj, rtc_rtc_obj_get_datetime);
 
 static mp_obj_t rtc_rtc_obj_set_datetime(mp_obj_t self_in, mp_obj_t datetime) {
     timeutils_struct_time_t tm;
@@ -69,11 +68,8 @@ static mp_obj_t rtc_rtc_obj_set_datetime(mp_obj_t self_in, mp_obj_t datetime) {
     common_hal_rtc_set_time(&tm);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(rtc_rtc_set_datetime_obj, rtc_rtc_obj_set_datetime);
 
-MP_PROPERTY_GETSET(rtc_rtc_datetime_obj,
-    (mp_obj_t)&rtc_rtc_get_datetime_obj,
-    (mp_obj_t)&rtc_rtc_set_datetime_obj);
+MP_PROPERTY_GETSET_FN(rtc_rtc_datetime_obj, rtc_rtc_obj_get_datetime, rtc_rtc_obj_set_datetime);
 
 //|     calibration: int
 //|     """The RTC calibration value as an `int`.
@@ -95,17 +91,15 @@ static mp_obj_t rtc_rtc_obj_get_calibration(mp_obj_t self_in) {
     int calibration = common_hal_rtc_get_calibration();
     return mp_obj_new_int(calibration);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(rtc_rtc_get_calibration_obj, rtc_rtc_obj_get_calibration);
 
 static mp_obj_t rtc_rtc_obj_set_calibration(mp_obj_t self_in, mp_obj_t calibration) {
     common_hal_rtc_set_calibration(mp_obj_get_int(calibration));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(rtc_rtc_set_calibration_obj, rtc_rtc_obj_set_calibration);
 
-MP_PROPERTY_GETSET(rtc_rtc_calibration_obj,
-    (mp_obj_t)&rtc_rtc_get_calibration_obj,
-    (mp_obj_t)&rtc_rtc_set_calibration_obj);
+MP_PROPERTY_GETSET_FN(rtc_rtc_calibration_obj,
+    rtc_rtc_obj_get_calibration,
+    rtc_rtc_obj_set_calibration);
 
 static const mp_rom_map_elem_t rtc_rtc_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_datetime), MP_ROM_PTR(&rtc_rtc_datetime_obj) },

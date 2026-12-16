@@ -99,10 +99,8 @@ static mp_obj_t analogio_analogin_obj_get_value(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_analogio_analogin_get_value(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(analogio_analogin_get_value_obj, analogio_analogin_obj_get_value);
 
-MP_PROPERTY_GETTER(analogio_analogin_value_obj,
-    (mp_obj_t)&analogio_analogin_get_value_obj);
+MP_PROPERTY_GETTER_FN(analogio_analogin_value_obj, analogio_analogin_obj_get_value);
 
 //|     reference_voltage: float
 //|     """The maximum voltage measurable (also known as the reference voltage) as a
@@ -121,11 +119,9 @@ static mp_obj_t analogio_analogin_obj_get_reference_voltage(mp_obj_t self_in) {
         return mp_obj_new_float(reference_voltage);
     }
 }
-MP_DEFINE_CONST_FUN_OBJ_1(analogio_analogin_get_reference_voltage_obj,
-    analogio_analogin_obj_get_reference_voltage);
 
-MP_PROPERTY_GETTER(analogio_analogin_reference_voltage_obj,
-    (mp_obj_t)&analogio_analogin_get_reference_voltage_obj);
+MP_PROPERTY_GETTER_FN(analogio_analogin_reference_voltage_obj,
+    analogio_analogin_obj_get_reference_voltage);
 
 static const mp_rom_map_elem_t analogio_analogin_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_deinit),             MP_ROM_PTR(&analogio_analogin_deinit_obj) },

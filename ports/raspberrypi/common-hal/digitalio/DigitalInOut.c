@@ -41,6 +41,9 @@ digitalinout_result_t common_hal_digitalio_digitalinout_construct(
 
     // Set to input. No output value.
     gpio_init(pin->number);
+    // Start with no pull. A pin that has not been reset since power-on
+    // still has the pad's reset default, which is a pull-down.
+    gpio_disable_pulls(pin->number);
     return DIGITALINOUT_OK;
 }
 

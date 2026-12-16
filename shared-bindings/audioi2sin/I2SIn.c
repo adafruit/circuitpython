@@ -285,10 +285,8 @@ static mp_obj_t audioi2sin_i2sin_obj_get_bit_depth(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_audioi2sin_i2sin_get_bit_depth(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audioi2sin_i2sin_get_bit_depth_obj, audioi2sin_i2sin_obj_get_bit_depth);
 
-MP_PROPERTY_GETTER(audioi2sin_i2sin_bit_depth_obj,
-    (mp_obj_t)&audioi2sin_i2sin_get_bit_depth_obj);
+MP_PROPERTY_GETTER_FN(audioi2sin_i2sin_bit_depth_obj, audioi2sin_i2sin_obj_get_bit_depth);
 
 
 //|     samples_signed: bool
@@ -300,10 +298,8 @@ static mp_obj_t audioi2sin_i2sin_obj_get_samples_signed(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_audioi2sin_i2sin_get_samples_signed(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audioi2sin_i2sin_get_samples_signed_obj, audioi2sin_i2sin_obj_get_samples_signed);
 
-MP_PROPERTY_GETTER(audioi2sin_i2sin_samples_signed_obj,
-    (mp_obj_t)&audioi2sin_i2sin_get_samples_signed_obj);
+MP_PROPERTY_GETTER_FN(audioi2sin_i2sin_samples_signed_obj, audioi2sin_i2sin_obj_get_samples_signed);
 
 
 //|     overflow: bool
@@ -323,10 +319,8 @@ static mp_obj_t audioi2sin_i2sin_obj_get_overflow(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_audioi2sin_i2sin_get_overflow(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audioi2sin_i2sin_get_overflow_obj, audioi2sin_i2sin_obj_get_overflow);
 
-MP_PROPERTY_GETTER(audioi2sin_i2sin_overflow_obj,
-    (mp_obj_t)&audioi2sin_i2sin_get_overflow_obj);
+MP_PROPERTY_GETTER_FN(audioi2sin_i2sin_overflow_obj, audioi2sin_i2sin_obj_get_overflow);
 
 static const mp_rom_map_elem_t audioi2sin_i2sin_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR___del__), MP_ROM_PTR(&audioi2sin_i2sin_deinit_obj) },

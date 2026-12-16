@@ -394,10 +394,8 @@ static mp_obj_t socketpool_socket_obj_get_type(mp_obj_t self_in) {
     socketpool_socket_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return MP_OBJ_NEW_SMALL_INT(common_hal_socketpool_socket_get_type(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(socketpool_socket_get_type_obj, socketpool_socket_obj_get_type);
 
-MP_PROPERTY_GETTER(socketpool_socket_type_obj,
-    (mp_obj_t)&socketpool_socket_get_type_obj);
+MP_PROPERTY_GETTER_FN(socketpool_socket_type_obj, socketpool_socket_obj_get_type);
 
 static const mp_rom_map_elem_t socketpool_socket_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR___enter__), MP_ROM_PTR(&default___enter___obj) },

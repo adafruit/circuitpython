@@ -24,6 +24,7 @@ CIRCUITPY_STAGE = 1
 
 CIRCUITPY_PICOGAME = 1
 CIRCUITPY_PICOGAME_RGB444 = 1
+CIRCUITPY_PICOGAME3D = 1
 
 # Not enough room for picogame and these; all are only reachable through the Feather header.
 CIRCUITPY_BLEIO_HCI = 0

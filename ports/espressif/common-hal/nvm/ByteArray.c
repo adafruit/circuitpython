@@ -35,22 +35,25 @@ static void get_nvs_handle(nvs_handle_t *nvs_handle) {
     }
 }
 
-// Get a copy of the nvm data, or an array initialized to all 0 bytes if it is not present
-static esp_err_t get_bytes(nvs_handle_t handle, uint8_t **buf_out) {
-    size_t size;
-    void *buf;
+// Get a copy of the nvm data, zero-filled to at least CIRCUITPY_INTERNAL_NVM_SIZE bytes since
+// the stored blob may be shorter. If found is not NULL, it is set to whether a blob is stored.
+static esp_err_t get_bytes(nvs_handle_t handle, uint8_t **buf_out, bool *found) {
+    size_t size = 0;
     esp_err_t result = nvs_get_blob(handle, "data", NULL, &size);
-    if (result == ESP_ERR_NVS_NOT_FOUND) {
-        size = CIRCUITPY_INTERNAL_NVM_SIZE;
-    } else if (result != ESP_OK) {
+    bool present = result == ESP_OK;
+    if (!present && result != ESP_ERR_NVS_NOT_FOUND) {
         *buf_out = NULL;
         return result;
     }
-    buf = m_malloc_without_collect(size); // this SHOULD be the same as
-    if (result == ESP_OK) {
+    size_t alloc_size = size > CIRCUITPY_INTERNAL_NVM_SIZE ? size : CIRCUITPY_INTERNAL_NVM_SIZE;
+    uint8_t *buf = m_malloc_without_collect(alloc_size);
+    memset(buf, 0, alloc_size);
+    result = ESP_OK;
+    if (present) {
         result = nvs_get_blob(handle, "data", buf, &size);
-    } else {
-        result = ESP_OK;
+    }
+    if (found != NULL) {
+        *found = present;
     }
     *buf_out = buf;
     return result;
@@ -65,15 +68,8 @@ bool common_hal_nvm_bytearray_set_bytes(const nvm_bytearray_obj_t *self,
 
     // get from flash
     uint8_t *buf = NULL;
-    esp_err_t result = get_bytes(handle, &buf);
-    if (result != ESP_OK) {
-        gc_free(buf);
-        nvs_close(handle);
-        raise_esp_error(result);
-    }
-
-    // erase old data, including 6.3.x incompatible data
-    result = nvs_erase_all(handle);
+    bool found = false;
+    esp_err_t result = get_bytes(handle, &buf, &found);
     if (result != ESP_OK) {
         gc_free(buf);
         nvs_close(handle);
@@ -83,7 +79,33 @@ bool common_hal_nvm_bytearray_set_bytes(const nvm_bytearray_obj_t *self,
     // make our modification
     memcpy(buf + start_index, values, len);
 
-    result = nvs_set_blob(handle, "data", buf, CIRCUITPY_INTERNAL_NVM_SIZE);
+    if (!found) {
+        // first write: erase old data, including 6.3.x incompatible data
+        result = nvs_erase_all(handle);
+        if (result != ESP_OK) {
+            gc_free(buf);
+            nvs_close(handle);
+            raise_esp_error(result);
+        }
+    }
+
+    // store only up to the last nonzero byte; get_bytes() zero-fills the rest on read, and a
+    // small blob leaves room for NVS to keep two copies
+    size_t stored_len = CIRCUITPY_INTERNAL_NVM_SIZE;
+    while (stored_len > 1 && buf[stored_len - 1] == 0) {
+        stored_len--;
+    }
+
+    // replace in place: NVS keeps the old copy until the new one is written, so a power loss
+    // leaves the old or the new contents
+    result = nvs_set_blob(handle, "data", buf, stored_len);
+    if (result == ESP_ERR_NVS_NOT_ENOUGH_SPACE && found) {
+        // two copies don't fit (most of nvm is in use): erase first, which is not power-loss safe
+        result = nvs_erase_all(handle);
+        if (result == ESP_OK) {
+            result = nvs_set_blob(handle, "data", buf, stored_len);
+        }
+    }
     if (result != ESP_OK) {
         gc_free(buf);
         nvs_close(handle);
@@ -112,7 +134,7 @@ void common_hal_nvm_bytearray_get_bytes(const nvm_bytearray_obj_t *self,
 
     // get from flash
     uint8_t *buf;
-    esp_err_t result = get_bytes(handle, &buf);
+    esp_err_t result = get_bytes(handle, &buf, NULL);
     if (result != ESP_OK) {
         gc_free(buf);
         nvs_close(handle);

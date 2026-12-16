@@ -264,10 +264,8 @@ static mp_obj_t usb_host_audio_usbin_obj_get_bit_depth(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_usb_host_audio_usbin_get_bit_depth(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(usb_host_audio_usbin_get_bit_depth_obj, usb_host_audio_usbin_obj_get_bit_depth);
 
-MP_PROPERTY_GETTER(usb_host_audio_usbin_bit_depth_obj,
-    (mp_obj_t)&usb_host_audio_usbin_get_bit_depth_obj);
+MP_PROPERTY_GETTER_FN(usb_host_audio_usbin_bit_depth_obj, usb_host_audio_usbin_obj_get_bit_depth);
 
 //|     samples_signed: bool
 //|     """True if the samples are signed PCM, False for unsigned. (read-only)"""
@@ -277,10 +275,9 @@ static mp_obj_t usb_host_audio_usbin_obj_get_samples_signed(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_usb_host_audio_usbin_get_samples_signed(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(usb_host_audio_usbin_get_samples_signed_obj, usb_host_audio_usbin_obj_get_samples_signed);
 
-MP_PROPERTY_GETTER(usb_host_audio_usbin_samples_signed_obj,
-    (mp_obj_t)&usb_host_audio_usbin_get_samples_signed_obj);
+MP_PROPERTY_GETTER_FN(usb_host_audio_usbin_samples_signed_obj,
+    usb_host_audio_usbin_obj_get_samples_signed);
 
 //|     streaming: bool
 //|     """True while the stream is received. It turns False for good when the
@@ -298,10 +295,8 @@ static mp_obj_t usb_host_audio_usbin_obj_get_streaming(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_usb_host_audio_usbin_get_streaming(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(usb_host_audio_usbin_get_streaming_obj, usb_host_audio_usbin_obj_get_streaming);
 
-MP_PROPERTY_GETTER(usb_host_audio_usbin_streaming_obj,
-    (mp_obj_t)&usb_host_audio_usbin_get_streaming_obj);
+MP_PROPERTY_GETTER_FN(usb_host_audio_usbin_streaming_obj, usb_host_audio_usbin_obj_get_streaming);
 
 //|     overflow: bool
 //|     """True if audio was dropped since the last time this was checked: it
@@ -318,10 +313,8 @@ static mp_obj_t usb_host_audio_usbin_obj_get_overflow(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_usb_host_audio_usbin_get_overflow(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(usb_host_audio_usbin_get_overflow_obj, usb_host_audio_usbin_obj_get_overflow);
 
-MP_PROPERTY_GETTER(usb_host_audio_usbin_overflow_obj,
-    (mp_obj_t)&usb_host_audio_usbin_get_overflow_obj);
+MP_PROPERTY_GETTER_FN(usb_host_audio_usbin_overflow_obj, usb_host_audio_usbin_obj_get_overflow);
 
 static const mp_rom_map_elem_t usb_host_audio_usbin_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR___del__), MP_ROM_PTR(&usb_host_audio_usbin_deinit_obj) },

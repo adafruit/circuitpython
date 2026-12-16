@@ -77,9 +77,11 @@ static bool list_contains(mp_obj_t head, mp_obj_t native) {
     return false;
 }
 
+#if CIRCUITPY_PERSIST_DISPLAY
 static bool display_survives(mp_obj_t native) {
     return native == primary_display || display_link(native)->board;
 }
+#endif
 
 static bool protocol_is_bus(const displayio_protocol_t *protocol) {
     return protocol->background == NULL;
@@ -98,8 +100,8 @@ static bool bus_has_display(mp_obj_t bus) {
     return false;
 }
 
-void *displayio_native_init(void *native, const mp_obj_type_t *type,
-    size_t size, mp_obj_t bus, bool board) {
+static void *native_init(void *native, const mp_obj_type_t *type,
+    size_t size, mp_obj_t bus, bool board, bool internal) {
     bool static_allocation = native != NULL;
     #if CIRCUITPY_PERSIST_USER_DISPLAY
     displayio_proxy_t *volatile proxy = NULL;
@@ -109,17 +111,30 @@ void *displayio_native_init(void *native, const mp_obj_type_t *type,
         // Allocate the proxy first so its finalizer can clean up if driver
         // construction fails after the native allocation succeeds.
         proxy = displayio_proxy_new(type);
-        native = port_malloc_zero(size, false);
+        native = port_malloc_zero(size, internal);
         if (native == NULL) {
             mp_raise_msg(&mp_type_MemoryError, NULL);
         }
         #else
         // Without persistence the native object is itself a GC object.
-        #if MICROPY_ENABLE_FINALISER
-        native = m_malloc_with_finaliser(size);
-        #else
-        native = m_malloc(size);
+        #if MICROPY_GC_INTERNAL_AREAS
+        if (internal) {
+            gc_internal_memory_enter();
+        }
         #endif
+        #if MICROPY_ENABLE_FINALISER
+        native = m_malloc_helper(size, M_MALLOC_COLLECT | M_MALLOC_WITH_FINALISER);
+        #else
+        native = m_malloc_helper(size, M_MALLOC_COLLECT);
+        #endif
+        #if MICROPY_GC_INTERNAL_AREAS
+        if (internal) {
+            gc_internal_memory_exit();
+        }
+        #endif
+        if (native == NULL) {
+            m_malloc_fail(size);
+        }
         memset(native, 0, size);
         #endif
     }
@@ -143,6 +158,18 @@ void *displayio_native_init(void *native, const mp_obj_type_t *type,
     display->bus = bus;
     display->board = board;
     return native;
+}
+
+// Parenthesizing the name stops the macro in lifetime.h from expanding in
+// this definition.
+void *(displayio_native_init)(void *native, const mp_obj_type_t *type,
+    size_t size, mp_obj_t bus, bool board) {
+    return native_init(native, type, size, bus, board, false);
+}
+
+void *displayio_native_malloc(const mp_obj_type_t *type,
+    size_t size, mp_obj_t bus, bool internal) {
+    return native_init(NULL, type, size, bus, false, internal);
 }
 
 mp_obj_t displayio_register(mp_obj_t native) {
@@ -180,6 +207,7 @@ mp_obj_t displayio_find_registered_bus(mp_obj_t obj) {
 
 void displayio_on_vm_start(void) {
     displayio_proxy_set_vm_active(true);
+    #if CIRCUITPY_PERSIST_DISPLAY
     // Recreate bus proxies first because display VM-reference initialization
     // looks up the existing bus proxy.
     for (mp_obj_t bus = buses; bus != MP_OBJ_NULL; bus = native_link(bus)->next) {
@@ -192,6 +220,7 @@ void displayio_on_vm_start(void) {
             displayio_proxy_init(native);
         }
     }
+    #endif
 }
 
 bool displayio_is_primary_display(const void *native) {
@@ -211,8 +240,10 @@ mp_obj_t displayio_bus_next(mp_obj_t bus) {
 }
 
 static void deinit_native_with_protocol(mp_obj_t native, const displayio_protocol_t *protocol) {
-    displayio_native_link_t *link = native_link(native);
     protocol->deinit(MP_OBJ_TO_PTR(native));
+    #if CIRCUITPY_PERSIST_DISPLAY
+    displayio_native_link_t *link = native_link(native);
+    #endif
     #if CIRCUITPY_PERSIST_USER_DISPLAY
     if (!link->static_allocation && link->vm_root != MP_OBJ_NULL) {
         // Keep the native allocation until the proxy is finalized, but drop
@@ -221,9 +252,11 @@ static void deinit_native_with_protocol(mp_obj_t native, const displayio_protoco
         proxy->gc_heap_pointers = NULL;
     }
     #endif
+    #if CIRCUITPY_PERSIST_DISPLAY
     if (link->static_allocation) {
         displayio_proxy_invalidate(native);
     }
+    #endif
 }
 
 #if CIRCUITPY_PERSIST_USER_DISPLAY
@@ -286,6 +319,7 @@ void displayio_bus_deinit(mp_obj_t native) {
     bus_deinit(native);
 }
 
+#if CIRCUITPY_PERSIST_DISPLAY
 static bool stop_vm_native(mp_obj_t native) {
     const displayio_protocol_t *protocol = displayio_get_protocol(native);
     if (protocol->set_root_group != NULL) {
@@ -296,6 +330,7 @@ static bool stop_vm_native(mp_obj_t native) {
     }
     return protocol->on_vm_stop == NULL || protocol->on_vm_stop(MP_OBJ_TO_PTR(native));
 }
+#endif
 
 void displayio_display_finalise(void *obj) {
     #if CIRCUITPY_PERSIST_USER_DISPLAY
@@ -382,6 +417,7 @@ void common_hal_displayio_release_displays(void) {
     }
 }
 
+#if CIRCUITPY_PERSIST_DISPLAY
 static bool stop_vm_display(mp_obj_t native) {
     if (!stop_vm_native(native)) {
         display_deinit(native, true);
@@ -390,6 +426,7 @@ static bool stop_vm_display(mp_obj_t native) {
     displayio_proxy_invalidate(native);
     return true;
 }
+#endif
 
 void displayio_on_vm_stop(void) {
     #if CIRCUITPY_PERSIST_USER_DISPLAY
@@ -417,6 +454,7 @@ void displayio_on_vm_stop(void) {
     }
     #endif
 
+    #if CIRCUITPY_PERSIST_DISPLAY
     // Detach old root groups from non-primary board displays before putting
     // the terminal splash on the primary.
     for (mp_obj_t *cursor = &displays; *cursor != MP_OBJ_NULL;) {
@@ -431,6 +469,7 @@ void displayio_on_vm_stop(void) {
     for (mp_obj_t bus = buses; bus != MP_OBJ_NULL; bus = native_link(bus)->next) {
         displayio_proxy_invalidate(bus);
     }
+    #endif
     primary_display_identity = MP_OBJ_NULL;
     displayio_proxy_set_vm_active(false);
 }
@@ -440,6 +479,7 @@ void displayio_gc_collect(void) {
     #if !CIRCUITPY_PERSIST_USER_DISPLAY
     gc_collect_root(&primary_display, 1);
     #endif
+    #if CIRCUITPY_PERSIST_DISPLAY
     for (mp_obj_t native = displays; native != MP_OBJ_NULL; native = native_link(native)->next) {
         displayio_native_link_t *link = native_link(native);
         if (link->static_allocation || display_survives(native)) {
@@ -471,6 +511,7 @@ void displayio_gc_collect(void) {
             gc_collect_root(&link->vm_root, 1);
         }
     }
+    #endif
     #if CIRCUITPY_DISPLAYIO_LVGL
     displayio_lvgl_gc_collect();
     #endif

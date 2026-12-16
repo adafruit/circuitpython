@@ -54,6 +54,13 @@ static void epaperdisplay_store_sequences(epaperdisplay_epaper_core_t *self,
     const uint8_t *clean, size_t clean_len,
     #endif
     bool copy) {
+    #if !CIRCUITPY_PERSIST_DISPLAY
+    // No copy is needed. The display is a GC object that dies with the VM.
+    // The GC scan of the display keeps the sequence buffers alive. At VM end,
+    // every finaliser runs before any GC heap block is freed, so deinit can
+    // still send the stop sequence from its buffer.
+    copy = false;
+    #endif
     size_t total = start_len + stop_len + refresh_len;
     #if CIRCUITPY_EPAPERDISPLAY_FAST
     total += clean_len;
@@ -165,6 +172,7 @@ void epaperdisplay_epaper_core_construct(epaperdisplay_epaper_core_t *self,
     self->chip_select = args->always_toggle_chip_select ? CHIP_SELECT_TOGGLE_EVERY_BYTE : CHIP_SELECT_UNTOUCHED;
     self->grayscale = grayscale;
     self->start_up_time_ms = args->start_up_time * 1000;
+    #if CIRCUITPY_PERSIST_DISPLAY
     bool copy_sequences =
         (args->start_sequence != NULL && gc_ptr_on_heap(args->start_sequence)) ||
         (args->stop_sequence != NULL && gc_ptr_on_heap(args->stop_sequence)) ||
@@ -172,6 +180,10 @@ void epaperdisplay_epaper_core_construct(epaperdisplay_epaper_core_t *self,
     #if CIRCUITPY_EPAPERDISPLAY_FAST
     copy_sequences = copy_sequences ||
         (args->clean_sequence != NULL && gc_ptr_on_heap(args->clean_sequence));
+    #endif
+    #else
+    // epaperdisplay_store_sequences() doesn't copy in this configuration.
+    bool copy_sequences = false;
     #endif
     epaperdisplay_store_sequences(self,
         args->start_sequence, args->start_sequence_len,

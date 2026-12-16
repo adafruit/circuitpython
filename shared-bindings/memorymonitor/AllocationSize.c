@@ -81,10 +81,9 @@ static mp_obj_t memorymonitor_allocationsize_obj_get_bytes_per_block(mp_obj_t se
 
     return MP_OBJ_NEW_SMALL_INT(common_hal_memorymonitor_allocationsize_get_bytes_per_block(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(memorymonitor_allocationsize_get_bytes_per_block_obj, memorymonitor_allocationsize_obj_get_bytes_per_block);
 
-MP_PROPERTY_GETTER(memorymonitor_allocationsize_bytes_per_block_obj,
-    (mp_obj_t)&memorymonitor_allocationsize_get_bytes_per_block_obj);
+MP_PROPERTY_GETTER_FN(memorymonitor_allocationsize_bytes_per_block_obj,
+    memorymonitor_allocationsize_obj_get_bytes_per_block);
 
 //|     def __len__(self) -> int:
 //|         """Returns the number of allocation buckets.

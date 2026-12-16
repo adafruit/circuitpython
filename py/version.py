@@ -59,13 +59,15 @@ def get_version_info_from_git(repo_path, extra_args=[]):
         subprocess.check_call(
             ["git", "diff", "--no-ext-diff", "--quiet", "--exit-code"],
             cwd=repo_path,
-            stderr=subprocess.STDOUT,
+            # Only the exit code matters. Warnings, such as CRLF
+            # normalization, must not reach stdout and the printed version.
+            stderr=subprocess.DEVNULL,
         )
         # Check if there are any staged files.
         subprocess.check_call(
             ["git", "diff-index", "--cached", "--quiet", "HEAD", "--"],
             cwd=repo_path,
-            stderr=subprocess.STDOUT,
+            stderr=subprocess.DEVNULL,
         )
     except subprocess.CalledProcessError:
         git_hash += "-dirty"

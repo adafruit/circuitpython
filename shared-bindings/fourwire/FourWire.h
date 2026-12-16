@@ -17,7 +17,7 @@ extern const mp_obj_type_t fourwire_fourwire_type;
 extern const displayio_protocol_t fourwire_fourwire_protocol;
 
 void common_hal_fourwire_fourwire_construct(fourwire_fourwire_obj_t *self,
-    busio_spi_obj_t *spi, mp_obj_t command,
+    mp_obj_t spi, mp_obj_t command,
     mp_obj_t chip_select, mp_obj_t reset, uint32_t baudrate,
     uint8_t polarity, uint8_t phase);
 

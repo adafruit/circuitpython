@@ -9,6 +9,7 @@
 
 #include "esp_now.h"
 #include "esp_log.h"
+#include "esp_wifi.h"
 
 #define TAG "espidf"
 
@@ -98,6 +99,7 @@ void raise_esp_error(esp_err_t err) {
             msg = MP_ERROR_TEXT("Version was invalid");
             break;
         case ESP_ERR_INVALID_MAC:
+        case ESP_ERR_WIFI_MAC:
             msg = MP_ERROR_TEXT("MAC address was invalid");
             break;
     }

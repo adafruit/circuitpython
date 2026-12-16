@@ -189,7 +189,7 @@ void common_hal_wifi_radio_set_mac_address(wifi_radio_obj_t *self, const uint8_t
     if ((mac[0] & 0b1) == 0b1) {
         mp_raise_RuntimeError(MP_ERROR_TEXT("Invalid multicast MAC address"));
     }
-    esp_wifi_set_mac(WIFI_IF_STA, mac);
+    CHECK_ESP_RESULT(esp_wifi_set_mac(WIFI_IF_STA, mac));
 }
 
 mp_float_t common_hal_wifi_radio_get_tx_power(wifi_radio_obj_t *self) {
@@ -255,7 +255,7 @@ void common_hal_wifi_radio_set_mac_address_ap(wifi_radio_obj_t *self, const uint
     if ((mac[0] & 0b1) == 0b1) {
         mp_raise_RuntimeError(MP_ERROR_TEXT("Invalid multicast MAC address"));
     }
-    esp_wifi_set_mac(WIFI_IF_AP, mac);
+    CHECK_ESP_RESULT(esp_wifi_set_mac(WIFI_IF_AP, mac));
 }
 
 mp_obj_t common_hal_wifi_radio_start_scanning_networks(wifi_radio_obj_t *self, uint8_t start_channel, uint8_t stop_channel) {

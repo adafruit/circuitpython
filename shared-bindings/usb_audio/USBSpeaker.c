@@ -123,10 +123,8 @@ static mp_obj_t usb_audio_usbspeaker_obj_get_connected(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_usb_audio_usbspeaker_get_connected(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(usb_audio_usbspeaker_get_connected_obj, usb_audio_usbspeaker_obj_get_connected);
 
-MP_PROPERTY_GETTER(usb_audio_usbspeaker_connected_obj,
-    (mp_obj_t)&usb_audio_usbspeaker_get_connected_obj);
+MP_PROPERTY_GETTER_FN(usb_audio_usbspeaker_connected_obj, usb_audio_usbspeaker_obj_get_connected);
 
 //|     sample_rate: int
 //|     """The sample rate negotiated with the host in ``boot.py``. (read-only)"""

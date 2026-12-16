@@ -629,3 +629,60 @@ def test_tilegrid_scroll(circuitpython):
         for x in range(width)
     )
     assert changed, "the new line did not appear at the bottom of the scrolled frame"
+
+
+# A sheet with more than 255 tiles stores tile indexes as 16 bits. Tiles 300 and
+# 399 must not wrap to 44 and 143, so 44 gets its own color. Scale 1 draws through
+# the fast row path and scale 2 through the per-pixel loop, so both are covered.
+MANY_TILES_CODE = """\
+import board
+import displayio
+import time
+
+display = board.DISPLAY
+palette = displayio.Palette(4)
+for i, color in enumerate((0xFF0000, 0x00FF00, 0x0000FF, 0xFFFFFF)):
+    palette[i] = color
+sheet = displayio.Bitmap(80, 80, 4)
+for tile, value in ((300, 2), (44, 1), (399, 3)):
+    x0 = (tile % 20) * 4
+    y0 = (tile // 20) * 4
+    for y in range(4):
+        for x in range(4):
+            sheet[x0 + x, y0 + y] = value
+root = displayio.Group()
+for scale, y in ((1, 10), (2, 40)):
+    group = displayio.Group(scale=scale, x=10, y=y)
+    grid = displayio.TileGrid(sheet, pixel_shader=palette, width=3, height=1,
+        tile_width=4, tile_height=4)
+    grid[0] = 300
+    grid[1] = 44
+    grid[2] = 399
+    group.append(grid)
+    root.append(group)
+display.root_group = root
+print('ready')
+while True:
+    time.sleep(1)
+"""
+
+
+@pytest.mark.circuitpy_drive({"code.py": MANY_TILES_CODE})
+@pytest.mark.display(capture_times_ns=[8_000_000_000])
+@pytest.mark.duration(12)
+def test_tilegrid_more_than_255_tiles(circuitpython):
+    """Tile indexes above 255 draw their own tile, not the index modulo 256."""
+    circuitpython.wait_until_done()
+    assert "ready" in circuitpython.serial.all_output
+    captures = circuitpython.display_capture_paths()
+    if not captures or not captures[0].exists():
+        pytest.skip("display capture was not produced")
+    with Image.open(captures[0]) as image:
+        actual = image.convert("RGB")
+    mismatches = []
+    for scale, y0 in ((1, 10), (2, 40)):
+        for i, color in enumerate((BLUE, GREEN, WHITE)):
+            center = (10 + (i * 4 + 2) * scale, y0 + 2 * scale)
+            if actual.getpixel(center) != color:
+                mismatches.append((scale, i, color, actual.getpixel(center)))
+    assert not mismatches, f"wrong tiles: {mismatches}"

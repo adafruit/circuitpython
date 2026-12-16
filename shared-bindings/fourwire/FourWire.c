@@ -28,11 +28,15 @@
 //|
 //|     def __init__(
 //|         self,
-//|         spi_bus: busio.SPI,
+//|         spi_bus: Union[busio.SPI, Sequence[busio.SPI]],
 //|         *,
 //|         command: Optional[Union[microcontroller.Pin, digitalio.DigitalInOutProtocol]] = None,
 //|         chip_select: Optional[
-//|             Union[microcontroller.Pin, digitalio.DigitalInOutProtocol]
+//|             Union[
+//|                 microcontroller.Pin,
+//|                 digitalio.DigitalInOutProtocol,
+//|                 Sequence[Union[microcontroller.Pin, digitalio.DigitalInOutProtocol]],
+//|             ]
 //|         ] = None,
 //|         reset: Optional[Union[microcontroller.Pin, digitalio.DigitalInOutProtocol]] = None,
 //|         baudrate: int = 24000000,
@@ -52,9 +56,16 @@
 //|         into 8-bit bytes for transmission. The extra bits that this creates at the end are ignored
 //|         by the receiving device.
 //|
-//|         :param busio.SPI spi_bus: The SPI bus that make up the clock and data lines
+//|         ``spi_bus`` and ``chip_select`` may each be a sequence instead of a single bus or pin.
+//|         Every SPI bus then sends the same data at the same time, and all of the chip selects are
+//|         enabled and disabled together. One FourWire can drive a row of identical displays this
+//|         way: each display's chip select can share an SPI bus with the others or have its own.
+//|         Each SPI bus may be listed only once. The number of chip selects need not match the
+//|         number of SPI buses. Use ``None`` or an empty sequence when no chip select is needed.
+//|
+//|         :param Union[busio.SPI, Sequence[busio.SPI]] spi_bus: The SPI bus or buses that make up the clock and data lines
 //|         :param microcontroller.Pin command: Data or command pin. When None, 9-bit SPI is simulated.
-//|         :param microcontroller.Pin chip_select: Chip select pin
+//|         :param Optional[Union[microcontroller.Pin, digitalio.DigitalInOutProtocol, Sequence[Union[microcontroller.Pin, digitalio.DigitalInOutProtocol]]]] chip_select: Chip select pin or pins
 //|         :param microcontroller.Pin reset: Reset pin. When None only software reset can be used
 //|         :param int baudrate: Maximum baudrate in Hz for the display on the bus
 //|         :param int polarity: the base state of the clock line (0 or 1)
@@ -76,15 +87,14 @@ static mp_obj_t fourwire_fourwire_make_new(const mp_obj_type_t *type, size_t n_a
     mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
     mp_arg_parse_all_kw_array(n_args, n_kw, all_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
 
-    mp_obj_t spi = mp_arg_validate_type(args[ARG_spi_bus].u_obj, &busio_spi_type, MP_QSTR_spi_bus);
-
     uint8_t polarity = (uint8_t)mp_arg_validate_int_range(args[ARG_polarity].u_int, 0, 1, MP_QSTR_polarity);
     uint8_t phase = (uint8_t)mp_arg_validate_int_range(args[ARG_phase].u_int, 0, 1, MP_QSTR_phase);
 
     fourwire_fourwire_obj_t *self = displayio_native_init(NULL, &fourwire_fourwire_type, sizeof(*self), MP_OBJ_NULL, false);
 
     common_hal_fourwire_fourwire_construct(self,
-        MP_OBJ_TO_PTR(spi), args[ARG_command].u_obj, args[ARG_chip_select].u_obj, args[ARG_reset].u_obj, args[ARG_baudrate].u_int, polarity, phase);
+        args[ARG_spi_bus].u_obj, args[ARG_command].u_obj, args[ARG_chip_select].u_obj,
+        args[ARG_reset].u_obj, args[ARG_baudrate].u_int, polarity, phase);
     return displayio_register(MP_OBJ_FROM_PTR(self));
 }
 

@@ -75,10 +75,8 @@ static mp_obj_t bleio_address_get_address_bytes(mp_obj_t self_in) {
 
     return common_hal_bleio_address_get_address_bytes(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(bleio_address_get_address_bytes_obj, bleio_address_get_address_bytes);
 
-MP_PROPERTY_GETTER(bleio_address_address_bytes_obj,
-    (mp_obj_t)&bleio_address_get_address_bytes_obj);
+MP_PROPERTY_GETTER_FN(bleio_address_address_bytes_obj, bleio_address_get_address_bytes);
 
 //|     type: int
 //|     """The address type (read-only).
@@ -91,10 +89,8 @@ static mp_obj_t bleio_address_get_type(mp_obj_t self_in) {
 
     return MP_OBJ_NEW_SMALL_INT(common_hal_bleio_address_get_type(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(bleio_address_get_type_obj, bleio_address_get_type);
 
-MP_PROPERTY_GETTER(bleio_address_type_obj,
-    (mp_obj_t)&bleio_address_get_type_obj);
+MP_PROPERTY_GETTER_FN(bleio_address_type_obj, bleio_address_get_type);
 
 //|     def __eq__(self, other: object) -> bool:
 //|         """Two Address objects are equal if their addresses and address types are equal."""

@@ -11,6 +11,10 @@ on:
     - cron: 15 5 * * *
   workflow_dispatch:
 
+# adabot authenticates with its own token. This workflow's token is only
+# used to check out adabot.
+permissions:
+  contents: read
 
 jobs:
   check-repo-owner:
@@ -48,6 +52,8 @@ jobs:
         with:
           repository: 'adafruit/adabot'
           submodules: true
+          # Later steps don't need this workflow's token, so don't leave it on disk.
+          persist-credentials: false
       - name: Install deps
         run: |
           pip install -r requirements.txt

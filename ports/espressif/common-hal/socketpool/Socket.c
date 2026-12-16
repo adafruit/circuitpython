@@ -625,8 +625,8 @@ mp_uint_t common_hal_socketpool_socket_recv_into(socketpool_socket_obj_t *self, 
 int socketpool_socket_send(socketpool_socket_obj_t *self, const uint8_t *buf, uint32_t len) {
     int sent = -1;
     if (self->num != -1) {
-        // LWIP Socket
-        // TODO: deal with potential failure/add timeout?
+        // LWIP Socket. It is non-blocking: this returns at once when there
+        // is no room. common_hal_socketpool_socket_send() applies the timeout.
         sent = lwip_send(self->num, buf, len, 0);
     } else {
         return -MP_EBADF;
@@ -640,7 +640,27 @@ int socketpool_socket_send(socketpool_socket_obj_t *self, const uint8_t *buf, ui
 }
 
 mp_uint_t common_hal_socketpool_socket_send(socketpool_socket_obj_t *self, const uint8_t *buf, uint32_t len) {
-    int sent = socketpool_socket_send(self, buf, len);
+    // Wait here for room to send, as recv_into() waits for data. The web
+    // workflow calls socketpool_socket_send() directly and must not block.
+    uint64_t start_ticks = supervisor_ticks_ms64();
+    int sent;
+    while (true) {
+        sent = socketpool_socket_send(self, buf, len);
+        if (sent >= 0 || !would_block(-sent) || self->timeout_ms == 0) {
+            break;
+        }
+        if (self->timeout_ms != (uint)-1 &&
+            supervisor_ticks_ms64() - start_ticks >= self->timeout_ms) {
+            sent = -ETIMEDOUT;
+            break;
+        }
+        RUN_BACKGROUND_TASKS;
+        // Raise a pending KeyboardInterrupt, so that Ctrl-C can end a wait
+        // that has no timeout.
+        if (MP_STATE_THREAD(mp_pending_exception) != MP_OBJ_NULL) {
+            mp_handle_pending(true);
+        }
+    }
 
     if (sent < 0) {
         mp_raise_OSError(-sent);

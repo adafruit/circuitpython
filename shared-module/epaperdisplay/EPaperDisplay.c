@@ -61,14 +61,17 @@ static void epaper_protocol_deinit(void *self) {
     release_epaperdisplay(self);
 }
 
+#if CIRCUITPY_PERSIST_DISPLAY
 static void *epaper_protocol_on_vm_start(void *self) {
     return epaperdisplay_epaperdisplay_on_vm_start(self);
 }
+#endif
 
 static void epaper_protocol_background(void *self) {
     epaperdisplay_epaperdisplay_background(self);
 }
 
+#if CIRCUITPY_PERSIST_DISPLAY
 static bool epaper_protocol_on_vm_stop(void *self_in) {
     epaperdisplay_epaperdisplay_obj_t *self = self_in;
     #if CIRCUITPY_EPAPERDISPLAY_FAST
@@ -82,6 +85,7 @@ static bool epaper_protocol_on_vm_stop(void *self_in) {
     displayio_display_core_on_vm_stop(&self->epaper.core);
     return true;
 }
+#endif
 
 static mp_obj_t epaper_protocol_get_root_group(void *self) {
     return common_hal_epaperdisplay_epaperdisplay_get_root_group(self);
@@ -95,8 +99,10 @@ const displayio_protocol_t epaperdisplay_epaperdisplay_protocol = {
     MP_PROTO_IMPLEMENT(MP_QSTR_protocol_displayio)
     .deinit = epaper_protocol_deinit,
     .is_deinited = epaper_protocol_is_deinited,
+    #if CIRCUITPY_PERSIST_DISPLAY
     .on_vm_start = epaper_protocol_on_vm_start,
     .on_vm_stop = epaper_protocol_on_vm_stop,
+    #endif
     .get_root_group = epaper_protocol_get_root_group,
     .set_root_group = epaper_protocol_set_root_group,
     .background = epaper_protocol_background,

@@ -155,10 +155,8 @@ static void parse_byteorder(mp_obj_t byteorder_obj, pixelbuf_byteorder_details_t
 static mp_obj_t pixelbuf_pixelbuf_obj_get_bpp(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(common_hal_adafruit_pixelbuf_pixelbuf_get_bpp(self_in));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(pixelbuf_pixelbuf_get_bpp_obj, pixelbuf_pixelbuf_obj_get_bpp);
 
-MP_PROPERTY_GETTER(pixelbuf_pixelbuf_bpp_obj,
-    (mp_obj_t)&pixelbuf_pixelbuf_get_bpp_obj);
+MP_PROPERTY_GETTER_FN(pixelbuf_pixelbuf_bpp_obj, pixelbuf_pixelbuf_obj_get_bpp);
 
 
 //|     brightness: float
@@ -169,7 +167,6 @@ MP_PROPERTY_GETTER(pixelbuf_pixelbuf_bpp_obj,
 static mp_obj_t pixelbuf_pixelbuf_obj_get_brightness(mp_obj_t self_in) {
     return mp_obj_new_float(common_hal_adafruit_pixelbuf_pixelbuf_get_brightness(self_in));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(pixelbuf_pixelbuf_get_brightness_obj, pixelbuf_pixelbuf_obj_get_brightness);
 
 
 static mp_obj_t pixelbuf_pixelbuf_obj_set_brightness(mp_obj_t self_in, mp_obj_t value) {
@@ -182,29 +179,26 @@ static mp_obj_t pixelbuf_pixelbuf_obj_set_brightness(mp_obj_t self_in, mp_obj_t 
     common_hal_adafruit_pixelbuf_pixelbuf_set_brightness(self_in, brightness);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(pixelbuf_pixelbuf_set_brightness_obj, pixelbuf_pixelbuf_obj_set_brightness);
 
-MP_PROPERTY_GETSET(pixelbuf_pixelbuf_brightness_obj,
-    (mp_obj_t)&pixelbuf_pixelbuf_get_brightness_obj,
-    (mp_obj_t)&pixelbuf_pixelbuf_set_brightness_obj);
+MP_PROPERTY_GETSET_FN(pixelbuf_pixelbuf_brightness_obj,
+    pixelbuf_pixelbuf_obj_get_brightness,
+    pixelbuf_pixelbuf_obj_set_brightness);
 
 //|     auto_write: bool
 //|     """Whether to automatically write the pixels after each update."""
 static mp_obj_t pixelbuf_pixelbuf_obj_get_auto_write(mp_obj_t self_in) {
     return mp_obj_new_bool(common_hal_adafruit_pixelbuf_pixelbuf_get_auto_write(self_in));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(pixelbuf_pixelbuf_get_auto_write_obj, pixelbuf_pixelbuf_obj_get_auto_write);
 
 
 static mp_obj_t pixelbuf_pixelbuf_obj_set_auto_write(mp_obj_t self_in, mp_obj_t value) {
     common_hal_adafruit_pixelbuf_pixelbuf_set_auto_write(self_in, mp_obj_is_true(value));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(pixelbuf_pixelbuf_set_auto_write_obj, pixelbuf_pixelbuf_obj_set_auto_write);
 
-MP_PROPERTY_GETSET(pixelbuf_pixelbuf_auto_write_obj,
-    (mp_obj_t)&pixelbuf_pixelbuf_get_auto_write_obj,
-    (mp_obj_t)&pixelbuf_pixelbuf_set_auto_write_obj);
+MP_PROPERTY_GETSET_FN(pixelbuf_pixelbuf_auto_write_obj,
+    pixelbuf_pixelbuf_obj_get_auto_write,
+    pixelbuf_pixelbuf_obj_set_auto_write);
 
 //|     byteorder: str
 //|     """byteorder string for the buffer (read-only)"""
@@ -212,10 +206,8 @@ MP_PROPERTY_GETSET(pixelbuf_pixelbuf_auto_write_obj,
 static mp_obj_t pixelbuf_pixelbuf_obj_get_byteorder(mp_obj_t self_in) {
     return common_hal_adafruit_pixelbuf_pixelbuf_get_byteorder_string(self_in);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(pixelbuf_pixelbuf_get_byteorder_str, pixelbuf_pixelbuf_obj_get_byteorder);
 
-MP_PROPERTY_GETTER(pixelbuf_pixelbuf_byteorder_str,
-    (mp_obj_t)&pixelbuf_pixelbuf_get_byteorder_str);
+MP_PROPERTY_GETTER_FN(pixelbuf_pixelbuf_byteorder_str, pixelbuf_pixelbuf_obj_get_byteorder);
 
 static mp_obj_t pixelbuf_pixelbuf_unary_op(mp_unary_op_t op, mp_obj_t self_in) {
     switch (op) {

@@ -261,7 +261,6 @@ static mp_obj_t framebufferio_framebufferdisplay_obj_get_auto_refresh(mp_obj_t s
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_framebufferio_framebufferdisplay_get_auto_refresh(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(framebufferio_framebufferdisplay_get_auto_refresh_obj, framebufferio_framebufferdisplay_obj_get_auto_refresh);
 
 static mp_obj_t framebufferio_framebufferdisplay_obj_set_auto_refresh(mp_obj_t self_in, mp_obj_t auto_refresh) {
     framebufferio_framebufferdisplay_obj_t *self = native_display(self_in);
@@ -271,11 +270,10 @@ static mp_obj_t framebufferio_framebufferdisplay_obj_set_auto_refresh(mp_obj_t s
 
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(framebufferio_framebufferdisplay_set_auto_refresh_obj, framebufferio_framebufferdisplay_obj_set_auto_refresh);
 
-MP_PROPERTY_GETSET(framebufferio_framebufferdisplay_auto_refresh_obj,
-    (mp_obj_t)&framebufferio_framebufferdisplay_get_auto_refresh_obj,
-    (mp_obj_t)&framebufferio_framebufferdisplay_set_auto_refresh_obj);
+MP_PROPERTY_GETSET_FN(framebufferio_framebufferdisplay_auto_refresh_obj,
+    framebufferio_framebufferdisplay_obj_get_auto_refresh,
+    framebufferio_framebufferdisplay_obj_set_auto_refresh);
 
 //|     brightness: float
 //|     """The brightness of the display as a float. 0.0 is off and 1.0 is full brightness."""
@@ -288,7 +286,6 @@ static mp_obj_t framebufferio_framebufferdisplay_obj_get_brightness(mp_obj_t sel
     }
     return mp_obj_new_float(brightness);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(framebufferio_framebufferdisplay_get_brightness_obj, framebufferio_framebufferdisplay_obj_get_brightness);
 
 static mp_obj_t framebufferio_framebufferdisplay_obj_set_brightness(mp_obj_t self_in, mp_obj_t brightness_obj) {
     framebufferio_framebufferdisplay_obj_t *self = native_display(self_in);
@@ -303,11 +300,10 @@ static mp_obj_t framebufferio_framebufferdisplay_obj_set_brightness(mp_obj_t sel
     }
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(framebufferio_framebufferdisplay_set_brightness_obj, framebufferio_framebufferdisplay_obj_set_brightness);
 
-MP_PROPERTY_GETSET(framebufferio_framebufferdisplay_brightness_obj,
-    (mp_obj_t)&framebufferio_framebufferdisplay_get_brightness_obj,
-    (mp_obj_t)&framebufferio_framebufferdisplay_set_brightness_obj);
+MP_PROPERTY_GETSET_FN(framebufferio_framebufferdisplay_brightness_obj,
+    framebufferio_framebufferdisplay_obj_get_brightness,
+    framebufferio_framebufferdisplay_obj_set_brightness);
 
 //|     width: int
 //|     """Gets the width of the framebuffer"""
@@ -316,10 +312,9 @@ static mp_obj_t framebufferio_framebufferdisplay_obj_get_width(mp_obj_t self_in)
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_framebufferio_framebufferdisplay_get_width(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(framebufferio_framebufferdisplay_get_width_obj, framebufferio_framebufferdisplay_obj_get_width);
 
-MP_PROPERTY_GETTER(framebufferio_framebufferdisplay_width_obj,
-    (mp_obj_t)&framebufferio_framebufferdisplay_get_width_obj);
+MP_PROPERTY_GETTER_FN(framebufferio_framebufferdisplay_width_obj,
+    framebufferio_framebufferdisplay_obj_get_width);
 
 //|     height: int
 //|     """Gets the height of the framebuffer"""
@@ -328,10 +323,9 @@ static mp_obj_t framebufferio_framebufferdisplay_obj_get_height(mp_obj_t self_in
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_framebufferio_framebufferdisplay_get_height(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(framebufferio_framebufferdisplay_get_height_obj, framebufferio_framebufferdisplay_obj_get_height);
 
-MP_PROPERTY_GETTER(framebufferio_framebufferdisplay_height_obj,
-    (mp_obj_t)&framebufferio_framebufferdisplay_get_height_obj);
+MP_PROPERTY_GETTER_FN(framebufferio_framebufferdisplay_height_obj,
+    framebufferio_framebufferdisplay_obj_get_height);
 
 //|     rotation: int
 //|     """The rotation of the display as an int in degrees."""
@@ -340,19 +334,17 @@ static mp_obj_t framebufferio_framebufferdisplay_obj_get_rotation(mp_obj_t self_
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_framebufferio_framebufferdisplay_get_rotation(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(framebufferio_framebufferdisplay_get_rotation_obj, framebufferio_framebufferdisplay_obj_get_rotation);
 static mp_obj_t framebufferio_framebufferdisplay_obj_set_rotation(mp_obj_t self_in, mp_obj_t value) {
     framebufferio_framebufferdisplay_obj_t *self = native_display(self_in);
     check_for_deinit(self);
     common_hal_framebufferio_framebufferdisplay_set_rotation(self, mp_obj_get_int(value));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(framebufferio_framebufferdisplay_set_rotation_obj, framebufferio_framebufferdisplay_obj_set_rotation);
 
 
-MP_PROPERTY_GETSET(framebufferio_framebufferdisplay_rotation_obj,
-    (mp_obj_t)&framebufferio_framebufferdisplay_get_rotation_obj,
-    (mp_obj_t)&framebufferio_framebufferdisplay_set_rotation_obj);
+MP_PROPERTY_GETSET_FN(framebufferio_framebufferdisplay_rotation_obj,
+    framebufferio_framebufferdisplay_obj_get_rotation,
+    framebufferio_framebufferdisplay_obj_set_rotation);
 
 //|     framebuffer: circuitpython_typing.FrameBuffer
 //|     """The framebuffer being used by the display"""
@@ -362,10 +354,9 @@ static mp_obj_t framebufferio_framebufferdisplay_obj_get_framebuffer(mp_obj_t se
     check_for_deinit(self);
     return common_hal_framebufferio_framebufferdisplay_get_framebuffer(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(framebufferio_framebufferdisplay_get_framebuffer_obj, framebufferio_framebufferdisplay_obj_get_framebuffer);
 
-MP_PROPERTY_GETTER(framebufferio_framebufferframebuffer_obj,
-    (mp_obj_t)&framebufferio_framebufferdisplay_get_framebuffer_obj);
+MP_PROPERTY_GETTER_FN(framebufferio_framebufferframebuffer_obj,
+    framebufferio_framebufferdisplay_obj_get_framebuffer);
 
 
 //|     def fill_row(self, y: int, buffer: WriteableBuffer) -> WriteableBuffer:
@@ -453,7 +444,6 @@ static mp_obj_t framebufferio_framebufferdisplay_obj_get_root_group(mp_obj_t sel
     check_for_deinit(self);
     return common_hal_framebufferio_framebufferdisplay_get_root_group(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(framebufferio_framebufferdisplay_get_root_group_obj, framebufferio_framebufferdisplay_obj_get_root_group);
 
 static mp_obj_t framebufferio_framebufferdisplay_obj_set_root_group(mp_obj_t self_in, mp_obj_t group_in) {
     framebufferio_framebufferdisplay_obj_t *self = native_display(self_in);
@@ -475,11 +465,10 @@ static mp_obj_t framebufferio_framebufferdisplay_obj_set_root_group(mp_obj_t sel
     }
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(framebufferio_framebufferdisplay_set_root_group_obj, framebufferio_framebufferdisplay_obj_set_root_group);
 
-MP_PROPERTY_GETSET(framebufferio_framebufferdisplay_root_group_obj,
-    (mp_obj_t)&framebufferio_framebufferdisplay_get_root_group_obj,
-    (mp_obj_t)&framebufferio_framebufferdisplay_set_root_group_obj);
+MP_PROPERTY_GETSET_FN(framebufferio_framebufferdisplay_root_group_obj,
+    framebufferio_framebufferdisplay_obj_get_root_group,
+    framebufferio_framebufferdisplay_obj_set_root_group);
 
 static const mp_rom_map_elem_t framebufferio_framebufferdisplay_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_deinit), MP_ROM_PTR(&framebufferio_framebufferdisplay_deinit_obj) },

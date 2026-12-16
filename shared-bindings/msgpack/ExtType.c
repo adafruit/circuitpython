@@ -44,7 +44,6 @@ static mp_obj_t mod_msgpack_exttype_get_code(mp_obj_t self_in) {
     mod_msgpack_extype_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return MP_OBJ_NEW_SMALL_INT(self->code);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(mod_msgpack_exttype_get_code_obj, mod_msgpack_exttype_get_code);
 
 static mp_obj_t mod_msgpack_exttype_set_code(mp_obj_t self_in, mp_obj_t code_in) {
     mod_msgpack_extype_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -55,11 +54,10 @@ static mp_obj_t mod_msgpack_exttype_set_code(mp_obj_t self_in, mp_obj_t code_in)
     self->code = code;
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(mod_msgpack_exttype_set_code_obj, mod_msgpack_exttype_set_code);
 
-MP_PROPERTY_GETSET(mod_msgpack_exttype_code_obj,
-    (mp_obj_t)&mod_msgpack_exttype_get_code_obj,
-    (mp_obj_t)&mod_msgpack_exttype_set_code_obj);
+MP_PROPERTY_GETSET_FN(mod_msgpack_exttype_code_obj,
+    mod_msgpack_exttype_get_code,
+    mod_msgpack_exttype_set_code);
 
 //|     data: bytes
 //|     """Data."""
@@ -70,18 +68,16 @@ static mp_obj_t mod_msgpack_exttype_get_data(mp_obj_t self_in) {
     mod_msgpack_extype_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return self->data;
 }
-MP_DEFINE_CONST_FUN_OBJ_1(mod_msgpack_exttype_get_data_obj, mod_msgpack_exttype_get_data);
 
 static mp_obj_t mod_msgpack_exttype_set_data(mp_obj_t self_in, mp_obj_t data_in) {
     mod_msgpack_extype_obj_t *self = MP_OBJ_TO_PTR(self_in);
     self->data = data_in;
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(mod_msgpack_exttype_set_data_obj, mod_msgpack_exttype_set_data);
 
-MP_PROPERTY_GETSET(mod_msgpack_exttype_data_obj,
-    (mp_obj_t)&mod_msgpack_exttype_get_data_obj,
-    (mp_obj_t)&mod_msgpack_exttype_set_data_obj);
+MP_PROPERTY_GETSET_FN(mod_msgpack_exttype_data_obj,
+    mod_msgpack_exttype_get_data,
+    mod_msgpack_exttype_set_data);
 
 static mp_rom_map_elem_t mod_msgpack_exttype_locals_dict_table[] = {
     // Properties

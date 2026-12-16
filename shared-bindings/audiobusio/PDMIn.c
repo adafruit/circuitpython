@@ -206,10 +206,8 @@ static mp_obj_t audiobusio_pdmin_obj_get_sample_rate(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_audiobusio_pdmin_get_sample_rate(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiobusio_pdmin_get_sample_rate_obj, audiobusio_pdmin_obj_get_sample_rate);
 
-MP_PROPERTY_GETTER(audiobusio_pdmin_sample_rate_obj,
-    (mp_obj_t)&audiobusio_pdmin_get_sample_rate_obj);
+MP_PROPERTY_GETTER_FN(audiobusio_pdmin_sample_rate_obj, audiobusio_pdmin_obj_get_sample_rate);
 
 static const mp_rom_map_elem_t audiobusio_pdmin_locals_dict_table[] = {
     // Methods

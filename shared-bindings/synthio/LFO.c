@@ -122,10 +122,8 @@ static mp_obj_t synthio_lfo_get_waveform(mp_obj_t self_in) {
     synthio_lfo_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_synthio_lfo_get_waveform_obj(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(synthio_lfo_get_waveform_obj, synthio_lfo_get_waveform);
 
-MP_PROPERTY_GETTER(synthio_lfo_waveform_obj,
-    (mp_obj_t)&synthio_lfo_get_waveform_obj);
+MP_PROPERTY_GETTER_FN(synthio_lfo_waveform_obj, synthio_lfo_get_waveform);
 
 //|     rate: BlockInput
 //|     """The rate (in Hz) at which the LFO cycles through its waveform"""
@@ -133,17 +131,13 @@ static mp_obj_t synthio_lfo_get_rate(mp_obj_t self_in) {
     synthio_lfo_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_synthio_lfo_get_rate_obj(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(synthio_lfo_get_rate_obj, synthio_lfo_get_rate);
 
 static mp_obj_t synthio_lfo_set_rate(mp_obj_t self_in, mp_obj_t arg) {
     synthio_lfo_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_synthio_lfo_set_rate_obj(self, arg);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(synthio_lfo_set_rate_obj, synthio_lfo_set_rate);
-MP_PROPERTY_GETSET(synthio_lfo_rate_obj,
-    (mp_obj_t)&synthio_lfo_get_rate_obj,
-    (mp_obj_t)&synthio_lfo_set_rate_obj);
+MP_PROPERTY_GETSET_FN(synthio_lfo_rate_obj, synthio_lfo_get_rate, synthio_lfo_set_rate);
 
 
 //|     offset: BlockInput
@@ -152,17 +146,13 @@ static mp_obj_t synthio_lfo_get_offset(mp_obj_t self_in) {
     synthio_lfo_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_synthio_lfo_get_offset_obj(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(synthio_lfo_get_offset_obj, synthio_lfo_get_offset);
 
 static mp_obj_t synthio_lfo_set_offset(mp_obj_t self_in, mp_obj_t arg) {
     synthio_lfo_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_synthio_lfo_set_offset_obj(self, arg);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(synthio_lfo_set_offset_obj, synthio_lfo_set_offset);
-MP_PROPERTY_GETSET(synthio_lfo_offset_obj,
-    (mp_obj_t)&synthio_lfo_get_offset_obj,
-    (mp_obj_t)&synthio_lfo_set_offset_obj);
+MP_PROPERTY_GETSET_FN(synthio_lfo_offset_obj, synthio_lfo_get_offset, synthio_lfo_set_offset);
 
 //|     phase_offset: BlockInput
 //|     """An additive value applied to the LFO's phase"""
@@ -170,17 +160,15 @@ static mp_obj_t synthio_lfo_get_phase_offset(mp_obj_t self_in) {
     synthio_lfo_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_synthio_lfo_get_phase_offset_obj(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(synthio_lfo_get_phase_offset_obj, synthio_lfo_get_phase_offset);
 
 static mp_obj_t synthio_lfo_set_phase_offset(mp_obj_t self_in, mp_obj_t arg) {
     synthio_lfo_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_synthio_lfo_set_phase_offset_obj(self, arg);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(synthio_lfo_set_phase_offset_obj, synthio_lfo_set_phase_offset);
-MP_PROPERTY_GETSET(synthio_lfo_phase_offset_obj,
-    (mp_obj_t)&synthio_lfo_get_phase_offset_obj,
-    (mp_obj_t)&synthio_lfo_set_phase_offset_obj);
+MP_PROPERTY_GETSET_FN(synthio_lfo_phase_offset_obj,
+    synthio_lfo_get_phase_offset,
+    synthio_lfo_set_phase_offset);
 
 //|     scale: BlockInput
 //|     """An multiplier value applied to the LFO's output"""
@@ -188,17 +176,13 @@ static mp_obj_t synthio_lfo_get_scale(mp_obj_t self_in) {
     synthio_lfo_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_synthio_lfo_get_scale_obj(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(synthio_lfo_get_scale_obj, synthio_lfo_get_scale);
 
 static mp_obj_t synthio_lfo_set_scale(mp_obj_t self_in, mp_obj_t arg) {
     synthio_lfo_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_synthio_lfo_set_scale_obj(self, arg);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(synthio_lfo_set_scale_obj, synthio_lfo_set_scale);
-MP_PROPERTY_GETSET(synthio_lfo_scale_obj,
-    (mp_obj_t)&synthio_lfo_get_scale_obj,
-    (mp_obj_t)&synthio_lfo_set_scale_obj);
+MP_PROPERTY_GETSET_FN(synthio_lfo_scale_obj, synthio_lfo_get_scale, synthio_lfo_set_scale);
 
 //|
 //|     once: bool
@@ -209,17 +193,13 @@ static mp_obj_t synthio_lfo_get_once(mp_obj_t self_in) {
     synthio_lfo_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_bool(common_hal_synthio_lfo_get_once(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(synthio_lfo_get_once_obj, synthio_lfo_get_once);
 
 static mp_obj_t synthio_lfo_set_once(mp_obj_t self_in, mp_obj_t arg) {
     synthio_lfo_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_synthio_lfo_set_once(self, mp_obj_is_true(arg));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(synthio_lfo_set_once_obj, synthio_lfo_set_once);
-MP_PROPERTY_GETSET(synthio_lfo_once_obj,
-    (mp_obj_t)&synthio_lfo_get_once_obj,
-    (mp_obj_t)&synthio_lfo_set_once_obj);
+MP_PROPERTY_GETSET_FN(synthio_lfo_once_obj, synthio_lfo_get_once, synthio_lfo_set_once);
 
 
 //|
@@ -229,17 +209,15 @@ static mp_obj_t synthio_lfo_get_interpolate(mp_obj_t self_in) {
     synthio_lfo_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_bool(common_hal_synthio_lfo_get_interpolate(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(synthio_lfo_get_interpolate_obj, synthio_lfo_get_interpolate);
 
 static mp_obj_t synthio_lfo_set_interpolate(mp_obj_t self_in, mp_obj_t arg) {
     synthio_lfo_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_synthio_lfo_set_interpolate(self, mp_obj_is_true(arg));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(synthio_lfo_set_interpolate_obj, synthio_lfo_set_interpolate);
-MP_PROPERTY_GETSET(synthio_lfo_interpolate_obj,
-    (mp_obj_t)&synthio_lfo_get_interpolate_obj,
-    (mp_obj_t)&synthio_lfo_set_interpolate_obj);
+MP_PROPERTY_GETSET_FN(synthio_lfo_interpolate_obj,
+    synthio_lfo_get_interpolate,
+    synthio_lfo_set_interpolate);
 
 
 //|
@@ -249,10 +227,8 @@ static mp_obj_t synthio_lfo_get_phase(mp_obj_t self_in) {
     synthio_lfo_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_float(common_hal_synthio_lfo_get_phase(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(synthio_lfo_get_phase_obj, synthio_lfo_get_phase);
 
-MP_PROPERTY_GETTER(synthio_lfo_phase_obj,
-    (mp_obj_t)&synthio_lfo_get_phase_obj);
+MP_PROPERTY_GETTER_FN(synthio_lfo_phase_obj, synthio_lfo_get_phase);
 
 
 //|
@@ -262,10 +238,8 @@ static mp_obj_t synthio_lfo_get_value(mp_obj_t self_in) {
     synthio_lfo_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_float(common_hal_synthio_lfo_get_value(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(synthio_lfo_get_value_obj, synthio_lfo_get_value);
 
-MP_PROPERTY_GETTER(synthio_lfo_value_obj,
-    (mp_obj_t)&synthio_lfo_get_value_obj);
+MP_PROPERTY_GETTER_FN(synthio_lfo_value_obj, synthio_lfo_get_value);
 
 
 //|

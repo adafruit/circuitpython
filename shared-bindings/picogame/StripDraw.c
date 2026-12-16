@@ -120,46 +120,38 @@ static mp_obj_t picogame_stripdraw_make_new(const mp_obj_type_t *type, size_t n_
 static mp_obj_t sd_get_x(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(((picogame_stripdraw_obj_t *)MP_OBJ_TO_PTR(self_in))->x);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(sd_get_x_obj, sd_get_x);
 static mp_obj_t sd_set_x(mp_obj_t self_in, mp_obj_t v) {
     ((picogame_stripdraw_obj_t *)MP_OBJ_TO_PTR(self_in))->x = mp_obj_get_int(v);
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(sd_set_x_obj, sd_set_x);
-MP_PROPERTY_GETSET(sd_x_obj, (mp_obj_t)&sd_get_x_obj, (mp_obj_t)&sd_set_x_obj);
+MP_PROPERTY_GETSET_FN(sd_x_obj, sd_get_x, sd_set_x);
 
 static mp_obj_t sd_get_y(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(((picogame_stripdraw_obj_t *)MP_OBJ_TO_PTR(self_in))->y);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(sd_get_y_obj, sd_get_y);
 static mp_obj_t sd_set_y(mp_obj_t self_in, mp_obj_t v) {
     ((picogame_stripdraw_obj_t *)MP_OBJ_TO_PTR(self_in))->y = mp_obj_get_int(v);
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(sd_set_y_obj, sd_set_y);
-MP_PROPERTY_GETSET(sd_y_obj, (mp_obj_t)&sd_get_y_obj, (mp_obj_t)&sd_set_y_obj);
+MP_PROPERTY_GETSET_FN(sd_y_obj, sd_get_y, sd_set_y);
 
 static mp_obj_t sd_get_width(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(((picogame_stripdraw_obj_t *)MP_OBJ_TO_PTR(self_in))->w);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(sd_get_width_obj, sd_get_width);
 static mp_obj_t sd_set_width(mp_obj_t self_in, mp_obj_t v) {
     ((picogame_stripdraw_obj_t *)MP_OBJ_TO_PTR(self_in))->w = mp_obj_get_int(v);
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(sd_set_width_obj, sd_set_width);
-MP_PROPERTY_GETSET(sd_width_obj, (mp_obj_t)&sd_get_width_obj, (mp_obj_t)&sd_set_width_obj);
+MP_PROPERTY_GETSET_FN(sd_width_obj, sd_get_width, sd_set_width);
 
 static mp_obj_t sd_get_height(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(((picogame_stripdraw_obj_t *)MP_OBJ_TO_PTR(self_in))->h);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(sd_get_height_obj, sd_get_height);
 static mp_obj_t sd_set_height(mp_obj_t self_in, mp_obj_t v) {
     ((picogame_stripdraw_obj_t *)MP_OBJ_TO_PTR(self_in))->h = mp_obj_get_int(v);
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(sd_set_height_obj, sd_set_height);
-MP_PROPERTY_GETSET(sd_height_obj, (mp_obj_t)&sd_get_height_obj, (mp_obj_t)&sd_set_height_obj);
+MP_PROPERTY_GETSET_FN(sd_height_obj, sd_get_height, sd_set_height);
 
 //|     always_dirty: bool
 //|     """When `True` (the default) the rectangle repaints every frame, for animated
@@ -170,13 +162,11 @@ MP_PROPERTY_GETSET(sd_height_obj, (mp_obj_t)&sd_get_height_obj, (mp_obj_t)&sd_se
 static mp_obj_t sd_get_always_dirty(mp_obj_t self_in) {
     return mp_obj_new_bool(((picogame_stripdraw_obj_t *)MP_OBJ_TO_PTR(self_in))->always_dirty);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(sd_get_always_dirty_obj, sd_get_always_dirty);
 static mp_obj_t sd_set_always_dirty(mp_obj_t self_in, mp_obj_t v) {
     ((picogame_stripdraw_obj_t *)MP_OBJ_TO_PTR(self_in))->always_dirty = mp_obj_is_true(v);
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(sd_set_always_dirty_obj, sd_set_always_dirty);
-MP_PROPERTY_GETSET(sd_always_dirty_obj, (mp_obj_t)&sd_get_always_dirty_obj, (mp_obj_t)&sd_set_always_dirty_obj);
+MP_PROPERTY_GETSET_FN(sd_always_dirty_obj, sd_get_always_dirty, sd_set_always_dirty);
 
 //|     def invalidate(self, x: int = 0, y: int = 0, w: int = 0, h: int = 0) -> None:
 //|         """Mark the layer dirty so it repaints on the next refresh; only needed

@@ -75,7 +75,7 @@ void common_hal_is31fl3741_framebuffer_reconstruct(is31fl3741_framebuffer_obj_t 
         }
 
         self->framebuffer = NULL;
-        self->bufinfo.buf = port_malloc(self->bufsize, false);
+        self->bufinfo.buf = port_malloc_zero(self->bufsize, false);
         if (self->bufinfo.buf == NULL) {
             return;
         }

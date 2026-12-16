@@ -169,10 +169,8 @@ static mp_obj_t espnow_get_send_success(const mp_obj_t self_in) {
     espnow_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_int_from_uint(self->send_success);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(espnow_get_send_success_obj, espnow_get_send_success);
 
-MP_PROPERTY_GETTER(espnow_send_success_obj,
-    (mp_obj_t)&espnow_get_send_success_obj);
+MP_PROPERTY_GETTER_FN(espnow_send_success_obj, espnow_get_send_success);
 
 //|     send_failure: int
 //|     """The number of failed tx packets ``ESP_NOW_SEND_FAIL``. (read-only)"""
@@ -181,10 +179,8 @@ static mp_obj_t espnow_send_get_failure(const mp_obj_t self_in) {
     espnow_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_int_from_uint(self->send_failure);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(espnow_send_get_failure_obj, espnow_send_get_failure);
 
-MP_PROPERTY_GETTER(espnow_send_failure_obj,
-    (mp_obj_t)&espnow_send_get_failure_obj);
+MP_PROPERTY_GETTER_FN(espnow_send_failure_obj, espnow_send_get_failure);
 
 //|     read_success: int
 //|     """The number of rx packets captured in the buffer. (read-only)"""
@@ -193,10 +189,8 @@ static mp_obj_t espnow_get_read_success(const mp_obj_t self_in) {
     espnow_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_int_from_uint(self->read_success);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(espnow_get_read_success_obj, espnow_get_read_success);
 
-MP_PROPERTY_GETTER(espnow_read_success_obj,
-    (mp_obj_t)&espnow_get_read_success_obj);
+MP_PROPERTY_GETTER_FN(espnow_read_success_obj, espnow_get_read_success);
 
 //|     read_failure: int
 //|     """The number of dropped rx packets due to buffer overflow. (read-only)"""
@@ -205,10 +199,8 @@ static mp_obj_t espnow_read_get_failure(const mp_obj_t self_in) {
     espnow_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_int_from_uint(self->read_failure);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(espnow_read_get_failure_obj, espnow_read_get_failure);
 
-MP_PROPERTY_GETTER(espnow_read_failure_obj,
-    (mp_obj_t)&espnow_read_get_failure_obj);
+MP_PROPERTY_GETTER_FN(espnow_read_failure_obj, espnow_read_get_failure);
 
 //|     def set_pmk(self, pmk: ReadableBuffer) -> None:
 //|         """Set the ESP-NOW Primary Master Key (pmk) for encrypted communications.
@@ -231,10 +223,8 @@ static mp_obj_t espnow_get_buffer_size(const mp_obj_t self_in) {
     espnow_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_int_from_uint(self->recv_buffer_size);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(espnow_get_buffer_size_obj, espnow_get_buffer_size);
 
-MP_PROPERTY_GETTER(espnow_buffer_size_obj,
-    (mp_obj_t)&espnow_get_buffer_size_obj);
+MP_PROPERTY_GETTER_FN(espnow_buffer_size_obj, espnow_get_buffer_size);
 
 //|     phy_rate: int
 //|     """The ESP-NOW physical layer rate.
@@ -247,7 +237,6 @@ static mp_obj_t espnow_get_phy_rate(const mp_obj_t self_in) {
     espnow_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return MP_OBJ_NEW_SMALL_INT(self->phy_rate);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(espnow_get_phy_rate_obj, espnow_get_phy_rate);
 
 static mp_obj_t espnow_set_phy_rate(const mp_obj_t self_in, const mp_obj_t value) {
     espnow_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -255,11 +244,8 @@ static mp_obj_t espnow_set_phy_rate(const mp_obj_t self_in, const mp_obj_t value
     common_hal_espnow_set_phy_rate(self, mp_obj_get_int(value));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(espnow_set_phy_rate_obj, espnow_set_phy_rate);
 
-MP_PROPERTY_GETSET(espnow_phy_rate_obj,
-    (mp_obj_t)&espnow_get_phy_rate_obj,
-    (mp_obj_t)&espnow_set_phy_rate_obj);
+MP_PROPERTY_GETSET_FN(espnow_phy_rate_obj, espnow_get_phy_rate, espnow_set_phy_rate);
 
 // --- Peer Related Properties ---
 
@@ -270,10 +256,8 @@ static mp_obj_t espnow_get_peers(mp_obj_t self_in) {
     espnow_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return MP_OBJ_FROM_PTR(self->peers);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(espnow_get_peers_obj, espnow_get_peers);
 
-MP_PROPERTY_GETTER(espnow_peers_obj,
-    (mp_obj_t)&espnow_get_peers_obj);
+MP_PROPERTY_GETTER_FN(espnow_peers_obj, espnow_get_peers);
 
 static const mp_rom_map_elem_t espnow_locals_dict_table[] = {
     // Context managers

@@ -252,7 +252,6 @@ static mp_obj_t rgbmatrix_rgbmatrix_get_brightness(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_float(common_hal_rgbmatrix_rgbmatrix_get_paused(self)? 0.0f : 1.0f);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(rgbmatrix_rgbmatrix_get_brightness_obj, rgbmatrix_rgbmatrix_get_brightness);
 
 static mp_obj_t rgbmatrix_rgbmatrix_set_brightness(mp_obj_t self_in, mp_obj_t value_in) {
     rgbmatrix_rgbmatrix_obj_t *self = displayio_proxy_native(self_in, &rgbmatrix_RGBMatrix_type);
@@ -265,11 +264,10 @@ static mp_obj_t rgbmatrix_rgbmatrix_set_brightness(mp_obj_t self_in, mp_obj_t va
 
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(rgbmatrix_rgbmatrix_set_brightness_obj, rgbmatrix_rgbmatrix_set_brightness);
 
-MP_PROPERTY_GETSET(rgbmatrix_rgbmatrix_brightness_obj,
-    (mp_obj_t)&rgbmatrix_rgbmatrix_get_brightness_obj,
-    (mp_obj_t)&rgbmatrix_rgbmatrix_set_brightness_obj);
+MP_PROPERTY_GETSET_FN(rgbmatrix_rgbmatrix_brightness_obj,
+    rgbmatrix_rgbmatrix_get_brightness,
+    rgbmatrix_rgbmatrix_set_brightness);
 
 //|     def refresh(self) -> None:
 //|         """Transmits the color data in the buffer to the pixels so that
@@ -291,9 +289,7 @@ static mp_obj_t rgbmatrix_rgbmatrix_get_width(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_rgbmatrix_rgbmatrix_get_width(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(rgbmatrix_rgbmatrix_get_width_obj, rgbmatrix_rgbmatrix_get_width);
-MP_PROPERTY_GETTER(rgbmatrix_rgbmatrix_width_obj,
-    (mp_obj_t)&rgbmatrix_rgbmatrix_get_width_obj);
+MP_PROPERTY_GETTER_FN(rgbmatrix_rgbmatrix_width_obj, rgbmatrix_rgbmatrix_get_width);
 
 //|     height: int
 //|     """The height of the display, in pixels"""
@@ -304,10 +300,8 @@ static mp_obj_t rgbmatrix_rgbmatrix_get_height(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_rgbmatrix_rgbmatrix_get_height(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(rgbmatrix_rgbmatrix_get_height_obj, rgbmatrix_rgbmatrix_get_height);
 
-MP_PROPERTY_GETTER(rgbmatrix_rgbmatrix_height_obj,
-    (mp_obj_t)&rgbmatrix_rgbmatrix_get_height_obj);
+MP_PROPERTY_GETTER_FN(rgbmatrix_rgbmatrix_height_obj, rgbmatrix_rgbmatrix_get_height);
 
 static const mp_rom_map_elem_t rgbmatrix_rgbmatrix_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_deinit), MP_ROM_PTR(&rgbmatrix_rgbmatrix_deinit_obj) },
