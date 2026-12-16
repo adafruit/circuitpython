@@ -217,7 +217,7 @@ static void mp_obj_class_lookup(struct class_lookup_data *lookup, const mp_obj_t
             mp_map_elem_t *elem = mp_map_lookup(locals_map, MP_OBJ_NEW_QSTR(lookup->attr), MP_MAP_LOOKUP);
             if (elem != NULL) {
                 // CIRCUITPY-CHANGE: pass the native object, except to PixelBuf and the default __enter__ and __exit__.
-                if (!lookup->is_type && lookup->obj != NULL && mp_obj_is_native_type(type) &&
+                if (!lookup->is_type && lookup->obj != NULL && mp_obj_is_instance_type(lookup->obj->base.type) && mp_obj_is_native_type(type) &&
                     type != &mp_type_object && !native_type_wants_instance(type) &&
                     #if (CIRCUITPY && !MICROPY_DYNAMIC_COMPILER) || defined(MICROPY_UNIX_COVERAGE)
                     elem->value != MP_OBJ_FROM_PTR(&default___exit___obj) &&
