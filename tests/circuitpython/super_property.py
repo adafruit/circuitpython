@@ -21,8 +21,14 @@ class Child(Parent):
     def prop(self):
         return (super().prop, self.c)
 
+    @classmethod
+    def prop_from_class(cls):
+        return type(super().prop).__name__
+
 
 print(Child(1, 2, 3).prop)
+# In a classmethod, super().prop is the property itself.
+print(Child.prop_from_class())
 
 
 class Descriptor:
@@ -38,5 +44,11 @@ class Derived(Base):
     def get_desc(self):
         return super().desc
 
+    @classmethod
+    def get_desc_from_class(cls):
+        return super().desc
+
 
 print(Derived().get_desc())
+# In a classmethod, __get__() is passed None and the class.
+print(Derived.get_desc_from_class())
