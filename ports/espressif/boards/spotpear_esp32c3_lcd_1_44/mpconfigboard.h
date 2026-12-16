@@ -11,4 +11,3 @@
 #define MICROPY_HW_MCU_NAME         "ESP32-C3FH4"
 
 #define MICROPY_HW_LED_STATUS       (&pin_GPIO11)
-#define CIRCUITPY_BOOT_BUTTON       (&pin_GPIO9)

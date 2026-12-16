@@ -11,6 +11,9 @@
 #define MICROPY_HW_BOARD_NAME       "LILYGO TTGO T-DISPLAY v1.1 4M"
 #define MICROPY_HW_MCU_NAME         "ESP32"
 
+// For entering safe mode and BLE discovery mode.
+#define CIRCUITPY_BOOT_BUTTON       (&pin_GPIO0)
+
 // UART pins attached to the USB-serial converter chip
 #define CIRCUITPY_CONSOLE_UART_TX (&pin_GPIO1)
 #define CIRCUITPY_CONSOLE_UART_RX (&pin_GPIO3)
