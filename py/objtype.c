@@ -34,14 +34,9 @@
 #include "py/runtime.h"
 // CIRCUITPY-CHANGE
 #include "shared/runtime/context_manager_helpers.h"
-#if CIRCUITPY_PIXELBUF
-#include "shared-bindings/adafruit_pixelbuf/PixelBuf.h"
-#endif
-#if defined(MICROPY_UNIX_COVERAGE)
-extern const mp_obj_type_t native_base_class_type;
-#endif
 // CIRCUITPY-CHANGE
 #include "py/objproperty.h"
+#include "py/proto.h"
 
 #if MICROPY_DEBUG_VERBOSE // print debugging info
 #define DEBUG_PRINT (1)
@@ -94,6 +89,17 @@ static int instance_count_native_bases(const mp_obj_type_t *type, const mp_obj_t
     }
 }
 
+// CIRCUITPY-CHANGE: some native types call methods of their Python subclass, so give them the instance.
+static void instance_make_native(mp_obj_instance_t *self, const mp_obj_type_t *native_base, size_t n_args, size_t n_kw, const mp_obj_t *args) {
+    self->subobj[0] = MP_OBJ_TYPE_GET_SLOT(native_base, make_new)(native_base, n_args, n_kw, args);
+    #if CIRCUITPY_PIXELBUF || defined(MICROPY_UNIX_COVERAGE)
+    const mp_subclass_p_t *proto = mp_proto_get(MP_QSTR_protocol_subclass, self->subobj[0]);
+    if (proto != NULL) {
+        proto->set_instance(self->subobj[0], MP_OBJ_FROM_PTR(self));
+    }
+    #endif
+}
+
 // CIRCUITPY-CHANGE: support superclass constructors that take kw args
 // This wrapper function allows a subclass of a native type to call the
 // __init__() method (corresponding to type->make_new) of the native type.
@@ -116,7 +122,7 @@ static mp_obj_t native_base_init_wrapper(size_t n_args, const mp_obj_t *pos_args
     if (n_kw) {
         memcpy(args2 + n_args, kw_args->table, 2 * n_kw * sizeof(mp_obj_t));
     }
-    self->subobj[0] = MP_OBJ_TYPE_GET_SLOT(native_base, make_new)(native_base, n_args, n_kw, args2);
+    instance_make_native(self, native_base, n_args, n_kw, args2);
     m_del(mp_obj_t, args2, n_args + 2 * n_kw);
 
     return mp_const_none;
@@ -150,21 +156,6 @@ void mp_obj_assert_native_inited(mp_obj_t native_object) {
     if (native_object == MP_OBJ_FROM_PTR(&mp_native_base_init_wrapper_obj)) {
         mp_raise_NotImplementedError(MP_ERROR_TEXT("Call super().__init__() before accessing native object."));
     }
-}
-
-// CIRCUITPY-CHANGE: native types that call methods of their Python subclass need the instance as self.
-static inline bool native_type_wants_instance(const mp_obj_type_t *type) {
-    #if CIRCUITPY_PIXELBUF
-    if (type == &pixelbuf_pixelbuf_type) {
-        return true;
-    }
-    #endif
-    #if defined(MICROPY_UNIX_COVERAGE)
-    if (type == &native_base_class_type) {
-        return true;
-    }
-    #endif
-    return false;
 }
 
 // TODO
@@ -216,9 +207,9 @@ static void mp_obj_class_lookup(struct class_lookup_data *lookup, const mp_obj_t
             mp_map_t *locals_map = &MP_OBJ_TYPE_GET_SLOT(type, locals_dict)->map;
             mp_map_elem_t *elem = mp_map_lookup(locals_map, MP_OBJ_NEW_QSTR(lookup->attr), MP_MAP_LOOKUP);
             if (elem != NULL) {
-                // CIRCUITPY-CHANGE: pass the native object, except to PixelBuf and the default __enter__ and __exit__.
-                if (!lookup->is_type && lookup->obj != NULL && mp_obj_is_instance_type(lookup->obj->base.type) && mp_obj_is_native_type(type) &&
-                    type != &mp_type_object && !native_type_wants_instance(type) &&
+                // CIRCUITPY-CHANGE: pass the native object, except to the default __enter__ and __exit__.
+                if (!lookup->is_type && lookup->obj != NULL && mp_obj_is_instance_type(lookup->obj->base.type) &&
+                    mp_obj_is_native_type(type) && type != &mp_type_object &&
                     #if (CIRCUITPY && !MICROPY_DYNAMIC_COMPILER) || defined(MICROPY_UNIX_COVERAGE)
                     elem->value != MP_OBJ_FROM_PTR(&default___exit___obj) &&
                     #endif
@@ -428,7 +419,7 @@ static mp_obj_t mp_obj_instance_make_new(const mp_obj_type_t *self, size_t n_arg
     // If the type had a native base that was not explicitly initialised
     // (constructed) by the Python __init__() method then construct it now.
     if (native_base != NULL && o->subobj[0] == MP_OBJ_FROM_PTR(&mp_native_base_init_wrapper_obj)) {
-        o->subobj[0] = MP_OBJ_TYPE_GET_SLOT(native_base, make_new)(native_base, n_args, n_kw, args);
+        instance_make_native(o, native_base, n_args, n_kw, args);
     }
 
     return MP_OBJ_FROM_PTR(o);
@@ -879,13 +870,7 @@ static mp_obj_t instance_subscr(mp_obj_t self_in, mp_obj_t index, mp_obj_t value
     }
     mp_obj_class_lookup(&lookup, self->base.type);
     if (member[0] == MP_OBJ_SENTINEL) {
-        // CIRCUITPY-CHANGE: pass the instance if the native type wants it.
-        const mp_obj_type_t *type = mp_obj_get_type(self->subobj[0]);
-        if (!native_type_wants_instance(type)) {
-            self_in = self->subobj[0];
-        }
-        mp_obj_t ret = MP_OBJ_TYPE_GET_SLOT(type, subscr)(self_in, index, value);
-        return ret;
+        return mp_obj_subscr(self->subobj[0], index, value);
     } else if (member[0] != MP_OBJ_NULL) {
         size_t n_args = value == MP_OBJ_NULL || value == MP_OBJ_SENTINEL ? 1 : 2;
         mp_obj_t ret = mp_call_method_n_kw(n_args, 0, member);

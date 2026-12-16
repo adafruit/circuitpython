@@ -353,6 +353,15 @@ static const mp_rom_map_elem_t pixelbuf_pixelbuf_locals_dict_table[] = {
 
 static MP_DEFINE_CONST_DICT(pixelbuf_pixelbuf_locals_dict, pixelbuf_pixelbuf_locals_dict_table);
 
+static void pixelbuf_pixelbuf_set_instance(mp_obj_t self_in, mp_obj_t instance) {
+    pixelbuf_pixelbuf_obj_t *self = MP_OBJ_TO_PTR(self_in);
+    self->instance = instance;
+}
+
+static const mp_subclass_p_t pixelbuf_pixelbuf_subclass_p = {
+    MP_PROTO_IMPLEMENT(MP_QSTR_protocol_subclass)
+    .set_instance = pixelbuf_pixelbuf_set_instance,
+};
 
 MP_DEFINE_CONST_OBJ_TYPE(
     pixelbuf_pixelbuf_type,
@@ -362,5 +371,6 @@ MP_DEFINE_CONST_OBJ_TYPE(
     make_new, pixelbuf_pixelbuf_make_new,
     subscr, pixelbuf_pixelbuf_subscr,
     unary_op, pixelbuf_pixelbuf_unary_op,
-    iter, mp_obj_generic_subscript_getiter
+    iter, mp_obj_generic_subscript_getiter,
+    protocol, &pixelbuf_pixelbuf_subclass_p
     );
