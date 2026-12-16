@@ -10,8 +10,6 @@
 #define MICROPY_HW_BOARD_NAME       "Spotpear ESP32C3 LCD 1.69"
 #define MICROPY_HW_MCU_NAME         "ESP32-C3FH4"
 
-#define CIRCUITPY_BOOT_BUTTON       (&pin_GPIO9)
-
 #define CIRCUITPY_BOARD_I2C         (1)
 #define CIRCUITPY_BOARD_I2C_PIN     {{.scl = &pin_GPIO7, .sda = &pin_GPIO11}}
 

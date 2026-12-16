@@ -26,9 +26,6 @@
 #define CIRCUITPY_BOARD_UART        (1)
 #define CIRCUITPY_BOARD_UART_PIN    {{.tx = &pin_GPIO16, .rx = &pin_GPIO17}}
 
-// For entering safe mode, use BOOT button
-#define CIRCUITPY_BOOT_BUTTON       (&pin_GPIO9)
-
 // Explanation of how a user got into safe mode
 #define BOARD_USER_SAFE_MODE_ACTION MP_ERROR_TEXT("You pressed the BOOT button at start up.")
 

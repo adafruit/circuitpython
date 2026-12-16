@@ -14,7 +14,7 @@
 #define MICROPY_HW_LED_STATUS       (&pin_GPIO22)
 #define MICROPY_HW_LED_STATUS_INVERTED (1)
 
-// For entering safe mode, use SW38 button
+// For entering safe mode and BLE discovery mode.
 #define CIRCUITPY_BOOT_BUTTON       (&pin_GPIO0)
 
 // UART pins attached to the USB-serial converter chip

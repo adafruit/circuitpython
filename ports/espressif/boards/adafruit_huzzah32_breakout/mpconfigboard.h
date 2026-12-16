@@ -13,7 +13,7 @@
 
 #define MICROPY_HW_LED_STATUS (&pin_GPIO13)
 
-// For entering safe mode, use GPIO0 button
+// For entering safe mode and BLE discovery mode.
 #define CIRCUITPY_BOOT_BUTTON       (&pin_GPIO0)
 
 // Explanation of how a user got into safe mode
