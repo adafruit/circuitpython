@@ -33,6 +33,14 @@
 #include "py/objtype.h"
 #include "py/runtime.h"
 // CIRCUITPY-CHANGE
+#include "shared/runtime/context_manager_helpers.h"
+#if CIRCUITPY_PIXELBUF
+#include "shared-bindings/adafruit_pixelbuf/PixelBuf.h"
+#endif
+#if defined(MICROPY_UNIX_COVERAGE)
+extern const mp_obj_type_t native_base_class_type;
+#endif
+// CIRCUITPY-CHANGE
 #include "py/objproperty.h"
 
 #if MICROPY_DEBUG_VERBOSE // print debugging info
@@ -144,6 +152,21 @@ void mp_obj_assert_native_inited(mp_obj_t native_object) {
     }
 }
 
+// CIRCUITPY-CHANGE: native types that call methods of their Python subclass need the instance as self.
+static inline bool native_type_wants_instance(const mp_obj_type_t *type) {
+    #if CIRCUITPY_PIXELBUF
+    if (type == &pixelbuf_pixelbuf_type) {
+        return true;
+    }
+    #endif
+    #if defined(MICROPY_UNIX_COVERAGE)
+    if (type == &native_base_class_type) {
+        return true;
+    }
+    #endif
+    return false;
+}
+
 // TODO
 // This implements depth-first left-to-right MRO, which is not compliant with Python3 MRO
 // http://python-history.blogspot.com/2010/06/method-resolution-order.html
@@ -193,6 +216,15 @@ static void mp_obj_class_lookup(struct class_lookup_data *lookup, const mp_obj_t
             mp_map_t *locals_map = &MP_OBJ_TYPE_GET_SLOT(type, locals_dict)->map;
             mp_map_elem_t *elem = mp_map_lookup(locals_map, MP_OBJ_NEW_QSTR(lookup->attr), MP_MAP_LOOKUP);
             if (elem != NULL) {
+                // CIRCUITPY-CHANGE: pass the native object, except to PixelBuf and the default __enter__ and __exit__.
+                if (!lookup->is_type && lookup->obj != NULL && mp_obj_is_native_type(type) &&
+                    type != &mp_type_object && !native_type_wants_instance(type) &&
+                    #if (CIRCUITPY && !MICROPY_DYNAMIC_COMPILER) || defined(MICROPY_UNIX_COVERAGE)
+                    elem->value != MP_OBJ_FROM_PTR(&default___exit___obj) &&
+                    #endif
+                    elem->value != MP_OBJ_FROM_PTR(&mp_identity_obj)) {
+                    lookup->obj = MP_OBJ_TO_PTR(lookup->obj->subobj[0]);
+                }
                 if (lookup->is_type) {
                     // If we look up a class method, we need to return original type for which we
                     // do a lookup, not a (base) type in which we found the class method.
@@ -204,8 +236,6 @@ static void mp_obj_class_lookup(struct class_lookup_data *lookup, const mp_obj_t
                     return;
                 } else {
                     mp_obj_instance_t *obj = lookup->obj;
-                    // CIRCUITPY-CHANGE: Pass object directly. MP passes the native object.
-                    // This allows native code to lookup and call functions on Python subclasses.
                     mp_convert_member_lookup(obj, type, elem->value, lookup->dest);
                 }
                 #if DEBUG_PRINT
@@ -647,6 +677,7 @@ static void mp_obj_instance_load_attr(mp_obj_t self_in, qstr attr, mp_obj_t *des
     mp_obj_class_lookup(&lookup, self->base.type);
     mp_obj_t member = dest[0];
     if (member != MP_OBJ_NULL) {
+        mp_obj_assert_native_inited(MP_OBJ_FROM_PTR(lookup.obj));
         if (!(self->base.type->flags & MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS)) {
             // Class doesn't have any special accessors to check so return straight away
             return;
@@ -662,7 +693,7 @@ static void mp_obj_instance_load_attr(mp_obj_t self_in, qstr attr, mp_obj_t *des
             // requires overhead for the nested mp_call's and overhead for
             // the code.
             // CIRCUITPY-CHANGE: shared with native properties
-            dest[0] = mp_obj_property_load(member, self_in);
+            dest[0] = mp_obj_property_load(member, MP_OBJ_FROM_PTR(lookup.obj));
             return;
         }
         #endif
@@ -745,7 +776,8 @@ static bool mp_obj_instance_store_attr(mp_obj_t self_in, qstr attr, mp_obj_t val
             // requires overhead for the nested mp_call's and overhead for
             // the code.
             // CIRCUITPY-CHANGE: shared with native properties
-            return mp_obj_property_store(member[0], self_in, value);
+            mp_obj_assert_native_inited(MP_OBJ_FROM_PTR(lookup.obj));
+            return mp_obj_property_store(member[0], MP_OBJ_FROM_PTR(lookup.obj), value);
         }
         #endif
 
@@ -847,9 +879,11 @@ static mp_obj_t instance_subscr(mp_obj_t self_in, mp_obj_t index, mp_obj_t value
     }
     mp_obj_class_lookup(&lookup, self->base.type);
     if (member[0] == MP_OBJ_SENTINEL) {
-        // CIRCUITPY-CHANGE: We pass the native subscr a copy of the original
-        // object so it can access info about the subobject.
+        // CIRCUITPY-CHANGE: pass the instance if the native type wants it.
         const mp_obj_type_t *type = mp_obj_get_type(self->subobj[0]);
+        if (!native_type_wants_instance(type)) {
+            self_in = self->subobj[0];
+        }
         mp_obj_t ret = MP_OBJ_TYPE_GET_SLOT(type, subscr)(self_in, index, value);
         return ret;
     } else if (member[0] != MP_OBJ_NULL) {
@@ -1426,11 +1460,12 @@ static void super_attr(mp_obj_t self_in, qstr attr, mp_obj_t *dest) {
             // CIRCUITPY-CHANGE: better support for properties
         } else {
             mp_obj_t member = dest[0];
+            mp_obj_assert_native_inited(MP_OBJ_FROM_PTR(lookup.obj));
             // changes to mp_obj_instance_load_attr may require changes
             // here...
             #if MICROPY_PY_BUILTINS_PROPERTY
             if (mp_obj_is_property(member)) {
-                dest[0] = mp_obj_property_load(member, self_in);
+                dest[0] = mp_obj_property_load(member, MP_OBJ_FROM_PTR(lookup.obj));
             }
             #endif
             #if MICROPY_PY_DESCRIPTORS
