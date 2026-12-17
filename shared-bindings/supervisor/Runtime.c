@@ -199,33 +199,47 @@ MP_PROPERTY_GETSET_FN(supervisor_runtime_rgb_status_brightness_obj,
 
 #if CIRCUITPY_DISPLAYIO
 //|     display: displayio.AnyDisplay | None
-//|     """The primary configured displayio display, if any.
+//|     """The primary configured `displayio` display, if any.
 //|
-//|     If the board has a display that is hard coded, or a display was explicitly set
-//|     in boot.py or code.py (including a previous run of code.py), it is
-//|     available here until it is released with ``supervisor.runtime.display.deinit()``.
+//|     If the board has a display that is created automatically (usually ``board.DISPLAY``)
+//|     on start-up, then it is available here.
+//|     You can also assign a user-created display to ``supervisor.runtime.display``
+//|     in ``boot.py`` or ``code.py`` to make it the primary display.
 //|
-//|     A display set by user code is preserved across VM runs when its driver
-//|     can move its VM-owned resources. If that migration fails, the display is released.
-//|     Some boards may disable this functionality to save space.
-//|
-//|     Only this display shows the CircuitPython terminal: the REPL, ``print()`` output,
-//|     and error messages. A display you create does not show the terminal unless you
+//|     The primary display shows the CircuitPython terminal: the REPL, ``print()`` output,
+//|     and error messages. A display you create in your code does not show the terminal until you
 //|     assign it to ``supervisor.runtime.display``.
 //|
-//|     The display can be of any supported display type, such as `busdisplay.BusDisplay`.
-//|     A subclass of one, such as a display from a driver library, can also be assigned.
+//|     Automatically created displays normally live across multiple code runs (VM runs).
+//|     They are "long-lived" displays.
+//|     If you assign a user-created display to ``supervisor.runtime.display``,
+//|     that display can also be long-lived, if its driver
+//|     can move its VM-owned resources across VM instances. If that is not possible,
+//|     then the display is released when the program ends.
+//|
+//|     **Limitations**: SAMD21 boards do not provide user-created long-lived displays, to save firmware space.
+//|
+//|     The display can be any supported display type, such as `busdisplay.BusDisplay`.
+//|     A subclass of a display type, such as a display from a driver library, can also be assigned.
 //|     Reading the property back then returns the underlying built-in display object.
 //|
-//|     If no display is configured, this property is `None`. Assigning `None` clears
-//|     the primary display and stops the on-screen terminal without releasing the display.
+//|     If no display is configured, this property is ``None``.
 //|
-//|     Any display that is not the primary display is automatically released at the end of
-//|     running a code file. A primary display is also released if its driver cannot
-//|     move it to the next VM.
+//|     Setting ``supervisor.runtime.display`` to ``None`` clears the primary display
+//|     and stops the on-screen terminal. But the display is not released until the program ends,
+//|     unless there are no references to it and it is garbage collected.
+//|     To release the display sooner, call ``deinit()`` on it.
 //|
-//|     On boards without displayio, this property is present but the value is always `None`."""
+//|     When the program ends:
 //|
+//|     - The primary display is preserved for the next VM run, as described above.
+//|     - A few boards have two or more automatically created displays. They are also preserved.
+//|     - An automatically created display that was the primary display is released if
+//|       ``supervisor.runtime.display`` is set to ``None``.
+//|     - All other user-created displays are released.
+//|
+//|     On boards without displayio, this property is present but the value is always ``None``.
+//|     """
 //|
 static mp_obj_t supervisor_runtime_get_display_property(mp_obj_t self) {
     return common_hal_supervisor_runtime_get_display();

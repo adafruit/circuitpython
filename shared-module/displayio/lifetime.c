@@ -157,6 +157,10 @@ static void *native_init(void *native, const mp_obj_type_t *type,
     displayio_display_link_t *display = display_link(object);
     display->bus = bus;
     display->board = board;
+    // Start with the flag clear. A board display's static storage keeps the flag
+    // after the display is released, and board_init() can construct the display
+    // again in that storage without a reset, such as when waking from fake deep sleep.
+    display->release_at_vm_stop = false;
     return native;
 }
 
@@ -429,8 +433,24 @@ static bool stop_vm_display(mp_obj_t native) {
 #endif
 
 void displayio_on_vm_stop(void) {
+    // Board displays normally survive a VM stop. Release one now if code cleared
+    // it with `supervisor.runtime.display = None` and didn't assign it back
+    // afterward. A user display that isn't the primary display is released the
+    // same way. The display's bus is also released if no other display uses it.
+    for (mp_obj_t *cursor = &displays; *cursor != MP_OBJ_NULL;) {
+        mp_obj_t native = *cursor;
+        if (display_link(native)->release_at_vm_stop && native != primary_display) {
+            display_deinit(native, true);
+        } else {
+            cursor = &native_link(native)->next;
+        }
+    }
+
     #if CIRCUITPY_PERSIST_USER_DISPLAY
-    // Finish non-surviving displays before moving or releasing their buses.
+    // Release the displays that don't survive this VM stop. Do this before the
+    // bus loop below, which releases each bus that no longer has a display.
+    // The loop keeps the other buses for the next VM, and moves their objects
+    // that are on the VM heap, such as a busio.SPI, out of the heap.
     for (mp_obj_t *cursor = &displays; *cursor != MP_OBJ_NULL;) {
         mp_obj_t native = *cursor;
         if (!display_survives(native)) {
@@ -534,11 +554,15 @@ static mp_obj_t find_display(mp_obj_t obj) {
 
 void common_hal_supervisor_runtime_set_display(mp_obj_t new_primary, bool set_by_user) {
     if (new_primary == mp_const_none) {
+        if (primary_display != MP_OBJ_NULL && display_link(primary_display)->board) {
+            display_link(primary_display)->release_at_vm_stop = true;
+        }
         clear_primary_display();
         return;
     }
     mp_obj_t native = find_display(new_primary);
     if (native != MP_OBJ_NULL) {
+        display_link(native)->release_at_vm_stop = false;
         primary_display = native;
         primary_display_identity = new_primary;
         primary_display_set_by_user = set_by_user;

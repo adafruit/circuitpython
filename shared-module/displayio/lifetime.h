@@ -55,6 +55,10 @@ typedef struct {
     displayio_native_link_t native;
     mp_obj_t bus;
     bool board;
+    // True after `supervisor.runtime.display = None` cleared this board display
+    // as the primary display. displayio_on_vm_stop() then releases the display,
+    // unless code assigned it back to `supervisor.runtime.display` afterward.
+    bool release_at_vm_stop;
 } displayio_display_link_t;
 
 typedef displayio_native_link_t displayio_bus_lifetime_t;
