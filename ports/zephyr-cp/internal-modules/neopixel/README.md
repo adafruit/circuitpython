@@ -9,9 +9,11 @@ of the transfer. On nRF that is a PWM instance's DMA sequence playback, with
 a bit-bang fallback when every instance is busy or none can
 reach the pin (nRF54L PWMs drive only their own power domain's pads),
 except where the CPU's GPIO access is too slow to bit-bang (nRF54L P0, whose
-pins raise `ValueError`). On CH32V the waveform is always bit-banged through
+pins raise `ValueError`). On CH32V the waveform is bit-banged through
 the GPIO port's atomic set/reset registers, timed by SysTick with interrupts
-locked. Native_sim transmits through `gpio_emul`, using time-scaled pulses
+locked; on CH32V4x7 PA15 the ARGB peripheral generates it instead, fed
+by DMA.
+Native_sim transmits through `gpio_emul`, using time-scaled pulses
 (1 us high for zero, 2 us for one, and a 3 us bit period) because its
 busy-wait clock has microsecond resolution. Tests decode the GPIO Perfetto
 trace.
@@ -36,7 +38,7 @@ src/
       neopixel_nrf.c           # PWM sequence playback + bit-bang fallback
   wch/
     ch32v/
-      neopixel_ch32v.c         # SysTick-timed GPIO bit-bang
+      neopixel_ch32v.c         # SysTick-timed GPIO bit-bang + V4x7 ARGB on PA15
 ```
 
 Each vendor adds a `src/<vendor>/<soc>/` directory with an implementation of
