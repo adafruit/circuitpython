@@ -8,6 +8,7 @@
 
 #include "shared-module/displayio/__init__.h"
 #include "shared-bindings/displayio/__init__.h"
+#include "shared-bindings/util.h"
 
 #include "py/gc.h"
 #include "py/objtype.h"
@@ -549,6 +550,18 @@ void common_hal_supervisor_runtime_set_display(mp_obj_t new_primary, bool set_by
             protocol->set_root_group(MP_OBJ_TO_PTR(native), &circuitpython_splash);
         }
         return;
+    }
+    // new_primary is not a registered display. If it is still a display
+    // object, it was released, such as board.DISPLAY after deinit(). Raise the
+    // usual deinitialized error: the TypeError below would wrongly say that
+    // a display is not a display type.
+    mp_obj_t base = new_primary;
+    if (mp_obj_is_instance_type(mp_obj_get_type(base))) {
+        base = ((mp_obj_instance_t *)MP_OBJ_TO_PTR(base))->subobj[0];
+    }
+    const displayio_protocol_t *protocol = displayio_get_protocol(base);
+    if (protocol != NULL && !protocol_is_bus(protocol)) {
+        raise_deinited_error();
     }
     mp_raise_TypeError_varg(MP_ERROR_TEXT("%q must be of type %q or %q, not %q"), MP_QSTR_Display, MP_QSTR_AnyDisplay, MP_QSTR_None, mp_obj_get_type(new_primary)->name);
 }

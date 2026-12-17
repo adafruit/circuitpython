@@ -95,7 +95,16 @@ static bool picodvi_autoconstruct_enabled(mp_int_t *default_width, mp_int_t *def
 // For picodvi_autoconstruct to work, the 8 DVI/HSTX pin names must be defined, AND
 // i2c bus 0 must also be connected to DVI with on-board pull ups
 static picodvi_framebuffer_obj_t board_display_bus;
-static framebufferio_framebufferdisplay_obj_t picodvi_board_display;
+// Available as board.DISPLAY on boards that call picodvi_autoconstruct().
+// Until it is constructed, it looks like a released board display:
+// board.DISPLAY is then falsy, and using it raises the usual deinitialized
+// error.
+framebufferio_framebufferdisplay_obj_t picodvi_board_display = {
+    .base.type = &framebufferio_framebufferdisplay_type,
+    .core.deinited = true,
+    .link.native.static_allocation = true,
+    .link.board = true,
+};
 
 void picodvi_autoconstruct(void) {
     if (get_safe_mode() != SAFE_MODE_NONE) {
