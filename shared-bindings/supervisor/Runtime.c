@@ -199,33 +199,60 @@ MP_PROPERTY_GETSET_FN(supervisor_runtime_rgb_status_brightness_obj,
 
 #if CIRCUITPY_DISPLAYIO
 //|     display: displayio.AnyDisplay | None
-//|     """The primary configured displayio display, if any.
+//|     """The primary configured `displayio` display, if any.
 //|
-//|     If the board has a display that is hard coded, or a display was explicitly set
-//|     in boot.py or code.py (including a previous run of code.py), it is
-//|     available here until it is released with ``supervisor.runtime.display.deinit()``.
+//|     The primary display shows the CircuitPython terminal: the REPL, ``print()`` output,
+//|     and error messages.
 //|
-//|     A display set by user code is preserved across VM runs when its driver
-//|     can move its VM-owned resources. If that migration fails, the display is released.
-//|     Some boards may disable this functionality to save space.
+//|     A built-in board display that is created automatically on start-up
+//|     (usually ``board.DISPLAY`` or one of ``board.DISPLAYS``) is set as the primary
+//|     display, and is available here.
 //|
-//|     Only this display shows the CircuitPython terminal: the REPL, ``print()`` output,
-//|     and error messages. A display you create does not show the terminal unless you
-//|     assign it to ``supervisor.runtime.display``.
+//|     A user-created display (one that your own code creates in ``boot.py`` or ``code.py``) is not automatically
+//|     the primary display and does not show the terminal,
+//|     until and unless you assign it to ``supervisor.runtime.display``.
 //|
-//|     The display can be of any supported display type, such as `busdisplay.BusDisplay`.
-//|     A subclass of one, such as a display from a driver library, can also be assigned.
-//|     Reading the property back then returns the underlying built-in display object.
+//|     Built-in displays normally live across multiple code runs (VM runs).
+//|     They are "long-lived" displays.
+//|     If you assign a user-created display to ``supervisor.runtime.display``,
+//|     that display can also be long-lived, if its driver
+//|     can move its VM-owned resources across VM instances.
+//|     If that is not possible, then the display is not long-lived and is released when the program ends.
 //|
-//|     If no display is configured, this property is `None`. Assigning `None` clears
-//|     the primary display and stops the on-screen terminal without releasing the display.
+//|     **Limitations**: SAMD21 boards do not provide user-created long-lived displays, to save firmware space.
 //|
-//|     Any display that is not the primary display is automatically released at the end of
-//|     running a code file. A primary display is also released if its driver cannot
-//|     move it to the next VM.
+//|     The display can be any supported display type, such as `busdisplay.BusDisplay`.
+//|     A subclass of a display type, such as a display from a driver library, can also be assigned.
+//|     Reading the property back in the same program returns the object you assigned.
+//|     In later code runs it returns a plain object of the underlying type, such as
+//|     `busdisplay.BusDisplay`, because the subclass object does not survive the end of the program.
 //|
-//|     On boards without displayio, this property is present but the value is always `None`."""
+//|     If no display is configured, this property is ``None``.
 //|
+//|     Setting ``supervisor.runtime.display`` to ``None`` clears the primary display
+//|     and stops the on-screen terminal. It does not release the display.
+//|     A built-in display is preserved, as described below. A user-created display is released
+//|     when the program ends, or sooner if there are no references to it and it is garbage collected.
+//|     To release a display immediately, call ``deinit()`` on it.
+//|
+//|     You can also set ``supervisor.runtime.display`` to be a different display, if you have more
+//|     than one. The old display stops being the primary display and the new display takes over that role.
+//|
+//|     If you call ``deinit()`` on a built-in display, it will immediately stop being available,
+//|     and will not be preserved for another code run. Only a hard reset will re-create it.
+//|
+//|     When the program ends:
+//|
+//|     - The current ``supervisor.runtime.display``, if any, is preserved for the next VM run,
+//|       as described above, whether it is built-in or user-created.
+//|     - Built-in displays are also preserved, even if none of them is the primary display.
+//|       You can make a built-in display the primary display again in the current or a later code run,
+//|       by doing, for example, ``supervisor.runtime.display = board.DISPLAY``.
+//|       A few boards have two or more built-in displays. They are all preserved.
+//|     - All other user-created displays are released.
+//|
+//|     On boards without `displayio`, this property is present but the value is always ``None``.
+//|     """
 //|
 static mp_obj_t supervisor_runtime_get_display_property(mp_obj_t self) {
     return common_hal_supervisor_runtime_get_display();

@@ -30,8 +30,9 @@
 //|
 //|     This initializes a display and connects it into CircuitPython. Unlike other
 //|     objects in CircuitPython, a FramebufferDisplay stays active after your code finishes if it is
-//|     `supervisor.runtime.display <supervisor.Runtime.display>`, so that CircuitPython can use it. Otherwise, it is released
-//|     when your code finishes."""
+//|     `supervisor.runtime.display <supervisor.Runtime.display>`, so that CircuitPython can use it as the terminal.
+//|     Otherwise, a user-created display is released when your code finishes. Built-in displays, such as
+//|     ``board.DISPLAY``, are preserved across code runs unless you call ``deinit()`` on them."""
 //|
 //|     def __init__(
 //|         self,
@@ -113,8 +114,8 @@ static void check_for_deinit(framebufferio_framebufferdisplay_obj_t *self) {
 //|     def deinit(self) -> None:
 //|         """Release the display and deinitialize its framebuffer, so their pins can be used again.
 //|
-//|         To release a built-in display, or a display kept from an earlier run,
-//|         use ``supervisor.runtime.display.deinit()``.
+//|         To release a built-in display, use ``board.DISPLAY.deinit()``.
+//|         To release a display kept from an earlier run, use ``supervisor.runtime.display.deinit()``.
 //|         """
 //|         ...
 //|

@@ -20,8 +20,9 @@
 //|
 //|     This initializes a display and connects it into CircuitPython. Unlike other
 //|     objects in CircuitPython, a display stays active after your code finishes if it is
-//|     `supervisor.runtime.display <supervisor.Runtime.display>`, so that CircuitPython can use it. Otherwise, it is released
-//|     when your code finishes."""
+//|     `supervisor.runtime.display <supervisor.Runtime.display>`, so that CircuitPython can use it as the terminal.
+//|     Otherwise, a user-created display is released when your code finishes. Built-in displays, such as
+//|     ``board.DISPLAY``, are preserved across code runs unless you call ``deinit()`` on them."""
 //|
 //|     def __init__(
 //|         self,

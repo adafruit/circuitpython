@@ -79,15 +79,16 @@
 //|     yourself afterwards. This may take seconds if an affected EPaperDisplay is refreshing.
 //|
 //|     .. deprecated:: 11.0.0
-//|        Call ``deinit()`` on the display instead. To release a built-in display or a display
-//|        kept from an earlier run, use ``supervisor.runtime.display.deinit()``.
+//|        Call ``deinit()`` on the display instead. To release a built-in display, use
+//|        ``board.DISPLAY.deinit()``. To release a display kept from an earlier run, use
+//|        ``supervisor.runtime.display.deinit()``.
 //|        ``release_displays()`` will be removed in a future major release.
 //|
-//|     Displays that are not `supervisor.runtime.display <supervisor.Runtime.display>` are released automatically when your code
-//|     finishes. Use this before initializing a display if one may still be active, such as a builtin
+//|     User-created displays that are not `supervisor.runtime.display <supervisor.Runtime.display>` are released automatically
+//|     when your code finishes. Use this before initializing a display if one may still be active, such as a built-in
 //|     display or a display from an earlier run.
 //|
-//|     Once you release a builtin display (one that is initialized automatically, not by user code),
+//|     Once you release a built-in display (one that is initialized automatically, not by user code),
 //|     the display will remain released even if you restart the CircuitPython VM, for instance by typing ctrl-D.
 //|     The display is not re-initialized until you do a hard reset or manually initialize it again.
 //|
