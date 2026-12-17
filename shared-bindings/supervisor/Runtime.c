@@ -205,7 +205,7 @@ MP_PROPERTY_GETSET_FN(supervisor_runtime_rgb_status_brightness_obj,
 //|     and error messages.
 //|
 //|     A built-in board display that is created automatically on start-up
-//|     (usually ``board.DISPLAY`` or one of ``board.DISPLAYS``) is set as the primary
+//|     (``board.DISPLAY`` or one of ``board.DISPLAYS``) is set as the primary
 //|     display, and is available here.
 //|
 //|     A user-created display (one that your own code creates in ``boot.py`` or ``code.py``) is not automatically
