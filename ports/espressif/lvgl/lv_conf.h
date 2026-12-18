@@ -64,8 +64,11 @@
  * invalidates one object, so a handful of pending areas is plenty. */
 #define LV_INV_BUF_SIZE 64
 
-/* Font: use built-in */
-#define LV_FONT_MONTSERRAT_14 1
+/* displayio draws text as bitmaps, but LVGL needs a default font. This one has no glyphs, so
+ * LVGL would draw a box for each character. It is defined in supervisor/lvgl_port.c. */
+#define LV_FONT_MONTSERRAT_14 0
+#define LV_FONT_CUSTOM_DECLARE LV_FONT_DECLARE(lvgl_port_empty_font)
+#define LV_FONT_DEFAULT &lvgl_port_empty_font
 
 /* Logging */
 #define LV_USE_LOG 0

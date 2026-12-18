@@ -216,6 +216,15 @@ static void lvgl_task(void *arg) {
     }
 }
 
+static bool empty_font_get_glyph_dsc(const lv_font_t *font, lv_font_glyph_dsc_t *dsc, uint32_t letter, uint32_t letter_next) {
+    return false;
+}
+
+const lv_font_t lvgl_port_empty_font = {
+    .get_glyph_dsc = empty_font_get_glyph_dsc,
+    .line_height = 8,
+};
+
 void displayio_lvgl_port_init(void) {
     static bool inited = false;
     if (inited) {
