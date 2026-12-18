@@ -213,8 +213,6 @@ REGISTRATION_FUNCTIONS = \
 	-u __cxa_guard_dummy \
 	-u esp_app_desc \
 	-u esp_timer_init_include_func \
-	-u uart_vfs_include_dev_init \
-	-u esp_vfs_include_console_register \
 	-u __ubsan_include \
 	-u esp_system_include_startup_funcs \
 	-u esp_efuse_startup_include_func \
@@ -228,8 +226,6 @@ REGISTRATION_FUNCTIONS = \
 	-u esp_libc_init_funcs \
 	-u include_esp_phy_override \
 	-u vfs_include_syscalls_impl \
-	-u esp_vfs_include_nullfs_register \
-	-u usb_serial_jtag_vfs_include_dev_init \
 	-u usb_serial_jtag_connection_monitor_include \
 	-u esp_flash_spi_init_include_func \
 	-u pthread_include_pthread_impl \
@@ -239,6 +235,18 @@ REGISTRATION_FUNCTIONS = \
 	-u pthread_include_pthread_semaphore_impl \
 	-u esp_security_init_include_impl \
 	-u mbedtls_psa_crypto_init_include_impl
+
+ifeq ($(DEBUG), 1)
+# Release builds print nothing on the ESP-IDF console.
+REGISTRATION_FUNCTIONS += \
+	-u uart_vfs_include_dev_init \
+	-u esp_vfs_include_console_register \
+	-u esp_vfs_include_nullfs_register \
+	-u usb_serial_jtag_vfs_include_dev_init
+else
+# Only ESP-IDF log messages print floats with the libc printf, and logging is off.
+LDFLAGS += --printf=l
+endif
 
 # Video DMA destinations come from the Python heap (user bytearrays), and
 # the cache line is 64 bytes on the P4, so make GC blocks 64 bytes as well.
