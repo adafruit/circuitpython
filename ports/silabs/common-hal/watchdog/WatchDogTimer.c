@@ -40,6 +40,7 @@ void common_hal_watchdog_feed(watchdog_watchdogtimer_obj_t *self) {
 }
 
 void common_hal_watchdog_reset(watchdog_watchdogtimer_obj_t *self) {
+    self->mode = WATCHDOGMODE_NONE;
     if (!_wdt_init) {
         return;
     }
@@ -57,10 +58,6 @@ void common_hal_watchdog_set_timeout(watchdog_watchdogtimer_obj_t *self,
     uint64_t timeout = new_timeout * 1000;
     mp_arg_validate_int_max(timeout, 256000, MP_QSTR_WatchDogTimeout);
 
-    // Only reset the watchdog to update the timer if mode has already been set.
-    if (self->mode != WATCHDOGMODE_RESET) {
-        return;
-    }
     // Watchdog Initialize settings
     WDOG_Init_TypeDef wdogInit = WDOG_INIT_DEFAULT;
 
@@ -100,6 +97,11 @@ void common_hal_watchdog_set_timeout(watchdog_watchdogtimer_obj_t *self,
     }
 
     self->timeout = new_timeout;
+
+    // Only reset the watchdog to update the timer if mode has already been set.
+    if (self->mode != WATCHDOGMODE_RESET) {
+        return;
+    }
     // Enable clock for the WDOG module; has no effect on xG21
     CMU_ClockEnable(cmuClock_WDOG0, true);
 
