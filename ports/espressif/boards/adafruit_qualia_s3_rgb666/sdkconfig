@@ -7,7 +7,26 @@
 #
 # LWIP
 #
+# Slam Diego Ballpark: the stock 5760-byte TCP receive window (4 segments)
+# limited MLB API downloads to ~3-7 KB/s on this board. Bigger window and
+# receive mailbox so more data can be in flight per round trip.
+CONFIG_LWIP_TCP_WND_DEFAULT=32768
+CONFIG_LWIP_TCP_RECVMBOX_SIZE=32
 # end of LWIP
+
+#
+# Wi-Fi
+#
+# Slam Diego Ballpark: esp32s3 defaults set only 4 static RX buffers. Back to
+# ESP-IDF's recommendation (static >= block-ack window), with more dynamic
+# buffers for the larger TCP window. Buffers stay in internal RAM (no
+# SPIRAM_TRY_ALLOCATE_WIFI_LWIP) to avoid adding PSRAM traffic next to the RGB
+# panel's framebuffer reads. Next experiment if this helps: allow PSRAM and go
+# to WND 65535 / RECVMBOX 64 / STATIC 16 / DYNAMIC 64 / BA_WIN 16.
+CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=10
+CONFIG_ESP_WIFI_DYNAMIC_RX_BUFFER_NUM=48
+CONFIG_ESP_WIFI_RX_BA_WIN=10
+# end of Wi-Fi
 
 # end of Component config
 
