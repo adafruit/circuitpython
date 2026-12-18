@@ -133,7 +133,9 @@ static socketpool_socket_obj_t active;
 
 static _request active_request;
 
-static char _api_password[64];
+// The longest password. ":" and the password are stored here encoded as base64.
+#define API_PASSWORD_MAX_LEN 62
+static char _api_password[(1 + API_PASSWORD_MAX_LEN + 2) / 3 * 4 + 1];
 static char web_instance_name[50];
 
 // Store the encoded IP so we don't duplicate work.
@@ -360,13 +362,12 @@ void supervisor_web_workflow_status(void) {
 // Reads CIRCUITPY_WEB_API_PASSWORD into _api_password, encoded for HTTP basic
 // auth. Returns false if it isn't set.
 static bool _get_api_password(void) {
-    const size_t api_password_len = sizeof(_api_password) - 1;
-    settings_err_t result = settings_get_str("CIRCUITPY_WEB_API_PASSWORD", _api_password + 1, api_password_len);
+    settings_err_t result = settings_get_str("CIRCUITPY_WEB_API_PASSWORD", _api_password + 1, API_PASSWORD_MAX_LEN + 1);
     if (result != SETTINGS_OK) {
         return false;
     }
     _api_password[0] = ':';
-    _base64_in_place(_api_password, strlen(_api_password), sizeof(_api_password) - 1);
+    _base64_in_place(_api_password, strlen(_api_password), sizeof(_api_password));
     return true;
 }
 #endif
