@@ -475,6 +475,13 @@ static bool gc_try_add_heap(size_t failed_alloc) {
     // - If the new heap won't fit in the available free space, add the largest
     //   new heap that will fit (this may lead to failed system heap allocations
     //   elsewhere, but some allocation will likely fail in this circumstance!)
+    //
+    // - CIRCUITPY-CHANGE: if early growth is on
+    //   (MICROPY_GC_SPLIT_HEAP_AUTO_MIN_FREE_DIVISOR), take at most half of the
+    //   available free space, unless the allocation itself needs more. Early
+    //   growth adds areas before any allocation has failed, and taking all of
+    //   the free space can leave too little for allocations outside the GC
+    //   heap, such as TLS buffers.
 
     // Compute total number of blocks in the current heap.
     size_t total_blocks = 0;
@@ -490,6 +497,10 @@ static bool gc_try_add_heap(size_t failed_alloc) {
     DEBUG_printf("total_heap " UINT_FMT " bytes\n", total_heap);
 
     size_t to_alloc = MIN(avail, MAX(total_heap, needed));
+    // CIRCUITPY-CHANGE
+    #if MICROPY_GC_SPLIT_HEAP_AUTO_MIN_FREE_DIVISOR
+    to_alloc = MAX(needed, MIN(to_alloc, avail / 2));
+    #endif
 
     mp_state_mem_area_t *new_heap = MP_PLAT_ALLOC_HEAP(to_alloc);
 
@@ -1300,6 +1311,26 @@ void *gc_alloc(size_t n_bytes, unsigned int alloc_flags) {
         DEBUG_printf("gc_alloc(" UINT_FMT "): no free mem, triggering GC\n", n_bytes);
         gc_collect();
         collected = 1;
+        // CIRCUITPY-CHANGE: if the collection left the heap nearly full, add an area now, even if
+        // this allocation fits. Otherwise each collection may free just enough for the next few
+        // allocations, and the heap never grows.
+        //
+        // Internal areas have their own growth policy.
+        #if MICROPY_GC_SPLIT_HEAP_AUTO && MICROPY_GC_SPLIT_HEAP_AUTO_MIN_FREE_DIVISOR
+        bool grow_early = true;
+        #if MICROPY_GC_INTERNAL_AREAS
+        grow_early = !want_internal;
+        #endif
+        if (grow_early) {
+            gc_info_t info;
+            gc_info_fast(&info);
+            if (info.free < info.total / MICROPY_GC_SPLIT_HEAP_AUTO_MIN_FREE_DIVISOR
+                && gc_try_add_heap(n_bytes)) {
+                // The new area is big enough for this allocation, so don't add another below.
+                added = true;
+            }
+        }
+        #endif
         GC_ENTER();
     }
 

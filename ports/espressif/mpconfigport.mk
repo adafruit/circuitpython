@@ -614,6 +614,8 @@ endif
 # microcontroller.internal_memory, where the heap is in PSRAM
 ifneq ($(CIRCUITPY_ESP_PSRAM_SIZE),0)
 CIRCUITPY_INTERNAL_MEMORY ?= 1
+# PSRAM has room to grow the heap early, before it fills and collects on every few allocations.
+CIRCUITPY_GC_SPLIT_HEAP_MIN_FREE_DIVISOR ?= 4
 endif
 
 CIRCUITPY_BLE_FILE_SERVICE ?= $(CIRCUITPY_BLEIO_NATIVE)
