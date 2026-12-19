@@ -236,17 +236,17 @@ REGISTRATION_FUNCTIONS = \
 	-u esp_security_init_include_impl \
 	-u mbedtls_psa_crypto_init_include_impl
 
-ifeq ($(DEBUG), 1)
-# Release builds print nothing on the ESP-IDF console.
-REGISTRATION_FUNCTIONS += \
+# The ESP-IDF console needs these functions and a libc printf that can print floats.
+# Leave both out when sdkconfig turns the console off. sdkconfig is created during
+# the build, so it is read when linking.
+ESP_CONSOLE_NONE = $(shell grep -s '^CONFIG_ESP_CONSOLE_NONE=y' $(BUILD)/esp-idf/sdkconfig)
+ESP_CONSOLE_FUNCTIONS = \
 	-u uart_vfs_include_dev_init \
 	-u esp_vfs_include_console_register \
 	-u esp_vfs_include_nullfs_register \
 	-u usb_serial_jtag_vfs_include_dev_init
-else
-# Only ESP-IDF log messages print floats with the libc printf, and logging is off.
-LDFLAGS += --printf=l
-endif
+REGISTRATION_FUNCTIONS += $(if $(ESP_CONSOLE_NONE),,$(ESP_CONSOLE_FUNCTIONS))
+LDFLAGS += $(if $(ESP_CONSOLE_NONE),--printf=l)
 
 # Video DMA destinations come from the Python heap (user bytearrays), and
 # the cache line is 64 bytes on the P4, so make GC blocks 64 bytes as well.
