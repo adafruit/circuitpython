@@ -47,6 +47,13 @@ CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=4
 CONFIG_LIBC_NEWLIB_NANO_FORMAT=y
 # end of LibC
 
+#
+# mbedTLS
+#
+# ESP-IDF compiles its NVS encryption code even when it is not used. Without AES hardware that code needs XTS.
+CONFIG_MBEDTLS_CIPHER_MODE_XTS=y
+# end of mbedTLS
+
 # end of Component config
 
 # end of Espressif IoT Development Framework Configuration
