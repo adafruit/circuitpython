@@ -59,7 +59,10 @@ static void wdt_config(uint32_t timeout_ms, watchdog_watchdogmode_t mode) {
     if (esp_task_wdt_init(&twdt_config) != ESP_OK) {
         CHECK_ESP_RESULT(esp_task_wdt_reconfigure(&twdt_config));
     }
-    CHECK_ESP_RESULT(esp_task_wdt_add(NULL));
+    // A running watchdog already watches this task: adding it again fails.
+    if (esp_task_wdt_status(NULL) != ESP_OK) {
+        CHECK_ESP_RESULT(esp_task_wdt_add(NULL));
+    }
 }
 
 mp_float_t common_hal_watchdog_get_timeout(watchdog_watchdogtimer_obj_t *self) {
