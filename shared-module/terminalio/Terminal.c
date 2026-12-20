@@ -174,8 +174,6 @@ void common_hal_terminalio_terminal_construct(terminalio_terminal_obj_t *self,
 }
 
 #if CIRCUITPY_TERMINALIO_VT100
-// (At file level: a function defined inside another is a GCC extension, which other compilers, clang among them,
-// don't accept.)
 static uint32_t _select_color(uint16_t ascii_color) {
     uint32_t color_value = 0;
     if ((ascii_color & 1) > 0) {
