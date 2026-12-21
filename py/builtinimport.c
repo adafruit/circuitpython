@@ -452,6 +452,15 @@ static mp_obj_t process_import_at_level(qstr full_mod_name, qstr level_mod_name,
         if (stat == MP_IMPORT_STAT_NO_EXIST) {
             module_obj = mp_module_get_builtin(level_mod_name, true);
             if (module_obj != MP_OBJ_NULL) {
+                // CIRCUITPY-CHANGE: remember the module, so that the next import doesn't search
+                // the filesystem again. Not when sys.path is empty: then a module of the same
+                // name from the filesystem may be loaded.
+                #if MICROPY_PY_SYS && MICROPY_PY_SYS_PATH
+                if (path_num)
+                #endif
+                {
+                    mp_map_lookup(&MP_STATE_VM(mp_loaded_modules_dict).map, MP_OBJ_NEW_QSTR(full_mod_name), MP_MAP_LOOKUP_ADD_IF_NOT_FOUND)->value = module_obj;
+                }
                 return module_obj;
             }
         }
