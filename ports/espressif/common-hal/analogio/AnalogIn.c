@@ -86,12 +86,17 @@ uint16_t common_hal_analogio_analogin_get_value(analogio_analogin_obj_t *self) {
         .bitwidth = DATA_WIDTH
     };
     adc_channel_t channel = (adc_channel_t)self->pin->adc_channel;
-    adc_oneshot_config_channel(adc_handle, channel, &channel_config);
+    esp_err_t ret = adc_oneshot_config_channel(adc_handle, channel, &channel_config);
+    if (ret != ESP_OK) {
+        // Release the unit before raising, or every later read fails to claim it.
+        adc_oneshot_del_unit(adc_handle);
+        raise_esp_error(ret);
+    }
 
     adc_cali_scheme_ver_t supported_schemes;
     adc_cali_check_scheme(&supported_schemes);
     adc_cali_scheme_ver_t calibration_scheme = 0;
-    adc_cali_handle_t calibration;
+    adc_cali_handle_t calibration = NULL;
     #if defined(ADC_CALI_SCHEME_CURVE_FITTING_SUPPORTED) && ADC_CALI_SCHEME_CURVE_FITTING_SUPPORTED
     adc_cali_curve_fitting_config_t config = {
         .unit_id = self->pin->adc_index,
@@ -122,7 +127,6 @@ uint16_t common_hal_analogio_analogin_get_value(analogio_analogin_obj_t *self) {
     uint32_t adc_reading = 0;
     size_t sample_count = 0;
     // Multisampling
-    esp_err_t ret = ESP_OK;
     for (int i = 0; i < NO_OF_SAMPLES; i++) {
         int raw;
         ret = adc_oneshot_read(adc_handle, channel, &raw);
@@ -132,14 +136,17 @@ uint16_t common_hal_analogio_analogin_get_value(analogio_analogin_obj_t *self) {
         adc_reading += raw;
         sample_count += 1;
     }
-    if (sample_count == 0) {
-        raise_esp_error(ret);
-    }
-    adc_reading /= sample_count;
 
-    // This corrects non-linear regions of the ADC range with a LUT, so it's a better reading than raw
-    int voltage;
-    adc_cali_raw_to_voltage(calibration, adc_reading, &voltage);
+    int voltage = 0;
+    if (sample_count > 0) {
+        adc_reading /= sample_count;
+        // This corrects non-linear regions of the ADC range with a LUT, so it's a better reading than raw.
+        // Without a calibration scheme, fall back to a linear conversion of the raw reading.
+        if (calibration_scheme == 0 ||
+            adc_cali_raw_to_voltage(calibration, adc_reading, &voltage) != ESP_OK) {
+            voltage = adc_reading * 3300 / ((1 << DATA_WIDTH) - 1);
+        }
+    }
 
     #if defined(ADC_CALI_SCHEME_CURVE_FITTING_SUPPORTED) && ADC_CALI_SCHEME_CURVE_FITTING_SUPPORTED
     if (calibration_scheme == ADC_CALI_SCHEME_VER_CURVE_FITTING) {
@@ -152,6 +159,11 @@ uint16_t common_hal_analogio_analogin_get_value(analogio_analogin_obj_t *self) {
     }
     #endif
     adc_oneshot_del_unit(adc_handle);
+
+    // Raise only after the calibration and unit are released, so the next read can claim them.
+    if (sample_count == 0) {
+        raise_esp_error(ret);
+    }
 
     // Some chips (e.g. ESP32-P4) have a full-scale range above 3.3V at 12 dB attenuation,
     // so the calibrated voltage can exceed 3300 mV. Clamp to avoid uint16_t wraparound.
