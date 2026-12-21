@@ -54,6 +54,14 @@ bool usb_audio_speaker_enabled;
 static int8_t usb_audio_mute[USB_AUDIO_N_CHANNELS + 1];
 static int16_t usb_audio_volume[USB_AUDIO_N_CHANNELS + 1];
 
+// Optional custom USB interface names set by usb_audio.set_names() in boot.py.
+// NULL means use the default ("CircuitPython Microphone", "CircuitPython Speaker"
+// or "CircuitPython Headset"). When set, they point at port-heap buffers (not the
+// GC heap) because the USB descriptors outlive the boot.py VM.
+char *custom_usb_audio_microphone_name = NULL;
+char *custom_usb_audio_speaker_name = NULL;
+char *custom_usb_audio_headset_name = NULL;
+
 bool shared_module_usb_audio_enable(mp_int_t sample_rate, mp_int_t channel_count, bool microphone, bool speaker) {
     if (tud_connected()) {
         return false;
@@ -329,7 +337,7 @@ size_t usb_audio_add_descriptor(uint8_t *descriptor_buf, descriptor_counts_t *de
         const uint8_t ep_out = forced_iso_ep ? iso_ep_num : descriptor_counts->current_endpoint;
         const uint8_t ep_in = forced_iso_ep ? iso_ep_num : (descriptor_counts->current_endpoint + 1);
 
-        usb_add_interface_name(*current_interface_string, NULL, "Headset");
+        usb_add_interface_name(*current_interface_string, custom_usb_audio_headset_name, "Headset");
 
         const uint8_t usb_audio_descriptor[] = {
             USB_AUDIO_HEADSET_DESCRIPTOR(
@@ -365,7 +373,7 @@ size_t usb_audio_add_descriptor(uint8_t *descriptor_buf, descriptor_counts_t *de
     }
 
     if (usb_audio_direction_is_output()) {
-        usb_add_interface_name(*current_interface_string, NULL, "Speaker");
+        usb_add_interface_name(*current_interface_string, custom_usb_audio_speaker_name, "Speaker");
 
         // The AudioStreaming interface follows the AudioControl interface.
         usb_audio_spk_as_itf = descriptor_counts->current_interface + 1;
@@ -394,7 +402,7 @@ size_t usb_audio_add_descriptor(uint8_t *descriptor_buf, descriptor_counts_t *de
         return sizeof(usb_audio_descriptor);
     }
 
-    usb_add_interface_name(*current_interface_string, NULL, "Microphone");
+    usb_add_interface_name(*current_interface_string, custom_usb_audio_microphone_name, "Microphone");
 
     // The AudioStreaming interface follows the AudioControl interface.
     usb_audio_mic_as_itf = descriptor_counts->current_interface + 1;
