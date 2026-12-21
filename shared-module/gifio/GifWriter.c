@@ -108,7 +108,7 @@ void shared_module_gifio_gifwriter_construct(gifio_gifwriter_t *self, mp_obj_t *
             int green = (int)(((((i & 0x1C) >> 2) * 255) + 3.5) / 7);
             int blue = (int)((((i & 0x3) * 255) + 1.5) / 3);
             if (bgr) {
-                write_data(self, (uint8_t []) {blue, red, green}, 3);
+                write_data(self, (uint8_t []) {blue, green, red}, 3);
             } else {
                 write_data(self, (uint8_t []) {red, green, blue}, 3);
             }

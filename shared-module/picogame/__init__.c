@@ -880,16 +880,16 @@ mp_obj_t picogame_blit_strip_layers(
             picogame_blit_canvas(buf, region_w, strip_top, strip_h, x0,
                 MP_OBJ_TO_PTR(items[i]), iox, ioy);
         } else if (kind == PICOGAME_KIND_STRIPDRAW) {
-            // Immediate mode: hand the callback a view of the part of THIS strip that
-            // overlaps the layer's rect (so it can only paint within its rect - a
-            // full-view fill stays inside it). Skip strips the rect doesn't touch.
+            // Immediate mode: hand the callback a view of the rows of THIS strip that the
+            // layer's rect covers (the view spans the region's width). Skip a layer whose
+            // rect does not meet the region at all.
             picogame_stripdraw_obj_t *sd = MP_OBJ_TO_PTR(items[i]);
             int ry0 = sd->y, ry1 = sd->y + sd->h;
             int s0 = strip_top > ry0 ? strip_top : ry0;       // first screen row to draw
             int st_end = strip_top + strip_h;
             int s1 = st_end < ry1 ? st_end : ry1;             // one past last screen row
-            if (s0 >= s1) {
-                continue;                                      // strip is outside the layer
+            if (s0 >= s1 || sd->x >= x0 + region_w || sd->x + sd->w <= x0) {
+                continue;                                      // the region misses the layer
             }
             picogame_canvas_obj_t *v = MP_OBJ_TO_PTR(sd->view);
             v->data = buf + (s0 - strip_top) * region_w;      // view row 0 == screen row s0

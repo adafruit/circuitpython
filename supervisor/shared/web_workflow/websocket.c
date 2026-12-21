@@ -135,7 +135,8 @@ static void _read_next_frame_header(websocket_t *ws) {
         }
 
         if (ws->payload_remaining > 0 && _read_byte(ws, &h)) {
-            // Send the payload back to the client.
+            // Send the payload back to the client, unmasked.
+            h ^= ws->mask[(ws->frame_index - ws->frame_len) % 4];
             ws->frame_index++;
             ws->payload_remaining--;
             web_workflow_send_raw(&ws->socket, false, &h, 1);
