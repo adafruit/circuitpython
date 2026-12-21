@@ -39,6 +39,11 @@
 #include "py/builtin.h"
 #include "py/frozenmod.h"
 
+// CIRCUITPY-CHANGE
+#if CIRCUITPY_OS
+#include "shared-bindings/os/__init__.h"
+#endif
+
 #if MICROPY_DEBUG_VERBOSE // print debugging info
 #define DEBUG_PRINT (1)
 #define DEBUG_printf DEBUG_printf
@@ -161,11 +166,24 @@ static mp_import_stat_t stat_top_level(qstr mod_name, vstr_t *dest) {
     mp_obj_t *path_items;
     mp_obj_get_array(mp_sys_path, &path_num, &path_items);
 
+    #if CIRCUITPY_OS
+    bool cwd_searched = false;
+    #endif
+
     // go through each sys.path entry, trying to import "<entry>/<mod_name>".
     for (size_t i = 0; i < path_num; i++) {
         vstr_reset(dest);
         size_t p_len;
         const char *p = mp_obj_str_get_data(path_items[i], &p_len);
+        // CIRCUITPY-CHANGE: the default sys.path has both "" (the current directory) and "/".
+        // Don't search the root directory again when it is the current directory.
+        #if CIRCUITPY_OS
+        if (cwd_searched && p_len == 1 && p[0] == PATH_SEP_CHAR[0]
+            && strcmp(mp_obj_str_get_str(common_hal_os_getcwd()), PATH_SEP_CHAR) == 0) {
+            continue;
+        }
+        cwd_searched |= p_len == 0;
+        #endif
         if (p_len > 0) {
             // Add the path separator (unless the entry is "", i.e. cwd).
             vstr_add_strn(dest, p, p_len);
