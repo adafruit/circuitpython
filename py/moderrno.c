@@ -135,31 +135,31 @@ const char *mp_common_errno_to_str(mp_obj_t errno_val, char *buf, size_t len) {
 
     mp_rom_error_text_t desc = NULL;
     switch (MP_OBJ_SMALL_INT_VALUE(errno_val)) {
-        case EPERM:
+        case MP_EPERM:
             desc = MP_ERROR_TEXT("Operation not permitted");
             break;
-        case ENOENT:
+        case MP_ENOENT:
             desc = MP_ERROR_TEXT("No such file/directory");
             break;
-        case EIO:
+        case MP_EIO:
             desc = MP_ERROR_TEXT("Input/output error");
             break;
-        case EACCES:
+        case MP_EACCES:
             desc = MP_ERROR_TEXT("Permission denied");
             break;
-        case EEXIST:
+        case MP_EEXIST:
             desc = MP_ERROR_TEXT("File exists");
             break;
-        case ENODEV:
+        case MP_ENODEV:
             desc = MP_ERROR_TEXT("No such device");
             break;
-        case EINVAL:
+        case MP_EINVAL:
             desc = MP_ERROR_TEXT("Invalid argument");
             break;
-        case ENOSPC:
+        case MP_ENOSPC:
             desc = MP_ERROR_TEXT("No space left on device");
             break;
-        case EROFS:
+        case MP_EROFS:
             desc = MP_ERROR_TEXT("Read-only filesystem");
             break;
     }
