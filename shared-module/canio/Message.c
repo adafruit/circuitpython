@@ -31,7 +31,7 @@ const void *common_hal_canio_message_get_data(const canio_message_obj_t *self) {
     return self->data;
 }
 
-const void common_hal_canio_message_set_data(canio_message_obj_t *self, const void *data, size_t size) {
+void common_hal_canio_message_set_data(canio_message_obj_t *self, const void *data, size_t size) {
     self->size = size;
     memcpy(self->data, data, size);
 }
