@@ -456,7 +456,6 @@ wifi_radio_error_t common_hal_wifi_radio_connect(wifi_radio_obj_t *self, uint8_t
     //   to be 1 only when users need to check the MAC address of the AP
     if (bssid_len > 0) {
         memcpy(&config->sta.bssid, bssid, bssid_len);
-        config->sta.bssid[bssid_len] = 0;
         config->sta.bssid_set = true;
     } else {
         config->sta.bssid_set = false;
