@@ -1013,6 +1013,9 @@ async def build_circuitpython():  # noqa: C901
                 compiler.compile(source_file, object_file, [*circuitpython_flags, *port_flags])
             )
 
+    # The linker places code in archive order. Put py/ first because the CH32V4x7 only has fast
+    # flash in the first 512 KiB. Sort the rest because glob order differs between machines.
+    objects.sort(key=lambda object_file: (object_file.parent != builddir / "py", object_file))
     await compiler.archive(objects, pathlib.Path(cmake_args["OUTPUT_FILE"]))
 
 
