@@ -52,6 +52,7 @@ def stalled_reader():
 
 
 @pytest.mark.circuitpy_drive({"code.py": CODE})
+@pytest.mark.duration(30)
 def test_send_times_out_when_reader_stalls(stalled_reader, circuitpython):
     """With the buffer full, send() waits for the timeout instead of raising EAGAIN at once."""
     circuitpython.wait_until_done()
