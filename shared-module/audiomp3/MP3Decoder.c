@@ -56,7 +56,7 @@ static mp_int_t stream_read(void *stream, void *buf, size_t len) {
     mp_obj_base_t *o = MP_OBJ_TO_PTR(stream);
     const mp_stream_p_t *stream_p = MP_OBJ_TYPE_GET_SLOT(o->type, protocol);
     if (!stream_p->read) {
-        return -EINVAL;
+        return -MP_EINVAL;
     }
     mp_uint_t out_sz = stream_p->read(MP_OBJ_FROM_PTR(stream), buf, len, &errcode);
     if (DO_DEBUG) {
@@ -79,7 +79,7 @@ static off_t stream_lseek(void *stream, off_t offset, int whence) {
     const mp_obj_base_t *o = stream;
     const mp_stream_p_t *stream_p = MP_OBJ_TYPE_GET_SLOT(o->type, protocol);
     if (!stream_p->ioctl) {
-        return -EINVAL;
+        return -MP_EINVAL;
     }
     struct mp_stream_seek_t seek_s;
     seek_s.offset = offset;

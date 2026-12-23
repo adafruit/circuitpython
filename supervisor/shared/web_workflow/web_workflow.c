@@ -1883,7 +1883,7 @@ void supervisor_web_workflow_background(void *data) {
                 common_hal_socketpool_socket_close(&active);
             }
             int newsoc = socketpool_socket_accept(&listening, NULL, &active);
-            if (newsoc == -EBADF) {
+            if (newsoc == -MP_EBADF) {
                 common_hal_socketpool_socket_close(&listening);
                 break;
             }
