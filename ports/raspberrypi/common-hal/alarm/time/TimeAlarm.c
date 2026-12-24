@@ -103,6 +103,16 @@ void alarm_time_timealarm_set_alarms(bool deep_sleep, size_t n_alarms, const mp_
 
     // On RP2350 the last argument makes the alarm a powman wakeup source.
     aon_timer_enable_alarm(&t, &timer_callback, deep_sleep);
+
+    #if PICO_RP2040
+    // The RTC alarm only fires when the clock ticks over to the alarm time. If that
+    // happened before the alarm was enabled, it will never fire, so wake up now.
+    struct timespec now;
+    aon_timer_get_time(&now);
+    if (now.tv_sec >= t.tv_sec) {
+        woke_up = true;
+    }
+    #endif
 }
 
 bool alarm_time_timealarm_is_set(void) {
