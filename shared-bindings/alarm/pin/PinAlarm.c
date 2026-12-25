@@ -39,9 +39,23 @@
 //|           to ``True`` will enable a pull-down, to hold the pin low normally until an outside signal
 //|           pulls it high.
 //|
-//|         **Limitations:** On RP2xxx boards, the BOOTSEL button cannot be used as a PinAlarm for true deep sleep.
-//|         Using it to wake from deep sleep causes the board to restart into the UF2
-//|         bootloader instead of CircuitPython.
+//|         **Limitations:**
+//|
+//|         - On SAMD, light sleep needs a pin with an external interrupt and an
+//|           available EIC channel. Deep sleep can only be used with the chip's RTC
+//|           tamper pins (up to five); ``pull`` has no effect.
+//|         - On STM, ``edge`` must be ``True`` and light sleep needs a free EXTI line.
+//|           Deep sleep supports only PA00, with ``value=True`` and ``pull=True``.
+//|         - On Nordic, ``edge`` must be ``False``. Using more than two `PinAlarm`
+//|           objects requires high-accuracy GPIOTE mode and increases sleep current.
+//|         - On Espressif, ``edge`` must be ``False``, and ``pull=True`` is unavailable
+//|           on input-only pins. Deep sleep can only use pins with RTC/GPIO wake
+//|           support; for example, ESP32 allows at most two low-level alarms (or one
+//|           low alarm alongside high alarms), while ESP32-S2/S3, when mixing high
+//|           and low alarms, allow at most one alarm on one of the two levels.
+//|         - On RP2350, deep sleep supports at most four `PinAlarm` objects. On RP2xxx
+//|           boards, the BOOTSEL button cannot be used as a true deep-sleep alarm: it
+//|           restarts the board into the UF2 bootloader instead of CircuitPython.
 //|         """
 //|         ...
 //|
