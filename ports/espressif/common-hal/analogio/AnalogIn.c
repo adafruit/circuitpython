@@ -48,13 +48,94 @@
 #error No known CONFIG_IDF_TARGET_xxx found
 #endif
 
+// One oneshot unit handle per ADC unit, shared by every AnalogIn on that unit.
+// IDF allows only one oneshot handle per unit, and adc_oneshot_read() takes the
+// shared ADC lock on every read, so keeping the handle open between reads does
+// not block other users of the ADC (such as continuous mode) between reads.
+static adc_oneshot_unit_handle_t adc_units[SOC_ADC_PERIPH_NUM];
+static uint8_t adc_unit_users[SOC_ADC_PERIPH_NUM];
+
+static esp_err_t adc_unit_acquire(adc_unit_t unit) {
+    if (adc_unit_users[unit] == 0) {
+        adc_oneshot_unit_init_cfg_t adc_config = {
+            .unit_id = unit,
+            .ulp_mode = ADC_ULP_MODE_DISABLE
+        };
+        esp_err_t ret = adc_oneshot_new_unit(&adc_config, &adc_units[unit]);
+        if (ret != ESP_OK) {
+            return ret;
+        }
+    }
+    adc_unit_users[unit]++;
+    return ESP_OK;
+}
+
+static void adc_unit_release(adc_unit_t unit) {
+    if (adc_unit_users[unit] == 0) {
+        return;
+    }
+    adc_unit_users[unit]--;
+    if (adc_unit_users[unit] == 0) {
+        adc_oneshot_del_unit(adc_units[unit]);
+        adc_units[unit] = NULL;
+    }
+}
+
+static void calibration_create(analogio_analogin_obj_t *self) {
+    self->calibration_scheme = 0;
+    self->calibration = NULL;
+    #if defined(ADC_CALI_SCHEME_CURVE_FITTING_SUPPORTED) && ADC_CALI_SCHEME_CURVE_FITTING_SUPPORTED
+    adc_cali_curve_fitting_config_t curve_config = {
+        .unit_id = self->pin->adc_index,
+        .chan = (adc_channel_t)self->pin->adc_channel,
+        .atten = ATTENUATION,
+        .bitwidth = DATA_WIDTH
+    };
+    if (adc_cali_create_scheme_curve_fitting(&curve_config, &self->calibration) == ESP_OK) {
+        self->calibration_scheme = ADC_CALI_SCHEME_VER_CURVE_FITTING;
+        return;
+    }
+    #endif
+    #if defined(ADC_CALI_SCHEME_LINE_FITTING_SUPPORTED) && ADC_CALI_SCHEME_LINE_FITTING_SUPPORTED
+    adc_cali_line_fitting_config_t line_config = {
+        .unit_id = self->pin->adc_index,
+        .atten = ATTENUATION,
+        .bitwidth = DATA_WIDTH,
+        #ifdef CONFIG_IDF_TARGET_ESP32
+        .default_vref = DEFAULT_VREF,
+        #endif
+    };
+    if (adc_cali_create_scheme_line_fitting(&line_config, &self->calibration) == ESP_OK) {
+        self->calibration_scheme = ADC_CALI_SCHEME_VER_LINE_FITTING;
+    }
+    #endif
+}
+
+static void calibration_delete(analogio_analogin_obj_t *self) {
+    #if defined(ADC_CALI_SCHEME_CURVE_FITTING_SUPPORTED) && ADC_CALI_SCHEME_CURVE_FITTING_SUPPORTED
+    if (self->calibration_scheme == ADC_CALI_SCHEME_VER_CURVE_FITTING) {
+        adc_cali_delete_scheme_curve_fitting(self->calibration);
+    }
+    #endif
+    #if defined(ADC_CALI_SCHEME_LINE_FITTING_SUPPORTED) && ADC_CALI_SCHEME_LINE_FITTING_SUPPORTED
+    if (self->calibration_scheme == ADC_CALI_SCHEME_VER_LINE_FITTING) {
+        adc_cali_delete_scheme_line_fitting(self->calibration);
+    }
+    #endif
+    self->calibration_scheme = 0;
+    self->calibration = NULL;
+}
+
 void common_hal_analogio_analogin_construct(analogio_analogin_obj_t *self,
     const mcu_pin_obj_t *pin) {
     if (pin->adc_index == NO_ADC || pin->adc_channel == NO_ADC_CHANNEL) {
         raise_ValueError_invalid_pin();
     }
+    // Claim the ADC unit before anything else, so a failure leaves nothing to undo.
+    CHECK_ESP_RESULT(adc_unit_acquire(pin->adc_index));
     common_hal_mcu_pin_claim(pin);
     self->pin = pin;
+    calibration_create(self);
     // Pull-ups are enabled by default for power-saving reasons on quiescent pins.
     // Turn off the pull-up as soon as we know the pin will be used for analog reads,
     // since it may take a while for the voltage to stabilize if the input is high-impedance.
@@ -69,63 +150,27 @@ void common_hal_analogio_analogin_deinit(analogio_analogin_obj_t *self) {
     if (common_hal_analogio_analogin_deinited(self)) {
         return;
     }
+    calibration_delete(self);
+    adc_unit_release(self->pin->adc_index);
     reset_pin_number(self->pin->number);
     self->pin = NULL;
 }
 
 uint16_t common_hal_analogio_analogin_get_value(analogio_analogin_obj_t *self) {
-    adc_oneshot_unit_handle_t adc_handle;
-    adc_oneshot_unit_init_cfg_t adc_config = {
-        .unit_id = self->pin->adc_index,
-        .ulp_mode = ADC_ULP_MODE_DISABLE
-    };
-    CHECK_ESP_RESULT(adc_oneshot_new_unit(&adc_config, &adc_handle));
+    adc_oneshot_unit_handle_t adc_handle = adc_units[self->pin->adc_index];
+    adc_channel_t channel = (adc_channel_t)self->pin->adc_channel;
 
+    // Reapply this pin's settings on every read, since another AnalogIn or
+    // continuous mode may have reconfigured the channel since the last read.
     adc_oneshot_chan_cfg_t channel_config = {
         .atten = ATTENUATION,
         .bitwidth = DATA_WIDTH
     };
-    adc_channel_t channel = (adc_channel_t)self->pin->adc_channel;
-    esp_err_t ret = adc_oneshot_config_channel(adc_handle, channel, &channel_config);
-    if (ret != ESP_OK) {
-        // Release the unit before raising, or every later read fails to claim it.
-        adc_oneshot_del_unit(adc_handle);
-        raise_esp_error(ret);
-    }
-
-    adc_cali_scheme_ver_t supported_schemes;
-    adc_cali_check_scheme(&supported_schemes);
-    adc_cali_scheme_ver_t calibration_scheme = 0;
-    adc_cali_handle_t calibration = NULL;
-    #if defined(ADC_CALI_SCHEME_CURVE_FITTING_SUPPORTED) && ADC_CALI_SCHEME_CURVE_FITTING_SUPPORTED
-    adc_cali_curve_fitting_config_t config = {
-        .unit_id = self->pin->adc_index,
-        .chan = channel,
-        .atten = ATTENUATION,
-        .bitwidth = DATA_WIDTH
-    };
-    if (adc_cali_create_scheme_curve_fitting(&config, &calibration) == ESP_OK) {
-        calibration_scheme = ADC_CALI_SCHEME_VER_CURVE_FITTING;
-    }
-    #endif
-    #if defined(ADC_CALI_SCHEME_LINE_FITTING_SUPPORTED) && ADC_CALI_SCHEME_LINE_FITTING_SUPPORTED
-    if (calibration_scheme == 0) {
-        adc_cali_line_fitting_config_t config = {
-            .unit_id = self->pin->adc_index,
-            .atten = ATTENUATION,
-            .bitwidth = DATA_WIDTH,
-            #ifdef CONFIG_IDF_TARGET_ESP32
-            .default_vref = DEFAULT_VREF,
-            #endif
-        };
-        if (adc_cali_create_scheme_line_fitting(&config, &calibration) == ESP_OK) {
-            calibration_scheme = ADC_CALI_SCHEME_VER_LINE_FITTING;
-        }
-    }
-    #endif
+    CHECK_ESP_RESULT(adc_oneshot_config_channel(adc_handle, channel, &channel_config));
 
     uint32_t adc_reading = 0;
     size_t sample_count = 0;
+    esp_err_t ret = ESP_OK;
     // Multisampling
     for (int i = 0; i < NO_OF_SAMPLES; i++) {
         int raw;
@@ -136,33 +181,17 @@ uint16_t common_hal_analogio_analogin_get_value(analogio_analogin_obj_t *self) {
         adc_reading += raw;
         sample_count += 1;
     }
-
-    int voltage = 0;
-    if (sample_count > 0) {
-        adc_reading /= sample_count;
-        // This corrects non-linear regions of the ADC range with a LUT, so it's a better reading than raw.
-        // Without a calibration scheme, fall back to a linear conversion of the raw reading.
-        if (calibration_scheme == 0 ||
-            adc_cali_raw_to_voltage(calibration, adc_reading, &voltage) != ESP_OK) {
-            voltage = adc_reading * 3300 / ((1 << DATA_WIDTH) - 1);
-        }
-    }
-
-    #if defined(ADC_CALI_SCHEME_CURVE_FITTING_SUPPORTED) && ADC_CALI_SCHEME_CURVE_FITTING_SUPPORTED
-    if (calibration_scheme == ADC_CALI_SCHEME_VER_CURVE_FITTING) {
-        adc_cali_delete_scheme_curve_fitting(calibration);
-    }
-    #endif
-    #if defined(ADC_CALI_SCHEME_LINE_FITTING_SUPPORTED) && ADC_CALI_SCHEME_LINE_FITTING_SUPPORTED
-    if (calibration_scheme == ADC_CALI_SCHEME_VER_LINE_FITTING) {
-        adc_cali_delete_scheme_line_fitting(calibration);
-    }
-    #endif
-    adc_oneshot_del_unit(adc_handle);
-
-    // Raise only after the calibration and unit are released, so the next read can claim them.
     if (sample_count == 0) {
         raise_esp_error(ret);
+    }
+    adc_reading /= sample_count;
+
+    // This corrects non-linear regions of the ADC range with a LUT, so it's a better reading than raw.
+    // Without a calibration scheme, fall back to a linear conversion of the raw reading.
+    int voltage;
+    if (self->calibration_scheme == 0 ||
+        adc_cali_raw_to_voltage(self->calibration, adc_reading, &voltage) != ESP_OK) {
+        voltage = adc_reading * 3300 / ((1 << DATA_WIDTH) - 1);
     }
 
     // Some chips (e.g. ESP32-P4) have a full-scale range above 3.3V at 12 dB attenuation,
