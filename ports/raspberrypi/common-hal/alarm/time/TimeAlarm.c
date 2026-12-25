@@ -12,6 +12,7 @@
 
 #include "hardware/gpio.h"
 #include "pico/aon_timer.h"
+#include "pico/util/datetime.h"
 
 static bool woke_up = false;
 static bool _timealarm_set = false;
@@ -86,17 +87,22 @@ void alarm_time_timealarm_set_alarms(bool deep_sleep, size_t n_alarms, const mp_
 
     aon_timer_get_time(&t);
 
+    #if PICO_RP2350
+    // The RP2350 timer counts milliseconds. Add 1 to make up for the dropped fractions.
+    _wakeup_ms = timespec_to_ms(&t) + (uint64_t)(wakeup_in_secs * 1000.0f) + 1;
+    ms_to_timespec(_wakeup_ms, &t);
+    #else
+    // The RP2040 RTC only counts whole seconds.
     // The float value is always slightly under, so add 1 to compensate
     t.tv_sec += (uint32_t)wakeup_in_secs + 1;
     t.tv_nsec = 0;
+    #endif
+
+    // Clear this first, because the alarm may fire as soon as it is enabled.
+    woke_up = false;
 
     // On RP2350 the last argument makes the alarm a powman wakeup source.
     aon_timer_enable_alarm(&t, &timer_callback, deep_sleep);
-    #if PICO_RP2350
-    _wakeup_ms = (uint64_t)t.tv_sec * 1000;
-    #endif
-
-    woke_up = false;
 }
 
 bool alarm_time_timealarm_is_set(void) {

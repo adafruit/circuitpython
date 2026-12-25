@@ -268,7 +268,14 @@ static void MP_NORETURN rp2350_enter_deep_sleep(void) {
     } else {
         // With no alarm at all, sleep until a time that never comes.
         uint64_t wakeup_ms = alarm_time_timealarm_is_set() ? alarm_time_timealarm_get_wakeup_ms() : INT64_MAX / 1000;
-        low_power_pstate_until_aon_timer(from_us_since_boot(wakeup_ms * 1000), NULL, NULL);
+        int result = low_power_pstate_until_aon_timer(from_us_since_boot(wakeup_ms * 1000), NULL, NULL);
+        if (result == PICO_ERROR_INVALID_ARG) {
+            // The alarm is too close to power down. Wait the last few milliseconds for it
+            // so that the wakeup cause below is correct.
+            while (powman_timer_get_ms() <= wakeup_ms) {
+                tight_loop_contents();
+            }
+        }
     }
 
     // Could not power down, most likely because an alarm already fired.
