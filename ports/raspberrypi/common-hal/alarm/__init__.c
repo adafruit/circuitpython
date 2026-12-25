@@ -184,6 +184,16 @@ mp_obj_t common_hal_alarm_record_wake_alarm(void) {
     return mp_const_none;
 }
 
+// Sleep until the next interrupt, unless an alarm has already fired. An alarm that fires
+// after the check still ends __wfi(), because interrupts are disabled but not ignored.
+static void _sleep_unless_woken(void) {
+    uint32_t interrupts = save_and_disable_interrupts();
+    if (!common_hal_alarm_woken_from_sleep()) {
+        __wfi();
+    }
+    restore_interrupts(interrupts);
+}
+
 mp_obj_t common_hal_alarm_light_sleep_until_alarms(size_t n_alarms, const mp_obj_t *alarms) {
     _setup_sleep_alarms(false, n_alarms, alarms);
 
@@ -222,7 +232,7 @@ mp_obj_t common_hal_alarm_light_sleep_until_alarms(size_t n_alarms, const mp_obj
         // Enable System Control Block (SCB) deep sleep
         scb_hw->scr |= ARM_CPU_PREFIXED(SCR_SLEEPDEEP_BITS);
 
-        __wfi();
+        _sleep_unless_woken();
     }
 
     // Restore clocks so other wfi() uses, like time.sleep(), won't use the light-sleep settings.
@@ -302,7 +312,7 @@ void MP_NORETURN common_hal_alarm_enter_deep_sleep(void) {
         // Enable System Control Block (SCB) deep sleep
         uint save = scb_hw->scr;
         scb_hw->scr = save | M0PLUS_SCR_SLEEPDEEP_BITS;
-        __wfi();
+        _sleep_unless_woken();
     } else {
         prepare_for_dormant_xosc();
         xosc_dormant();
