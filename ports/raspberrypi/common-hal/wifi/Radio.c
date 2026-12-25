@@ -396,8 +396,9 @@ wifi_radio_error_t common_hal_wifi_radio_connect(wifi_radio_obj_t *self, uint8_t
     // Joining with WPA3 SAE fails on a WPA2-only network, so scan for the
     // network first and use WPA3 only if it advertises it.
     uint32_t auth_mode = CYW43_AUTH_OPEN;
+    uint32_t ap_auth = 0;
     if (password_len) {
-        uint32_t ap_auth = scan_for_auth(self, ssid, ssid_len, deadline);
+        ap_auth = scan_for_auth(self, ssid, ssid_len, deadline);
         auth_mode = (ap_auth & CYW43_AUTH_FLAG_WPA3_SECURITY) ?
             CYW43_AUTH_WPA3_SAE_AES_PSK : CYW43_AUTH_WPA2_AES_PSK;
     }
@@ -408,6 +409,7 @@ wifi_radio_error_t common_hal_wifi_radio_connect(wifi_radio_obj_t *self, uint8_t
     self->connected_auth_mode = auth_mode;
     cyw43_arch_wifi_connect_async((const char *)ssid, (const char *)password, auth_mode);
 
+    wifi_radio_error_t timeout_error = WIFI_RADIO_ERROR_UNSPECIFIED;
     while (port_get_raw_ticks(NULL) < deadline) {
         RUN_BACKGROUND_TASKS;
         if (mp_hal_is_interrupted()) {
@@ -423,14 +425,21 @@ wifi_radio_error_t common_hal_wifi_radio_connect(wifi_radio_obj_t *self, uint8_t
             case CYW43_LINK_FAIL:
                 return WIFI_RADIO_ERROR_CONNECTION_FAIL;
             case CYW43_LINK_NONET:
-                return WIFI_RADIO_ERROR_NO_AP_FOUND;
+                if (ap_auth == 0) {
+                    return WIFI_RADIO_ERROR_NO_AP_FOUND;
+                }
+                // The join missed a network that scan_for_auth() just saw. Try
+                // again until the deadline.
+                timeout_error = WIFI_RADIO_ERROR_NO_AP_FOUND;
+                cyw43_arch_wifi_connect_async((const char *)ssid, (const char *)password, auth_mode);
+                break;
             case CYW43_LINK_BADAUTH:
                 return WIFI_RADIO_ERROR_AUTH_FAIL;
         }
     }
 
     // Being here means we either timed out or got interrupted.
-    return WIFI_RADIO_ERROR_UNSPECIFIED;
+    return timeout_error;
 }
 
 bool common_hal_wifi_radio_get_connected(wifi_radio_obj_t *self) {
