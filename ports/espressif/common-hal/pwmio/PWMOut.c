@@ -13,13 +13,21 @@
 
 #define INDEX_EMPTY 0xFF
 
+// Clock frequency used to choose the duty resolution.
+#if defined(CONFIG_IDF_TARGET_ESP32P4)
+// The P4 LEDC cannot use the APB clock. Size for the crystal, the first clock the driver tries.
+#define LEDC_SOURCE_FREQUENCY (CONFIG_XTAL_FREQ * 1000000)
+#else
+#define LEDC_SOURCE_FREQUENCY APB_CLK_FREQ
+#endif
+
 static uint32_t reserved_timer_freq[LEDC_TIMER_MAX];
 static bool varfreq_timers[LEDC_TIMER_MAX];
 static uint8_t reserved_channels[LEDC_CHANNEL_MAX] = { [0 ... LEDC_CHANNEL_MAX - 1] = INDEX_EMPTY};
 
 static uint32_t calculate_duty_cycle(uint32_t frequency) {
     uint32_t duty_bits = 0;
-    uint32_t interval = APB_CLK_FREQ / frequency;
+    uint32_t interval = LEDC_SOURCE_FREQUENCY / frequency;
     for (size_t i = 0; i < 32; i++) {
         if (!(interval >> i)) {
             duty_bits = i - 1;
@@ -171,6 +179,7 @@ void common_hal_pwmio_pwmout_deinit(pwmio_pwmout_obj_t *self) {
 }
 
 void common_hal_pwmio_pwmout_set_duty_cycle(pwmio_pwmout_obj_t *self, uint16_t duty) {
+    self->duty_cycle = duty;
     ledc_set_duty(LEDC_LOW_SPEED_MODE, self->chan_handle.channel, duty >> (16 - self->duty_resolution));
     ledc_update_duty(LEDC_LOW_SPEED_MODE, self->chan_handle.channel);
 }
@@ -185,8 +194,26 @@ void common_hal_pwmio_pwmout_set_frequency(pwmio_pwmout_obj_t *self, uint32_t fr
     if (duty_bits == 0) {
         mp_arg_error_invalid(MP_QSTR_frequency);
     }
-    self->duty_resolution = duty_bits;
-    ledc_set_freq(LEDC_LOW_SPEED_MODE, self->tim_handle.timer_num, frequency);
+    #if defined(SOC_LEDC_HAS_TIMER_SPECIFIC_MUX)
+    // Keep the current clock if it still works. Switching to REF_TICK pauses the output.
+    if (duty_bits == self->duty_resolution &&
+        ledc_set_freq(LEDC_LOW_SPEED_MODE, self->tim_handle.timer_num, frequency) == ESP_OK) {
+        return;
+    }
+    #endif
+    // Configure the timer again because ledc_set_freq() keeps the old duty resolution and clock.
+    ledc_timer_config_t timer_config = self->tim_handle;
+    timer_config.duty_resolution = duty_bits;
+    timer_config.freq_hz = frequency;
+    if (ledc_timer_config(&timer_config) != ESP_OK) {
+        mp_arg_error_invalid(MP_QSTR_frequency);
+    }
+    self->tim_handle = timer_config;
+    // Only reapply the duty when the resolution changes. The ESP32 can block for a PWM cycle.
+    if (duty_bits != self->duty_resolution) {
+        self->duty_resolution = duty_bits;
+        common_hal_pwmio_pwmout_set_duty_cycle(self, self->duty_cycle);
+    }
 }
 
 uint32_t common_hal_pwmio_pwmout_get_frequency(pwmio_pwmout_obj_t *self) {
