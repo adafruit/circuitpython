@@ -121,6 +121,34 @@ static mp_uint_t file_obj_ioctl(mp_obj_t o_in, mp_uint_t request, uintptr_t arg,
         s->offset = f_tell(&self->fp);
         return 0;
 
+        // CIRCUITPY-CHANGE: truncate()
+    #if MICROPY_CPYTHON_COMPAT
+    } else if (request == MP_STREAM_TRUNCATE) {
+        FSIZE_t size = arg;
+        FSIZE_t pos = f_tell(&self->fp);
+        FRESULT res = f_lseek(&self->fp, MIN(size, f_size(&self->fp)));
+        if (res == FR_OK) {
+            // Also reports FR_DENIED for a file that isn't open for writing.
+            res = f_truncate(&self->fp);
+        }
+        // To grow, write zeros: f_lseek() past the end would expose old flash contents.
+        static const byte zeros[64];
+        bool full = false;
+        while (res == FR_OK && !full && f_size(&self->fp) < size) {
+            UINT len = MIN(sizeof(zeros), size - f_size(&self->fp));
+            UINT written;
+            res = f_write(&self->fp, zeros, len, &written);
+            full = written != len;
+        }
+        // The position can't stay past the end: FatFS would grow the file again.
+        f_lseek(&self->fp, MIN(pos, f_size(&self->fp)));
+        if (res != FR_OK || full) {
+            *errcode = full ? MP_ENOSPC : fresult_to_errno_table[res];
+            return MP_STREAM_ERROR;
+        }
+        return 0;
+    #endif
+
     } else if (request == MP_STREAM_FLUSH) {
         FRESULT res = f_sync(&self->fp);
         if (res != FR_OK) {
@@ -166,6 +194,10 @@ static const mp_rom_map_elem_t vfs_fat_rawfile_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_close), MP_ROM_PTR(&mp_stream_close_obj) },
     { MP_ROM_QSTR(MP_QSTR_seek), MP_ROM_PTR(&mp_stream_seek_obj) },
     { MP_ROM_QSTR(MP_QSTR_tell), MP_ROM_PTR(&mp_stream_tell_obj) },
+    // CIRCUITPY-CHANGE
+    #if MICROPY_CPYTHON_COMPAT
+    { MP_ROM_QSTR(MP_QSTR_truncate), MP_ROM_PTR(&mp_stream_truncate_obj) },
+    #endif
     { MP_ROM_QSTR(MP_QSTR___del__), MP_ROM_PTR(&mp_stream_close_obj) },
     { MP_ROM_QSTR(MP_QSTR___enter__), MP_ROM_PTR(&mp_identity_obj) },
     { MP_ROM_QSTR(MP_QSTR___exit__), MP_ROM_PTR(&mp_stream___exit___obj) },
