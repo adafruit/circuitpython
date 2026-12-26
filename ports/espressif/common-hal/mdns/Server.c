@@ -13,12 +13,19 @@
 #include "shared-bindings/mdns/RemoteService.h"
 #include "shared-bindings/wifi/__init__.h"
 
+#include "bindings/espidf/__init__.h"
+
 #include "mdns.h"
 
 // Track whether the underlying IDF mdns has been started so that we only
 // create a single inited MDNS object to CircuitPython. (After deinit, another
 // could be created.)
 static mdns_server_obj_t *_active_object = NULL;
+
+#define MDNS_MAX_TXT_RECORDS (32)
+// The IDF sends an empty TXT record when a reply doesn't fit in one 1460-byte
+// packet. This leaves room for the longest names.
+#define MDNS_MAX_TXT_SIZE (1200)
 
 // strlcpy(), but a NULL src yields an empty string instead of undefined
 // behavior. The IDF leaves mdns_result_t fields NULL when a query didn't
@@ -212,29 +219,41 @@ mp_obj_t common_hal_mdns_server_find(mdns_server_obj_t *self, const char *servic
 }
 
 void common_hal_mdns_server_advertise_service(mdns_server_obj_t *self, const char *service_type, const char *protocol, mp_int_t port, const char *txt_records[], size_t num_txt_records) {
-    // Reject rather than silently drop them. See the TODO below.
-    if (num_txt_records > 0) {
-        mp_raise_NotImplementedError_varg(MP_ERROR_TEXT("%q"), MP_QSTR_txt_records);
+    // Check before touching any state, so a rejected call leaves the existing
+    // advertisement alone.
+    mp_arg_validate_length_max(num_txt_records, MDNS_MAX_TXT_RECORDS, MP_QSTR_txt_records);
+
+    // The IDF joins key and value with "=", or sends only the key when value is
+    // NULL. Our records are already joined, so pass each one as a key. The IDF
+    // also reverses the order, so fill the array from the end.
+    mdns_txt_item_t txt[MDNS_MAX_TXT_RECORDS];
+    size_t txt_size = 0;
+    for (size_t i = 0; i < num_txt_records; i++) {
+        // Each record is sent with a single length byte. RFC 6763, section 6.1.
+        size_t record_length = strlen(txt_records[i]);
+        mp_arg_validate_length_max(record_length, 255, MP_QSTR_txt_records);
+        txt_size += record_length + 1;
+        mdns_txt_item_t *item = &txt[num_txt_records - 1 - i];
+        item->key = txt_records[i];
+        item->value = NULL;
+    }
+    mp_arg_validate_length_max(txt_size, MDNS_MAX_TXT_SIZE, MP_QSTR_txt_records);
+
+    // The IDF copies the strings.
+    esp_err_t ret;
+    if (mdns_service_exists(service_type, protocol, NULL)) {
+        // TXT first: if it runs out of memory, the old records and port both stay.
+        ret = mdns_service_txt_set(service_type, protocol, txt, num_txt_records);
+        if (ret == ESP_OK) {
+            ret = mdns_service_port_set(service_type, protocol, port);
+        }
+    } else {
+        ret = mdns_service_add(NULL, service_type, protocol, port, txt, num_txt_records);
     }
 
-    if (mdns_service_exists(service_type, protocol, NULL)) {
-        mdns_service_port_set(service_type, protocol, port);
-    } else {
-        // TODO: Add support for TXT record
-        /* NOTE: The `mdns_txt_item_t *txt` argument of mdns_service_add uses a struct
-         * that splits out the TXT record into keys and values, though it seems little
-         * is done with those fields aside from concatenating them with an optional
-         * equals sign and calculating the total length of the concatenated string.
-         *
-         * There should be little issue with the underlying implementation to populate
-         * the mdns_txt_item_t struct with only a key containing exactly the desired TXT
-         * record. As long as the underlying implementation calculates the length of the
-         * key + NULL value correctly, it should work.
-         *
-         * Ref: RFC 6763, section 6.1:
-         * > The format of each constituent string within the DNS TXT record is a single
-         * > length byte, followed by 0-255 bytes of text data.
-         */
-        mdns_service_add(NULL, service_type, protocol, port, NULL, 0);
+    // Web workflow calls this outside the VM, where raising isn't safe. It never
+    // passes TXT records.
+    if (num_txt_records > 0) {
+        CHECK_ESP_RESULT(ret);
     }
 }
