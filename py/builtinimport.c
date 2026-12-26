@@ -39,6 +39,11 @@
 #include "py/builtin.h"
 #include "py/frozenmod.h"
 
+// CIRCUITPY-CHANGE
+#if CIRCUITPY_OS
+#include "shared-bindings/os/__init__.h"
+#endif
+
 #if MICROPY_DEBUG_VERBOSE // print debugging info
 #define DEBUG_PRINT (1)
 #define DEBUG_printf DEBUG_printf
@@ -161,11 +166,24 @@ static mp_import_stat_t stat_top_level(qstr mod_name, vstr_t *dest) {
     mp_obj_t *path_items;
     mp_obj_get_array(mp_sys_path, &path_num, &path_items);
 
+    #if CIRCUITPY_OS
+    bool cwd_searched = false;
+    #endif
+
     // go through each sys.path entry, trying to import "<entry>/<mod_name>".
     for (size_t i = 0; i < path_num; i++) {
         vstr_reset(dest);
         size_t p_len;
         const char *p = mp_obj_str_get_data(path_items[i], &p_len);
+        // CIRCUITPY-CHANGE: the default sys.path has both "" (the current directory) and "/".
+        // Don't search the root directory again when it is the current directory.
+        #if CIRCUITPY_OS
+        if (cwd_searched && p_len == 1 && p[0] == PATH_SEP_CHAR[0]
+            && strcmp(mp_obj_str_get_str(common_hal_os_getcwd()), PATH_SEP_CHAR) == 0) {
+            continue;
+        }
+        cwd_searched |= p_len == 0;
+        #endif
         if (p_len > 0) {
             // Add the path separator (unless the entry is "", i.e. cwd).
             vstr_add_strn(dest, p, p_len);
@@ -452,6 +470,15 @@ static mp_obj_t process_import_at_level(qstr full_mod_name, qstr level_mod_name,
         if (stat == MP_IMPORT_STAT_NO_EXIST) {
             module_obj = mp_module_get_builtin(level_mod_name, true);
             if (module_obj != MP_OBJ_NULL) {
+                // CIRCUITPY-CHANGE: remember the module, so that the next import doesn't search
+                // the filesystem again. Not when sys.path is empty: then a module of the same
+                // name from the filesystem may be loaded.
+                #if MICROPY_PY_SYS && MICROPY_PY_SYS_PATH
+                if (path_num)
+                #endif
+                {
+                    mp_map_lookup(&MP_STATE_VM(mp_loaded_modules_dict).map, MP_OBJ_NEW_QSTR(full_mod_name), MP_MAP_LOOKUP_ADD_IF_NOT_FOUND)->value = module_obj;
+                }
                 return module_obj;
             }
         }
