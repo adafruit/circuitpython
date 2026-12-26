@@ -28,6 +28,7 @@ void common_hal_adafruit_pixelbuf_pixelbuf_construct(pixelbuf_pixelbuf_obj_t *se
     self->byteorder = *byteorder;  // Copied because we modify for dotstar
     self->bytes_per_pixel = byteorder->is_dotstar ? 4 : byteorder->bpp;
     self->auto_write = false;
+    self->instance = MP_OBJ_FROM_PTR(self);
 
     size_t pixel_len = self->pixel_count * self->bytes_per_pixel;
     self->transmit_buffer_obj = mp_obj_new_bytearray_of_zeros(header_len + pixel_len + trailer_len);
@@ -296,7 +297,7 @@ mp_obj_t common_hal_adafruit_pixelbuf_pixelbuf_get_pixel(mp_obj_t self_in, size_
 void common_hal_adafruit_pixelbuf_pixelbuf_show(mp_obj_t self_in) {
     pixelbuf_pixelbuf_obj_t *self = native_pixelbuf(self_in);
     mp_obj_t dest[2 + 1];
-    mp_load_method(self_in, MP_QSTR__transmit, dest);
+    mp_load_method(self->instance, MP_QSTR__transmit, dest);
 
     dest[2] = self->transmit_buffer_obj;
 

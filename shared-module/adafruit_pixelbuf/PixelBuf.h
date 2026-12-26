@@ -32,6 +32,7 @@ typedef struct {
     pixelbuf_byteorder_details_t byteorder;
     mp_float_t brightness;
     mp_obj_t transmit_buffer_obj;
+    mp_obj_t instance; // Python subclass instance that has _transmit()
     // The post_brightness_buffer is offset into the buffer allocated in transmit_buffer_obj to
     // account for any header.
     uint8_t *post_brightness_buffer;
