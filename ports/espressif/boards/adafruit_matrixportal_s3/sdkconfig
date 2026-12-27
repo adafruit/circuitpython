@@ -4,6 +4,12 @@
 #
 # Component config
 #
+# GPTimer Configuration
+#
+# Protomatter retries at bitplane rate while flash cache is disabled, which
+# can starve MSC flash operations. Let ESP-IDF mask its timer instead.
+# CONFIG_GPTIMER_ISR_CACHE_SAFE is not set
+# end of GPTimer Configuration
 #
 # LWIP
 #
