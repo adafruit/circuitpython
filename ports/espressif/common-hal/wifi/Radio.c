@@ -450,7 +450,7 @@ wifi_radio_error_t common_hal_wifi_radio_connect(wifi_radio_obj_t *self, uint8_t
             RUN_BACKGROUND_TASKS;
             bits = xEventGroupGetBits(self->event_group_handle);
         } while ((bits & WIFI_DISCONNECTED_BIT) == 0 &&
-                 common_hal_time_monotonic_ms() - disconnect_time < 500 && !mp_hal_is_interrupted());
+            common_hal_time_monotonic_ms() - disconnect_time < 500 && !mp_hal_is_interrupted());
     }
     self->join_timed_out = false;
     // explicitly clear bits since xEventGroupWaitBits may have timed out
