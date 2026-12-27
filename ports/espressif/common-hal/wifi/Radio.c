@@ -295,6 +295,7 @@ void common_hal_wifi_radio_start_station(wifi_radio_obj_t *self) {
 
 void common_hal_wifi_radio_stop_station(wifi_radio_obj_t *self) {
     set_mode_station(self, false);
+    self->join_timed_out = false;
 }
 
 void common_hal_wifi_radio_start_ap(wifi_radio_obj_t *self, uint8_t *ssid, size_t ssid_len, uint8_t *password, size_t password_len, uint8_t channel, uint32_t authmode, uint8_t max_connections) {
@@ -438,7 +439,20 @@ wifi_radio_error_t common_hal_wifi_radio_connect(wifi_radio_obj_t *self, uint8_t
                     0);
             } while ((bits & WIFI_DISCONNECTED_BIT) == 0 && !mp_hal_is_interrupted());
         }
+    } else if (self->join_timed_out && (bits & WIFI_DISCONNECTED_BIT) == 0) {
+        // The last connect() timed out and its join is still running. Stop it first, because
+        // esp_wifi_set_config() is refused while the station is connecting.
+        self->retries_left = 0;
+        esp_wifi_disconnect();
+        // Limit the wait: no event comes if the radio was turned off and on since.
+        uint32_t disconnect_time = common_hal_time_monotonic_ms();
+        do {
+            RUN_BACKGROUND_TASKS;
+            bits = xEventGroupGetBits(self->event_group_handle);
+        } while ((bits & WIFI_DISCONNECTED_BIT) == 0 &&
+                 common_hal_time_monotonic_ms() - disconnect_time < 500 && !mp_hal_is_interrupted());
     }
+    self->join_timed_out = false;
     // explicitly clear bits since xEventGroupWaitBits may have timed out
     xEventGroupClearBits(self->event_group_handle, WIFI_CONNECTED_BIT);
     xEventGroupClearBits(self->event_group_handle, WIFI_DISCONNECTED_BIT);
@@ -471,6 +485,7 @@ wifi_radio_error_t common_hal_wifi_radio_connect(wifi_radio_obj_t *self, uint8_t
     esp_wifi_set_config(WIFI_IF_STA, config);
     self->starting_retries = 5;
     self->retries_left = 5;
+    self->last_disconnect_reason = 0;
     // On failure no connected or disconnected event will come, and the loop below would never end.
     // ESP_ERR_WIFI_STATE only means a scan was aborted; the connection attempt still goes ahead.
     esp_err_t connect_result = esp_wifi_connect();
@@ -485,13 +500,23 @@ wifi_radio_error_t common_hal_wifi_radio_connect(wifi_radio_obj_t *self, uint8_t
             pdTRUE,
             pdTRUE,
             0);
-        // Don't retry anymore if we're over our time budget.
+        // Return when the timeout is over. The join carries on in the background, like on raspberrypi.
+        if (timeout > 0 && (bits & (WIFI_CONNECTED_BIT | WIFI_DISCONNECTED_BIT)) == 0 &&
+            common_hal_time_monotonic_ms() > end_time) {
+            self->join_timed_out = true;
+            break;
+        }
+        // Without a timeout, don't retry.
         if (self->retries_left > 0 && common_hal_time_monotonic_ms() > end_time) {
             self->retries_left = 0;
         }
     } while ((bits & (WIFI_CONNECTED_BIT | WIFI_DISCONNECTED_BIT)) == 0 && !mp_hal_is_interrupted());
 
-    if ((bits & WIFI_DISCONNECTED_BIT) != 0) {
+    if (self->join_timed_out && self->last_disconnect_reason == 0) {
+        // No try has failed yet.
+        return WIFI_RADIO_ERROR_UNSPECIFIED;
+    }
+    if (self->join_timed_out || (bits & WIFI_DISCONNECTED_BIT) != 0) {
         if (
             (self->last_disconnect_reason == WIFI_REASON_AUTH_FAIL) ||
             (self->last_disconnect_reason == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT) ||

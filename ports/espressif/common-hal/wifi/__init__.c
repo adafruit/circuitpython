@@ -285,6 +285,8 @@ static void event_handler(void *arg, esp_event_base_t event_base,
                         break;
                 }
                 ESP_LOGW(TAG, "reason %d 0x%02x %s", reason, reason, reason_str);
+                // Also keep it before a retry. connect() needs it when its timeout ends during the retry.
+                radio->last_disconnect_reason = reason;
                 if (radio->retries_left > 0 &&
                     reason != WIFI_REASON_AUTH_FAIL &&
                     reason != WIFI_REASON_NO_AP_FOUND &&
@@ -295,7 +297,6 @@ static void event_handler(void *arg, esp_event_base_t event_base,
                     return;
                 }
 
-                radio->last_disconnect_reason = reason;
                 xEventGroupSetBits(radio->event_group_handle, WIFI_DISCONNECTED_BIT);
                 break;
             }
