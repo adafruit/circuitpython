@@ -1062,6 +1062,10 @@ int __attribute__((used)) main(void) {
     // initialise the cpu and peripherals
     set_safe_mode(port_init());
 
+    // Compressed error messages can contain qstrs. Set the qstr pool now so that
+    // messages can be printed before mp_init().
+    qstr_reset();
+
     port_heap_init();
 
 
