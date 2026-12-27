@@ -61,6 +61,9 @@
 #if CIRCUITPY_AIRLIFT
 #include "shared-module/_airlift/network.h"
 #include "shared-module/_airlift/transport.h"
+#endif
+
+#if CIRCUITPY_WIFI || CIRCUITPY_AIRLIFT
 #include "supervisor/shared/tick.h"
 #endif
 
@@ -103,7 +106,13 @@ typedef struct {
 } _request;
 
 #if CIRCUITPY_WIFI
+// How soon after a failed join to skip another one with the same settings.
+#define WIFI_JOIN_RETRY_MS 10000
+
 static wifi_radio_error_t _wifi_status = WIFI_RADIO_ERROR_NONE;
+static char _failed_ssid[33];
+static char _failed_password[64];
+static uint64_t _failed_join_ms;
 #endif
 
 #if CIRCUITPY_STATUS_BAR && (CIRCUITPY_WIFI || CIRCUITPY_HOSTNETWORK || CIRCUITPY_MII || CIRCUITPY_AIRLIFT)
@@ -470,6 +479,15 @@ bool supervisor_start_web_workflow(void) {
     #endif
 
     #if CIRCUITPY_WIFI
+    // A VM restart gets here several times, and a join blocks until it finishes.
+    if (_wifi_status != WIFI_RADIO_ERROR_NONE &&
+        supervisor_ticks_ms64() - _failed_join_ms < WIFI_JOIN_RETRY_MS &&
+        strcmp(ssid, _failed_ssid) == 0 &&
+        strcmp(password, _failed_password) == 0) {
+        common_hal_wifi_radio_set_enabled(&common_hal_wifi_radio_obj, false);
+        return false;
+    }
+
     if (!common_hal_wifi_radio_get_enabled(&common_hal_wifi_radio_obj)) {
         common_hal_wifi_init(false);
         common_hal_wifi_radio_set_enabled(&common_hal_wifi_radio_obj, true);
@@ -492,6 +510,9 @@ bool supervisor_start_web_workflow(void) {
         0, 8, NULL, 0);
 
     if (_wifi_status != WIFI_RADIO_ERROR_NONE) {
+        strcpy(_failed_ssid, ssid);
+        strcpy(_failed_password, password);
+        _failed_join_ms = supervisor_ticks_ms64();
         common_hal_wifi_radio_set_enabled(&common_hal_wifi_radio_obj, false);
         return false;
     }
