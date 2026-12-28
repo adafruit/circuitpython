@@ -50,6 +50,11 @@ static hmac_hmac_obj_t *hmac_new_internal(mp_obj_t key_in, psa_algorithm_t hash_
             mp_raise_ValueError_varg(MP_ERROR_TEXT("key does not have the expected %q purpose"), MP_QSTR_HMAC_UP);
         }
         psa_key_id_t key_id = common_hal_hardwarekey_hardwarekey_get_key_id(key);
+        // common_hal_hmac_new() takes a null ID to mean "use the key bytes",
+        // which would be an empty key here.
+        if (key_id == PSA_KEY_ID_NULL) {
+            mp_raise_RuntimeError(NULL);
+        }
         common_hal_hmac_new(self, NULL, 0, key_id, hash_alg);
         return self;
     }
