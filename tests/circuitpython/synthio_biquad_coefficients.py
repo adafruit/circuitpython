@@ -28,7 +28,10 @@ print("dc gain", "%.4f" % ((b0 + b1 + b2) / (1 + a1 + a2)))
 show("44100", Biquad(FilterMode.LOW_PASS, 1000).calculate_coefficients(44100))
 
 # A filter that varies with a block gives the coefficients of its present value
-show("LFO", Biquad(FilterMode.LOW_PASS, LFO(offset=1000, scale=0)).calculate_coefficients(SAMPLE_RATE))
+show(
+    "LFO",
+    Biquad(FilterMode.LOW_PASS, LFO(offset=1000, scale=0)).calculate_coefficients(SAMPLE_RATE),
+)
 
 try:
     Biquad(FilterMode.LOW_PASS, 1000).calculate_coefficients(0)
