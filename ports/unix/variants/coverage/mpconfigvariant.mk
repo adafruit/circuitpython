@@ -76,6 +76,7 @@ SRC_BITMAP := \
 	shared-bindings/synthio/Biquad.c \
 	shared-bindings/synthio/Synthesizer.c \
 	shared-bindings/traceback/__init__.c \
+	shared-bindings/uheap/__init__.c \
 	shared-bindings/util.c \
 	shared-bindings/vectorio/Circle.c \
 	shared-bindings/vectorio/__init__.c \
@@ -129,13 +130,13 @@ SRC_BITMAP := \
 	shared-module/synthio/Note.c \
 	shared-module/synthio/Biquad.c \
 	shared-module/synthio/Synthesizer.c \
-	shared-bindings/vectorio/Circle.c \
 	shared-module/vectorio/Circle.c \
 	shared-module/vectorio/__init__.c \
 	shared-module/vectorio/Polygon.c \
 	shared-module/vectorio/Rectangle.c \
 	shared-module/vectorio/legacy/VectorShape.c \
 	shared-module/traceback/__init__.c \
+	shared-module/uheap/__init__.c \
 	shared-module/zlib/__init__.c \
 
 SRC_C += $(SRC_BITMAP)
@@ -191,6 +192,7 @@ CFLAGS += \
 	-DCIRCUITPY_SYNTHIO=1 \
 	-DCIRCUITPY_SYNTHIO_MAX_CHANNELS=14 \
 	-DCIRCUITPY_TRACEBACK=1 \
+	-DCIRCUITPY_UHEAP=1 \
 	-DCIRCUITPY_VECTORIO=1 \
 	-DCIRCUITPY_ZLIB=1
 
