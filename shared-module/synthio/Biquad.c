@@ -136,22 +136,9 @@ static int float_equal_or_update(
     return true;
 }
 
-void common_hal_synthio_biquad_tick(mp_obj_t self_in) {
-    synthio_biquad_t *self = MP_OBJ_TO_PTR(self_in);
-
-    mp_float_t W0 = synthio_block_slot_get(&self->f0) * synthio_global_W_scale;
-    mp_float_t Q = synthio_block_slot_get(&self->Q);
-    mp_float_t A =
-        (self->mode >= SYNTHIO_PEAKING_EQ) ? synthio_block_slot_get(&self->A) : 0;
-
-    // n.b., assumes that the `mode` field is read-only
-    // n.b., use of `&` is deliberate, avoids short-circuiting behavior
-    if (float_equal_or_update(&self->cached_W0, W0)
-        & float_equal_or_update(&self->cached_Q, Q)
-        & float_equal_or_update(&self->cached_A, A)) {
-        return;
-    }
-
+// The coefficients of the filter at the angular frequency W0 (2 * pi * f0 /
+// sample_rate), normalized so that a0 is 1, in the order a1, a2, b0, b1, b2.
+static void biquad_compute_coefficients(synthio_filter_mode mode, mp_float_t W0, mp_float_t Q, mp_float_t A, mp_float_t coefficients[5]) {
     sincos_result_t sc;
     fast_sincos(W0, &sc);
 
@@ -159,13 +146,13 @@ void common_hal_synthio_biquad_tick(mp_obj_t self_in) {
 
     mp_float_t a0, a1, a2, b0, b1, b2;
 
-    switch (self->mode) {
+    switch (mode) {
         default:
             a0 = 1 + alpha;
             a1 = -2 * sc.c;
             a2 = 1 - alpha;
 
-            switch (self->mode) {
+            switch (mode) {
                 default:
                 case SYNTHIO_LOW_PASS:
                     b2 = b0 = (1 - sc.c) * .5;
@@ -224,20 +211,47 @@ void common_hal_synthio_biquad_tick(mp_obj_t self_in) {
     }
     mp_float_t recip_a0 = 1 / a0;
 
-    a1 *= recip_a0;
-    a2 *= recip_a0;
-    b0 *= recip_a0;
-    b1 *= recip_a0;
-    b2 *= recip_a0;
+    coefficients[0] = a1 * recip_a0;
+    coefficients[1] = a2 * recip_a0;
+    coefficients[2] = b0 * recip_a0;
+    coefficients[3] = b1 * recip_a0;
+    coefficients[4] = b2 * recip_a0;
+}
 
-    mp_float_t coefficients[] = {a1, a2, b0, b1, b2};
+static mp_float_t biquad_get_A(synthio_biquad_t *self) {
+    return (self->mode >= SYNTHIO_PEAKING_EQ) ? synthio_block_slot_get(&self->A) : 0;
+}
+
+void common_hal_synthio_biquad_get_coefficients(synthio_biquad_t *self, mp_float_t sample_rate, mp_float_t coefficients[5]) {
+    mp_float_t W0 = synthio_block_slot_get(&self->f0) * (mp_float_t)(2 * M_PI) / sample_rate;
+    biquad_compute_coefficients(self->mode, W0, synthio_block_slot_get(&self->Q), biquad_get_A(self), coefficients);
+}
+
+void common_hal_synthio_biquad_tick(mp_obj_t self_in) {
+    synthio_biquad_t *self = MP_OBJ_TO_PTR(self_in);
+
+    mp_float_t W0 = synthio_block_slot_get(&self->f0) * synthio_global_W_scale;
+    mp_float_t Q = synthio_block_slot_get(&self->Q);
+    mp_float_t A = biquad_get_A(self);
+
+    // n.b., assumes that the `mode` field is read-only
+    // n.b., use of `&` is deliberate, avoids short-circuiting behavior
+    if (float_equal_or_update(&self->cached_W0, W0)
+        & float_equal_or_update(&self->cached_Q, Q)
+        & float_equal_or_update(&self->cached_A, A)) {
+        return;
+    }
+
+    mp_float_t coefficients[5];
+    biquad_compute_coefficients(self->mode, W0, Q, A, coefficients);
+
     int shift = biquad_choose_shift(coefficients, MP_ARRAY_SIZE(coefficients));
     self->shift = shift;
-    self->a1 = biquad_scale_arg_float(a1, shift);
-    self->a2 = biquad_scale_arg_float(a2, shift);
-    self->b0 = biquad_scale_arg_float(b0, shift);
-    self->b1 = biquad_scale_arg_float(b1, shift);
-    self->b2 = biquad_scale_arg_float(b2, shift);
+    self->a1 = biquad_scale_arg_float(coefficients[0], shift);
+    self->a2 = biquad_scale_arg_float(coefficients[1], shift);
+    self->b0 = biquad_scale_arg_float(coefficients[2], shift);
+    self->b1 = biquad_scale_arg_float(coefficients[3], shift);
+    self->b2 = biquad_scale_arg_float(coefficients[4], shift);
 }
 
 void synthio_biquad_filter_reset(biquad_filter_state *st) {
