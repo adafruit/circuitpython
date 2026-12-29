@@ -95,3 +95,27 @@ try:
     my_print(json.loads('[0, {"a":0, '))
 except ValueError:
     print("ValueError")
+
+# missing, extra or misplaced separators and mismatched brackets
+for bad in (
+    '{"l": [[1,2], [1,2], [2,3] [1,2], [3, 4]]}',
+    "[1 2]",
+    "[1,,2]",
+    "[1,]",
+    '{"a":1 "b":2}',
+    '{"a" 1}',
+    '{"a":1,}',
+    '{"a":}',
+    "{1:2}",
+    "[1}",
+    '{"a":[1,2}',
+    "1,2",
+    '{"a":1}:',
+    "[1,2],",
+    "1\x0b",
+):
+    try:
+        json.loads(bad)
+        print("NO ValueError")
+    except ValueError:
+        print("ValueError")

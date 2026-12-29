@@ -121,10 +121,9 @@ static MP_DEFINE_CONST_FUN_OBJ_1(mod_json_dumps_obj, mod_json_dumps);
 //
 // The JSON specification is at http://www.ietf.org/rfc/rfc4627.txt
 // The parser here will parse any valid JSON and return the correct
-// corresponding Python object.  It allows through a superset of JSON, since
-// it treats commas and colons as "whitespace", and doesn't care if
-// brackets/braces are correctly paired.  It will raise a ValueError if the
-// input is outside it's specs.
+// corresponding Python object.  It validates the JSON structure, including
+// matching brackets/braces, required commas and colons, and string-only
+// object keys.  It will raise a ValueError if the input is outside its specs.
 //
 // Most of the work is parsing the primitives (null, false, true, numbers,
 // strings).  It does 1 pass over the input stream.  It tries to be fast and
@@ -223,6 +222,17 @@ static mp_obj_t _mod_json_load(mp_obj_t stream_obj, bool return_first_json) {
     mp_obj_t stack_top = MP_OBJ_NULL;
     const mp_obj_type_t *stack_top_type = NULL;
     mp_obj_t stack_key = MP_OBJ_NULL;
+    enum {
+        JSON_TOP,
+        JSON_ARRAY_START,
+        JSON_ARRAY_VALUE,
+        JSON_ARRAY_NEXT,
+        JSON_OBJECT_START,
+        JSON_OBJECT_KEY,
+        JSON_OBJECT_COLON,
+        JSON_OBJECT_VALUE,
+        JSON_OBJECT_NEXT,
+    } state = JSON_TOP;
     S_NEXT(s);
     for (;;) {
     cont:
@@ -234,14 +244,66 @@ static mp_obj_t _mod_json_load(mp_obj_t stream_obj, bool return_first_json) {
         bool enter = false;
         byte cur = S_CUR(s);
         S_NEXT(s);
+
+        // Whitespace is allowed between any two JSON tokens.
+        if (cur == ' ' || cur == '\t' || cur == '\n' || cur == '\r') {
+            goto cont;
+        }
+
+        // Handle structural characters that depend on the current state.
+        if (cur == ',' || cur == ':' || cur == ']' || cur == '}') {
+            if (cur == ',') {
+                if (state == JSON_ARRAY_NEXT) {
+                    state = JSON_ARRAY_VALUE;
+                } else if (state == JSON_OBJECT_NEXT) {
+                    state = JSON_OBJECT_KEY;
+                } else {
+                    goto fail;
+                }
+            } else if (cur == ':') {
+                if (state != JSON_OBJECT_COLON) {
+                    goto fail;
+                }
+                state = JSON_OBJECT_VALUE;
+            } else {
+                // Closing bracket/brace must match the innermost container.
+                if (cur == ']') {
+                    if (state != JSON_ARRAY_START && state != JSON_ARRAY_NEXT) {
+                        goto fail;
+                    }
+                } else {
+                    if (state != JSON_OBJECT_START && state != JSON_OBJECT_NEXT) {
+                        goto fail;
+                    }
+                }
+                if (stack_top == MP_OBJ_NULL) {
+                    // no object at all
+                    goto fail;
+                }
+                if (stack.len == 0) {
+                    // finished; compound object
+                    goto success;
+                }
+                stack.len -= 1;
+                stack_top = stack.items[stack.len];
+                stack_top_type = mp_obj_get_type(stack_top);
+                state = (stack_top_type == &mp_type_list) ? JSON_ARRAY_NEXT : JSON_OBJECT_NEXT;
+            }
+            goto cont;
+        }
+
+        bool is_key = (state == JSON_OBJECT_START || state == JSON_OBJECT_KEY);
+        if (is_key) {
+            // Object keys must be strings.
+            if (cur != '"') {
+                goto fail;
+            }
+        } else if (state != JSON_TOP && state != JSON_ARRAY_START &&
+                   state != JSON_ARRAY_VALUE && state != JSON_OBJECT_VALUE) {
+            goto fail;
+        }
+
         switch (cur) {
-            case ',':
-            case ':':
-            case ' ':
-            case '\t':
-            case '\n':
-            case '\r':
-                goto cont;
             case 'n':
                 if (S_CUR(s) == 'u' && S_NEXT(s) == 'l' && S_NEXT(s) == 'l') {
                     S_NEXT(s);
@@ -352,46 +414,31 @@ static mp_obj_t _mod_json_load(mp_obj_t stream_obj, bool return_first_json) {
                 next = mp_obj_new_dict(0);
                 enter = true;
                 break;
-            case '}':
-            case ']': {
-                if (stack_top == MP_OBJ_NULL) {
-                    // no object at all
-                    goto fail;
-                }
-                if (stack.len == 0) {
-                    // finished; compound object
-                    goto success;
-                }
-                stack.len -= 1;
-                stack_top = stack.items[stack.len];
-                stack_top_type = mp_obj_get_type(stack_top);
-                goto cont;
-            }
             default:
                 goto fail;
         }
-        if (stack_top == MP_OBJ_NULL) {
+
+        if (is_key) {
+            stack_key = next;
+            state = JSON_OBJECT_COLON;
+            goto cont;
+        }
+
+        // Place the parsed value in the current container, or make it the
+        // top-level value.
+        if (state == JSON_TOP) {
             stack_top = next;
             stack_top_type = mp_obj_get_type(stack_top);
             if (!enter) {
                 // finished; single primitive only
                 goto success;
             }
-        } else {
-            // append to list or dict
-            if (stack_top_type == &mp_type_list) {
-                mp_obj_list_append(stack_top, next);
-            } else {
-                if (stack_key == MP_OBJ_NULL) {
-                    stack_key = next;
-                    if (enter) {
-                        goto fail;
-                    }
-                } else {
-                    mp_obj_dict_store(stack_top, stack_key, next);
-                    stack_key = MP_OBJ_NULL;
-                }
-            }
+            state = (stack_top_type == &mp_type_list) ? JSON_ARRAY_START : JSON_OBJECT_START;
+            goto cont;
+        }
+
+        if (state == JSON_ARRAY_START || state == JSON_ARRAY_VALUE) {
+            mp_obj_list_append(stack_top, next);
             if (enter) {
                 if (stack.items == NULL) {
                     mp_obj_list_init(&stack, 1);
@@ -401,8 +448,33 @@ static mp_obj_t _mod_json_load(mp_obj_t stream_obj, bool return_first_json) {
                 }
                 stack_top = next;
                 stack_top_type = mp_obj_get_type(stack_top);
+                state = (stack_top_type == &mp_type_list) ? JSON_ARRAY_START : JSON_OBJECT_START;
+            } else {
+                state = JSON_ARRAY_NEXT;
             }
+            goto cont;
         }
+
+        if (state == JSON_OBJECT_VALUE) {
+            mp_obj_dict_store(stack_top, stack_key, next);
+            stack_key = MP_OBJ_NULL;
+            if (enter) {
+                if (stack.items == NULL) {
+                    mp_obj_list_init(&stack, 1);
+                    stack.items[0] = stack_top;
+                } else {
+                    mp_obj_list_append(MP_OBJ_FROM_PTR(&stack), stack_top);
+                }
+                stack_top = next;
+                stack_top_type = mp_obj_get_type(stack_top);
+                state = (stack_top_type == &mp_type_list) ? JSON_ARRAY_START : JSON_OBJECT_START;
+            } else {
+                state = JSON_OBJECT_NEXT;
+            }
+            goto cont;
+        }
+
+        goto fail;
     }
 success:
     // CIRCUITPY-CHANGE
@@ -412,7 +484,7 @@ success:
     //   return the first complete JSON object, while in loads() we will retain
     //   strict adherence to the buffer's complete semantic.
     if (!return_first_json) {
-        while (unichar_isspace(S_CUR(s))) {
+        while (S_CUR(s) == ' ' || S_CUR(s) == '\t' || S_CUR(s) == '\n' || S_CUR(s) == '\r') {
             S_NEXT(s);
         }
         if (!S_END(s)) {
