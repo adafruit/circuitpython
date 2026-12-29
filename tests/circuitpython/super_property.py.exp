@@ -1,0 +1,4 @@
+((1, 2), 3)
+property
+('Derived', 'Derived')
+('NoneType', 'Derived')

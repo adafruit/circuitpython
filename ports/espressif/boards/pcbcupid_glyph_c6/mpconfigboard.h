@@ -14,5 +14,3 @@
 #define DEFAULT_SPI_BUS_SCK         (&pin_GPIO21)
 #define DEFAULT_SPI_BUS_MOSI        (&pin_GPIO22)
 #define DEFAULT_SPI_BUS_MISO        (&pin_GPIO23)
-
-#define CIRCUITPY_BOOT_BUTTON       (&pin_GPIO9)

@@ -14,7 +14,7 @@
 
 
 #define CIRCUITPY_BOARD_I2C         (2)
-/* OV2640 camera I2C pins are GPIO27 and _GPIO26.  GPIO12 and GPIO13 are unused unless SD card inserted:- */
+/* OV2640 camera I2C pins are GPIO27 and GPIO26.  GPIO12 and GPIO13 are unused unless SD card inserted:- */
 #define CIRCUITPY_BOARD_I2C_PIN     { {.scl = &pin_GPIO27, .sda = &pin_GPIO26}, \
                                       {.scl = &pin_GPIO12, .sda = &pin_GPIO13} }
 
@@ -22,6 +22,9 @@
 #define DEFAULT_SPI_BUS_SCK (&pin_GPIO14)
 #define DEFAULT_SPI_BUS_MOSI (&pin_GPIO15)
 #define DEFAULT_SPI_BUS_MISO (&pin_GPIO2)
+
+// For entering safe mode and BLE discovery mode.
+#define CIRCUITPY_BOOT_BUTTON       (&pin_GPIO0)
 
 // UART pins attached to the USB-serial converter chip
 #define CIRCUITPY_CONSOLE_UART_TX (&pin_GPIO1)

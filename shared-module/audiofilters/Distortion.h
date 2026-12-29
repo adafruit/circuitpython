@@ -18,6 +18,15 @@ typedef enum {
     DISTORTION_MODE_WAVESHAPE,
 } audiofilters_distortion_mode;
 
+// What the anti-aliasing keeps of the previous sample of a channel
+typedef struct {
+    mp_float_t distortion_input;
+    mp_float_t distortion_previous; // the integral at distortion_input for CLIP, else the output
+    mp_float_t clip_input;
+    mp_float_t clip_integral;
+    int32_t dry; // the unprocessed sample, for the mix
+} audiofilters_distortion_antialias_t;
+
 extern const mp_obj_type_t audiofilters_distortion_type;
 
 typedef struct {
@@ -27,6 +36,10 @@ typedef struct {
     synthio_block_slot_t post_gain;
     audiofilters_distortion_mode mode;
     bool soft_clip;
+    bool antialias;
+    audiofilters_distortion_antialias_t antialias_state[2];
+    mp_float_t antialias_drive; // the CLIP drive that antialias_state was computed with
+    bool antialias_restart; // antialias_state is out of date: start again from the next sample
     synthio_block_slot_t mix;
 
     int8_t *buffer[2];

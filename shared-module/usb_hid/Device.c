@@ -143,6 +143,11 @@ void common_hal_usb_hid_device_send_report(usb_hid_device_obj_t *self, uint8_t *
             }
         }
 
+        // Keep the report for tud_hid_get_report_cb()
+        if (self->in_report_buffers[id_idx]) {
+            memcpy(self->in_report_buffers[id_idx], report, len);
+        }
+
         if (!tud_hid_report(report_id, report, len)) {
             mp_raise_msg(&mp_type_OSError, MP_ERROR_TEXT("USB error"));
         }

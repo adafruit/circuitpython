@@ -67,6 +67,15 @@
 /* Font: use built-in */
 #define LV_FONT_MONTSERRAT_14 1
 
+/* displayio never creates images in these formats. LVGL only picks premultiplied ARGB8888
+ * itself to transform an antialiased image, and displayio turns antialiasing off. */
+#define LV_DRAW_SW_SUPPORT_AL88 0
+#define LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED 0
+
+/* displayio sets the position of every object, so the layout engines aren't used. */
+#define LV_USE_FLEX 0
+#define LV_USE_GRID 0
+
 /* Logging */
 #define LV_USE_LOG 0
 

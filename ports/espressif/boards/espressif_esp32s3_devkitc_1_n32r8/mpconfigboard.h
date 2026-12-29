@@ -13,8 +13,6 @@
 
 #define MICROPY_HW_NEOPIXEL         (&pin_GPIO48)
 
-#define CIRCUITPY_BOOT_BUTTON       (&pin_GPIO0)
-
 #define DEFAULT_UART_BUS_RX         (&pin_GPIO44)
 #define DEFAULT_UART_BUS_TX         (&pin_GPIO43)
 

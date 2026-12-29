@@ -132,6 +132,8 @@ void common_hal_sharpdisplay_framebuffer_construct(
     common_hal_digitalio_digitalinout_construct(&self->chip_select, chip_select);
     common_hal_digitalio_digitalinout_switch_to_output(&self->chip_select, true, DRIVE_MODE_PUSH_PULL);
 
+    // board.c constructs inline_bus without its type.
+    self->inline_bus.base.type = &busio_spi_type;
     self->bus = spi;
 
     self->width = width;

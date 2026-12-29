@@ -41,6 +41,24 @@ section of the Troubleshooting page in the Welcome to CircuitPython guide covers
 erase process for various boards. Visit the guide, find the process that applies to your board,
 and follow the instructions to erase your board.
 
+Serial REPL in WSL2
+-------------------
+Seeing the **CIRCUITPY** drive in Windows or in WSL2 does not mean the board's USB
+serial interface is available inside WSL2. The drive and the REPL use separate USB
+interfaces, and WSL2 does not automatically pass USB serial devices into Linux.
+
+To use the REPL from WSL2, install `usbipd-win <https://usbipd-win.github.io/>`_
+and attach the board to WSL. In PowerShell, find the board's bus ID with
+``usbipd list``. If it is not shared yet, run ``usbipd bind --busid <BUSID>``
+from an elevated PowerShell window, then attach it with
+``usbipd attach --wsl --busid <BUSID>``. The board may no longer be available
+to Windows while it is attached to WSL.
+
+Then, in WSL2, check for a serial device with ``ls -l /dev/serial/by-id/``. If
+that directory is absent or empty, check ``lsusb`` and the ``usbipd`` attachment;
+the device must expose a USB CDC serial interface for a REPL to be available.
+Use the listed device path in your serial terminal program.
+
 ValueError: Incompatible ``.mpy`` file.
 ---------------------------------------
 

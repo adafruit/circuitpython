@@ -1025,8 +1025,10 @@ void common_hal_bitmaptools_alphablend(displayio_bitmap_t *dest, displayio_bitma
             uint8_t *mptr = mask ? (uint8_t *)(mask->data + y * mask->stride) : NULL;
             int pixel;
             for (int x = 0; x < dest->width; x++) {
-                blend_source1 = skip_source1_index_none || *sptr1 != (uint8_t)skip_source1_index;
-                blend_source2 = skip_source2_index_none || *sptr2 != (uint8_t)skip_source2_index;
+                int spix1 = *sptr1++;
+                int spix2 = *sptr2++;
+                blend_source1 = skip_source1_index_none || spix1 != (uint8_t)skip_source1_index;
+                blend_source2 = skip_source2_index_none || spix2 != (uint8_t)skip_source2_index;
                 if (mptr) {
                     uint8_t m = *mptr;
                     // Scale source2's contribution by the mask (0..255)
@@ -1038,8 +1040,8 @@ void common_hal_bitmaptools_alphablend(displayio_bitmap_t *dest, displayio_bitma
                 }
                 if (blend_source1 && blend_source2) {
                     // Premultiply by the alpha factor
-                    int sda = *sptr1++ *ifactor1;
-                    int sca = *sptr2++ *ifactor2;
+                    int sda = spix1 * ifactor1;
+                    int sca = spix2 * ifactor2;
                     // Blend
                     int blend;
                     if (blendmode == BITMAPTOOLS_BLENDMODE_SCREEN) {
@@ -1052,10 +1054,10 @@ void common_hal_bitmaptools_alphablend(displayio_bitmap_t *dest, displayio_bitma
                     pixel = (denom > 0) ? (blend / denom) : 0;
                 } else if (blend_source1) {
                     // Apply iFactor1 to source1 only
-                    pixel = *sptr1++ *ifactor1 / 256;
+                    pixel = spix1 * ifactor1 / 256;
                 } else if (blend_source2) {
                     // Apply iFactor2 to source1 only
-                    pixel = *sptr2++ *ifactor2 / 256;
+                    pixel = spix2 * ifactor2 / 256;
                 } else {
                     // Use the destination value
                     pixel = *dptr;
@@ -1147,16 +1149,22 @@ void common_hal_bitmaptools_alphablend(displayio_bitmap_t *dest, displayio_bitma
                     }
                 } else if (blend_source1) {
                     // Apply iFactor1 to source1 only
-                    int r = (spix1 & r_mask) * ifactor1 / 256;
-                    int g = (spix1 & g_mask) * ifactor1 / 256;
+                    int r = ((spix1 & r_mask) * ifactor1 / 256) & r_mask;
+                    int g = ((spix1 & g_mask) * ifactor1 / 256) & g_mask;
                     int b = (spix1 & b_mask) * ifactor1 / 256;
                     pixel = r | g | b;
+                    if (swap) {
+                        pixel = __builtin_bswap16(pixel);
+                    }
                 } else if (blend_source2) {
                     // Apply iFactor2 to source1 only
-                    int r = (spix2 & r_mask) * ifactor2 / 256;
-                    int g = (spix2 & g_mask) * ifactor2 / 256;
+                    int r = ((spix2 & r_mask) * ifactor2 / 256) & r_mask;
+                    int g = ((spix2 & g_mask) * ifactor2 / 256) & g_mask;
                     int b = (spix2 & b_mask) * ifactor2 / 256;
                     pixel = r | g | b;
+                    if (swap) {
+                        pixel = __builtin_bswap16(pixel);
+                    }
                 } else {
                     // Use the destination value
                     pixel = *dptr;

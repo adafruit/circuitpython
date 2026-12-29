@@ -40,8 +40,9 @@
 //|
 //|     This initializes a display and connects it into CircuitPython. Unlike other
 //|     objects in CircuitPython, a display stays active after your code finishes if it is
-//|     `supervisor.runtime.display <supervisor.Runtime.display>`, so that CircuitPython can use it. Otherwise, it is released
-//|     when your code finishes.
+//|     `supervisor.runtime.display <supervisor.Runtime.display>`, so that CircuitPython can use it as the terminal.
+//|     Otherwise, a user-created display is released when your code finishes. Built-in displays, such as
+//|     ``board.DISPLAY``, are preserved across code runs unless you call ``deinit()`` on them.
 //|
 //|     Most people should not use this class directly. Use a specific display driver instead that will
 //|     contain the initialization sequence at minimum."""
@@ -263,8 +264,8 @@ static void check_for_deinit(busdisplay_busdisplay_obj_t *self) {
 //|         The display bus is not released if another display still uses it.
 //|         A `busio.SPI` or `busio.I2C` object that you passed to the display bus is not deinitialized.
 //|
-//|         To release a built-in display, or a display kept from an earlier run,
-//|         use ``supervisor.runtime.display.deinit()``.
+//|         To release a built-in display, use ``board.DISPLAY.deinit()``.
+//|         To release a display kept from an earlier run, use ``supervisor.runtime.display.deinit()``.
 //|         """
 //|         ...
 //|

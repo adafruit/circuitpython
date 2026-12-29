@@ -19,6 +19,7 @@
 #include "hardware/sync.h"
 #include "pico/stdlib.h"
 #include "pico/time.h"
+#include "RP2350.h"
 #include "shared-module/audiocore/__init__.h"
 #include "shared-bindings/supervisor/Runtime.h"
 #include "supervisor/background_callback.h"
@@ -653,6 +654,11 @@ static void __not_in_flash_func(dvi_audio_queue_refill)(void) {
 
 // Called from the frame interrupt after the next frame has started.
 void __not_in_flash_func(picodvi_audioout_frame_done)(void) {
+    // This interrupt also runs during a flash write, when PSRAM can't be read, and a callback
+    // already in the queue may be in PSRAM. The refill timer queues the refill afterwards.
+    if (__get_BASEPRI() != 0) {
+        return;
+    }
     dvi_audio_queue_refill();
 }
 

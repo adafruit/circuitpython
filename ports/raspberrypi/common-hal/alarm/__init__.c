@@ -184,6 +184,16 @@ mp_obj_t common_hal_alarm_record_wake_alarm(void) {
     return mp_const_none;
 }
 
+// Sleep until the next interrupt, unless an alarm has already fired. An alarm that fires
+// after the check still ends __wfi(), because interrupts are disabled but not ignored.
+static void _sleep_unless_woken(void) {
+    uint32_t interrupts = save_and_disable_interrupts();
+    if (!common_hal_alarm_woken_from_sleep()) {
+        __wfi();
+    }
+    restore_interrupts(interrupts);
+}
+
 mp_obj_t common_hal_alarm_light_sleep_until_alarms(size_t n_alarms, const mp_obj_t *alarms) {
     _setup_sleep_alarms(false, n_alarms, alarms);
 
@@ -222,7 +232,7 @@ mp_obj_t common_hal_alarm_light_sleep_until_alarms(size_t n_alarms, const mp_obj
         // Enable System Control Block (SCB) deep sleep
         scb_hw->scr |= ARM_CPU_PREFIXED(SCR_SLEEPDEEP_BITS);
 
-        __wfi();
+        _sleep_unless_woken();
     }
 
     // Restore clocks so other wfi() uses, like time.sleep(), won't use the light-sleep settings.
@@ -268,7 +278,14 @@ static void MP_NORETURN rp2350_enter_deep_sleep(void) {
     } else {
         // With no alarm at all, sleep until a time that never comes.
         uint64_t wakeup_ms = alarm_time_timealarm_is_set() ? alarm_time_timealarm_get_wakeup_ms() : INT64_MAX / 1000;
-        low_power_pstate_until_aon_timer(from_us_since_boot(wakeup_ms * 1000), NULL, NULL);
+        int result = low_power_pstate_until_aon_timer(from_us_since_boot(wakeup_ms * 1000), NULL, NULL);
+        if (result == PICO_ERROR_INVALID_ARG) {
+            // The alarm is too close to power down. Wait the last few milliseconds for it
+            // so that the wakeup cause below is correct.
+            while (powman_timer_get_ms() <= wakeup_ms) {
+                tight_loop_contents();
+            }
+        }
     }
 
     // Could not power down, most likely because an alarm already fired.
@@ -295,7 +312,7 @@ void MP_NORETURN common_hal_alarm_enter_deep_sleep(void) {
         // Enable System Control Block (SCB) deep sleep
         uint save = scb_hw->scr;
         scb_hw->scr = save | M0PLUS_SCR_SLEEPDEEP_BITS;
-        __wfi();
+        _sleep_unless_woken();
     } else {
         prepare_for_dormant_xosc();
         xosc_dormant();

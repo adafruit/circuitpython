@@ -4,8 +4,11 @@
 //
 // SPDX-License-Identifier: MIT
 
+#include <string.h>
+
 #include "py/obj.h"
 #include "py/runtime.h"
+#include "supervisor/port.h"
 
 #include "shared-bindings/usb_audio/__init__.h"
 #include "shared-bindings/usb_audio/USBMicrophone.h"
@@ -61,6 +64,17 @@
 //|         pass
 //|     mic.stop()
 //|
+//| The names the host shows for the device default to "CircuitPython Microphone",
+//| "CircuitPython Speaker" or "CircuitPython Headset", depending on which streams
+//| are enabled. Call `set_names` in ``boot.py`` to override them:
+//|
+//| .. code-block:: py
+//|
+//|     # boot.py
+//|     import usb_audio
+//|     usb_audio.set_names(headset_name="Synth Headset")
+//|     usb_audio.enable(sample_rate=16000, microphone=True, speaker=True)
+//|
 //| The ``sample_rate`` and ``channel_count`` of the sample played must match the values passed to `enable`,
 //| and the sample must be 16-bit signed; otherwise ``play`` raises a ``ValueError``.
 //|
@@ -78,6 +92,7 @@
 //| """The shared `USBSpeaker` singleton instance, or ``None`` until
 //| ``usb_audio.enable()`` has configured an output (speaker) stream in ``boot.py``.
 //| `USBSpeaker` is exposed only as a type; you do not construct it."""
+//|
 //|
 
 //| def enable(
@@ -127,6 +142,73 @@ static mp_obj_t usb_audio_enable(size_t n_args, const mp_obj_t *pos_args, mp_map
 }
 static MP_DEFINE_CONST_FUN_OBJ_KW(usb_audio_enable_obj, 0, usb_audio_enable);
 
+static void set_name(mp_obj_t name_obj, qstr arg_name_qstr, char **custom_name_p) {
+    if (name_obj == mp_const_none) {
+        return;
+    }
+    mp_buffer_info_t name;
+    mp_get_buffer_raise(name_obj, &name, MP_BUFFER_READ);
+    mp_arg_validate_length_range(name.len, 1, 126, arg_name_qstr);
+
+    // The name must outlive the boot.py VM, so it lives on the port heap, not
+    // the GC heap. The buffer is allocated once and reused on later calls.
+    if (*custom_name_p == NULL) {
+        *custom_name_p = port_malloc(sizeof(char) * 128, false);
+        if (*custom_name_p == NULL) {
+            m_malloc_fail(128);
+        }
+    }
+
+    memcpy(*custom_name_p, name.buf, name.len);
+    (*custom_name_p)[name.len] = 0;
+}
+
+//| def set_names(
+//|     *,
+//|     microphone_name: Optional[str] = None,
+//|     speaker_name: Optional[str] = None,
+//|     headset_name: Optional[str] = None,
+//| ) -> None:
+//|     """Override the audio interface names in the USB Interface Descriptors.
+//|
+//|     Only the name for the streams enabled by `enable` is used: ``microphone_name``
+//|     when only the microphone is enabled, ``speaker_name`` when only the speaker is
+//|     enabled, and ``headset_name`` when both are. The default names are
+//|     "CircuitPython Microphone", "CircuitPython Speaker" and "CircuitPython Headset".
+//|     A custom name is used as given, without the "CircuitPython" prefix.
+//|
+//|     :param Optional[str] microphone_name: an ASCII string (or buffer) of at most 126 characters for the microphone, or ``None`` to use the default name.
+//|     :param Optional[str] speaker_name: an ASCII string (or buffer) of at most 126 characters for the speaker, or ``None`` to use the default name.
+//|     :param Optional[str] headset_name: an ASCII string (or buffer) of at most 126 characters for the combined headset, or ``None`` to use the default name.
+//|
+//|     This function must be called in ``boot.py`` to have any effect. It may be
+//|     called before or after `enable`.
+//|
+//|     .. warning:: These names are Audio Control interface names, like
+//|       ``audio_control_interface_name`` in `usb_midi.set_names`. On Windows, a name
+//|       more than 31 characters long may stop Windows from recognizing the device.
+//|     """
+//|     ...
+//|
+//|
+static mp_obj_t usb_audio_set_names(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
+    enum { ARG_microphone_name, ARG_speaker_name, ARG_headset_name };
+    static const mp_arg_t allowed_args[] = {
+        { MP_QSTR_microphone_name, MP_ARG_KW_ONLY | MP_ARG_OBJ, {.u_rom_obj = mp_const_none} },
+        { MP_QSTR_speaker_name,    MP_ARG_KW_ONLY | MP_ARG_OBJ, {.u_rom_obj = mp_const_none} },
+        { MP_QSTR_headset_name,    MP_ARG_KW_ONLY | MP_ARG_OBJ, {.u_rom_obj = mp_const_none} },
+    };
+    mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
+    mp_arg_parse_all(n_args, pos_args, kw_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
+
+    set_name(args[ARG_microphone_name].u_obj, MP_QSTR_microphone_name, &custom_usb_audio_microphone_name);
+    set_name(args[ARG_speaker_name].u_obj, MP_QSTR_speaker_name, &custom_usb_audio_speaker_name);
+    set_name(args[ARG_headset_name].u_obj, MP_QSTR_headset_name, &custom_usb_audio_headset_name);
+
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_KW(usb_audio_set_names_obj, 0, usb_audio_set_names);
+
 mp_map_elem_t usb_audio_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR___name__), MP_ROM_QSTR(MP_QSTR_usb_audio) },
     // USBMicrophone and USBSpeaker are the classes, exposed only for typing and
@@ -142,6 +224,7 @@ mp_map_elem_t usb_audio_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_usb_microphone), MP_ROM_NONE },
     { MP_ROM_QSTR(MP_QSTR_usb_speaker), MP_ROM_NONE },
     { MP_ROM_QSTR(MP_QSTR_enable), MP_OBJ_FROM_PTR(&usb_audio_enable_obj) },
+    { MP_ROM_QSTR(MP_QSTR_set_names), MP_OBJ_FROM_PTR(&usb_audio_set_names_obj) },
 };
 
 // This isn't const so the singleton instances can be installed dynamically.

@@ -123,7 +123,13 @@ typedef struct {
 } _request;
 
 #if CIRCUITPY_WIFI
+// How soon after a failed join to skip another one with the same settings.
+#define WIFI_JOIN_RETRY_MS 10000
+
 static wifi_radio_error_t _wifi_status = WIFI_RADIO_ERROR_NONE;
+static char _failed_ssid[33];
+static char _failed_password[64];
+static uint64_t _failed_join_ms;
 #endif
 
 #if CIRCUITPY_STATUS_BAR && (CIRCUITPY_WIFI || CIRCUITPY_HOSTNETWORK || CIRCUITPY_MII || CIRCUITPY_AIRLIFT)
@@ -161,7 +167,9 @@ static struct {
 } serial_ticket;
 #endif
 
-static char _api_password[64];
+// The longest password. ":" and the password are stored here encoded as base64.
+#define API_PASSWORD_MAX_LEN 62
+static char _api_password[(1 + API_PASSWORD_MAX_LEN + 2) / 3 * 4 + 1];
 static char web_instance_name[50];
 
 // Store the encoded IP so we don't duplicate work.
@@ -391,13 +399,12 @@ static bool _get_api_password(void) {
     #if CIRCUITPY_OS
     serial_ticket.origin = NULL;
     #endif
-    const size_t api_password_len = sizeof(_api_password) - 1;
-    settings_err_t result = settings_get_str("CIRCUITPY_WEB_API_PASSWORD", _api_password + 1, api_password_len);
+    settings_err_t result = settings_get_str("CIRCUITPY_WEB_API_PASSWORD", _api_password + 1, API_PASSWORD_MAX_LEN + 1);
     if (result != SETTINGS_OK) {
         return false;
     }
     _api_password[0] = ':';
-    _base64_in_place(_api_password, strlen(_api_password), sizeof(_api_password) - 1);
+    _base64_in_place(_api_password, strlen(_api_password), sizeof(_api_password));
     return true;
 }
 #endif
@@ -500,6 +507,15 @@ bool supervisor_start_web_workflow(void) {
     #endif
 
     #if CIRCUITPY_WIFI
+    // A VM restart gets here several times, and a join blocks until it finishes.
+    if (_wifi_status != WIFI_RADIO_ERROR_NONE &&
+        supervisor_ticks_ms64() - _failed_join_ms < WIFI_JOIN_RETRY_MS &&
+        strcmp(ssid, _failed_ssid) == 0 &&
+        strcmp(password, _failed_password) == 0) {
+        common_hal_wifi_radio_set_enabled(&common_hal_wifi_radio_obj, false);
+        return false;
+    }
+
     if (!common_hal_wifi_radio_get_enabled(&common_hal_wifi_radio_obj)) {
         common_hal_wifi_init(false);
         common_hal_wifi_radio_set_enabled(&common_hal_wifi_radio_obj, true);
@@ -522,6 +538,9 @@ bool supervisor_start_web_workflow(void) {
         0, 8, NULL, 0);
 
     if (_wifi_status != WIFI_RADIO_ERROR_NONE) {
+        strcpy(_failed_ssid, ssid);
+        strcpy(_failed_password, password);
+        _failed_join_ms = supervisor_ticks_ms64();
         common_hal_wifi_radio_set_enabled(&common_hal_wifi_radio_obj, false);
         return false;
     }
@@ -2047,7 +2066,7 @@ void supervisor_web_workflow_background(void *data) {
                 common_hal_socketpool_socket_close(&active);
             }
             int newsoc = socketpool_socket_accept(&listening, NULL, &active);
-            if (newsoc == -EBADF) {
+            if (newsoc == -MP_EBADF) {
                 common_hal_socketpool_socket_close(&listening);
                 break;
             }

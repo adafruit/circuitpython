@@ -75,7 +75,9 @@ static bool _serial_console_early_inited = false;
 static void inner_console_uart_write_cb(void *env, const char *str, size_t len) {
     (void)env;
     int uart_errcode;
-    bool last_cr = false;
+    // Static, so a '\r' at the end of one write is remembered when the next write
+    // starts with '\n'. mp_hal_stdout_tx_strn_cooked() writes the two separately.
+    static bool last_cr = false;
     while (len > 0) {
         size_t i = 0;
         if (str[0] == '\n' && !last_cr) {
@@ -83,7 +85,8 @@ static void inner_console_uart_write_cb(void *env, const char *str, size_t len) 
             i = 1;
         }
         // Lump all characters on the next line together.
-        while ((last_cr || str[i] != '\n') && i < len) {
+        // Check i < len first so we never read str[len].
+        while (i < len && (last_cr || str[i] != '\n')) {
             last_cr = str[i] == '\r';
             i++;
         }

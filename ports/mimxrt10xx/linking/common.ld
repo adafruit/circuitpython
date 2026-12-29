@@ -92,12 +92,13 @@ SECTIONS
     ) .text*)                /* .text* sections (code) */
 
         /* Keep USB processing functions out of RAM because we don't know which will be used.
-           We try to only keep USB interrupt related functions. */
+           We try to only keep USB interrupt related functions. tud_[!e]* leaves out
+           tud_event_hook_cb, which the interrupt calls. */
         *dcd_ci_hs.o(.text.process_*_request .text.dcd_edpt* .text.dcd_init .text.dcd_set_address)
         /* Move hcd_dcache* routines to RAM so that we don't cross execution from
            the cache during cache maintenance. Weird things happen when we do. */
         *hcd_ci_hs.o(.text.hcd_i*)
-        *usbd.o(.text.process_*_request .text.process_[gs]et* .text.tud_* .text.usbd_* .text.configuration_reset .text.invoke_*)
+        *usbd.o(.text.process_*_request .text.process_[gs]et* .text.tud_[!e]* .text.usbd_* .text.configuration_reset .text.invoke_*)
         *ehci.o(.text.hcd_edpt* .text.hcd_setup* .text.ehci_init* .text.hcd_port* .text.hcd_device* .text.qtd_init* .text.list_remove*)
 
         /* Less critical portions of the runtime. */
@@ -108,6 +109,7 @@ SECTIONS
 
     *(EXCLUDE_FILE(
         *dcd_ci_hs.o
+        *usbd.o
         *py/objboundmeth.o
         *py/objtype.o
     ) .rodata*)        /* .rodata* sections (constants, strings, etc.) */
@@ -170,6 +172,7 @@ SECTIONS
         *py/nlr*.o(.text*)
         *py/runtime.o(.text*)
         *(.text.process_*_isr .text.dcd_event_* .text.osal_queue*)
+        *usbd.o(.text.queue_event .text.sof_event_handler .text.tud_event_hook_cb)
         *string0.o(.text*)
         . = ALIGN(4);
     } > ITCM AT> FLASH_FIRMWARE
@@ -195,6 +198,8 @@ SECTIONS
 
         *(.dtcm_data.*)
         *dcd_ci_hs.o(.rodata*)
+        /* The USB interrupt reads _usbd_driver, and it can run while the flash is busy. */
+        *usbd.o(.rodata*)
         *py/objboundmeth.o(.rodata*)
         *py/objtype.o(.rodata*)
 

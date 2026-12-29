@@ -1,0 +1,24 @@
+antialias default False
+antialias=True True
+set to False False
+aliasing in dB without and with antialias
+clip, drive 0.5, soft clip pre_gain 0 : -31 -50
+clip, drive 0.5, soft clip pre_gain 24 : -28 -50
+clip, drive 0.9, soft clip pre_gain 0 : -18 -39
+clip, drive 0.9, soft clip pre_gain 24 : -18 -39
+clip, drive 0.9, hard clip pre_gain 0 : -19 -36
+clip, drive 0.9, hard clip pre_gain 24 : -18 -36
+clip, drive 1.0, soft clip pre_gain 0 : -16 -37
+clip, drive 1.0, soft clip pre_gain 24 : -16 -37
+overdrive, soft clip pre_gain 0 : -72 -76
+overdrive, soft clip pre_gain 24 : -52 -61
+waveshape, drive 0.9, soft clip pre_gain 0 : -42 -53
+waveshape, drive 0.9, soft clip pre_gain 24 : -21 -28
+level in dB with antialias, relative to without
+32 cycles : -0.1
+128 cycles : -1.4
+256 cycles : -6.0
+mix 0.5, 128 cycles : -0.7
+stereo True True
+lofi unchanged True
+silence 0

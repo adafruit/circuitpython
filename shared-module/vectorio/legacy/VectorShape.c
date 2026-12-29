@@ -428,6 +428,7 @@ bool vectorio_vector_shape_fill_area(vectorio_vector_shape_t *self, const _displ
                 if (!output_pixel.opaque) {
                     VECTORIO_SHAPE_PIXEL_DEBUG(" (encountered transparent pixel from colorconverter; input area is not fully covered)");
                     full_coverage = false;
+                    continue;
                 }
 
                 *mask_doubleword |= 1u << mask_bit;

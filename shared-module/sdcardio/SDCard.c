@@ -366,7 +366,7 @@ mp_rom_error_text_t sdcardio_sdcard_construct(sdcardio_sdcard_obj_t *self, busio
 
     if (!lock_and_configure_bus(self)) {
         mark_deinit_and_release_cs(self);
-        mp_raise_OSError(EAGAIN);
+        mp_raise_OSError(MP_EAGAIN);
     }
     mp_rom_error_text_t result = init_card(self);
     extraclock_and_unlock_bus(self);
