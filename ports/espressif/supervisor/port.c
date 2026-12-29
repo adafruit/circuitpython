@@ -236,7 +236,8 @@ static void _claim_spi_ram_flash_pins(void) {
 #endif // CONFIG_IDF_TARGET_ESP32
 
 safe_mode_t port_init(void) {
-    esp_timer_create_args_t args;
+    // Clear the fields not set below. skip_unhandled_events keeps a timer from waking the CPU.
+    esp_timer_create_args_t args = { 0 };
     args.callback = &tick_timer_cb;
     args.arg = NULL;
     args.dispatch_method = ESP_TIMER_TASK;
