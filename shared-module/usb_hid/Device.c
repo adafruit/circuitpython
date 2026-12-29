@@ -200,8 +200,10 @@ uint16_t tud_hid_get_report_cb(uint8_t itf, uint8_t report_id, hid_report_type_t
     if (usb_hid_get_device_with_report_id(report_id, &hid_device, &id_idx)) {
         // Make sure buffer exists before trying to copy into it.
         if (hid_device->in_report_buffers[id_idx]) {
-            memcpy(buffer, hid_device->in_report_buffers[id_idx], reqlen);
-            return reqlen;
+            // The host may ask for more than the length of the report.
+            const uint16_t report_len = MIN(reqlen, hid_device->in_report_lengths[id_idx]);
+            memcpy(buffer, hid_device->in_report_buffers[id_idx], report_len);
+            return report_len;
         }
     }
     return 0;
