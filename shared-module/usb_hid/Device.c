@@ -119,6 +119,12 @@ void common_hal_usb_hid_device_send_report(usb_hid_device_obj_t *self, uint8_t *
 
     mp_arg_validate_length(len, self->in_report_lengths[id_idx], MP_QSTR_report);
 
+    // Keep the report for tud_hid_get_report_cb(). The host can ask for it even if it is not
+    // reading the IN endpoint, so do this before waiting for the interface.
+    if (self->in_report_buffers[id_idx]) {
+        memcpy(self->in_report_buffers[id_idx], report, len);
+    }
+
     // Wait until interface is ready, timeout = 2 seconds
     uint64_t end_ticks = supervisor_ticks_ms64() + 2000;
     while ((supervisor_ticks_ms64() < end_ticks) && !tud_hid_ready()) {
@@ -141,11 +147,6 @@ void common_hal_usb_hid_device_send_report(usb_hid_device_obj_t *self, uint8_t *
             } else {
                 return;
             }
-        }
-
-        // Keep the report for tud_hid_get_report_cb()
-        if (self->in_report_buffers[id_idx]) {
-            memcpy(self->in_report_buffers[id_idx], report, len);
         }
 
         if (!tud_hid_report(report_id, report, len)) {
