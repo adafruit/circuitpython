@@ -1,4 +1,4 @@
-from synthio import Biquad, FilterMode, LFO
+from synthio import Biquad, FilterMode, LFO, Math, MathOperation
 
 SAMPLE_RATE = 48000
 
@@ -31,6 +31,14 @@ show("44100", Biquad(FilterMode.LOW_PASS, 1000).calculate_coefficients(44100))
 show(
     "LFO",
     Biquad(FilterMode.LOW_PASS, LFO(offset=1000, scale=0)).calculate_coefficients(SAMPLE_RATE),
+)
+
+# A new Math block has a value before any audio has played
+show(
+    "Math",
+    Biquad(FilterMode.LOW_PASS, Math(MathOperation.SUM, 600, 400, 0)).calculate_coefficients(
+        SAMPLE_RATE
+    ),
 )
 
 try:
