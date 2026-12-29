@@ -21,7 +21,7 @@ for name, mode in modes:
     show(name, Biquad(mode, 1000, Q=0.7071, A=2.0).calculate_coefficients(SAMPLE_RATE))
 
 # The response at 0 Hz of a low pass filter is 1
-b0, b1, b2, a1, a2 = Biquad(FilterMode.LOW_PASS, 500).calculate_coefficients(SAMPLE_RATE)
+a1, a2, b0, b1, b2 = Biquad(FilterMode.LOW_PASS, 500).calculate_coefficients(SAMPLE_RATE)
 print("dc gain", "%.4f" % ((b0 + b1 + b2) / (1 + a1 + a2)))
 
 # The same filter at a higher sample rate has a relatively lower corner frequency

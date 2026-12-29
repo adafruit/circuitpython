@@ -176,7 +176,7 @@ static mp_obj_t synthio_biquad_set_A(mp_obj_t self_in, mp_obj_t arg) {
 MP_PROPERTY_GETSET_FN(synthio_biquad_A_obj, synthio_biquad_get_A, synthio_biquad_set_A);
 
 //|     def calculate_coefficients(self, sample_rate: float) -> Tuple[float, float, float, float, float]:
-//|         """Calculate the coefficients ``(b0, b1, b2, a1, a2)`` of the filter at a sample rate,
+//|         """Calculate the coefficients ``(a1, a2, b0, b1, b2)`` of the filter at a sample rate,
 //|         normalized so that ``a0`` is 1.
 //|
 //|         The transfer function of the filter is
@@ -194,14 +194,11 @@ static mp_obj_t synthio_biquad_calculate_coefficients(mp_obj_t self_in, mp_obj_t
     mp_float_t sample_rate = mp_arg_validate_obj_float_range(sample_rate_in, 1, 1e9, MP_QSTR_sample_rate);
     mp_float_t coefficients[5];
     common_hal_synthio_biquad_get_coefficients(self, sample_rate, coefficients);
-    // b0, b1, b2, a1, a2
-    mp_obj_t items[] = {
-        mp_obj_new_float(coefficients[2]),
-        mp_obj_new_float(coefficients[3]),
-        mp_obj_new_float(coefficients[4]),
-        mp_obj_new_float(coefficients[0]),
-        mp_obj_new_float(coefficients[1]),
-    };
+    // a1, a2, b0, b1, b2
+    mp_obj_t items[MP_ARRAY_SIZE(coefficients)];
+    for (size_t i = 0; i < MP_ARRAY_SIZE(coefficients); i++) {
+        items[i] = mp_obj_new_float(coefficients[i]);
+    }
     return mp_obj_new_tuple(MP_ARRAY_SIZE(items), items);
 }
 MP_DEFINE_CONST_FUN_OBJ_2(synthio_biquad_calculate_coefficients_obj, synthio_biquad_calculate_coefficients);
