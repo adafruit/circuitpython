@@ -52,7 +52,6 @@ static mp_obj_t displayio_palette_obj_get_dither(mp_obj_t self_in) {
     displayio_palette_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_bool(common_hal_displayio_palette_get_dither(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(displayio_palette_get_dither_obj, displayio_palette_obj_get_dither);
 
 static mp_obj_t displayio_palette_obj_set_dither(mp_obj_t self_in, mp_obj_t dither) {
     displayio_palette_t *self = MP_OBJ_TO_PTR(self_in);
@@ -61,11 +60,10 @@ static mp_obj_t displayio_palette_obj_set_dither(mp_obj_t self_in, mp_obj_t dith
 
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(displayio_palette_set_dither_obj, displayio_palette_obj_set_dither);
 
-MP_PROPERTY_GETSET(displayio_palette_dither_obj,
-    (mp_obj_t)&displayio_palette_get_dither_obj,
-    (mp_obj_t)&displayio_palette_set_dither_obj);
+MP_PROPERTY_GETSET_FN(displayio_palette_dither_obj,
+    displayio_palette_obj_get_dither,
+    displayio_palette_obj_set_dither);
 
 //|     def __bool__(self) -> bool: ...
 //|     def __len__(self) -> int:

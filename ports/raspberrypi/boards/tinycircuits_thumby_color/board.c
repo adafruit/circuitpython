@@ -65,7 +65,7 @@ void board_init(void) {
 
     common_hal_fourwire_fourwire_construct(
         bus,
-        spi,
+        MP_OBJ_FROM_PTR(spi),
         MP_OBJ_FROM_PTR(CIRCUITPY_BOARD_LCD_DC),     // DC
         MP_OBJ_FROM_PTR(CIRCUITPY_BOARD_LCD_CS),     // CS
         MP_OBJ_FROM_PTR(CIRCUITPY_BOARD_LCD_RESET),  // RST

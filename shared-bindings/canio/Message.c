@@ -51,18 +51,14 @@ static mp_obj_t canio_message_id_get(const mp_obj_t self_in) {
     canio_message_obj_t *self = self_in;
     return MP_OBJ_NEW_SMALL_INT(common_hal_canio_message_get_id(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(canio_message_id_get_obj, canio_message_id_get);
 
 static mp_obj_t canio_message_id_set(const mp_obj_t self_in, const mp_obj_t id) {
     canio_message_obj_t *self = self_in;
     common_hal_canio_message_set_id(self, mp_obj_get_int(id));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(canio_message_id_set_obj, canio_message_id_set);
 
-MP_PROPERTY_GETSET(canio_message_id_obj,
-    (mp_obj_t)&canio_message_id_get_obj,
-    (mp_obj_t)&canio_message_id_set_obj);
+MP_PROPERTY_GETSET_FN(canio_message_id_obj, canio_message_id_get, canio_message_id_set);
 
 //|     data: bytes
 //|     """The content of the message"""
@@ -70,7 +66,6 @@ static mp_obj_t canio_message_data_get(const mp_obj_t self_in) {
     canio_message_obj_t *self = self_in;
     return mp_obj_new_bytes((const byte *)common_hal_canio_message_get_data(self), common_hal_canio_message_get_length(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(canio_message_data_get_obj, canio_message_data_get);
 
 static mp_obj_t canio_message_data_set(const mp_obj_t self_in, const mp_obj_t data_in) {
     canio_message_obj_t *self = self_in;
@@ -82,12 +77,9 @@ static mp_obj_t canio_message_data_set(const mp_obj_t self_in, const mp_obj_t da
     common_hal_canio_message_set_data(self, data.buf, data.len);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(canio_message_data_set_obj, canio_message_data_set);
 
 
-MP_PROPERTY_GETSET(canio_message_data_obj,
-    (mp_obj_t)&canio_message_data_get_obj,
-    (mp_obj_t)&canio_message_data_set_obj);
+MP_PROPERTY_GETSET_FN(canio_message_data_obj, canio_message_data_get, canio_message_data_set);
 
 
 //|     extended: bool
@@ -98,19 +90,17 @@ static mp_obj_t canio_message_extended_get(const mp_obj_t self_in) {
     canio_message_obj_t *self = self_in;
     return mp_obj_new_bool(common_hal_canio_message_get_extended(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(canio_message_extended_get_obj, canio_message_extended_get);
 
 static mp_obj_t canio_message_extended_set(const mp_obj_t self_in, const mp_obj_t extended) {
     canio_message_obj_t *self = self_in;
     common_hal_canio_message_set_extended(self, mp_obj_is_true(extended));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(canio_message_extended_set_obj, canio_message_extended_set);
 
 
-MP_PROPERTY_GETSET(canio_message_extended_obj,
-    (mp_obj_t)&canio_message_extended_get_obj,
-    (mp_obj_t)&canio_message_extended_set_obj);
+MP_PROPERTY_GETSET_FN(canio_message_extended_obj,
+    canio_message_extended_get,
+    canio_message_extended_set);
 
 static const mp_rom_map_elem_t canio_message_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_id), MP_ROM_PTR(&canio_message_id_obj) },

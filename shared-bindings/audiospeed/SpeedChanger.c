@@ -83,7 +83,6 @@ static mp_obj_t audiospeed_speedchanger_obj_get_rate(mp_obj_t self_in) {
     audiosample_check_for_deinit(&self->base);
     return common_hal_audiospeed_speedchanger_get_rate(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiospeed_speedchanger_get_rate_obj, audiospeed_speedchanger_obj_get_rate);
 
 static mp_obj_t audiospeed_speedchanger_obj_set_rate(mp_obj_t self_in, mp_obj_t rate_obj) {
     audiospeed_speedchanger_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -91,11 +90,10 @@ static mp_obj_t audiospeed_speedchanger_obj_set_rate(mp_obj_t self_in, mp_obj_t 
     common_hal_audiospeed_speedchanger_set_rate(self, rate_obj);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiospeed_speedchanger_set_rate_obj, audiospeed_speedchanger_obj_set_rate);
 
-MP_PROPERTY_GETSET(audiospeed_speedchanger_rate_obj,
-    (mp_obj_t)&audiospeed_speedchanger_get_rate_obj,
-    (mp_obj_t)&audiospeed_speedchanger_set_rate_obj);
+MP_PROPERTY_GETSET_FN(audiospeed_speedchanger_rate_obj,
+    audiospeed_speedchanger_obj_get_rate,
+    audiospeed_speedchanger_obj_set_rate);
 
 static const mp_rom_map_elem_t audiospeed_speedchanger_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_deinit), MP_ROM_PTR(&audiospeed_speedchanger_deinit_obj) },

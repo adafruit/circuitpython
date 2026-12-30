@@ -172,18 +172,16 @@ static mp_obj_t audiodelays_granular_pitch_shift_obj_get_semitones(mp_obj_t self
     audiodelays_granular_pitch_shift_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_audiodelays_granular_pitch_shift_get_semitones(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_granular_pitch_shift_get_semitones_obj, audiodelays_granular_pitch_shift_obj_get_semitones);
 
 static mp_obj_t audiodelays_granular_pitch_shift_obj_set_semitones(mp_obj_t self_in, mp_obj_t semitones_in) {
     audiodelays_granular_pitch_shift_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiodelays_granular_pitch_shift_set_semitones(self, semitones_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiodelays_granular_pitch_shift_set_semitones_obj, audiodelays_granular_pitch_shift_obj_set_semitones);
 
-MP_PROPERTY_GETSET(audiodelays_granular_pitch_shift_semitones_obj,
-    (mp_obj_t)&audiodelays_granular_pitch_shift_get_semitones_obj,
-    (mp_obj_t)&audiodelays_granular_pitch_shift_set_semitones_obj);
+MP_PROPERTY_GETSET_FN(audiodelays_granular_pitch_shift_semitones_obj,
+    audiodelays_granular_pitch_shift_obj_get_semitones,
+    audiodelays_granular_pitch_shift_obj_set_semitones);
 
 
 //|     mix: synthio.BlockInput
@@ -191,18 +189,16 @@ MP_PROPERTY_GETSET(audiodelays_granular_pitch_shift_semitones_obj,
 static mp_obj_t audiodelays_granular_pitch_shift_obj_get_mix(mp_obj_t self_in) {
     return common_hal_audiodelays_granular_pitch_shift_get_mix(self_in);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_granular_pitch_shift_get_mix_obj, audiodelays_granular_pitch_shift_obj_get_mix);
 
 static mp_obj_t audiodelays_granular_pitch_shift_obj_set_mix(mp_obj_t self_in, mp_obj_t mix_in) {
     audiodelays_granular_pitch_shift_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiodelays_granular_pitch_shift_set_mix(self, mix_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiodelays_granular_pitch_shift_set_mix_obj, audiodelays_granular_pitch_shift_obj_set_mix);
 
-MP_PROPERTY_GETSET(audiodelays_granular_pitch_shift_mix_obj,
-    (mp_obj_t)&audiodelays_granular_pitch_shift_get_mix_obj,
-    (mp_obj_t)&audiodelays_granular_pitch_shift_set_mix_obj);
+MP_PROPERTY_GETSET_FN(audiodelays_granular_pitch_shift_mix_obj,
+    audiodelays_granular_pitch_shift_obj_get_mix,
+    audiodelays_granular_pitch_shift_obj_set_mix);
 
 
 //|     spread: float
@@ -212,18 +208,16 @@ static mp_obj_t audiodelays_granular_pitch_shift_obj_get_spread(mp_obj_t self_in
     audiodelays_granular_pitch_shift_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_float(common_hal_audiodelays_granular_pitch_shift_get_spread(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_granular_pitch_shift_get_spread_obj, audiodelays_granular_pitch_shift_obj_get_spread);
 
 static mp_obj_t audiodelays_granular_pitch_shift_obj_set_spread(mp_obj_t self_in, mp_obj_t spread_in) {
     audiodelays_granular_pitch_shift_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiodelays_granular_pitch_shift_set_spread(self, mp_obj_get_float(spread_in));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiodelays_granular_pitch_shift_set_spread_obj, audiodelays_granular_pitch_shift_obj_set_spread);
 
-MP_PROPERTY_GETSET(audiodelays_granular_pitch_shift_spread_obj,
-    (mp_obj_t)&audiodelays_granular_pitch_shift_get_spread_obj,
-    (mp_obj_t)&audiodelays_granular_pitch_shift_set_spread_obj);
+MP_PROPERTY_GETSET_FN(audiodelays_granular_pitch_shift_spread_obj,
+    audiodelays_granular_pitch_shift_obj_get_spread,
+    audiodelays_granular_pitch_shift_obj_set_spread);
 
 
 //|     playing: bool
@@ -234,10 +228,9 @@ static mp_obj_t audiodelays_granular_pitch_shift_obj_get_playing(mp_obj_t self_i
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_audiodelays_granular_pitch_shift_get_playing(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiodelays_granular_pitch_shift_get_playing_obj, audiodelays_granular_pitch_shift_obj_get_playing);
 
-MP_PROPERTY_GETTER(audiodelays_granular_pitch_shift_playing_obj,
-    (mp_obj_t)&audiodelays_granular_pitch_shift_get_playing_obj);
+MP_PROPERTY_GETTER_FN(audiodelays_granular_pitch_shift_playing_obj,
+    audiodelays_granular_pitch_shift_obj_get_playing);
 
 
 //|     def play(self, sample: circuitpython_typing.AudioSample, *, loop: bool = False) -> GranularPitchShift:

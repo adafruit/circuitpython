@@ -827,6 +827,16 @@ bool displayio_tilegrid_fill_area(displayio_tilegrid_t *self,
     return full_coverage;
 }
 
+// The Palette or ColorConverter whose changes this TileGrid must redraw.
+static mp_obj_t _color_source(displayio_tilegrid_t *self) {
+    #if CIRCUITPY_TILEPALETTEMAPPER
+    if (mp_obj_is_type(self->pixel_shader, &tilepalettemapper_tilepalettemapper_type)) {
+        return common_hal_tilepalettemapper_tilepalettemapper_get_pixel_shader(self->pixel_shader);
+    }
+    #endif
+    return self->pixel_shader;
+}
+
 void displayio_tilegrid_finish_refresh(displayio_tilegrid_t *self) {
     bool first_draw = self->previous_area.x1 == self->previous_area.x2;
     bool hidden = self->hidden || self->hidden_by_parent;
@@ -839,13 +849,14 @@ void displayio_tilegrid_finish_refresh(displayio_tilegrid_t *self) {
     self->moved = false;
     self->full_change = false;
     self->partial_change = false;
-    if (mp_obj_is_type(self->pixel_shader, &displayio_palette_type)) {
-        displayio_palette_finish_refresh(self->pixel_shader);
-    } else if (mp_obj_is_type(self->pixel_shader, &displayio_colorconverter_type)) {
-        displayio_colorconverter_finish_refresh(self->pixel_shader);
+    mp_obj_t color_source = _color_source(self);
+    if (mp_obj_is_type(color_source, &displayio_palette_type)) {
+        self->palette_state = displayio_palette_finish_refresh(color_source);
+    } else if (mp_obj_is_type(color_source, &displayio_colorconverter_type)) {
+        displayio_colorconverter_finish_refresh(color_source);
     }
     if (mp_obj_is_type(self->bitmap, &displayio_bitmap_type)) {
-        displayio_bitmap_finish_refresh(self->bitmap);
+        self->bitmap_state = displayio_bitmap_finish_refresh(self->bitmap);
     } else if (mp_obj_is_type(self->bitmap, &displayio_ondiskbitmap_type)) {
         // OnDiskBitmap changes will trigger a complete reload so no need to
         // track changes.
@@ -879,12 +890,12 @@ displayio_area_t *displayio_tilegrid_get_refresh_areas(displayio_tilegrid_t *sel
 
     // If we have an in-memory bitmap, then check it for modifications.
     if (mp_obj_is_type(self->bitmap, &displayio_bitmap_type)) {
-        displayio_area_t *refresh_area = displayio_bitmap_get_refresh_areas(self->bitmap, tail);
-        if (refresh_area != tail) {
+        displayio_area_t bitmap_area;
+        if (displayio_bitmap_needs_refresh(self->bitmap, self->bitmap_state, &bitmap_area)) {
             // Special case a TileGrid that shows a full bitmap and use its
             // dirty area. Copy it to ours so we can transform it.
             if (self->tiles_in_bitmap == 1) {
-                displayio_area_copy(refresh_area, &self->dirty_area);
+                displayio_area_copy(&bitmap_area, &self->dirty_area);
                 self->partial_change = true;
             } else {
                 self->full_change = true;
@@ -892,11 +903,12 @@ displayio_area_t *displayio_tilegrid_get_refresh_areas(displayio_tilegrid_t *sel
         }
     }
 
+    mp_obj_t color_source = _color_source(self);
     self->full_change = self->full_change ||
-        (mp_obj_is_type(self->pixel_shader, &displayio_palette_type) &&
-            displayio_palette_needs_refresh(self->pixel_shader)) ||
-        (mp_obj_is_type(self->pixel_shader, &displayio_colorconverter_type) &&
-            displayio_colorconverter_needs_refresh(self->pixel_shader));
+        (mp_obj_is_type(color_source, &displayio_palette_type) &&
+            displayio_palette_needs_refresh(color_source, self->palette_state)) ||
+        (mp_obj_is_type(color_source, &displayio_colorconverter_type) &&
+            displayio_colorconverter_needs_refresh(color_source));
 
     if (self->full_change || first_draw) {
         self->current_area.next = tail;

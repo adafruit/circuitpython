@@ -26,6 +26,3 @@
 
 #define DEFAULT_UART_BUS_RX             (&pin_GPIO20)
 #define DEFAULT_UART_BUS_TX             (&pin_GPIO21)
-
-// For entering safe mode
-#define CIRCUITPY_BOOT_BUTTON           (&pin_GPIO9)

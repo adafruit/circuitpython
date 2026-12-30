@@ -25,10 +25,8 @@ static mp_obj_t wifi_network_get_ssid(mp_obj_t self) {
     return common_hal_wifi_network_get_ssid(self);
 
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_network_get_ssid_obj, wifi_network_get_ssid);
 
-MP_PROPERTY_GETTER(wifi_network_ssid_obj,
-    (mp_obj_t)&wifi_network_get_ssid_obj);
+MP_PROPERTY_GETTER_FN(wifi_network_ssid_obj, wifi_network_get_ssid);
 
 
 //|     bssid: bytes
@@ -37,10 +35,8 @@ static mp_obj_t wifi_network_get_bssid(mp_obj_t self) {
     return common_hal_wifi_network_get_bssid(self);
 
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_network_get_bssid_obj, wifi_network_get_bssid);
 
-MP_PROPERTY_GETTER(wifi_network_bssid_obj,
-    (mp_obj_t)&wifi_network_get_bssid_obj);
+MP_PROPERTY_GETTER_FN(wifi_network_bssid_obj, wifi_network_get_bssid);
 
 
 //|     rssi: int
@@ -49,10 +45,8 @@ static mp_obj_t wifi_network_get_rssi(mp_obj_t self) {
     return common_hal_wifi_network_get_rssi(self);
 
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_network_get_rssi_obj, wifi_network_get_rssi);
 
-MP_PROPERTY_GETTER(wifi_network_rssi_obj,
-    (mp_obj_t)&wifi_network_get_rssi_obj);
+MP_PROPERTY_GETTER_FN(wifi_network_rssi_obj, wifi_network_get_rssi);
 
 
 //|     channel: int
@@ -61,10 +55,8 @@ static mp_obj_t wifi_network_get_channel(mp_obj_t self) {
     return common_hal_wifi_network_get_channel(self);
 
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_network_get_channel_obj, wifi_network_get_channel);
 
-MP_PROPERTY_GETTER(wifi_network_channel_obj,
-    (mp_obj_t)&wifi_network_get_channel_obj);
+MP_PROPERTY_GETTER_FN(wifi_network_channel_obj, wifi_network_get_channel);
 
 //|     country: str
 //|     """String id of the country code"""
@@ -72,10 +64,8 @@ static mp_obj_t wifi_network_get_country(mp_obj_t self) {
     return common_hal_wifi_network_get_country(self);
 
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_network_get_country_obj, wifi_network_get_country);
 
-MP_PROPERTY_GETTER(wifi_network_country_obj,
-    (mp_obj_t)&wifi_network_get_country_obj);
+MP_PROPERTY_GETTER_FN(wifi_network_country_obj, wifi_network_get_country);
 
 //|     authmode: Sequence[wifi.AuthMode]
 //|     """List of authmodes (wifi.AuthMode) used by the network """
@@ -85,10 +75,8 @@ static mp_obj_t wifi_network_get_authmode(mp_obj_t self) {
     return common_hal_wifi_network_get_authmode(self);
 
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_network_get_authmode_obj, wifi_network_get_authmode);
 
-MP_PROPERTY_GETTER(wifi_network_authmode_obj,
-    (mp_obj_t)&wifi_network_get_authmode_obj);
+MP_PROPERTY_GETTER_FN(wifi_network_authmode_obj, wifi_network_get_authmode);
 
 static const mp_rom_map_elem_t wifi_network_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_ssid), MP_ROM_PTR(&wifi_network_ssid_obj) },

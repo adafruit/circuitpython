@@ -190,9 +190,8 @@ static mp_obj_t dotclockframebuffer_framebuffer_get_refresh_rate(mp_obj_t self_i
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_dotclockframebuffer_framebuffer_get_refresh_rate(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(dotclockframebuffer_framebuffer_get_refresh_rate_obj, dotclockframebuffer_framebuffer_get_refresh_rate);
-MP_PROPERTY_GETTER(dotclockframebuffer_framebuffer_refresh_rate_obj,
-    (mp_obj_t)&dotclockframebuffer_framebuffer_get_refresh_rate_obj);
+MP_PROPERTY_GETTER_FN(dotclockframebuffer_framebuffer_refresh_rate_obj,
+    dotclockframebuffer_framebuffer_get_refresh_rate);
 
 //|     frequency: int
 //|     """The pixel frequency of the display, in Hz"""
@@ -201,9 +200,8 @@ static mp_obj_t dotclockframebuffer_framebuffer_get_frequency(mp_obj_t self_in) 
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_dotclockframebuffer_framebuffer_get_frequency(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(dotclockframebuffer_framebuffer_get_frequency_obj, dotclockframebuffer_framebuffer_get_frequency);
-MP_PROPERTY_GETTER(dotclockframebuffer_framebuffer_frequency_obj,
-    (mp_obj_t)&dotclockframebuffer_framebuffer_get_frequency_obj);
+MP_PROPERTY_GETTER_FN(dotclockframebuffer_framebuffer_frequency_obj,
+    dotclockframebuffer_framebuffer_get_frequency);
 
 //|     width: int
 //|     """The width of the display, in pixels"""
@@ -212,9 +210,8 @@ static mp_obj_t dotclockframebuffer_framebuffer_get_width(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_dotclockframebuffer_framebuffer_get_width(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(dotclockframebuffer_framebuffer_get_width_obj, dotclockframebuffer_framebuffer_get_width);
-MP_PROPERTY_GETTER(dotclockframebuffer_framebuffer_width_obj,
-    (mp_obj_t)&dotclockframebuffer_framebuffer_get_width_obj);
+MP_PROPERTY_GETTER_FN(dotclockframebuffer_framebuffer_width_obj,
+    dotclockframebuffer_framebuffer_get_width);
 
 //|     height: int
 //|     """The height of the display, in pixels"""
@@ -224,10 +221,9 @@ static mp_obj_t dotclockframebuffer_framebuffer_get_height(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_dotclockframebuffer_framebuffer_get_height(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(dotclockframebuffer_framebuffer_get_height_obj, dotclockframebuffer_framebuffer_get_height);
 
-MP_PROPERTY_GETTER(dotclockframebuffer_framebuffer_height_obj,
-    (mp_obj_t)&dotclockframebuffer_framebuffer_get_height_obj);
+MP_PROPERTY_GETTER_FN(dotclockframebuffer_framebuffer_height_obj,
+    dotclockframebuffer_framebuffer_get_height);
 
 //|     row_stride: int
 //|     """The row_stride of the display, in bytes
@@ -242,10 +238,9 @@ static mp_obj_t dotclockframebuffer_framebuffer_get_row_stride(mp_obj_t self_in)
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_dotclockframebuffer_framebuffer_get_row_stride(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(dotclockframebuffer_framebuffer_get_row_stride_obj, dotclockframebuffer_framebuffer_get_row_stride);
 
-MP_PROPERTY_GETTER(dotclockframebuffer_framebuffer_row_stride_obj,
-    (mp_obj_t)&dotclockframebuffer_framebuffer_get_row_stride_obj);
+MP_PROPERTY_GETTER_FN(dotclockframebuffer_framebuffer_row_stride_obj,
+    dotclockframebuffer_framebuffer_get_row_stride);
 
 //|     first_pixel_offset: int
 //|     """The first_pixel_offset of the display, in bytes
@@ -261,10 +256,9 @@ static mp_obj_t dotclockframebuffer_framebuffer_get_first_pixel_offset(mp_obj_t 
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_dotclockframebuffer_framebuffer_get_first_pixel_offset(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(dotclockframebuffer_framebuffer_get_first_pixel_offset_obj, dotclockframebuffer_framebuffer_get_first_pixel_offset);
 
-MP_PROPERTY_GETTER(dotclockframebuffer_framebuffer_first_pixel_offset_obj,
-    (mp_obj_t)&dotclockframebuffer_framebuffer_get_first_pixel_offset_obj);
+MP_PROPERTY_GETTER_FN(dotclockframebuffer_framebuffer_first_pixel_offset_obj,
+    dotclockframebuffer_framebuffer_get_first_pixel_offset);
 
 static mp_int_t dotclockframebuffer_framebuffer_get_buffer(mp_obj_t self_in, mp_buffer_info_t *bufinfo, mp_uint_t flags) {
     dotclockframebuffer_framebuffer_obj_t *self = native_framebuffer(self_in);

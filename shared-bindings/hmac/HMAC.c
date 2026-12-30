@@ -91,8 +91,7 @@ static mp_obj_t hmac_hmac_get_digest_size(mp_obj_t self_in) {
     hmac_hmac_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return MP_OBJ_NEW_SMALL_INT(common_hal_hmac_get_digest_size(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(hmac_hmac_get_digest_size_obj, hmac_hmac_get_digest_size);
-MP_PROPERTY_GETTER(hmac_hmac_digest_size_obj, (mp_obj_t)&hmac_hmac_get_digest_size_obj);
+MP_PROPERTY_GETTER_FN(hmac_hmac_digest_size_obj, hmac_hmac_get_digest_size);
 
 //|     block_size: int
 //|     """The internal block size of the hash algorithm in bytes. (read-only)"""
@@ -100,8 +99,7 @@ static mp_obj_t hmac_hmac_get_block_size(mp_obj_t self_in) {
     hmac_hmac_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return MP_OBJ_NEW_SMALL_INT(common_hal_hmac_get_block_size(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(hmac_hmac_get_block_size_obj, hmac_hmac_get_block_size);
-MP_PROPERTY_GETTER(hmac_hmac_block_size_obj, (mp_obj_t)&hmac_hmac_get_block_size_obj);
+MP_PROPERTY_GETTER_FN(hmac_hmac_block_size_obj, hmac_hmac_get_block_size);
 
 //|     name: str
 //|     """The canonical name of this HMAC, e.g. ``"hmac-sha256"``. (read-only)"""
@@ -111,8 +109,7 @@ static mp_obj_t hmac_hmac_get_name(mp_obj_t self_in) {
     const char *name = common_hal_hmac_get_name(self);
     return mp_obj_new_str(name, strlen(name));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(hmac_hmac_get_name_obj, hmac_hmac_get_name);
-MP_PROPERTY_GETTER(hmac_hmac_name_obj, (mp_obj_t)&hmac_hmac_get_name_obj);
+MP_PROPERTY_GETTER_FN(hmac_hmac_name_obj, hmac_hmac_get_name);
 
 static const mp_rom_map_elem_t hmac_hmac_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_update), MP_ROM_PTR(&hmac_hmac_update_obj) },

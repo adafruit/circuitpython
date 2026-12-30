@@ -90,10 +90,8 @@ static mp_obj_t audiotap_levelreader_obj_get_peak(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_float(common_hal_audiotap_levelreader_get_peak(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiotap_levelreader_get_peak_obj, audiotap_levelreader_obj_get_peak);
 
-MP_PROPERTY_GETTER(audiotap_levelreader_peak_obj,
-    (mp_obj_t)&audiotap_levelreader_get_peak_obj);
+MP_PROPERTY_GETTER_FN(audiotap_levelreader_peak_obj, audiotap_levelreader_obj_get_peak);
 
 //|     rms: float
 //|     """The RMS level of the audio that passed through the tap since this was
@@ -107,10 +105,8 @@ static mp_obj_t audiotap_levelreader_obj_get_rms(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_float(common_hal_audiotap_levelreader_get_rms(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiotap_levelreader_get_rms_obj, audiotap_levelreader_obj_get_rms);
 
-MP_PROPERTY_GETTER(audiotap_levelreader_rms_obj,
-    (mp_obj_t)&audiotap_levelreader_get_rms_obj);
+MP_PROPERTY_GETTER_FN(audiotap_levelreader_rms_obj, audiotap_levelreader_obj_get_rms);
 
 static const mp_rom_map_elem_t audiotap_levelreader_locals_dict_table[] = {
     // Methods

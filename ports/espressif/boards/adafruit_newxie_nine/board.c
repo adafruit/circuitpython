@@ -41,7 +41,7 @@ static const mcu_pin_obj_t *const display_backlight[NEWXIE_DISPLAY_COUNT] = {
 };
 
 static fourwire_fourwire_obj_t board_display_buses[NEWXIE_DISPLAY_COUNT];
-static digitalio_digitalinout_obj_t display_backlight_dio[NEWXIE_DISPLAY_COUNT];
+digitalio_digitalinout_obj_t display_backlight_dio[NEWXIE_DISPLAY_COUNT];
 busdisplay_busdisplay_obj_t board_displays[NEWXIE_DISPLAY_COUNT];
 digitalio_digitalinout_obj_t board_tft_dc;
 
@@ -56,7 +56,7 @@ static void display_init(size_t index) {
 
     common_hal_fourwire_fourwire_construct(
         bus,
-        spi,
+        MP_OBJ_FROM_PTR(spi),
         MP_OBJ_FROM_PTR(&board_tft_dc),
         MP_OBJ_FROM_PTR(display_cs[index]),
         mp_const_none,                  // no reset pin

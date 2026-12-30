@@ -50,10 +50,8 @@ static mp_obj_t alarm_touch_touchalarm_obj_get_pin(mp_obj_t self_in) {
     alarm_touch_touchalarm_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return MP_OBJ_FROM_PTR(self->pin);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(alarm_touch_touchalarm_get_pin_obj, alarm_touch_touchalarm_obj_get_pin);
 
-MP_PROPERTY_GETTER(alarm_touch_touchalarm_pin_obj,
-    (mp_obj_t)&alarm_touch_touchalarm_get_pin_obj);
+MP_PROPERTY_GETTER_FN(alarm_touch_touchalarm_pin_obj, alarm_touch_touchalarm_obj_get_pin);
 
 static const mp_rom_map_elem_t alarm_touch_touchalarm_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_pin), MP_ROM_PTR(&alarm_touch_touchalarm_pin_obj) },

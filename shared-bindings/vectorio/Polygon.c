@@ -111,7 +111,6 @@ static mp_obj_t vectorio_polygon_obj_get_points(mp_obj_t self_in) {
     vectorio_polygon_t *self = native_polygon(self_in);
     return common_hal_vectorio_polygon_get_points(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(vectorio_polygon_get_points_obj, vectorio_polygon_obj_get_points);
 
 static mp_obj_t vectorio_polygon_obj_set_points(mp_obj_t self_in, mp_obj_t points) {
     vectorio_polygon_t *self = native_polygon(self_in);
@@ -119,11 +118,10 @@ static mp_obj_t vectorio_polygon_obj_set_points(mp_obj_t self_in, mp_obj_t point
     common_hal_vectorio_polygon_set_points(self, points);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(vectorio_polygon_set_points_obj, vectorio_polygon_obj_set_points);
 
-MP_PROPERTY_GETSET(vectorio_polygon_points_obj,
-    (mp_obj_t)&vectorio_polygon_get_points_obj,
-    (mp_obj_t)&vectorio_polygon_set_points_obj);
+MP_PROPERTY_GETSET_FN(vectorio_polygon_points_obj,
+    vectorio_polygon_obj_get_points,
+    vectorio_polygon_obj_set_points);
 
 //|     color_index: int
 //|     """The color_index of the polygon as 0 based index of the palette."""
@@ -131,18 +129,16 @@ static mp_obj_t vectorio_polygon_obj_get_color_index(mp_obj_t self_in) {
     vectorio_polygon_t *self = native_polygon(self_in);
     return mp_obj_new_int(common_hal_vectorio_polygon_get_color_index(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(vectorio_polygon_get_color_index_obj, vectorio_polygon_obj_get_color_index);
 
 static mp_obj_t vectorio_polygon_obj_set_color_index(mp_obj_t self_in, mp_obj_t color_index) {
     vectorio_polygon_t *self = native_polygon(self_in);
     common_hal_vectorio_polygon_set_color_index(self, mp_obj_get_int(color_index));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(vectorio_polygon_set_color_index_obj, vectorio_polygon_obj_set_color_index);
 
-MP_PROPERTY_GETSET(vectorio_polygon_color_index_obj,
-    (mp_obj_t)&vectorio_polygon_get_color_index_obj,
-    (mp_obj_t)&vectorio_polygon_set_color_index_obj);
+MP_PROPERTY_GETSET_FN(vectorio_polygon_color_index_obj,
+    vectorio_polygon_obj_get_color_index,
+    vectorio_polygon_obj_set_color_index);
 
 
 // Documentation for properties inherited from VectorShape.

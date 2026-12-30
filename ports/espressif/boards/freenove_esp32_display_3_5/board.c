@@ -50,7 +50,7 @@ static void display_init(void) {
 
     bus->base.type = &fourwire_fourwire_type;
     common_hal_fourwire_fourwire_construct(bus,
-        spi,
+        MP_OBJ_FROM_PTR(spi),
         MP_OBJ_FROM_PTR(&pin_GPIO2), // LCD_DC
         MP_OBJ_FROM_PTR(&pin_GPIO15), // LCD_CS
         mp_const_none, // Reset is tied to the ESP32 reset

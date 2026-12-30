@@ -233,7 +233,6 @@ static mp_obj_t zephyr_display_display_obj_get_auto_refresh(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_zephyr_display_display_get_auto_refresh(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(zephyr_display_display_get_auto_refresh_obj, zephyr_display_display_obj_get_auto_refresh);
 
 static mp_obj_t zephyr_display_display_obj_set_auto_refresh(mp_obj_t self_in, mp_obj_t auto_refresh) {
     zephyr_display_display_obj_t *self = native_display(self_in);
@@ -241,11 +240,10 @@ static mp_obj_t zephyr_display_display_obj_set_auto_refresh(mp_obj_t self_in, mp
     common_hal_zephyr_display_display_set_auto_refresh(self, mp_obj_is_true(auto_refresh));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(zephyr_display_display_set_auto_refresh_obj, zephyr_display_display_obj_set_auto_refresh);
 
-MP_PROPERTY_GETSET(zephyr_display_display_auto_refresh_obj,
-    (mp_obj_t)&zephyr_display_display_get_auto_refresh_obj,
-    (mp_obj_t)&zephyr_display_display_set_auto_refresh_obj);
+MP_PROPERTY_GETSET_FN(zephyr_display_display_auto_refresh_obj,
+    zephyr_display_display_obj_get_auto_refresh,
+    zephyr_display_display_obj_set_auto_refresh);
 
 //|     brightness: float
 //|     """The brightness of the display as a float. 0.0 is off and 1.0 is full brightness.
@@ -261,7 +259,6 @@ static mp_obj_t zephyr_display_display_obj_get_brightness(mp_obj_t self_in) {
     }
     return mp_obj_new_float(brightness);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(zephyr_display_display_get_brightness_obj, zephyr_display_display_obj_get_brightness);
 
 static mp_obj_t zephyr_display_display_obj_set_brightness(mp_obj_t self_in, mp_obj_t brightness_obj) {
     zephyr_display_display_obj_t *self = native_display(self_in);
@@ -276,11 +273,10 @@ static mp_obj_t zephyr_display_display_obj_set_brightness(mp_obj_t self_in, mp_o
     }
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(zephyr_display_display_set_brightness_obj, zephyr_display_display_obj_set_brightness);
 
-MP_PROPERTY_GETSET(zephyr_display_display_brightness_obj,
-    (mp_obj_t)&zephyr_display_display_get_brightness_obj,
-    (mp_obj_t)&zephyr_display_display_set_brightness_obj);
+MP_PROPERTY_GETSET_FN(zephyr_display_display_brightness_obj,
+    zephyr_display_display_obj_get_brightness,
+    zephyr_display_display_obj_set_brightness);
 
 //|     width: int
 //|     """The width of the display in pixels, with rotation applied."""
@@ -289,8 +285,7 @@ static mp_obj_t zephyr_display_display_obj_get_width(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_zephyr_display_display_get_width(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(zephyr_display_display_get_width_obj, zephyr_display_display_obj_get_width);
-MP_PROPERTY_GETTER(zephyr_display_display_width_obj, (mp_obj_t)&zephyr_display_display_get_width_obj);
+MP_PROPERTY_GETTER_FN(zephyr_display_display_width_obj, zephyr_display_display_obj_get_width);
 
 //|     height: int
 //|     """The height of the display in pixels, with rotation applied."""
@@ -299,8 +294,7 @@ static mp_obj_t zephyr_display_display_obj_get_height(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_zephyr_display_display_get_height(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(zephyr_display_display_get_height_obj, zephyr_display_display_obj_get_height);
-MP_PROPERTY_GETTER(zephyr_display_display_height_obj, (mp_obj_t)&zephyr_display_display_get_height_obj);
+MP_PROPERTY_GETTER_FN(zephyr_display_display_height_obj, zephyr_display_display_obj_get_height);
 
 //|     rotation: int
 //|     """The rotation of the display in degrees."""
@@ -309,7 +303,6 @@ static mp_obj_t zephyr_display_display_obj_get_rotation(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_zephyr_display_display_get_rotation(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(zephyr_display_display_get_rotation_obj, zephyr_display_display_obj_get_rotation);
 
 static mp_obj_t zephyr_display_display_obj_set_rotation(mp_obj_t self_in, mp_obj_t value) {
     zephyr_display_display_obj_t *self = native_display(self_in);
@@ -317,11 +310,10 @@ static mp_obj_t zephyr_display_display_obj_set_rotation(mp_obj_t self_in, mp_obj
     common_hal_zephyr_display_display_set_rotation(self, mp_obj_get_int(value));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(zephyr_display_display_set_rotation_obj, zephyr_display_display_obj_set_rotation);
 
-MP_PROPERTY_GETSET(zephyr_display_display_rotation_obj,
-    (mp_obj_t)&zephyr_display_display_get_rotation_obj,
-    (mp_obj_t)&zephyr_display_display_set_rotation_obj);
+MP_PROPERTY_GETSET_FN(zephyr_display_display_rotation_obj,
+    zephyr_display_display_obj_get_rotation,
+    zephyr_display_display_obj_set_rotation);
 
 //|     root_group: Optional[displayio.Group]
 //|     """The `displayio.Group` that is drawn on the display, or `None` when the display
@@ -336,7 +328,6 @@ static mp_obj_t zephyr_display_display_obj_get_root_group(mp_obj_t self_in) {
     check_for_deinit(self);
     return common_hal_zephyr_display_display_get_root_group(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(zephyr_display_display_get_root_group_obj, zephyr_display_display_obj_get_root_group);
 
 static mp_obj_t zephyr_display_display_obj_set_root_group(mp_obj_t self_in, mp_obj_t group_in) {
     zephyr_display_display_obj_t *self = native_display(self_in);
@@ -352,11 +343,10 @@ static mp_obj_t zephyr_display_display_obj_set_root_group(mp_obj_t self_in, mp_o
     }
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(zephyr_display_display_set_root_group_obj, zephyr_display_display_obj_set_root_group);
 
-MP_PROPERTY_GETSET(zephyr_display_display_root_group_obj,
-    (mp_obj_t)&zephyr_display_display_get_root_group_obj,
-    (mp_obj_t)&zephyr_display_display_set_root_group_obj);
+MP_PROPERTY_GETSET_FN(zephyr_display_display_root_group_obj,
+    zephyr_display_display_obj_get_root_group,
+    zephyr_display_display_obj_set_root_group);
 
 static const mp_rom_map_elem_t zephyr_display_display_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_deinit), MP_ROM_PTR(&zephyr_display_display_deinit_obj) },

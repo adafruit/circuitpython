@@ -47,6 +47,8 @@
 #include "py/builtin.h"
 #include "py/cstack.h"
 #include "py/gc.h"
+// CIRCUITPY-CHANGE
+#include "py/objproperty.h"
 
 #if MICROPY_VFS_ROM && MICROPY_VFS_ROM_IOCTL
 #include "extmod/vfs.h"
@@ -1189,7 +1191,7 @@ void mp_convert_member_lookup(mp_obj_t self, const mp_obj_type_t *type, mp_obj_t
             // https://github.com/adafruit/circuitpython/commit/8fae7d2e3024de6336affc4b2a8fa992c946e017
             #if MICROPY_PY_BUILTINS_PROPERTY
             // If self is MP_OBJ_NULL, we looking at the class itself, not an instance.
-        } else if (mp_obj_is_type(member, &mp_type_property) && mp_obj_is_native_type(type) && self != MP_OBJ_NULL) {
+        } else if (mp_obj_is_property(member) && mp_obj_is_native_type(type) && self != MP_OBJ_NULL) {
             // object member is a property; delegate the load to the property
             // Note: This is an optimisation for code size and execution time.
             // The proper way to do it is have the functionality just below
@@ -1197,13 +1199,7 @@ void mp_convert_member_lookup(mp_obj_t self, const mp_obj_type_t *type, mp_obj_t
             // be called by the descriptor code down below.  But that way
             // requires overhead for the nested mp_call's and overhead for
             // the code.
-            size_t n_proxy;
-            const mp_obj_t *proxy = mp_obj_property_get(member, &n_proxy);
-            if (proxy[0] == mp_const_none) {
-                mp_raise_AttributeError(MP_ERROR_TEXT("unreadable attribute"));
-            } else {
-                dest[0] = mp_call_function_n_kw(proxy[0], 1, 0, &self);
-            }
+            dest[0] = mp_obj_property_load(member, self);
             #endif
         } else {
             // `member` is a value, so just return that value.
@@ -1267,7 +1263,7 @@ void mp_load_method_maybe(mp_obj_t obj, qstr attr, mp_obj_t *dest) {
             // Validate that the type has the correct flag for properties. It is manually
             // managed for native types. If the flag is missing, then act like the
             // attribute doesn't exist.
-            if (mp_obj_is_type(elem->value, &mp_type_property) && (type->flags & MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS) == 0) {
+            if (mp_obj_is_property(elem->value) && (type->flags & MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS) == 0) {
                 dest[1] = MP_OBJ_NULL;
                 return;
             }
@@ -1351,7 +1347,7 @@ void mp_store_attr(mp_obj_t base, qstr attr, mp_obj_t value) {
         mp_map_t *locals_map = &MP_OBJ_TYPE_GET_SLOT(type, locals_dict)->map;
         mp_map_elem_t *elem = mp_map_lookup(locals_map, MP_OBJ_NEW_QSTR(attr), MP_MAP_LOOKUP);
         // If base is MP_OBJ_NULL, we looking at the class itself, not an instance.
-        if (elem != NULL && mp_obj_is_type(elem->value, &mp_type_property) && base != MP_OBJ_NULL) {
+        if (elem != NULL && mp_obj_is_property(elem->value) && base != MP_OBJ_NULL) {
             // attribute exists and is a property; delegate the store/delete
             // Note: This is an optimisation for code size and execution time.
             // The proper way to do it is have the functionality just below in
@@ -1359,17 +1355,8 @@ void mp_store_attr(mp_obj_t base, qstr attr, mp_obj_t value) {
             // would be called by the descriptor code down below.  But that way
             // requires overhead for the nested mp_call's and overhead for
             // the code.
-            size_t n_proxy;
-            const mp_obj_t *proxy = mp_obj_property_get(elem->value, &n_proxy);
-            mp_obj_t dest[2] = {base, value};
-            if (value == MP_OBJ_NULL) {
-                // delete attribute
-                if (n_proxy == 3 && proxy[2] != mp_const_none) {
-                    mp_call_function_n_kw(proxy[2], 1, 0, dest);
-                    return;
-                }
-            } else if (n_proxy > 1 && proxy[1] != mp_const_none) {
-                mp_call_function_n_kw(proxy[1], 2, 0, dest);
+            // CIRCUITPY-CHANGE: shared with native properties
+            if (mp_obj_property_store(elem->value, base, value)) {
                 return;
             }
         }

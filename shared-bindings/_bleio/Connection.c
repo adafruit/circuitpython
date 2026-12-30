@@ -148,10 +148,8 @@ static mp_obj_t bleio_connection_get_connected(mp_obj_t self_in) {
 
     return mp_obj_new_bool(common_hal_bleio_connection_get_connected(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(bleio_connection_get_connected_obj, bleio_connection_get_connected);
 
-MP_PROPERTY_GETTER(bleio_connection_connected_obj,
-    (mp_obj_t)&bleio_connection_get_connected_obj);
+MP_PROPERTY_GETTER_FN(bleio_connection_connected_obj, bleio_connection_get_connected);
 
 
 //|     paired: bool
@@ -161,10 +159,8 @@ static mp_obj_t bleio_connection_get_paired(mp_obj_t self_in) {
 
     return mp_obj_new_bool(common_hal_bleio_connection_get_paired(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(bleio_connection_get_paired_obj, bleio_connection_get_paired);
 
-MP_PROPERTY_GETTER(bleio_connection_paired_obj,
-    (mp_obj_t)&bleio_connection_get_paired_obj);
+MP_PROPERTY_GETTER_FN(bleio_connection_paired_obj, bleio_connection_get_paired);
 
 
 //|     authenticated: bool
@@ -180,10 +176,8 @@ static mp_obj_t bleio_connection_get_authenticated(mp_obj_t self_in) {
 
     return mp_obj_new_bool(common_hal_bleio_connection_get_authenticated(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(bleio_connection_get_authenticated_obj, bleio_connection_get_authenticated);
 
-MP_PROPERTY_GETTER(bleio_connection_authenticated_obj,
-    (mp_obj_t)&bleio_connection_get_authenticated_obj);
+MP_PROPERTY_GETTER_FN(bleio_connection_authenticated_obj, bleio_connection_get_authenticated);
 
 
 //|     numeric_comparison: Optional[int]
@@ -213,10 +207,9 @@ static mp_obj_t bleio_connection_get_numeric_comparison(mp_obj_t self_in) {
 
     return common_hal_bleio_connection_get_numeric_comparison(self);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(bleio_connection_get_numeric_comparison_obj, bleio_connection_get_numeric_comparison);
 
-MP_PROPERTY_GETTER(bleio_connection_numeric_comparison_obj,
-    (mp_obj_t)&bleio_connection_get_numeric_comparison_obj);
+MP_PROPERTY_GETTER_FN(bleio_connection_numeric_comparison_obj,
+    bleio_connection_get_numeric_comparison);
 
 
 //|     def confirm_pairing(self, accept: bool) -> None:
@@ -254,7 +247,6 @@ static mp_obj_t bleio_connection_get_connection_interval(mp_obj_t self_in) {
     bleio_connection_ensure_connected(self);
     return mp_obj_new_float(common_hal_bleio_connection_get_connection_interval(self->connection));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(bleio_connection_get_connection_interval_obj, bleio_connection_get_connection_interval);
 
 //|     max_packet_length: int
 //|     """The maximum number of data bytes that can be sent in a single transmission,
@@ -272,7 +264,6 @@ static mp_obj_t bleio_connection_get_max_packet_length(mp_obj_t self_in) {
     bleio_connection_ensure_connected(self);
     return mp_obj_new_int(common_hal_bleio_connection_get_max_packet_length(self->connection));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(bleio_connection_get_max_packet_length_obj, bleio_connection_get_max_packet_length);
 
 
 static mp_obj_t bleio_connection_set_connection_interval(mp_obj_t self_in, mp_obj_t interval_in) {
@@ -285,14 +276,13 @@ static mp_obj_t bleio_connection_set_connection_interval(mp_obj_t self_in, mp_ob
 
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(bleio_connection_set_connection_interval_obj, bleio_connection_set_connection_interval);
 
-MP_PROPERTY_GETSET(bleio_connection_connection_interval_obj,
-    (mp_obj_t)&bleio_connection_get_connection_interval_obj,
-    (mp_obj_t)&bleio_connection_set_connection_interval_obj);
+MP_PROPERTY_GETSET_FN(bleio_connection_connection_interval_obj,
+    bleio_connection_get_connection_interval,
+    bleio_connection_set_connection_interval);
 
-MP_PROPERTY_GETTER(bleio_connection_max_packet_length_obj,
-    (mp_obj_t)&bleio_connection_get_max_packet_length_obj);
+MP_PROPERTY_GETTER_FN(bleio_connection_max_packet_length_obj,
+    bleio_connection_get_max_packet_length);
 
 static const mp_rom_map_elem_t bleio_connection_locals_dict_table[] = {
     // Methods

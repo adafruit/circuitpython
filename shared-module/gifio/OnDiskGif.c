@@ -16,7 +16,7 @@
 
 
 static int32_t GIFReadFile(GIFFILE *pFile, uint8_t *pBuf, int32_t iLen) {
-    uint32_t iBytesRead = iLen;
+    int32_t iBytesRead = iLen;
     // Note: If you read a file all the way to the last byte, seek() stops working
     if ((pFile->iSize - pFile->iPos) < iLen) {
         iBytesRead = pFile->iSize - pFile->iPos - 1; // <-- ugly work-around
@@ -249,7 +249,15 @@ int32_t common_hal_gifio_ondiskgif_get_max_delay(gifio_ondiskgif_t *self) {
 uint32_t common_hal_gifio_ondiskgif_next_frame(gifio_ondiskgif_t *self, bool setDirty) {
     int nextDelay = 0;
     int result = 0;
+    // The decoder never clears an error by itself.
+    self->gif.iError = GIF_SUCCESS;
     result = GIF_playFrame(&self->gif, &nextDelay, self);
+    if (self->gif.iError == GIF_EMPTY_FRAME) {
+        // No image is left, only data like a comment. Loop back to the first frame.
+        self->gif.iError = GIF_SUCCESS;
+        GIF_reset(&self->gif);
+        result = GIF_playFrame(&self->gif, &nextDelay, self);
+    }
 
     if ((result >= 0) && (setDirty)) {
         displayio_bitmap_set_dirty(self->bitmap, 0, 0, self->bitmap->width, self->bitmap->height);

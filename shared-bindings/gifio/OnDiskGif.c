@@ -155,10 +155,7 @@ static mp_obj_t gifio_ondiskgif_obj_get_width(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(common_hal_gifio_ondiskgif_get_width(self));
 }
 
-MP_DEFINE_CONST_FUN_OBJ_1(gifio_ondiskgif_get_width_obj, gifio_ondiskgif_obj_get_width);
-
-MP_PROPERTY_GETTER(gifio_ondiskgif_width_obj,
-    (mp_obj_t)&gifio_ondiskgif_get_width_obj);
+MP_PROPERTY_GETTER_FN(gifio_ondiskgif_width_obj, gifio_ondiskgif_obj_get_width);
 
 //|     height: int
 //|     """Height of the gif. (read only)"""
@@ -169,10 +166,7 @@ static mp_obj_t gifio_ondiskgif_obj_get_height(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(common_hal_gifio_ondiskgif_get_height(self));
 }
 
-MP_DEFINE_CONST_FUN_OBJ_1(gifio_ondiskgif_get_height_obj, gifio_ondiskgif_obj_get_height);
-
-MP_PROPERTY_GETTER(gifio_ondiskgif_height_obj,
-    (mp_obj_t)&gifio_ondiskgif_get_height_obj);
+MP_PROPERTY_GETTER_FN(gifio_ondiskgif_height_obj, gifio_ondiskgif_obj_get_height);
 
 //|     bitmap: displayio.Bitmap
 //|     """The bitmap used to hold the current frame."""
@@ -183,10 +177,7 @@ static mp_obj_t gifio_ondiskgif_obj_get_bitmap(mp_obj_t self_in) {
     return common_hal_gifio_ondiskgif_get_bitmap(self);
 }
 
-MP_DEFINE_CONST_FUN_OBJ_1(gifio_ondiskgif_get_bitmap_obj, gifio_ondiskgif_obj_get_bitmap);
-
-MP_PROPERTY_GETTER(gifio_ondiskgif_bitmap_obj,
-    (mp_obj_t)&gifio_ondiskgif_get_bitmap_obj);
+MP_PROPERTY_GETTER_FN(gifio_ondiskgif_bitmap_obj, gifio_ondiskgif_obj_get_bitmap);
 
 //|     palette: Optional[displayio.Palette]
 //|     """The palette for the current frame if it exists."""
@@ -198,10 +189,7 @@ static mp_obj_t gifio_ondiskgif_obj_get_palette(mp_obj_t self_in) {
     return common_hal_gifio_ondiskgif_get_palette(self);
 }
 
-MP_DEFINE_CONST_FUN_OBJ_1(gifio_ondiskgif_get_palette_obj, gifio_ondiskgif_obj_get_palette);
-
-MP_PROPERTY_GETTER(gifio_ondiskgif_palette_obj,
-    (mp_obj_t)&gifio_ondiskgif_get_palette_obj);
+MP_PROPERTY_GETTER_FN(gifio_ondiskgif_palette_obj, gifio_ondiskgif_obj_get_palette);
 
 //|     def next_frame(self) -> float:
 //|         """Loads the next frame. Returns expected delay before the next frame in seconds."""
@@ -225,10 +213,7 @@ static mp_obj_t gifio_ondiskgif_obj_get_duration(mp_obj_t self_in) {
     return mp_obj_new_float((float)common_hal_gifio_ondiskgif_get_duration(self) / 1000);
 }
 
-MP_DEFINE_CONST_FUN_OBJ_1(gifio_ondiskgif_get_duration_obj, gifio_ondiskgif_obj_get_duration);
-
-MP_PROPERTY_GETTER(gifio_ondiskgif_duration_obj,
-    (mp_obj_t)&gifio_ondiskgif_get_duration_obj);
+MP_PROPERTY_GETTER_FN(gifio_ondiskgif_duration_obj, gifio_ondiskgif_obj_get_duration);
 
 //|     frame_count: int
 //|     """Returns the number of frames in the GIF. (read only)"""
@@ -239,10 +224,7 @@ static mp_obj_t gifio_ondiskgif_obj_get_frame_count(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(common_hal_gifio_ondiskgif_get_frame_count(self));
 }
 
-MP_DEFINE_CONST_FUN_OBJ_1(gifio_ondiskgif_get_frame_count_obj, gifio_ondiskgif_obj_get_frame_count);
-
-MP_PROPERTY_GETTER(gifio_ondiskgif_frame_count_obj,
-    (mp_obj_t)&gifio_ondiskgif_get_frame_count_obj);
+MP_PROPERTY_GETTER_FN(gifio_ondiskgif_frame_count_obj, gifio_ondiskgif_obj_get_frame_count);
 
 //|     min_delay: float
 //|     """The minimum delay found between frames. (read only)"""
@@ -253,10 +235,7 @@ static mp_obj_t gifio_ondiskgif_obj_get_min_delay(mp_obj_t self_in) {
     return mp_obj_new_float((float)common_hal_gifio_ondiskgif_get_min_delay(self) / 1000);
 }
 
-MP_DEFINE_CONST_FUN_OBJ_1(gifio_ondiskgif_get_min_delay_obj, gifio_ondiskgif_obj_get_min_delay);
-
-MP_PROPERTY_GETTER(gifio_ondiskgif_min_delay_obj,
-    (mp_obj_t)&gifio_ondiskgif_get_min_delay_obj);
+MP_PROPERTY_GETTER_FN(gifio_ondiskgif_min_delay_obj, gifio_ondiskgif_obj_get_min_delay);
 
 //|     max_delay: float
 //|     """The maximum delay found between frames. (read only)"""
@@ -268,10 +247,7 @@ static mp_obj_t gifio_ondiskgif_obj_get_max_delay(mp_obj_t self_in) {
     return mp_obj_new_float((float)common_hal_gifio_ondiskgif_get_max_delay(self) / 1000);
 }
 
-MP_DEFINE_CONST_FUN_OBJ_1(gifio_ondiskgif_get_max_delay_obj, gifio_ondiskgif_obj_get_max_delay);
-
-MP_PROPERTY_GETTER(gifio_ondiskgif_max_delay_obj,
-    (mp_obj_t)&gifio_ondiskgif_get_max_delay_obj);
+MP_PROPERTY_GETTER_FN(gifio_ondiskgif_max_delay_obj, gifio_ondiskgif_obj_get_max_delay);
 
 //|     def deinit(self) -> None:
 //|         """Release resources allocated by OnDiskGif."""

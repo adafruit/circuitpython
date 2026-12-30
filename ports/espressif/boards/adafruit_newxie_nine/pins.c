@@ -27,6 +27,22 @@ static const mp_rom_obj_tuple_t displays_tuple = {
     }
 };
 
+static const mp_rom_obj_tuple_t backlights_tuple = {
+    {&mp_type_tuple},
+    NEWXIE_DISPLAY_COUNT,
+    {
+        MP_ROM_PTR(&display_backlight_dio[0]),
+        MP_ROM_PTR(&display_backlight_dio[1]),
+        MP_ROM_PTR(&display_backlight_dio[2]),
+        MP_ROM_PTR(&display_backlight_dio[3]),
+        MP_ROM_PTR(&display_backlight_dio[4]),
+        MP_ROM_PTR(&display_backlight_dio[5]),
+        MP_ROM_PTR(&display_backlight_dio[6]),
+        MP_ROM_PTR(&display_backlight_dio[7]),
+        MP_ROM_PTR(&display_backlight_dio[8]),
+    }
+};
+
 static const mp_rom_map_elem_t board_module_globals_table[] = {
     CIRCUITPYTHON_BOARD_DICT_STANDARD_ITEMS
 
@@ -119,5 +135,6 @@ static const mp_rom_map_elem_t board_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_UART), MP_ROM_PTR(&board_uart_obj) },
     { MP_ROM_QSTR(MP_QSTR_DISPLAY), MP_ROM_PTR(&board_displays[0]) },
     { MP_ROM_QSTR(MP_QSTR_DISPLAYS), MP_ROM_PTR(&displays_tuple) },
+    { MP_ROM_QSTR(MP_QSTR_BACKLIGHTS), MP_ROM_PTR(&backlights_tuple) },
 };
 MP_DEFINE_CONST_DICT(board_module_globals, board_module_globals_table);

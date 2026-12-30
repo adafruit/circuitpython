@@ -64,7 +64,6 @@ static mp_obj_t watchdog_watchdogtimer_obj_get_timeout(mp_obj_t self_in) {
     watchdog_watchdogtimer_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_float(common_hal_watchdog_get_timeout(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(watchdog_watchdogtimer_get_timeout_obj, watchdog_watchdogtimer_obj_get_timeout);
 
 static mp_obj_t watchdog_watchdogtimer_obj_set_timeout(mp_obj_t self_in, mp_obj_t timeout_obj) {
     watchdog_watchdogtimer_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -75,11 +74,10 @@ static mp_obj_t watchdog_watchdogtimer_obj_set_timeout(mp_obj_t self_in, mp_obj_
     common_hal_watchdog_set_timeout(self, timeout);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(watchdog_watchdogtimer_set_timeout_obj, watchdog_watchdogtimer_obj_set_timeout);
 
-MP_PROPERTY_GETSET(watchdog_watchdogtimer_timeout_obj,
-    (mp_obj_t)&watchdog_watchdogtimer_get_timeout_obj,
-    (mp_obj_t)&watchdog_watchdogtimer_set_timeout_obj);
+MP_PROPERTY_GETSET_FN(watchdog_watchdogtimer_timeout_obj,
+    watchdog_watchdogtimer_obj_get_timeout,
+    watchdog_watchdogtimer_obj_set_timeout);
 
 //|     mode: Optional[WatchDogMode]
 //|     """The current operating mode of the WatchDogTimer `watchdog.WatchDogMode` or `None` when
@@ -102,7 +100,6 @@ static mp_obj_t watchdog_watchdogtimer_obj_get_mode(mp_obj_t self_in) {
     watchdog_watchdogtimer_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return cp_enum_find(&watchdog_watchdogmode_type, common_hal_watchdog_get_mode(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(watchdog_watchdogtimer_get_mode_obj, watchdog_watchdogtimer_obj_get_mode);
 
 static mp_obj_t watchdog_watchdogtimer_obj_set_mode(mp_obj_t self_in, mp_obj_t obj) {
     watchdog_watchdogtimer_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -113,11 +110,10 @@ static mp_obj_t watchdog_watchdogtimer_obj_set_mode(mp_obj_t self_in, mp_obj_t o
     common_hal_watchdog_set_mode(self, mode);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(watchdog_watchdogtimer_set_mode_obj, watchdog_watchdogtimer_obj_set_mode);
 
-MP_PROPERTY_GETSET(watchdog_watchdogtimer_mode_obj,
-    (mp_obj_t)&watchdog_watchdogtimer_get_mode_obj,
-    (mp_obj_t)&watchdog_watchdogtimer_set_mode_obj);
+MP_PROPERTY_GETSET_FN(watchdog_watchdogtimer_mode_obj,
+    watchdog_watchdogtimer_obj_get_mode,
+    watchdog_watchdogtimer_obj_set_mode);
 
 static const mp_rom_map_elem_t watchdog_watchdogtimer_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_feed), MP_ROM_PTR(&watchdog_watchdogtimer_feed_obj) },

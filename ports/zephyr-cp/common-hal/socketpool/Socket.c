@@ -546,11 +546,23 @@ mp_uint_t common_hal_socketpool_socket_recv_into(socketpool_socket_obj_t *self, 
 }
 
 int socketpool_socket_send(socketpool_socket_obj_t *self, const uint8_t *buf, uint32_t len) {
-    int sent = -1;
-    if (self->num != -1) {
+    if (self->num == -1) {
+        return -MP_EBADF;
+    }
+
+    // The socket is non-blocking, so wait here for TX space, as recv_into does for data.
+    uint64_t start_ticks = supervisor_ticks_ms64();
+    int sent = zsock_send(self->num, buf, len, 0);
+    while (sent < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+        if (self->timeout_ms == 0 || mp_hal_is_interrupted()) {
+            return -MP_EAGAIN;
+        }
+        if (self->timeout_ms != (uint)-1 &&
+            supervisor_ticks_ms64() - start_ticks >= self->timeout_ms) {
+            return -ETIMEDOUT;
+        }
+        RUN_BACKGROUND_TASKS;
         sent = zsock_send(self->num, buf, len, 0);
-    } else {
-        sent = -MP_EBADF;
     }
 
     if (sent < 0) {

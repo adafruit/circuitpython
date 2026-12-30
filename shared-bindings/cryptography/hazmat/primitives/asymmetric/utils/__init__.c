@@ -54,8 +54,8 @@ static mp_obj_t cryptography_hazmat_primitives_asymmetric_utils_prehashed_get_al
     cryptography_hazmat_primitives_asymmetric_utils_prehashed_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return self->algorithm;
 }
-MP_DEFINE_CONST_FUN_OBJ_1(cryptography_hazmat_primitives_asymmetric_utils_prehashed_get_algorithm_obj, cryptography_hazmat_primitives_asymmetric_utils_prehashed_get_algorithm);
-MP_PROPERTY_GETTER(cryptography_hazmat_primitives_asymmetric_utils_prehashed_algorithm_obj, (mp_obj_t)&cryptography_hazmat_primitives_asymmetric_utils_prehashed_get_algorithm_obj);
+MP_PROPERTY_GETTER_FN(cryptography_hazmat_primitives_asymmetric_utils_prehashed_algorithm_obj,
+    cryptography_hazmat_primitives_asymmetric_utils_prehashed_get_algorithm);
 
 //|     digest_size: int
 //|     """``32`` -- the digest size of `hashes.SHA256`, the only algorithm
@@ -65,8 +65,8 @@ MP_PROPERTY_GETTER(cryptography_hazmat_primitives_asymmetric_utils_prehashed_alg
 static mp_obj_t cryptography_hazmat_primitives_asymmetric_utils_prehashed_get_digest_size(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(32);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(cryptography_hazmat_primitives_asymmetric_utils_prehashed_get_digest_size_obj, cryptography_hazmat_primitives_asymmetric_utils_prehashed_get_digest_size);
-MP_PROPERTY_GETTER(cryptography_hazmat_primitives_asymmetric_utils_prehashed_digest_size_obj, (mp_obj_t)&cryptography_hazmat_primitives_asymmetric_utils_prehashed_get_digest_size_obj);
+MP_PROPERTY_GETTER_FN(cryptography_hazmat_primitives_asymmetric_utils_prehashed_digest_size_obj,
+    cryptography_hazmat_primitives_asymmetric_utils_prehashed_get_digest_size);
 
 static const mp_rom_map_elem_t cryptography_hazmat_primitives_asymmetric_utils_prehashed_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_algorithm), MP_ROM_PTR(&cryptography_hazmat_primitives_asymmetric_utils_prehashed_algorithm_obj) },

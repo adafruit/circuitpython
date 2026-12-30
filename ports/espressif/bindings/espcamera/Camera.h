@@ -90,7 +90,7 @@ extern int common_hal_espcamera_camera_get_framebuffer_count(espcamera_camera_ob
 // From camera_sensor_info_t
 extern int common_hal_espcamera_camera_get_address(espcamera_camera_obj_t *self);
 extern const char *common_hal_espcamera_camera_get_sensor_name(espcamera_camera_obj_t *self);
-extern const bool common_hal_espcamera_camera_get_supports_jpeg(espcamera_camera_obj_t *self);
+extern bool common_hal_espcamera_camera_get_supports_jpeg(espcamera_camera_obj_t *self);
 extern framesize_t common_hal_espcamera_camera_get_max_frame_size(espcamera_camera_obj_t *self);
 extern int common_hal_espcamera_camera_get_width(espcamera_camera_obj_t *self);
 extern int common_hal_espcamera_camera_get_height(espcamera_camera_obj_t *self);

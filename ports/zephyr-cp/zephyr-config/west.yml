@@ -14,7 +14,7 @@ manifest:
       path: bootloader/mcuboot
     - name: zephyr
       url: https://github.com/adafruit/zephyr
-      revision: 2f2eeaf5f102992cf00fceffeb11e6f59d58e3ae
+      revision: fa903d117db7af6902c7c7162774360530233c35
       clone-depth: 100
       import:
         # Skip what no CircuitPython board can use, so west update fetches about

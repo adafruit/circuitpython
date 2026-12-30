@@ -53,18 +53,16 @@ static mp_obj_t canio_remote_transmission_request_id_get(const mp_obj_t self_in)
     canio_remote_transmission_request_obj_t *self = self_in;
     return MP_OBJ_NEW_SMALL_INT(common_hal_canio_remote_transmission_request_get_id(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(canio_remote_transmission_request_id_get_obj, canio_remote_transmission_request_id_get);
 
 static mp_obj_t canio_remote_transmission_request_id_set(const mp_obj_t self_in, const mp_obj_t id) {
     canio_remote_transmission_request_obj_t *self = self_in;
     common_hal_canio_remote_transmission_request_set_id(self, mp_obj_get_int(id));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(canio_remote_transmission_request_id_set_obj, canio_remote_transmission_request_id_set);
 
-MP_PROPERTY_GETSET(canio_remote_transmission_request_id_obj,
-    (mp_obj_t)&canio_remote_transmission_request_id_get_obj,
-    (mp_obj_t)&canio_remote_transmission_request_id_set_obj);
+MP_PROPERTY_GETSET_FN(canio_remote_transmission_request_id_obj,
+    canio_remote_transmission_request_id_get,
+    canio_remote_transmission_request_id_set);
 
 //|     extended: bool
 //|     """True if the message's id is an extended id"""
@@ -72,19 +70,17 @@ static mp_obj_t canio_remote_transmission_request_extended_get(const mp_obj_t se
     canio_remote_transmission_request_obj_t *self = self_in;
     return mp_obj_new_bool(common_hal_canio_remote_transmission_request_get_extended(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(canio_remote_transmission_request_extended_get_obj, canio_remote_transmission_request_extended_get);
 
 static mp_obj_t canio_remote_transmission_request_extended_set(const mp_obj_t self_in, const mp_obj_t extended) {
     canio_remote_transmission_request_obj_t *self = self_in;
     common_hal_canio_remote_transmission_request_set_extended(self, mp_obj_is_true(extended));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(canio_remote_transmission_request_extended_set_obj, canio_remote_transmission_request_extended_set);
 
 
-MP_PROPERTY_GETSET(canio_remote_transmission_request_extended_obj,
-    (mp_obj_t)&canio_remote_transmission_request_extended_get_obj,
-    (mp_obj_t)&canio_remote_transmission_request_extended_set_obj);
+MP_PROPERTY_GETSET_FN(canio_remote_transmission_request_extended_obj,
+    canio_remote_transmission_request_extended_get,
+    canio_remote_transmission_request_extended_set);
 
 //|     length: int
 //|     """The length of the requested message."""
@@ -94,7 +90,6 @@ static mp_obj_t canio_remote_transmission_request_length_get(const mp_obj_t self
     canio_remote_transmission_request_obj_t *self = self_in;
     return MP_OBJ_NEW_SMALL_INT(common_hal_canio_remote_transmission_request_get_length(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(canio_remote_transmission_request_length_get_obj, canio_remote_transmission_request_length_get);
 
 static mp_obj_t canio_remote_transmission_request_length_set(const mp_obj_t self_in, const mp_obj_t length_in) {
     canio_remote_transmission_request_obj_t *self = self_in;
@@ -105,12 +100,11 @@ static mp_obj_t canio_remote_transmission_request_length_set(const mp_obj_t self
     common_hal_canio_remote_transmission_request_set_length(self, length);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(canio_remote_transmission_request_length_set_obj, canio_remote_transmission_request_length_set);
 
 
-MP_PROPERTY_GETSET(canio_remote_transmission_request_length_obj,
-    (mp_obj_t)&canio_remote_transmission_request_length_get_obj,
-    (mp_obj_t)&canio_remote_transmission_request_length_set_obj);
+MP_PROPERTY_GETSET_FN(canio_remote_transmission_request_length_obj,
+    canio_remote_transmission_request_length_get,
+    canio_remote_transmission_request_length_set);
 
 static const mp_rom_map_elem_t canio_remote_transmission_request_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_id), MP_ROM_PTR(&canio_remote_transmission_request_id_obj) },

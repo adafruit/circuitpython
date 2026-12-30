@@ -85,7 +85,6 @@ static void validate_hex_password(const uint8_t *buf, size_t len) {
 static mp_obj_t wifi_radio_get_enabled(mp_obj_t self) {
     return mp_obj_new_bool(common_hal_wifi_radio_get_enabled(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_get_enabled_obj, wifi_radio_get_enabled);
 
 static mp_obj_t wifi_radio_set_enabled(mp_obj_t self, mp_obj_t value) {
     const bool enabled = mp_obj_is_true(value);
@@ -94,11 +93,8 @@ static mp_obj_t wifi_radio_set_enabled(mp_obj_t self, mp_obj_t value) {
 
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(wifi_radio_set_enabled_obj, wifi_radio_set_enabled);
 
-MP_PROPERTY_GETSET(wifi_radio_enabled_obj,
-    (mp_obj_t)&wifi_radio_get_enabled_obj,
-    (mp_obj_t)&wifi_radio_set_enabled_obj);
+MP_PROPERTY_GETSET_FN(wifi_radio_enabled_obj, wifi_radio_get_enabled, wifi_radio_set_enabled);
 
 //|     version: Optional[str]
 //|     """WiFi co-processor firmware identification, such as ``"esp32c6 ESP-Hosted 2.12.13"``,
@@ -108,10 +104,8 @@ static mp_obj_t wifi_radio_get_version(mp_obj_t self_in) {
     wifi_radio_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_wifi_radio_get_version(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_get_version_obj, wifi_radio_get_version);
 
-MP_PROPERTY_GETTER(wifi_radio_version_obj,
-    (mp_obj_t)&wifi_radio_get_version_obj);
+MP_PROPERTY_GETTER_FN(wifi_radio_version_obj, wifi_radio_get_version);
 
 //|     hostname: Union[str, ReadableBuffer]
 //|     """Hostname for wifi interface. When the hostname is altered after interface started/connected
@@ -120,7 +114,6 @@ static mp_obj_t wifi_radio_get_hostname(mp_obj_t self_in) {
     wifi_radio_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_wifi_radio_get_hostname(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_get_hostname_obj, wifi_radio_get_hostname);
 
 static mp_obj_t wifi_radio_set_hostname(mp_obj_t self_in, mp_obj_t hostname_in) {
     mp_buffer_info_t hostname;
@@ -137,11 +130,8 @@ static mp_obj_t wifi_radio_set_hostname(mp_obj_t self_in, mp_obj_t hostname_in) 
 
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(wifi_radio_set_hostname_obj, wifi_radio_set_hostname);
 
-MP_PROPERTY_GETSET(wifi_radio_hostname_obj,
-    (mp_obj_t)&wifi_radio_get_hostname_obj,
-    (mp_obj_t)&wifi_radio_set_hostname_obj);
+MP_PROPERTY_GETSET_FN(wifi_radio_hostname_obj, wifi_radio_get_hostname, wifi_radio_set_hostname);
 
 //|     mac_address: ReadableBuffer
 //|     """MAC address for the station.
@@ -166,7 +156,6 @@ static mp_obj_t _wifi_radio_get_mac_address(mp_obj_t self_in) {
     wifi_radio_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return MP_OBJ_FROM_PTR(common_hal_wifi_radio_get_mac_address(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_get_mac_address_obj, _wifi_radio_get_mac_address);
 
 #if CIRCUITPY_WIFI_RADIO_SETTABLE_MAC_ADDRESS
 static mp_obj_t wifi_radio_set_mac_address(mp_obj_t self_in, mp_obj_t mac_address_in) {
@@ -182,16 +171,14 @@ static mp_obj_t wifi_radio_set_mac_address(mp_obj_t self_in, mp_obj_t mac_addres
 
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(wifi_radio_set_mac_address_obj, wifi_radio_set_mac_address);
 #endif
 
 #if CIRCUITPY_WIFI_RADIO_SETTABLE_MAC_ADDRESS
-MP_PROPERTY_GETSET(wifi_radio_mac_address_obj,
-    (mp_obj_t)&wifi_radio_get_mac_address_obj,
-    (mp_obj_t)&wifi_radio_set_mac_address_obj);
+MP_PROPERTY_GETSET_FN(wifi_radio_mac_address_obj,
+    _wifi_radio_get_mac_address,
+    wifi_radio_set_mac_address);
 #else
-MP_PROPERTY_GETTER(wifi_radio_mac_address_obj,
-    (mp_obj_t)&wifi_radio_get_mac_address_obj);
+MP_PROPERTY_GETTER_FN(wifi_radio_mac_address_obj, _wifi_radio_get_mac_address);
 #endif
 
 //|     tx_power: float
@@ -200,7 +187,6 @@ static mp_obj_t wifi_radio_get_tx_power(mp_obj_t self_in) {
     wifi_radio_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_float(common_hal_wifi_radio_get_tx_power(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_get_tx_power_obj, wifi_radio_get_tx_power);
 
 static mp_obj_t wifi_radio_set_tx_power(mp_obj_t self_in, mp_obj_t tx_power_in) {
     mp_float_t tx_power = mp_obj_get_float(tx_power_in);
@@ -208,11 +194,8 @@ static mp_obj_t wifi_radio_set_tx_power(mp_obj_t self_in, mp_obj_t tx_power_in) 
     common_hal_wifi_radio_set_tx_power(self, tx_power);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(wifi_radio_set_tx_power_obj, wifi_radio_set_tx_power);
 
-MP_PROPERTY_GETSET(wifi_radio_tx_power_obj,
-    (mp_obj_t)&wifi_radio_get_tx_power_obj,
-    (mp_obj_t)&wifi_radio_set_tx_power_obj);
+MP_PROPERTY_GETSET_FN(wifi_radio_tx_power_obj, wifi_radio_get_tx_power, wifi_radio_set_tx_power);
 
 // TODO: Remove the ESP-Hosted exception below when the upstream bug is fixed.
 //   https://github.com/espressif/esp-idf/issues/16096
@@ -228,7 +211,6 @@ static mp_obj_t wifi_radio_get_power_management(mp_obj_t self_in) {
     wifi_radio_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return cp_enum_find(&wifi_power_management_type, common_hal_wifi_radio_get_power_management(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_get_power_management_obj, wifi_radio_get_power_management);
 
 static mp_obj_t wifi_radio_set_power_management(mp_obj_t self_in, mp_obj_t power_management_in) {
     wifi_radio_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -240,11 +222,10 @@ static mp_obj_t wifi_radio_set_power_management(mp_obj_t self_in, mp_obj_t power
     common_hal_wifi_radio_set_power_management(self, power_management);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(wifi_radio_set_power_management_obj, wifi_radio_set_power_management);
 
-MP_PROPERTY_GETSET(wifi_radio_power_management_obj,
-    (mp_obj_t)&wifi_radio_get_power_management_obj,
-    (mp_obj_t)&wifi_radio_set_power_management_obj);
+MP_PROPERTY_GETSET_FN(wifi_radio_power_management_obj,
+    wifi_radio_get_power_management,
+    wifi_radio_set_power_management);
 
 //|     mac_address_ap: ReadableBuffer
 //|     """MAC address for the AP.
@@ -267,7 +248,6 @@ static mp_obj_t wifi_radio_get_mac_address_ap(mp_obj_t self_in) {
     wifi_radio_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return MP_OBJ_FROM_PTR(common_hal_wifi_radio_get_mac_address_ap(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_get_mac_address_ap_obj, wifi_radio_get_mac_address_ap);
 
 #if CIRCUITPY_WIFI_RADIO_SETTABLE_MAC_ADDRESS
 static mp_obj_t wifi_radio_set_mac_address_ap(mp_obj_t self_in, mp_obj_t mac_address_in) {
@@ -283,16 +263,14 @@ static mp_obj_t wifi_radio_set_mac_address_ap(mp_obj_t self_in, mp_obj_t mac_add
 
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(wifi_radio_set_mac_address_ap_obj, wifi_radio_set_mac_address_ap);
 #endif
 
 #if CIRCUITPY_WIFI_RADIO_SETTABLE_MAC_ADDRESS
-MP_PROPERTY_GETSET(wifi_radio_mac_address_ap_obj,
-    (mp_obj_t)&wifi_radio_get_mac_address_ap_obj,
-    (mp_obj_t)&wifi_radio_set_mac_address_ap_obj);
+MP_PROPERTY_GETSET_FN(wifi_radio_mac_address_ap_obj,
+    wifi_radio_get_mac_address_ap,
+    wifi_radio_set_mac_address_ap);
 #else
-MP_PROPERTY_GETTER(wifi_radio_mac_address_ap_obj,
-    (mp_obj_t)&wifi_radio_get_mac_address_ap_obj);
+MP_PROPERTY_GETTER_FN(wifi_radio_mac_address_ap_obj, wifi_radio_get_mac_address_ap);
 #endif
 
 //|     def start_scanning_networks(
@@ -483,10 +461,8 @@ MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_stop_ap_obj, wifi_radio_stop_ap);
 static mp_obj_t wifi_radio_get_ap_active(mp_obj_t self) {
     return mp_obj_new_bool(common_hal_wifi_radio_get_ap_active(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_get_ap_active_obj, wifi_radio_get_ap_active);
 
-MP_PROPERTY_GETTER(wifi_radio_ap_active_obj,
-    (mp_obj_t)&wifi_radio_get_ap_active_obj);
+MP_PROPERTY_GETTER_FN(wifi_radio_ap_active_obj, wifi_radio_get_ap_active);
 
 //|     def connect(
 //|         self,
@@ -602,40 +578,32 @@ static MP_DEFINE_CONST_FUN_OBJ_KW(wifi_radio_connect_obj, 1, wifi_radio_connect)
 static mp_obj_t wifi_radio_get_connected(mp_obj_t self) {
     return mp_obj_new_bool(common_hal_wifi_radio_get_connected(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_get_connected_obj, wifi_radio_get_connected);
 
-MP_PROPERTY_GETTER(wifi_radio_connected_obj,
-    (mp_obj_t)&wifi_radio_get_connected_obj);
+MP_PROPERTY_GETTER_FN(wifi_radio_connected_obj, wifi_radio_get_connected);
 
 //|     ipv4_gateway: Optional[ipaddress.IPv4Address]
 //|     """IP v4 Address of the station gateway when connected to an access point. None otherwise. (read-only)"""
 static mp_obj_t wifi_radio_get_ipv4_gateway(mp_obj_t self) {
     return common_hal_wifi_radio_get_ipv4_gateway(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_get_ipv4_gateway_obj, wifi_radio_get_ipv4_gateway);
 
-MP_PROPERTY_GETTER(wifi_radio_ipv4_gateway_obj,
-    (mp_obj_t)&wifi_radio_get_ipv4_gateway_obj);
+MP_PROPERTY_GETTER_FN(wifi_radio_ipv4_gateway_obj, wifi_radio_get_ipv4_gateway);
 
 //|     ipv4_gateway_ap: Optional[ipaddress.IPv4Address]
 //|     """IP v4 Address of the access point gateway, when enabled. None otherwise. (read-only)"""
 static mp_obj_t wifi_radio_get_ipv4_gateway_ap(mp_obj_t self) {
     return common_hal_wifi_radio_get_ipv4_gateway_ap(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_get_ipv4_gateway_ap_obj, wifi_radio_get_ipv4_gateway_ap);
 
-MP_PROPERTY_GETTER(wifi_radio_ipv4_gateway_ap_obj,
-    (mp_obj_t)&wifi_radio_get_ipv4_gateway_ap_obj);
+MP_PROPERTY_GETTER_FN(wifi_radio_ipv4_gateway_ap_obj, wifi_radio_get_ipv4_gateway_ap);
 
 //|     ipv4_subnet: Optional[ipaddress.IPv4Address]
 //|     """IP v4 Address of the station subnet when connected to an access point. None otherwise. (read-only)"""
 static mp_obj_t wifi_radio_get_ipv4_subnet(mp_obj_t self) {
     return common_hal_wifi_radio_get_ipv4_subnet(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_get_ipv4_subnet_obj, wifi_radio_get_ipv4_subnet);
 
-MP_PROPERTY_GETTER(wifi_radio_ipv4_subnet_obj,
-    (mp_obj_t)&wifi_radio_get_ipv4_subnet_obj);
+MP_PROPERTY_GETTER_FN(wifi_radio_ipv4_subnet_obj, wifi_radio_get_ipv4_subnet);
 
 //|     ipv4_subnet_ap: Optional[ipaddress.IPv4Address]
 //|     """IP v4 Address of the access point subnet, when enabled. None otherwise. (read-only)"""
@@ -643,10 +611,8 @@ MP_PROPERTY_GETTER(wifi_radio_ipv4_subnet_obj,
 static mp_obj_t wifi_radio_get_ipv4_subnet_ap(mp_obj_t self) {
     return common_hal_wifi_radio_get_ipv4_subnet_ap(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_get_ipv4_subnet_ap_obj, wifi_radio_get_ipv4_subnet_ap);
 
-MP_PROPERTY_GETTER(wifi_radio_ipv4_subnet_ap_obj,
-    (mp_obj_t)&wifi_radio_get_ipv4_subnet_ap_obj);
+MP_PROPERTY_GETTER_FN(wifi_radio_ipv4_subnet_ap_obj, wifi_radio_get_ipv4_subnet_ap);
 
 //|     def set_ipv4_address(
 //|         self,
@@ -715,83 +681,66 @@ static MP_DEFINE_CONST_FUN_OBJ_KW(wifi_radio_set_ipv4_address_ap_obj, 1, wifi_ra
 static mp_obj_t _wifi_radio_get_addresses(mp_obj_t self) {
     return common_hal_wifi_radio_get_addresses(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_get_addresses_obj, _wifi_radio_get_addresses);
 
-MP_PROPERTY_GETTER(wifi_radio_addresses_obj,
-    (mp_obj_t)&wifi_radio_get_addresses_obj);
+MP_PROPERTY_GETTER_FN(wifi_radio_addresses_obj, _wifi_radio_get_addresses);
 
 //|     addresses_ap: Sequence[str]
 //|     """Address(es) of the access point when enabled. Empty sequence when disabled. (read-only)"""
 static mp_obj_t _wifi_radio_get_addresses_ap(mp_obj_t self) {
     return common_hal_wifi_radio_get_addresses_ap(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_get_addresses_ap_obj, _wifi_radio_get_addresses_ap);
 
-MP_PROPERTY_GETTER(wifi_radio_addresses_ap_obj,
-    (mp_obj_t)&wifi_radio_get_addresses_ap_obj);
+MP_PROPERTY_GETTER_FN(wifi_radio_addresses_ap_obj, _wifi_radio_get_addresses_ap);
 
 //|     ipv4_address: Optional[ipaddress.IPv4Address]
 //|     """IP v4 Address of the station when connected to an access point. None otherwise. (read-only)"""
 static mp_obj_t _wifi_radio_get_ipv4_address(mp_obj_t self) {
     return common_hal_wifi_radio_get_ipv4_address(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_get_ipv4_address_obj, _wifi_radio_get_ipv4_address);
 
-MP_PROPERTY_GETTER(wifi_radio_ipv4_address_obj,
-    (mp_obj_t)&wifi_radio_get_ipv4_address_obj);
+MP_PROPERTY_GETTER_FN(wifi_radio_ipv4_address_obj, _wifi_radio_get_ipv4_address);
 
 //|     ipv4_address_ap: Optional[ipaddress.IPv4Address]
 //|     """IP v4 Address of the access point, when enabled. None otherwise. (read-only)"""
 static mp_obj_t wifi_radio_get_ipv4_address_ap(mp_obj_t self) {
     return common_hal_wifi_radio_get_ipv4_address_ap(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_get_ipv4_address_ap_obj, wifi_radio_get_ipv4_address_ap);
 
-MP_PROPERTY_GETTER(wifi_radio_ipv4_address_ap_obj,
-    (mp_obj_t)&wifi_radio_get_ipv4_address_ap_obj);
+MP_PROPERTY_GETTER_FN(wifi_radio_ipv4_address_ap_obj, wifi_radio_get_ipv4_address_ap);
 
 //|     ipv4_dns: ipaddress.IPv4Address
 //|     """IP v4 Address of the DNS server to be used."""
 static mp_obj_t wifi_radio_get_ipv4_dns(mp_obj_t self) {
     return common_hal_wifi_radio_get_ipv4_dns(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_get_ipv4_dns_obj, wifi_radio_get_ipv4_dns);
 
 static mp_obj_t wifi_radio_set_ipv4_dns(mp_obj_t self, mp_obj_t ipv4_dns_addr) {
     common_hal_wifi_radio_set_ipv4_dns(self, ipv4_dns_addr);
 
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(wifi_radio_set_ipv4_dns_obj, wifi_radio_set_ipv4_dns);
 
-MP_PROPERTY_GETSET(wifi_radio_ipv4_dns_obj,
-    (mp_obj_t)&wifi_radio_get_ipv4_dns_obj,
-    (mp_obj_t)&wifi_radio_set_ipv4_dns_obj);
+MP_PROPERTY_GETSET_FN(wifi_radio_ipv4_dns_obj, wifi_radio_get_ipv4_dns, wifi_radio_set_ipv4_dns);
 
 //|     dns: Sequence[str]
 //|     """Address of the DNS server to be used."""
 static mp_obj_t wifi_radio_get_dns(mp_obj_t self) {
     return common_hal_wifi_radio_get_dns(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_get_dns_obj, wifi_radio_get_dns);
 
 static mp_obj_t wifi_radio_set_dns(mp_obj_t self, mp_obj_t dns_addr) {
     common_hal_wifi_radio_set_dns(self, dns_addr);
 
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(wifi_radio_set_dns_obj, wifi_radio_set_dns);
 
-MP_PROPERTY_GETSET(wifi_radio_dns_obj,
-    (mp_obj_t)&wifi_radio_get_dns_obj,
-    (mp_obj_t)&wifi_radio_set_dns_obj);
+MP_PROPERTY_GETSET_FN(wifi_radio_dns_obj, wifi_radio_get_dns, wifi_radio_set_dns);
 
 //|     ap_info: Optional[Network]
 //|     """Network object containing BSSID, SSID, authmode, channel, country and RSSI when connected to an access point. None otherwise."""
 static mp_obj_t wifi_radio_get_ap_info(mp_obj_t self) {
     return common_hal_wifi_radio_get_ap_info(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_get_ap_info_obj, wifi_radio_get_ap_info);
 
 //|     stations_ap: None
 //|     """In AP mode, returns list of named tuples, each of which contains:
@@ -803,10 +752,7 @@ static mp_obj_t wifi_radio_get_stations_ap(mp_obj_t self) {
     return common_hal_wifi_radio_get_stations_ap(self);
 }
 
-MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_get_stations_ap_obj, wifi_radio_get_stations_ap);
-
-MP_PROPERTY_GETTER(wifi_radio_stations_ap_obj,
-    (mp_obj_t)&wifi_radio_get_stations_ap_obj);
+MP_PROPERTY_GETTER_FN(wifi_radio_stations_ap_obj, wifi_radio_get_stations_ap);
 
 //|     def start_dhcp(self, *, ipv4: bool = True, ipv6: bool = False) -> None:
 //|         """Starts the station DHCP client.
@@ -863,8 +809,7 @@ static mp_obj_t wifi_radio_stop_dhcp_server(mp_obj_t self) {
 }
 MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_stop_dhcp_server_obj, wifi_radio_stop_dhcp_server);
 
-MP_PROPERTY_GETTER(wifi_radio_ap_info_obj,
-    (mp_obj_t)&wifi_radio_get_ap_info_obj);
+MP_PROPERTY_GETTER_FN(wifi_radio_ap_info_obj, wifi_radio_get_ap_info);
 
 //|     def ping(
 //|         self, ip: ipaddress.IPv4Address, *, timeout: Optional[float] = 0.5

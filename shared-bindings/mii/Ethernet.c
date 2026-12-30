@@ -74,28 +74,22 @@ static bool hostname_valid(const char *ptr, size_t len) {
 static mp_obj_t mii_ethernet_get_enabled(mp_obj_t self) {
     return mp_obj_new_bool(common_hal_mii_ethernet_get_enabled(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(mii_ethernet_get_enabled_obj, mii_ethernet_get_enabled);
 
 static mp_obj_t mii_ethernet_set_enabled(mp_obj_t self, mp_obj_t value) {
     const bool enabled = mp_obj_is_true(value);
     common_hal_mii_ethernet_set_enabled(self, enabled);
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(mii_ethernet_set_enabled_obj, mii_ethernet_set_enabled);
 
-MP_PROPERTY_GETSET(mii_ethernet_enabled_obj,
-    (mp_obj_t)&mii_ethernet_get_enabled_obj,
-    (mp_obj_t)&mii_ethernet_set_enabled_obj);
+MP_PROPERTY_GETSET_FN(mii_ethernet_enabled_obj, mii_ethernet_get_enabled, mii_ethernet_set_enabled);
 
 //|     connected: bool
 //|     """``True`` when the ethernet cable is plugged in and link is up. (read-only)"""
 static mp_obj_t mii_ethernet_get_connected(mp_obj_t self) {
     return mp_obj_new_bool(common_hal_mii_ethernet_get_connected(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(mii_ethernet_get_connected_obj, mii_ethernet_get_connected);
 
-MP_PROPERTY_GETTER(mii_ethernet_connected_obj,
-    (mp_obj_t)&mii_ethernet_get_connected_obj);
+MP_PROPERTY_GETTER_FN(mii_ethernet_connected_obj, mii_ethernet_get_connected);
 
 //|     hostname: Union[str, ReadableBuffer]
 //|     """Hostname for the ethernet interface. When the hostname is altered after the interface
@@ -104,7 +98,6 @@ static mp_obj_t mii_ethernet_get_hostname(mp_obj_t self_in) {
     mii_ethernet_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_mii_ethernet_get_hostname(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(mii_ethernet_get_hostname_obj, mii_ethernet_get_hostname);
 
 static mp_obj_t mii_ethernet_set_hostname(mp_obj_t self_in, mp_obj_t hostname_in) {
     mp_buffer_info_t hostname;
@@ -121,11 +114,10 @@ static mp_obj_t mii_ethernet_set_hostname(mp_obj_t self_in, mp_obj_t hostname_in
 
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(mii_ethernet_set_hostname_obj, mii_ethernet_set_hostname);
 
-MP_PROPERTY_GETSET(mii_ethernet_hostname_obj,
-    (mp_obj_t)&mii_ethernet_get_hostname_obj,
-    (mp_obj_t)&mii_ethernet_set_hostname_obj);
+MP_PROPERTY_GETSET_FN(mii_ethernet_hostname_obj,
+    mii_ethernet_get_hostname,
+    mii_ethernet_set_hostname);
 
 //|     mac_address: bytes
 //|     """MAC address of the ethernet interface. (read-only, 6 bytes)"""
@@ -133,10 +125,8 @@ static mp_obj_t mii_ethernet_get_mac_address(mp_obj_t self_in) {
     mii_ethernet_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return MP_OBJ_FROM_PTR(common_hal_mii_ethernet_get_mac_address(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(mii_ethernet_get_mac_address_obj, mii_ethernet_get_mac_address);
 
-MP_PROPERTY_GETTER(mii_ethernet_mac_address_obj,
-    (mp_obj_t)&mii_ethernet_get_mac_address_obj);
+MP_PROPERTY_GETTER_FN(mii_ethernet_mac_address_obj, mii_ethernet_get_mac_address);
 
 //|     link_speed: int
 //|     """Link speed in Mbps (10, 100, 1000, etc.) when connected, 0 otherwise. (read-only)"""
@@ -144,10 +134,8 @@ static mp_obj_t mii_ethernet_get_link_speed(mp_obj_t self_in) {
     mii_ethernet_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return MP_OBJ_NEW_SMALL_INT(common_hal_mii_ethernet_get_link_speed(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(mii_ethernet_get_link_speed_obj, mii_ethernet_get_link_speed);
 
-MP_PROPERTY_GETTER(mii_ethernet_link_speed_obj,
-    (mp_obj_t)&mii_ethernet_get_link_speed_obj);
+MP_PROPERTY_GETTER_FN(mii_ethernet_link_speed_obj, mii_ethernet_get_link_speed);
 
 //|     full_duplex: bool
 //|     """``True`` if the link is full duplex, ``False`` if half duplex. (read-only)"""
@@ -155,67 +143,55 @@ static mp_obj_t mii_ethernet_get_full_duplex(mp_obj_t self_in) {
     mii_ethernet_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_bool(common_hal_mii_ethernet_get_full_duplex(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(mii_ethernet_get_full_duplex_obj, mii_ethernet_get_full_duplex);
 
-MP_PROPERTY_GETTER(mii_ethernet_full_duplex_obj,
-    (mp_obj_t)&mii_ethernet_get_full_duplex_obj);
+MP_PROPERTY_GETTER_FN(mii_ethernet_full_duplex_obj, mii_ethernet_get_full_duplex);
 
 //|     ipv4_address: Optional[ipaddress.IPv4Address]
 //|     """IP v4 address when connected. None otherwise. (read-only)"""
 static mp_obj_t mii_mii_get_ipv4_address(mp_obj_t self) {
     return common_hal_mii_mii_get_ipv4_address(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(mii_mii_get_ipv4_address_obj, mii_mii_get_ipv4_address);
 
-MP_PROPERTY_GETTER(mii_ethernet_ipv4_address_obj,
-    (mp_obj_t)&mii_mii_get_ipv4_address_obj);
+MP_PROPERTY_GETTER_FN(mii_ethernet_ipv4_address_obj, mii_mii_get_ipv4_address);
 
 //|     ipv4_gateway: Optional[ipaddress.IPv4Address]
 //|     """IP v4 gateway address when connected. None otherwise. (read-only)"""
 static mp_obj_t mii_ethernet_get_ipv4_gateway(mp_obj_t self) {
     return common_hal_mii_ethernet_get_ipv4_gateway(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(mii_ethernet_get_ipv4_gateway_obj, mii_ethernet_get_ipv4_gateway);
 
-MP_PROPERTY_GETTER(mii_ethernet_ipv4_gateway_obj,
-    (mp_obj_t)&mii_ethernet_get_ipv4_gateway_obj);
+MP_PROPERTY_GETTER_FN(mii_ethernet_ipv4_gateway_obj, mii_ethernet_get_ipv4_gateway);
 
 //|     ipv4_subnet: Optional[ipaddress.IPv4Address]
 //|     """IP v4 subnet mask when connected. None otherwise. (read-only)"""
 static mp_obj_t mii_ethernet_get_ipv4_subnet(mp_obj_t self) {
     return common_hal_mii_ethernet_get_ipv4_subnet(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(mii_ethernet_get_ipv4_subnet_obj, mii_ethernet_get_ipv4_subnet);
 
-MP_PROPERTY_GETTER(mii_ethernet_ipv4_subnet_obj,
-    (mp_obj_t)&mii_ethernet_get_ipv4_subnet_obj);
+MP_PROPERTY_GETTER_FN(mii_ethernet_ipv4_subnet_obj, mii_ethernet_get_ipv4_subnet);
 
 //|     ipv4_dns: ipaddress.IPv4Address
 //|     """IP v4 address of the DNS server to be used."""
 static mp_obj_t mii_ethernet_get_ipv4_dns(mp_obj_t self) {
     return common_hal_mii_ethernet_get_ipv4_dns(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(mii_ethernet_get_ipv4_dns_obj, mii_ethernet_get_ipv4_dns);
 
 static mp_obj_t mii_ethernet_set_ipv4_dns(mp_obj_t self, mp_obj_t ipv4_dns_addr) {
     common_hal_mii_ethernet_set_ipv4_dns(self, ipv4_dns_addr);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(mii_ethernet_set_ipv4_dns_obj, mii_ethernet_set_ipv4_dns);
 
-MP_PROPERTY_GETSET(mii_ethernet_ipv4_dns_obj,
-    (mp_obj_t)&mii_ethernet_get_ipv4_dns_obj,
-    (mp_obj_t)&mii_ethernet_set_ipv4_dns_obj);
+MP_PROPERTY_GETSET_FN(mii_ethernet_ipv4_dns_obj,
+    mii_ethernet_get_ipv4_dns,
+    mii_ethernet_set_ipv4_dns);
 
 //|     addresses: Sequence[str]
 //|     """Address(es) of the interface when connected. Empty sequence when not connected. (read-only)"""
 static mp_obj_t mii_ethernet_get_addresses(mp_obj_t self) {
     return common_hal_mii_ethernet_get_addresses(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(mii_ethernet_get_addresses_obj, mii_ethernet_get_addresses);
 
-MP_PROPERTY_GETTER(mii_ethernet_addresses_obj,
-    (mp_obj_t)&mii_ethernet_get_addresses_obj);
+MP_PROPERTY_GETTER_FN(mii_ethernet_addresses_obj, mii_ethernet_get_addresses);
 
 //|     dns: Sequence[str]
 //|     """Address of the DNS server to be used."""
@@ -223,17 +199,13 @@ MP_PROPERTY_GETTER(mii_ethernet_addresses_obj,
 static mp_obj_t mii_ethernet_get_dns(mp_obj_t self) {
     return common_hal_mii_ethernet_get_dns(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(mii_ethernet_get_dns_obj, mii_ethernet_get_dns);
 
 static mp_obj_t mii_ethernet_set_dns(mp_obj_t self, mp_obj_t dns_addr) {
     common_hal_mii_ethernet_set_dns(self, dns_addr);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(mii_ethernet_set_dns_obj, mii_ethernet_set_dns);
 
-MP_PROPERTY_GETSET(mii_ethernet_dns_obj,
-    (mp_obj_t)&mii_ethernet_get_dns_obj,
-    (mp_obj_t)&mii_ethernet_set_dns_obj);
+MP_PROPERTY_GETSET_FN(mii_ethernet_dns_obj, mii_ethernet_get_dns, mii_ethernet_set_dns);
 
 //|     def set_ipv4_address(
 //|         self,

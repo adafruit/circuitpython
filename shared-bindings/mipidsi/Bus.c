@@ -92,9 +92,7 @@ static mp_obj_t mipidsi_bus_get_frequency(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_int_from_uint(common_hal_mipidsi_bus_get_frequency(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(mipidsi_bus_get_frequency_obj, mipidsi_bus_get_frequency);
-MP_PROPERTY_GETTER(mipidsi_bus_frequency_obj,
-    (mp_obj_t)&mipidsi_bus_get_frequency_obj);
+MP_PROPERTY_GETTER_FN(mipidsi_bus_frequency_obj, mipidsi_bus_get_frequency);
 
 //|     num_lanes: int
 //|     """The number of data lanes the bus uses."""
@@ -104,9 +102,7 @@ static mp_obj_t mipidsi_bus_get_num_lanes(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_mipidsi_bus_get_num_lanes(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(mipidsi_bus_get_num_lanes_obj, mipidsi_bus_get_num_lanes);
-MP_PROPERTY_GETTER(mipidsi_bus_num_lanes_obj,
-    (mp_obj_t)&mipidsi_bus_get_num_lanes_obj);
+MP_PROPERTY_GETTER_FN(mipidsi_bus_num_lanes_obj, mipidsi_bus_get_num_lanes);
 
 static const mp_rom_map_elem_t mipidsi_bus_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_deinit), MP_ROM_PTR(&mipidsi_bus_deinit_obj) },

@@ -400,8 +400,7 @@ static mp_obj_t emmcio_emmc_get_count(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_int_from_uint(common_hal_emmcio_emmc_get_block_count(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(emmcio_emmc_get_count_obj, emmcio_emmc_get_count);
-MP_PROPERTY_GETTER(emmcio_emmc_count_obj, (mp_obj_t)&emmcio_emmc_get_count_obj);
+MP_PROPERTY_GETTER_FN(emmcio_emmc_count_obj, emmcio_emmc_get_count);
 
 //|     block_size: int
 //|     """The size of one block, in bytes."""
@@ -409,8 +408,7 @@ MP_PROPERTY_GETTER(emmcio_emmc_count_obj, (mp_obj_t)&emmcio_emmc_get_count_obj);
 static mp_obj_t emmcio_emmc_get_block_size(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(EMMC_BLOCK_SIZE);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(emmcio_emmc_get_block_size_obj, emmcio_emmc_get_block_size);
-MP_PROPERTY_GETTER(emmcio_emmc_block_size_obj, (mp_obj_t)&emmcio_emmc_get_block_size_obj);
+MP_PROPERTY_GETTER_FN(emmcio_emmc_block_size_obj, emmcio_emmc_get_block_size);
 
 //|     cid: bytes
 //|     """The card's 16-byte identification register."""
@@ -420,8 +418,7 @@ static mp_obj_t emmcio_emmc_get_cid(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bytes(common_hal_emmcio_emmc_get_cid(self), 16);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(emmcio_emmc_get_cid_obj, emmcio_emmc_get_cid);
-MP_PROPERTY_GETTER(emmcio_emmc_cid_obj, (mp_obj_t)&emmcio_emmc_get_cid_obj);
+MP_PROPERTY_GETTER_FN(emmcio_emmc_cid_obj, emmcio_emmc_get_cid);
 
 //|     write_enabled: bool
 //|     """Whether `writeblocks()` is permitted on this object."""
@@ -431,8 +428,7 @@ static mp_obj_t emmcio_emmc_get_write_enabled(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(self->write_enabled);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(emmcio_emmc_get_write_enabled_obj, emmcio_emmc_get_write_enabled);
-MP_PROPERTY_GETTER(emmcio_emmc_write_enabled_obj, (mp_obj_t)&emmcio_emmc_get_write_enabled_obj);
+MP_PROPERTY_GETTER_FN(emmcio_emmc_write_enabled_obj, emmcio_emmc_get_write_enabled);
 
 //|     high_speed: bool
 //|     """Whether the card is running at its faster clock rate."""
@@ -442,8 +438,7 @@ static mp_obj_t emmcio_emmc_get_high_speed(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_emmcio_emmc_get_high_speed(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(emmcio_emmc_get_high_speed_obj, emmcio_emmc_get_high_speed);
-MP_PROPERTY_GETTER(emmcio_emmc_high_speed_obj, (mp_obj_t)&emmcio_emmc_get_high_speed_obj);
+MP_PROPERTY_GETTER_FN(emmcio_emmc_high_speed_obj, emmcio_emmc_get_high_speed);
 
 //|     frequency: int
 //|     """The bus clock rate in Hz."""
@@ -453,8 +448,7 @@ static mp_obj_t emmcio_emmc_get_frequency(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_int_from_uint(common_hal_emmcio_emmc_get_frequency(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(emmcio_emmc_get_frequency_obj, emmcio_emmc_get_frequency);
-MP_PROPERTY_GETTER(emmcio_emmc_frequency_obj, (mp_obj_t)&emmcio_emmc_get_frequency_obj);
+MP_PROPERTY_GETTER_FN(emmcio_emmc_frequency_obj, emmcio_emmc_get_frequency);
 
 static const mp_rom_map_elem_t emmcio_emmc_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_deinit), MP_ROM_PTR(&emmcio_emmc_deinit_obj) },

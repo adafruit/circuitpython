@@ -42,6 +42,12 @@ extern uint8_t usb_audio_channel_count;
 extern bool usb_audio_microphone_enabled;
 extern bool usb_audio_speaker_enabled;
 
+// Custom USB interface names set by usb_audio.set_names(), or NULL to use the
+// defaults. Each is a NUL-terminated string in a port-heap buffer.
+extern char *custom_usb_audio_microphone_name;
+extern char *custom_usb_audio_speaker_name;
+extern char *custom_usb_audio_headset_name;
+
 // Descriptor injection hooks, called from supervisor/shared/usb/usb_desc.c.
 size_t usb_audio_descriptor_length(void);
 size_t usb_audio_add_descriptor(uint8_t *descriptor_buf, descriptor_counts_t *descriptor_counts, uint8_t *current_interface_string);

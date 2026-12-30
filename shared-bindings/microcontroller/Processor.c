@@ -66,10 +66,7 @@ static mp_obj_t mcu_processor_get_architecture(mp_obj_t self) {
     #endif
 }
 
-MP_DEFINE_CONST_FUN_OBJ_1(mcu_processor_get_architecture_obj, mcu_processor_get_architecture);
-
-MP_PROPERTY_GETTER(mcu_processor_architecture_obj,
-    (mp_obj_t)&mcu_processor_get_architecture_obj);
+MP_PROPERTY_GETTER_FN(mcu_processor_architecture_obj, mcu_processor_get_architecture);
 
 //|     frequency: int
 //|     """The CPU operating frequency in Hertz.
@@ -97,7 +94,6 @@ static mp_obj_t mcu_processor_set_frequency(mp_obj_t self, mp_obj_t freq) {
     return mp_const_none;
 }
 
-MP_DEFINE_CONST_FUN_OBJ_2(mcu_processor_set_frequency_obj, mcu_processor_set_frequency);
 #endif
 
 
@@ -105,15 +101,12 @@ static mp_obj_t mcu_processor_get_frequency(mp_obj_t self) {
     return mp_obj_new_int_from_uint(common_hal_mcu_processor_get_frequency());
 }
 
-MP_DEFINE_CONST_FUN_OBJ_1(mcu_processor_get_frequency_obj, mcu_processor_get_frequency);
-
 #if CIRCUITPY_SETTABLE_PROCESSOR_FREQUENCY
-MP_PROPERTY_GETSET(mcu_processor_frequency_obj,
-    (mp_obj_t)&mcu_processor_get_frequency_obj,
-    (mp_obj_t)&mcu_processor_set_frequency_obj);
+MP_PROPERTY_GETSET_FN(mcu_processor_frequency_obj,
+    mcu_processor_get_frequency,
+    mcu_processor_set_frequency);
 #else
-MP_PROPERTY_GETTER(mcu_processor_frequency_obj,
-    (mp_obj_t)&mcu_processor_get_frequency_obj);
+MP_PROPERTY_GETTER_FN(mcu_processor_frequency_obj, mcu_processor_get_frequency);
 #endif
 
 //|     reset_reason: microcontroller.ResetReason
@@ -122,10 +115,7 @@ static mp_obj_t mcu_processor_get_reset_reason(mp_obj_t self) {
     return cp_enum_find(&mcu_reset_reason_type, common_hal_mcu_processor_get_reset_reason());
 }
 
-MP_DEFINE_CONST_FUN_OBJ_1(mcu_processor_get_reset_reason_obj, mcu_processor_get_reset_reason);
-
-MP_PROPERTY_GETTER(mcu_processor_reset_reason_obj,
-    (mp_obj_t)&mcu_processor_get_reset_reason_obj);
+MP_PROPERTY_GETTER_FN(mcu_processor_reset_reason_obj, mcu_processor_get_reset_reason);
 
 //|     temperature: Optional[float]
 //|     """The on-chip temperature, in Celsius, as a float. (read-only)
@@ -141,10 +131,7 @@ static mp_obj_t mcu_processor_get_temperature(mp_obj_t self) {
     return isnan(temperature) ? mp_const_none : mp_obj_new_float(temperature);
 }
 
-MP_DEFINE_CONST_FUN_OBJ_1(mcu_processor_get_temperature_obj, mcu_processor_get_temperature);
-
-MP_PROPERTY_GETTER(mcu_processor_temperature_obj,
-    (mp_obj_t)&mcu_processor_get_temperature_obj);
+MP_PROPERTY_GETTER_FN(mcu_processor_temperature_obj, mcu_processor_get_temperature);
 
 //|     uid: bytearray
 //|     """The unique id (aka serial number) of the chip as a `bytearray`. (read-only)"""
@@ -154,10 +141,7 @@ static mp_obj_t mcu_processor_get_uid(mp_obj_t self) {
     return mp_obj_new_bytearray(sizeof(raw_id), raw_id);
 }
 
-MP_DEFINE_CONST_FUN_OBJ_1(mcu_processor_get_uid_obj, mcu_processor_get_uid);
-
-MP_PROPERTY_GETTER(mcu_processor_uid_obj,
-    (mp_obj_t)&mcu_processor_get_uid_obj);
+MP_PROPERTY_GETTER_FN(mcu_processor_uid_obj, mcu_processor_get_uid);
 
 //|     voltage: Optional[float]
 //|     """The input voltage to the microcontroller, as a float. (read-only)
@@ -170,10 +154,7 @@ static mp_obj_t mcu_processor_get_voltage(mp_obj_t self) {
     return isnan(voltage) ? mp_const_none : mp_obj_new_float(voltage);
 }
 
-MP_DEFINE_CONST_FUN_OBJ_1(mcu_processor_get_voltage_obj, mcu_processor_get_voltage);
-
-MP_PROPERTY_GETTER(mcu_processor_voltage_obj,
-    (mp_obj_t)&mcu_processor_get_voltage_obj);
+MP_PROPERTY_GETTER_FN(mcu_processor_voltage_obj, mcu_processor_get_voltage);
 
 static const mp_rom_map_elem_t mcu_processor_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_architecture), MP_ROM_PTR(&mcu_processor_architecture_obj) },

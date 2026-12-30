@@ -56,10 +56,8 @@ static mp_obj_t keypad_event_get_key_number(mp_obj_t self_in) {
     keypad_event_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return MP_OBJ_NEW_SMALL_INT(common_hal_keypad_event_get_key_number(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(keypad_event_get_key_number_obj, keypad_event_get_key_number);
 
-MP_PROPERTY_GETTER(keypad_event_key_number_obj,
-    (mp_obj_t)&keypad_event_get_key_number_obj);
+MP_PROPERTY_GETTER_FN(keypad_event_key_number_obj, keypad_event_get_key_number);
 
 //|     pressed: bool
 //|     """``True`` if the event represents a key down (pressed) transition.
@@ -69,10 +67,8 @@ static mp_obj_t keypad_event_get_pressed(mp_obj_t self_in) {
     keypad_event_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_bool(common_hal_keypad_event_get_pressed(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(keypad_event_get_pressed_obj, keypad_event_get_pressed);
 
-MP_PROPERTY_GETTER(keypad_event_pressed_obj,
-    (mp_obj_t)&keypad_event_get_pressed_obj);
+MP_PROPERTY_GETTER_FN(keypad_event_pressed_obj, keypad_event_get_pressed);
 
 //|     released: bool
 //|     """``True`` if the event represents a key up (released) transition.
@@ -82,10 +78,8 @@ static mp_obj_t keypad_event_get_released(mp_obj_t self_in) {
     keypad_event_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_bool(common_hal_keypad_event_get_released(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(keypad_event_get_released_obj, keypad_event_get_released);
 
-MP_PROPERTY_GETTER(keypad_event_released_obj,
-    (mp_obj_t)&keypad_event_get_released_obj);
+MP_PROPERTY_GETTER_FN(keypad_event_released_obj, keypad_event_get_released);
 
 //|     timestamp: int
 //|     """The timestamp."""
@@ -94,10 +88,8 @@ static mp_obj_t keypad_event_get_timestamp(mp_obj_t self_in) {
     keypad_event_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_keypad_event_get_timestamp(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(keypad_event_get_timestamp_obj, keypad_event_get_timestamp);
 
-MP_PROPERTY_GETTER(keypad_event_timestamp_obj,
-    (mp_obj_t)&keypad_event_get_timestamp_obj);
+MP_PROPERTY_GETTER_FN(keypad_event_timestamp_obj, keypad_event_get_timestamp);
 
 
 //|     def __eq__(self, other: object) -> bool:

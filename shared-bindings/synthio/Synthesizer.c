@@ -211,7 +211,6 @@ static mp_obj_t synthio_synthesizer_obj_get_envelope(mp_obj_t self_in) {
     check_for_deinit(self);
     return synthio_synth_envelope_get(&self->synth);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(synthio_synthesizer_get_envelope_obj, synthio_synthesizer_obj_get_envelope);
 
 static mp_obj_t synthio_synthesizer_obj_set_envelope(mp_obj_t self_in, mp_obj_t envelope) {
     synthio_synthesizer_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -219,11 +218,10 @@ static mp_obj_t synthio_synthesizer_obj_set_envelope(mp_obj_t self_in, mp_obj_t 
     synthio_synth_envelope_set(&self->synth, envelope);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(synthio_synthesizer_set_envelope_obj, synthio_synthesizer_obj_set_envelope);
 
-MP_PROPERTY_GETSET(synthio_synthesizer_envelope_obj,
-    (mp_obj_t)&synthio_synthesizer_get_envelope_obj,
-    (mp_obj_t)&synthio_synthesizer_set_envelope_obj);
+MP_PROPERTY_GETSET_FN(synthio_synthesizer_envelope_obj,
+    synthio_synthesizer_obj_get_envelope,
+    synthio_synthesizer_obj_set_envelope);
 
 //|     sample_rate: int
 //|     """32 bit value that tells how quickly samples are played in Hertz (cycles per second)."""
@@ -238,10 +236,8 @@ static mp_obj_t synthio_synthesizer_obj_get_pressed(mp_obj_t self_in) {
     check_for_deinit(self);
     return common_hal_synthio_synthesizer_get_pressed_notes(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(synthio_synthesizer_get_pressed_obj, synthio_synthesizer_obj_get_pressed);
 
-MP_PROPERTY_GETTER(synthio_synthesizer_pressed_obj,
-    (mp_obj_t)&synthio_synthesizer_get_pressed_obj);
+MP_PROPERTY_GETTER_FN(synthio_synthesizer_pressed_obj, synthio_synthesizer_obj_get_pressed);
 
 //|     def note_info(self, note: Note) -> Tuple[Optional[EnvelopeState], float]:
 //|         """Get info about a note's current envelope state
@@ -274,10 +270,8 @@ static mp_obj_t synthio_synthesizer_obj_get_blocks(mp_obj_t self_in) {
     check_for_deinit(self);
     return common_hal_synthio_synthesizer_get_blocks(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(synthio_synthesizer_get_blocks_obj, synthio_synthesizer_obj_get_blocks);
 
-MP_PROPERTY_GETTER(synthio_synthesizer_blocks_obj,
-    (mp_obj_t)&synthio_synthesizer_get_blocks_obj);
+MP_PROPERTY_GETTER_FN(synthio_synthesizer_blocks_obj, synthio_synthesizer_obj_get_blocks);
 
 static const mp_rom_map_elem_t synthio_synthesizer_locals_dict_table[] = {
     // Methods

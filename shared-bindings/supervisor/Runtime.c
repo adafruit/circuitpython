@@ -57,20 +57,17 @@ static mp_obj_t supervisor_runtime_get_usb_connected(mp_obj_t self) {
     return mp_const_false;
     #endif
 }
-MP_DEFINE_CONST_FUN_OBJ_1(supervisor_runtime_get_usb_connected_obj, supervisor_runtime_get_usb_connected);
 
-MP_PROPERTY_GETTER(supervisor_runtime_usb_connected_obj,
-    (mp_obj_t)&supervisor_runtime_get_usb_connected_obj);
+MP_PROPERTY_GETTER_FN(supervisor_runtime_usb_connected_obj, supervisor_runtime_get_usb_connected);
 
 //|     serial_connected: bool
 //|     """Returns the USB serial communication status (read-only)."""
 static mp_obj_t supervisor_runtime_get_serial_connected(mp_obj_t self) {
     return mp_obj_new_bool(serial_connected());
 }
-MP_DEFINE_CONST_FUN_OBJ_1(supervisor_runtime_get_serial_connected_obj, supervisor_runtime_get_serial_connected);
 
-MP_PROPERTY_GETTER(supervisor_runtime_serial_connected_obj,
-    (mp_obj_t)&supervisor_runtime_get_serial_connected_obj);
+MP_PROPERTY_GETTER_FN(supervisor_runtime_serial_connected_obj,
+    supervisor_runtime_get_serial_connected);
 
 //|     serial_bytes_available: int
 //|     """Returns the number of bytes are available to read on the console serial input.
@@ -89,10 +86,9 @@ MP_PROPERTY_GETTER(supervisor_runtime_serial_connected_obj,
 static mp_obj_t supervisor_runtime_get_serial_bytes_available(mp_obj_t self) {
     return MP_OBJ_NEW_SMALL_INT(serial_bytes_available());
 }
-MP_DEFINE_CONST_FUN_OBJ_1(supervisor_runtime_get_serial_bytes_available_obj, supervisor_runtime_get_serial_bytes_available);
 
-MP_PROPERTY_GETTER(supervisor_runtime_serial_bytes_available_obj,
-    (mp_obj_t)&supervisor_runtime_get_serial_bytes_available_obj);
+MP_PROPERTY_GETTER_FN(supervisor_runtime_serial_bytes_available_obj,
+    supervisor_runtime_get_serial_bytes_available);
 
 supervisor_run_reason_t supervisor_get_run_reason(void) {
     return _run_reason;
@@ -107,10 +103,8 @@ void supervisor_set_run_reason(supervisor_run_reason_t run_reason) {
 static mp_obj_t supervisor_runtime_get_run_reason(mp_obj_t self) {
     return cp_enum_find(&supervisor_run_reason_type, _run_reason);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(supervisor_runtime_get_run_reason_obj, supervisor_runtime_get_run_reason);
 
-MP_PROPERTY_GETTER(supervisor_runtime_run_reason_obj,
-    (mp_obj_t)&supervisor_runtime_get_run_reason_obj);
+MP_PROPERTY_GETTER_FN(supervisor_runtime_run_reason_obj, supervisor_runtime_get_run_reason);
 
 //|     safe_mode_reason: SafeModeReason
 //|     """Why CircuitPython went into safe mode this particular time (read-only).
@@ -124,10 +118,9 @@ static mp_obj_t supervisor_runtime_get_safe_mode_reason(mp_obj_t self) {
     mp_raise_NotImplementedError(NULL);
     #endif
 }
-MP_DEFINE_CONST_FUN_OBJ_1(supervisor_runtime_get_safe_mode_reason_obj, supervisor_runtime_get_safe_mode_reason);
 
-MP_PROPERTY_GETTER(supervisor_runtime_safe_mode_reason_obj,
-    (mp_obj_t)&supervisor_runtime_get_safe_mode_reason_obj);
+MP_PROPERTY_GETTER_FN(supervisor_runtime_safe_mode_reason_obj,
+    supervisor_runtime_get_safe_mode_reason);
 
 //|     autoreload: bool
 //|     """Whether CircuitPython may autoreload based on workflow writes to the filesystem."""
@@ -135,7 +128,6 @@ MP_PROPERTY_GETTER(supervisor_runtime_safe_mode_reason_obj,
 static mp_obj_t supervisor_runtime_get_autoreload(mp_obj_t self) {
     return mp_obj_new_bool(autoreload_is_enabled());
 }
-MP_DEFINE_CONST_FUN_OBJ_1(supervisor_runtime_get_autoreload_obj, supervisor_runtime_get_autoreload);
 
 static mp_obj_t supervisor_runtime_set_autoreload(mp_obj_t self, mp_obj_t state_in) {
     if (mp_obj_is_true(state_in)) {
@@ -145,11 +137,10 @@ static mp_obj_t supervisor_runtime_set_autoreload(mp_obj_t self, mp_obj_t state_
     }
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(supervisor_runtime_set_autoreload_obj, supervisor_runtime_set_autoreload);
 
-MP_PROPERTY_GETSET(supervisor_runtime_autoreload_obj,
-    (mp_obj_t)&supervisor_runtime_get_autoreload_obj,
-    (mp_obj_t)&supervisor_runtime_set_autoreload_obj);
+MP_PROPERTY_GETSET_FN(supervisor_runtime_autoreload_obj,
+    supervisor_runtime_get_autoreload,
+    supervisor_runtime_set_autoreload);
 
 //|     ble_workflow: bool
 //|     """Enable/Disable ble workflow until a reset. This prevents BLE advertising outside of the VM and
@@ -165,7 +156,6 @@ static mp_obj_t supervisor_runtime_get_ble_workflow(mp_obj_t self) {
     return mp_const_false;
     #endif
 }
-MP_DEFINE_CONST_FUN_OBJ_1(supervisor_runtime_get_ble_workflow_obj, supervisor_runtime_get_ble_workflow);
 
 static mp_obj_t supervisor_runtime_set_ble_workflow(mp_obj_t self, mp_obj_t state_in) {
     #if CIRCUITPY_BLE_FILE_SERVICE && CIRCUITPY_BLE_SERIAL_SERVICE
@@ -179,11 +169,10 @@ static mp_obj_t supervisor_runtime_set_ble_workflow(mp_obj_t self, mp_obj_t stat
     #endif
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(supervisor_runtime_set_ble_workflow_obj, supervisor_runtime_set_ble_workflow);
 
-MP_PROPERTY_GETSET(supervisor_runtime_ble_workflow_obj,
-    (mp_obj_t)&supervisor_runtime_get_ble_workflow_obj,
-    (mp_obj_t)&supervisor_runtime_set_ble_workflow_obj);
+MP_PROPERTY_GETSET_FN(supervisor_runtime_ble_workflow_obj,
+    supervisor_runtime_get_ble_workflow,
+    supervisor_runtime_set_ble_workflow);
 
 //|     rgb_status_brightness: int
 //|     """Set brightness of status RGB LED from 0-255. This will take effect
@@ -193,7 +182,6 @@ MP_PROPERTY_GETSET(supervisor_runtime_ble_workflow_obj,
 static mp_obj_t supervisor_runtime_get_rgb_status_brightness(mp_obj_t self) {
     return MP_OBJ_NEW_SMALL_INT(get_status_brightness());
 }
-MP_DEFINE_CONST_FUN_OBJ_1(supervisor_runtime_get_rgb_status_brightness_obj, supervisor_runtime_get_rgb_status_brightness);
 
 static mp_obj_t supervisor_runtime_set_rgb_status_brightness(mp_obj_t self, mp_obj_t lvl) {
     #if CIRCUITPY_STATUS_LED
@@ -204,55 +192,79 @@ static mp_obj_t supervisor_runtime_set_rgb_status_brightness(mp_obj_t self, mp_o
     #endif
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(supervisor_runtime_set_rgb_status_brightness_obj, supervisor_runtime_set_rgb_status_brightness);
 
-MP_PROPERTY_GETSET(supervisor_runtime_rgb_status_brightness_obj,
-    (mp_obj_t)&supervisor_runtime_get_rgb_status_brightness_obj,
-    (mp_obj_t)&supervisor_runtime_set_rgb_status_brightness_obj);
+MP_PROPERTY_GETSET_FN(supervisor_runtime_rgb_status_brightness_obj,
+    supervisor_runtime_get_rgb_status_brightness,
+    supervisor_runtime_set_rgb_status_brightness);
 
 #if CIRCUITPY_DISPLAYIO
 //|     display: displayio.AnyDisplay | None
-//|     """The primary configured displayio display, if any.
+//|     """The primary configured `displayio` display, if any.
 //|
-//|     If the board has a display that is hard coded, or a display was explicitly set
-//|     in boot.py or code.py (including a previous run of code.py), it is
-//|     available here until it is released with ``supervisor.runtime.display.deinit()``.
+//|     The primary display shows the CircuitPython terminal: the REPL, ``print()`` output,
+//|     and error messages.
 //|
-//|     A display set by user code is preserved across VM runs when its driver
-//|     can move its VM-owned resources. If that migration fails, the display is released.
-//|     Some boards may disable this functionality to save space.
+//|     A built-in board display that is created automatically on start-up
+//|     (``board.DISPLAY`` or one of ``board.DISPLAYS``) is set as the primary
+//|     display, and is available here.
 //|
-//|     Only this display shows the CircuitPython terminal: the REPL, ``print()`` output,
-//|     and error messages. A display you create does not show the terminal unless you
-//|     assign it to ``supervisor.runtime.display``.
+//|     A user-created display (one that your own code creates in ``boot.py`` or ``code.py``) is not automatically
+//|     the primary display and does not show the terminal,
+//|     until and unless you assign it to ``supervisor.runtime.display``.
 //|
-//|     The display can be of any supported display type, such as `busdisplay.BusDisplay`.
-//|     A subclass of one, such as a display from a driver library, can also be assigned.
-//|     Reading the property back then returns the underlying built-in display object.
+//|     Built-in displays normally live across multiple code runs (VM runs).
+//|     They are "long-lived" displays.
+//|     If you assign a user-created display to ``supervisor.runtime.display``,
+//|     that display can also be long-lived, if its driver
+//|     can move its VM-owned resources across VM instances.
+//|     If that is not possible, then the display is not long-lived and is released when the program ends.
 //|
-//|     If no display is configured, this property is `None`. Assigning `None` clears
-//|     the primary display and stops the on-screen terminal without releasing the display.
+//|     **Limitations**: SAMD21 boards do not provide user-created long-lived displays, to save firmware space.
 //|
-//|     Any display that is not the primary display is automatically released at the end of
-//|     running a code file. A primary display is also released if its driver cannot
-//|     move it to the next VM.
+//|     The display can be any supported display type, such as `busdisplay.BusDisplay`.
+//|     A subclass of a display type, such as a display from a driver library, can also be assigned.
+//|     Reading the property back in the same program returns the object you assigned.
+//|     In later code runs it returns a plain object of the underlying type, such as
+//|     `busdisplay.BusDisplay`, because the subclass object does not survive the end of the program.
 //|
-//|     On boards without displayio, this property is present but the value is always `None`."""
+//|     If no display is configured, this property is ``None``.
 //|
+//|     Setting ``supervisor.runtime.display`` to ``None`` clears the primary display
+//|     and stops the on-screen terminal. It does not release the display.
+//|     A built-in display is preserved, as described below. A user-created display is released
+//|     when the program ends, or sooner if there are no references to it and it is garbage collected.
+//|     To release a display immediately, call ``deinit()`` on it.
+//|
+//|     You can also set ``supervisor.runtime.display`` to be a different display, if you have more
+//|     than one. The old display stops being the primary display and the new display takes over that role.
+//|
+//|     If you call ``deinit()`` on a built-in display, it will immediately stop being available,
+//|     and will not be preserved for another code run. Only a hard reset will re-create it.
+//|
+//|     When the program ends:
+//|
+//|     - The current ``supervisor.runtime.display``, if any, is preserved for the next VM run,
+//|       as described above, whether it is built-in or user-created.
+//|     - Built-in displays are also preserved, even if none of them is the primary display.
+//|       You can make a built-in display the primary display again in the current or a later code run,
+//|       by doing, for example, ``supervisor.runtime.display = board.DISPLAY``.
+//|       A few boards have two or more built-in displays. They are all preserved.
+//|     - All other user-created displays are released.
+//|
+//|     On boards without `displayio`, this property is present but the value is always ``None``.
+//|     """
 //|
 static mp_obj_t supervisor_runtime_get_display_property(mp_obj_t self) {
     return common_hal_supervisor_runtime_get_display();
 }
-MP_DEFINE_CONST_FUN_OBJ_1(supervisor_runtime_get_display_obj, supervisor_runtime_get_display_property);
 static mp_obj_t supervisor_runtime_set_display_property(mp_obj_t self, mp_obj_t new_primary_display) {
     common_hal_supervisor_runtime_set_display(new_primary_display, true);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(supervisor_runtime_set_display_obj, supervisor_runtime_set_display_property);
 
-MP_PROPERTY_GETSET(supervisor_runtime_display_obj,
-    (mp_obj_t)&supervisor_runtime_get_display_obj,
-    (mp_obj_t)&supervisor_runtime_set_display_obj);
+MP_PROPERTY_GETSET_FN(supervisor_runtime_display_obj,
+    supervisor_runtime_get_display_property,
+    supervisor_runtime_set_display_property);
 #endif
 
 MP_WEAK mp_obj_t common_hal_supervisor_runtime_get_audio(void) {
@@ -273,10 +285,8 @@ MP_WEAK mp_obj_t common_hal_supervisor_runtime_get_audio(void) {
 static mp_obj_t supervisor_runtime_get_audio(mp_obj_t self) {
     return common_hal_supervisor_runtime_get_audio();
 }
-MP_DEFINE_CONST_FUN_OBJ_1(supervisor_runtime_get_audio_obj, supervisor_runtime_get_audio);
 
-MP_PROPERTY_GETTER(supervisor_runtime_audio_obj,
-    (mp_obj_t)&supervisor_runtime_get_audio_obj);
+MP_PROPERTY_GETTER_FN(supervisor_runtime_audio_obj, supervisor_runtime_get_audio);
 
 static const mp_rom_map_elem_t supervisor_runtime_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_usb_connected), MP_ROM_PTR(&supervisor_runtime_usb_connected_obj) },

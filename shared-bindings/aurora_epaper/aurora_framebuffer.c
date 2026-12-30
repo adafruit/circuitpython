@@ -172,7 +172,6 @@ static mp_obj_t aurora_epaper_framebuffer_get_free_bus(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(self->free_bus);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(aurora_epaper_framebuffer_get_free_bus_obj, aurora_epaper_framebuffer_get_free_bus);
 
 
 static mp_obj_t aurora_epaper_framebuffer_set_free_bus(mp_obj_t self_in, mp_obj_t free_bus) {
@@ -181,11 +180,10 @@ static mp_obj_t aurora_epaper_framebuffer_set_free_bus(mp_obj_t self_in, mp_obj_
     common_hal_aurora_epaper_framebuffer_set_free_bus(self, mp_obj_is_true(free_bus));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(aurora_epaper_framebuffer_set_free_bus_obj, aurora_epaper_framebuffer_set_free_bus);
 
-MP_PROPERTY_GETSET(aurora_epaper_framebuffer_free_bus_obj,
-    (mp_obj_t)&aurora_epaper_framebuffer_get_free_bus_obj,
-    (mp_obj_t)&aurora_epaper_framebuffer_set_free_bus_obj);
+MP_PROPERTY_GETSET_FN(aurora_epaper_framebuffer_free_bus_obj,
+    aurora_epaper_framebuffer_get_free_bus,
+    aurora_epaper_framebuffer_set_free_bus);
 
 static const mp_rom_map_elem_t aurora_epaper_framebuffer_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_deinit), MP_ROM_PTR(&aurora_epaper_framebuffer_deinit_obj) },

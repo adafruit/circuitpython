@@ -286,40 +286,40 @@ const char *common_hal_espcamera_camera_get_sensor_name(espcamera_camera_obj_t *
     return sensor_info->name;
 }
 
-const bool common_hal_espcamera_camera_get_supports_jpeg(espcamera_camera_obj_t *self) {
+bool common_hal_espcamera_camera_get_supports_jpeg(espcamera_camera_obj_t *self) {
     sensor_t *sensor = esp_camera_sensor_get();
     camera_sensor_info_t *sensor_info = esp_camera_sensor_get_info(&sensor->id);
     return sensor_info->support_jpeg;
 }
 
-const framesize_t common_hal_espcamera_camera_get_max_frame_size(espcamera_camera_obj_t *self) {
+framesize_t common_hal_espcamera_camera_get_max_frame_size(espcamera_camera_obj_t *self) {
     sensor_t *sensor = esp_camera_sensor_get();
     camera_sensor_info_t *sensor_info = esp_camera_sensor_get_info(&sensor->id);
     return sensor_info->max_size;
 }
 
-const int common_hal_espcamera_camera_get_address(espcamera_camera_obj_t *self) {
+int common_hal_espcamera_camera_get_address(espcamera_camera_obj_t *self) {
     sensor_t *sensor = esp_camera_sensor_get();
     camera_sensor_info_t *sensor_info = esp_camera_sensor_get_info(&sensor->id);
     return sensor_info->sccb_addr;
 }
 
-const int common_hal_espcamera_camera_get_width(espcamera_camera_obj_t *self) {
+int common_hal_espcamera_camera_get_width(espcamera_camera_obj_t *self) {
     sensor_t *sensor = esp_camera_sensor_get();
     framesize_t framesize = sensor->status.framesize;
     return resolution[framesize].width;
 }
 
-const int common_hal_espcamera_camera_get_height(espcamera_camera_obj_t *self) {
+int common_hal_espcamera_camera_get_height(espcamera_camera_obj_t *self) {
     sensor_t *sensor = esp_camera_sensor_get();
     framesize_t framesize = sensor->status.framesize;
     return resolution[framesize].height;
 }
 
-const camera_grab_mode_t common_hal_espcamera_camera_get_grab_mode(espcamera_camera_obj_t *self) {
+camera_grab_mode_t common_hal_espcamera_camera_get_grab_mode(espcamera_camera_obj_t *self) {
     return self->camera_config.grab_mode;
 }
 
-const int common_hal_espcamera_camera_get_framebuffer_count(espcamera_camera_obj_t *self) {
+int common_hal_espcamera_camera_get_framebuffer_count(espcamera_camera_obj_t *self) {
     return self->camera_config.fb_count;
 }

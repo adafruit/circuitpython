@@ -117,10 +117,8 @@ static mp_obj_t synthio_biquad_get_mode(mp_obj_t self_in) {
     synthio_biquad_t *self = MP_OBJ_TO_PTR(self_in);
     return cp_enum_find(&synthio_filter_mode_type, common_hal_synthio_biquad_get_mode(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(synthio_biquad_get_mode_obj, synthio_biquad_get_mode);
 
-MP_PROPERTY_GETTER(synthio_biquad_mode_obj,
-    (mp_obj_t)&synthio_biquad_get_mode_obj);
+MP_PROPERTY_GETTER_FN(synthio_biquad_mode_obj, synthio_biquad_get_mode);
 
 //|
 //|     frequency: BlockInput
@@ -129,17 +127,15 @@ static mp_obj_t synthio_biquad_get_frequency(mp_obj_t self_in) {
     synthio_biquad_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_synthio_biquad_get_frequency(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(synthio_biquad_get_frequency_obj, synthio_biquad_get_frequency);
 
 static mp_obj_t synthio_biquad_set_frequency(mp_obj_t self_in, mp_obj_t arg) {
     synthio_biquad_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_synthio_biquad_set_frequency(self, arg);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(synthio_biquad_set_frequency_obj, synthio_biquad_set_frequency);
-MP_PROPERTY_GETSET(synthio_biquad_frequency_obj,
-    (mp_obj_t)&synthio_biquad_get_frequency_obj,
-    (mp_obj_t)&synthio_biquad_set_frequency_obj);
+MP_PROPERTY_GETSET_FN(synthio_biquad_frequency_obj,
+    synthio_biquad_get_frequency,
+    synthio_biquad_set_frequency);
 
 
 //|
@@ -150,17 +146,13 @@ static mp_obj_t synthio_biquad_get_Q(mp_obj_t self_in) {
     synthio_biquad_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_synthio_biquad_get_Q(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(synthio_biquad_get_Q_obj, synthio_biquad_get_Q);
 
 static mp_obj_t synthio_biquad_set_Q(mp_obj_t self_in, mp_obj_t arg) {
     synthio_biquad_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_synthio_biquad_set_Q(self, arg);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(synthio_biquad_set_Q_obj, synthio_biquad_set_Q);
-MP_PROPERTY_GETSET(synthio_biquad_Q_obj,
-    (mp_obj_t)&synthio_biquad_get_Q_obj,
-    (mp_obj_t)&synthio_biquad_set_Q_obj);
+MP_PROPERTY_GETSET_FN(synthio_biquad_Q_obj, synthio_biquad_get_Q, synthio_biquad_set_Q);
 
 //|
 //|     A: BlockInput
@@ -175,19 +167,44 @@ static mp_obj_t synthio_biquad_get_A(mp_obj_t self_in) {
     synthio_biquad_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_synthio_biquad_get_A(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(synthio_biquad_get_A_obj, synthio_biquad_get_A);
 
 static mp_obj_t synthio_biquad_set_A(mp_obj_t self_in, mp_obj_t arg) {
     synthio_biquad_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_synthio_biquad_set_A(self, arg);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(synthio_biquad_set_A_obj, synthio_biquad_set_A);
-MP_PROPERTY_GETSET(synthio_biquad_A_obj,
-    (mp_obj_t)&synthio_biquad_get_A_obj,
-    (mp_obj_t)&synthio_biquad_set_A_obj);
+MP_PROPERTY_GETSET_FN(synthio_biquad_A_obj, synthio_biquad_get_A, synthio_biquad_set_A);
+
+//|     def calculate_coefficients(self, sample_rate: float) -> Tuple[float, float, float, float, float]:
+//|         """Calculate the coefficients ``(a1, a2, b0, b1, b2)`` of the filter at a sample rate,
+//|         normalized so that ``a0`` is 1.
+//|
+//|         The transfer function of the filter is
+//|         ``H(z) = (b0 + b1 * z^-1 + b2 * z^-2) / (1 + a1 * z^-1 + a2 * z^-2)``. The coefficients
+//|         are evaluated with the present values of ``frequency``, ``Q`` and ``A``, so a filter that
+//|         varies with a `BlockInput` gives the coefficients of that moment.
+//|
+//|         This allows the filter to be used outside of `synthio`, such as to configure the
+//|         hardware filters of an audio codec.
+//|
+//|         :param float sample_rate: The sample rate in Hz the filter will be used at"""
+//|
+static mp_obj_t synthio_biquad_calculate_coefficients(mp_obj_t self_in, mp_obj_t sample_rate_in) {
+    synthio_biquad_t *self = MP_OBJ_TO_PTR(self_in);
+    mp_float_t sample_rate = mp_arg_validate_obj_float_range(sample_rate_in, 1, 1e9, MP_QSTR_sample_rate);
+    mp_float_t coefficients[5];
+    common_hal_synthio_biquad_get_coefficients(self, sample_rate, coefficients);
+    // a1, a2, b0, b1, b2
+    mp_obj_t items[MP_ARRAY_SIZE(coefficients)];
+    for (size_t i = 0; i < MP_ARRAY_SIZE(coefficients); i++) {
+        items[i] = mp_obj_new_float(coefficients[i]);
+    }
+    return mp_obj_new_tuple(MP_ARRAY_SIZE(items), items);
+}
+MP_DEFINE_CONST_FUN_OBJ_2(synthio_biquad_calculate_coefficients_obj, synthio_biquad_calculate_coefficients);
 
 static const mp_rom_map_elem_t synthio_biquad_locals_dict_table[] = {
+    { MP_ROM_QSTR(MP_QSTR_calculate_coefficients), MP_ROM_PTR(&synthio_biquad_calculate_coefficients_obj) },
     { MP_ROM_QSTR(MP_QSTR_mode), MP_ROM_PTR(&synthio_biquad_mode_obj) },
     { MP_ROM_QSTR(MP_QSTR_frequency), MP_ROM_PTR(&synthio_biquad_frequency_obj) },
     { MP_ROM_QSTR(MP_QSTR_Q), MP_ROM_PTR(&synthio_biquad_Q_obj) },

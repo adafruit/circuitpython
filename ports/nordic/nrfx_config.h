@@ -6,6 +6,11 @@
 
 #pragma once
 
+// Defines NRF_PWM3, NRF_TIMER3 and NRF_TIMER4, tested below. nrfx.h includes
+// this file before nrf.h, so without this, nrfx drivers see those instances
+// as absent while CircuitPython's own files see them as present.
+#include "nrf.h"
+
 // Power
 #define NRFX_POWER_ENABLED 1
 #define NRFX_POWER_DEFAULT_CONFIG_IRQ_PRIORITY 7

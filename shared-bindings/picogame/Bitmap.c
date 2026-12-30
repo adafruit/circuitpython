@@ -171,36 +171,31 @@ static mp_obj_t picogame_bitmap_make_new(const mp_obj_type_t *type, size_t n_arg
 static mp_obj_t bitmap_get_width(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(((picogame_bitmap_obj_t *)MP_OBJ_TO_PTR(self_in))->width);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(bitmap_get_width_obj, bitmap_get_width);
-MP_PROPERTY_GETTER(bitmap_width_obj, (mp_obj_t)&bitmap_get_width_obj);
+MP_PROPERTY_GETTER_FN(bitmap_width_obj, bitmap_get_width);
 
 static mp_obj_t bitmap_get_height(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(((picogame_bitmap_obj_t *)MP_OBJ_TO_PTR(self_in))->height);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(bitmap_get_height_obj, bitmap_get_height);
-MP_PROPERTY_GETTER(bitmap_height_obj, (mp_obj_t)&bitmap_get_height_obj);
+MP_PROPERTY_GETTER_FN(bitmap_height_obj, bitmap_get_height);
 
 static mp_obj_t bitmap_get_frames(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(((picogame_bitmap_obj_t *)MP_OBJ_TO_PTR(self_in))->frames);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(bitmap_get_frames_obj, bitmap_get_frames);
-MP_PROPERTY_GETTER(bitmap_frames_obj, (mp_obj_t)&bitmap_get_frames_obj);
+MP_PROPERTY_GETTER_FN(bitmap_frames_obj, bitmap_get_frames);
 
 //|     format: int
 //|     """:py:data:`RGB565` or :py:data:`PAL8`. (read-only)"""
 static mp_obj_t bitmap_get_format(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(((picogame_bitmap_obj_t *)MP_OBJ_TO_PTR(self_in))->format);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(bitmap_get_format_obj, bitmap_get_format);
-MP_PROPERTY_GETTER(bitmap_format_obj, (mp_obj_t)&bitmap_get_format_obj);
+MP_PROPERTY_GETTER_FN(bitmap_format_obj, bitmap_get_format);
 
 //|     stride: int
 //|     """Row stride in pixels. (read-only)"""
 static mp_obj_t bitmap_get_stride(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(((picogame_bitmap_obj_t *)MP_OBJ_TO_PTR(self_in))->stride);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(bitmap_get_stride_obj, bitmap_get_stride);
-MP_PROPERTY_GETTER(bitmap_stride_obj, (mp_obj_t)&bitmap_get_stride_obj);
+MP_PROPERTY_GETTER_FN(bitmap_stride_obj, bitmap_get_stride);
 
 //|     palette: Optional[ReadableBuffer]
 //|     """The ``PAL8`` palette buffer this Bitmap was built with, or `None` for
@@ -209,8 +204,7 @@ static mp_obj_t bitmap_get_palette(mp_obj_t self_in) {
     picogame_bitmap_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return (self->palette_obj == MP_OBJ_NULL) ? mp_const_none : self->palette_obj;
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(bitmap_get_palette_obj, bitmap_get_palette);
-MP_PROPERTY_GETTER(bitmap_palette_obj, (mp_obj_t)&bitmap_get_palette_obj);
+MP_PROPERTY_GETTER_FN(bitmap_palette_obj, bitmap_get_palette);
 
 //|     transparent: Optional[int]
 //|     """The transparent color or index, or `None` if the Bitmap is fully
@@ -221,8 +215,7 @@ static mp_obj_t bitmap_get_transparent(mp_obj_t self_in) {
     picogame_bitmap_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return self->has_transparent ? MP_OBJ_NEW_SMALL_INT(self->transparent) : mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(bitmap_get_transparent_obj, bitmap_get_transparent);
-MP_PROPERTY_GETTER(bitmap_transparent_obj, (mp_obj_t)&bitmap_get_transparent_obj);
+MP_PROPERTY_GETTER_FN(bitmap_transparent_obj, bitmap_get_transparent);
 
 static const mp_rom_map_elem_t picogame_bitmap_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_width), MP_ROM_PTR(&bitmap_width_obj) },

@@ -11,6 +11,7 @@
 
 #include "py/obj.h"
 #include "shared-module/displayio/area.h"
+#include "shared-module/displayio/Bitmap.h"
 #include "shared-module/displayio/Palette.h"
 
 typedef struct {
@@ -24,12 +25,14 @@ typedef struct {
     uint16_t bitmap_width_in_tiles;
     ;
     uint16_t tiles_in_bitmap;
+    displayio_bitmap_state_t bitmap_state; // The Bitmap's state when last drawn.
     uint16_t width_in_tiles;
     uint16_t height_in_tiles;
     uint16_t tile_width;
     uint16_t tile_height;
     uint16_t top_left_x;
     uint16_t top_left_y;
+    displayio_palette_state_t palette_state; // The pixel_shader Palette's state when last drawn.
     void *tiles;  // Can be either uint8_t* or uint16_t* depending on tiles_in_bitmap
     const displayio_buffer_transform_t *absolute_transform;
     displayio_area_t dirty_area; // Stored as a relative area until the refresh area is fetched.

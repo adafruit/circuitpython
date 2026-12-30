@@ -14,6 +14,7 @@ typedef struct {
     ledc_timer_config_t tim_handle;
     ledc_channel_config_t chan_handle;
     const mcu_pin_obj_t *pin;
+    uint16_t duty_cycle;
     uint8_t duty_resolution;
     bool variable_frequency : 1;
 } pwmio_pwmout_obj_t;

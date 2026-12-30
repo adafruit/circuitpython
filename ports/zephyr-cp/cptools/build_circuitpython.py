@@ -383,15 +383,17 @@ def determine_enabled_modules(board_info, portdir, srcdir):
         enabled_modules.add("hashlib")
         module_reasons["hashlib"] = "Zephyr networking enabled"
 
-    if board_info.get("wifi", False):
-        enabled_modules.add("ssl")
-        module_reasons["ssl"] = "Zephyr wifi enabled"
-    elif board_info.get("ethernet", False):
-        enabled_modules.add("ssl")
-        module_reasons["ssl"] = "Zephyr ethernet enabled"
-    elif board_info.get("hostnetwork", False):
-        enabled_modules.add("ssl")
-        module_reasons["ssl"] = "Zephyr hostnetwork enabled"
+    # A board.conf can leave out TLS, and so ssl, with CONFIG_ZCP_MBEDTLS_TLS=n.
+    if board_info["mbedtls_tls"]:
+        if board_info.get("wifi", False):
+            enabled_modules.add("ssl")
+            module_reasons["ssl"] = "Zephyr wifi enabled"
+        elif board_info.get("ethernet", False):
+            enabled_modules.add("ssl")
+            module_reasons["ssl"] = "Zephyr ethernet enabled"
+        elif board_info.get("hostnetwork", False):
+            enabled_modules.add("ssl")
+            module_reasons["ssl"] = "Zephyr hostnetwork enabled"
 
     # Iterate the shared-bindings directory in a stable (sorted) order. Several
     # modules can enable the same reverse dependency, and the "reason" comment
@@ -514,6 +516,9 @@ async def build_circuitpython():  # noqa: C901
             zephyr_dts_to_cp_board(zephyr_board, portdir, builddir, zephyrbuilddir, mpconfigboard)
         )
     board_info = board_autogen_task.result()
+    # The neopixel module owns its platform support list in its Kconfig.
+    zephyr_config = (zephyrbuilddir / ".config").read_text().splitlines()
+    board_info["neopixel_write"] = "CONFIG_NEOPIXEL=y" in zephyr_config
     if mpconfigboard_fn is None:
         mpconfigboard_fn = (
             portdir / "boards" / board_info["vendor_id"] / board / "circuitpython.toml"
@@ -1008,6 +1013,9 @@ async def build_circuitpython():  # noqa: C901
                 compiler.compile(source_file, object_file, [*circuitpython_flags, *port_flags])
             )
 
+    # The linker places code in archive order. Put py/ first because the CH32V4x7 only has fast
+    # flash in the first 512 KiB. Sort the rest because glob order differs between machines.
+    objects.sort(key=lambda object_file: (object_file.parent != builddir / "py", object_file))
     await compiler.archive(objects, pathlib.Path(cmake_args["OUTPUT_FILE"]))
 
 

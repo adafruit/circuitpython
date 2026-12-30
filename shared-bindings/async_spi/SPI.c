@@ -236,10 +236,8 @@ static mp_obj_t async_spi_spi_get_frequency(mp_obj_t self_in) {
     async_spi_spi_obj_t *self = checked_spi(self_in);
     return MP_OBJ_NEW_SMALL_INT(common_hal_async_spi_spi_get_frequency(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(async_spi_spi_get_frequency_obj, async_spi_spi_get_frequency);
 
-MP_PROPERTY_GETTER(async_spi_spi_frequency_obj,
-    (mp_obj_t)&async_spi_spi_get_frequency_obj);
+MP_PROPERTY_GETTER_FN(async_spi_spi_frequency_obj, async_spi_spi_get_frequency);
 
 //|     lock: Lock
 //|     """The bus's lock. Hold it around a transaction.
@@ -256,10 +254,8 @@ static mp_obj_t async_spi_spi_get_lock(mp_obj_t self_in) {
     async_spi_spi_obj_t *self = checked_spi(self_in);
     return MP_OBJ_FROM_PTR(common_hal_async_spi_spi_get_lock(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(async_spi_spi_get_lock_obj, async_spi_spi_get_lock);
 
-MP_PROPERTY_GETTER(async_spi_spi_lock_obj,
-    (mp_obj_t)&async_spi_spi_get_lock_obj);
+MP_PROPERTY_GETTER_FN(async_spi_spi_lock_obj, async_spi_spi_get_lock);
 
 static const mp_rom_map_elem_t async_spi_spi_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_deinit), MP_ROM_PTR(&async_spi_spi_deinit_obj) },

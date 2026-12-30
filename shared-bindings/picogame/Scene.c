@@ -345,8 +345,7 @@ static mp_obj_t picogame_scene_get_view(mp_obj_t self_in) {
     mp_obj_t t[2] = { MP_OBJ_NEW_SMALL_INT(self->ox), MP_OBJ_NEW_SMALL_INT(self->oy) };
     return mp_obj_new_tuple(2, t);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(picogame_scene_get_view_obj, picogame_scene_get_view);
-MP_PROPERTY_GETTER(picogame_scene_view_obj, (mp_obj_t)&picogame_scene_get_view_obj);
+MP_PROPERTY_GETTER_FN(picogame_scene_view_obj, picogame_scene_get_view);
 
 //|     display: Union[Display, busdisplay.BusDisplay, Framebuffer]
 //|     """The render target this Scene was built with. (read-only)"""
@@ -354,8 +353,7 @@ MP_PROPERTY_GETTER(picogame_scene_view_obj, (mp_obj_t)&picogame_scene_get_view_o
 static mp_obj_t picogame_scene_get_display(mp_obj_t self_in) {
     return ((picogame_scene_obj_t *)MP_OBJ_TO_PTR(self_in))->display;
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(picogame_scene_get_display_obj, picogame_scene_get_display);
-MP_PROPERTY_GETTER(picogame_scene_display_obj, (mp_obj_t)&picogame_scene_get_display_obj);
+MP_PROPERTY_GETTER_FN(picogame_scene_display_obj, picogame_scene_get_display);
 
 // Compute the frame's dirty rectangles for a WxH target, clipped to the play rect
 // [left, w-right) x [top, h-bottom). On the first refresh (or after invalidate) this is

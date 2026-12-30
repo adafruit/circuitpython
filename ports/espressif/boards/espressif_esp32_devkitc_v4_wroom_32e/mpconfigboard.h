@@ -8,7 +8,7 @@
 
 // Micropython setup
 
-#define MICROPY_HW_BOARD_NAME       "Espressif ESP32 DevKitc V4 WROOM-32E"
+#define MICROPY_HW_BOARD_NAME       "Espressif ESP32 DevKitC V4 WROOM-32E"
 #define MICROPY_HW_MCU_NAME         "ESP32"
 
 #define CIRCUITPY_BOARD_I2C         (1)
@@ -19,6 +19,9 @@
 
 #define CIRCUITPY_BOARD_UART        (1)
 #define CIRCUITPY_BOARD_UART_PIN    {{.tx = &pin_GPIO17, .rx = &pin_GPIO16}}
+
+// For entering safe mode and BLE discovery mode.
+#define CIRCUITPY_BOOT_BUTTON       (&pin_GPIO0)
 
 // UART pins attached to the USB-serial converter chip
 #define CIRCUITPY_CONSOLE_UART_TX (&pin_GPIO1)

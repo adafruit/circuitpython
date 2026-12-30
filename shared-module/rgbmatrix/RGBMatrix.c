@@ -167,7 +167,7 @@ static void common_hal_rgbmatrix_rgbmatrix_construct1(rgbmatrix_rgbmatrix_obj_t 
         // verify that the matrix is big enough
         mp_get_index(mp_obj_get_type(self->framebuffer), self->bufinfo.len, MP_OBJ_NEW_SMALL_INT(self->bufsize - 1), false);
     } else {
-        self->bufinfo.buf = port_malloc(self->bufsize, false);
+        self->bufinfo.buf = port_malloc_zero(self->bufsize, false);
         if (self->bufinfo.buf == NULL) {
             m_malloc_fail(self->bufsize);
         }

@@ -54,7 +54,7 @@ static void display_init(void) {
 
     common_hal_fourwire_fourwire_construct(
         bus,
-        spi,
+        MP_OBJ_FROM_PTR(spi),
         MP_OBJ_FROM_PTR(&pin_GPIO24),    // LCD_DC
         MP_OBJ_FROM_PTR(&pin_GPIO23),    // LCD_CS
         MP_OBJ_FROM_PTR(&pin_GPIO26),    // LCD_RST

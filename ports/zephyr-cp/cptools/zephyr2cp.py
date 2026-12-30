@@ -49,6 +49,8 @@ MANUAL_COMPAT_TO_DRIVER = {
     # The driver lives in drivers/spi/spi_nxp_lpspi/, so the generated table
     # names it "spi/spi_nxp_lpspi", which is not a busio class.
     "nxp_lpspi": "spi",
+    # Missing from the generated table, which predates the driver.
+    "wch_ethernet": "ethernet",
 }
 
 # These are controllers, not the flash devices themselves.
@@ -973,7 +975,6 @@ def zephyr_dts_to_cp_board(board_id, portdir, builddir, zephyrbuilddir, mpconfig
         # on the host and can use the host's network stack.
         "hostnetwork": board_id.startswith("native_sim"),
         "audiobusio": False,
-        "neopixel_write": False,
     }
 
     config_bt_enabled = False
@@ -981,6 +982,7 @@ def zephyr_dts_to_cp_board(board_id, portdir, builddir, zephyrbuilddir, mpconfig
     config_adc_enabled = False
     config_dac_enabled = False
     config_rtc_enabled = False
+    config_mbedtls_tls_enabled = False
     config_soc = None
     config_present = True
     config = zephyrbuilddir / ".config"
@@ -1000,6 +1002,8 @@ def zephyr_dts_to_cp_board(board_id, portdir, builddir, zephyrbuilddir, mpconfig
                 config_dac_enabled = line.strip().endswith("=y")
             elif line.startswith("CONFIG_RTC="):
                 config_rtc_enabled = line.strip().endswith("=y")
+            elif line.startswith("CONFIG_ZCP_MBEDTLS_TLS="):
+                config_mbedtls_tls_enabled = line.strip().endswith("=y")
             elif line.startswith("CONFIG_SOC="):
                 config_soc = line.split("=", 1)[1].strip().strip('"')
 
@@ -1431,18 +1435,13 @@ def zephyr_dts_to_cp_board(board_id, portdir, builddir, zephyrbuilddir, mpconfig
                 pinctrl_nrf = line.strip().endswith("=y")
             elif line.startswith("CONFIG_PWM_NRFX="):
                 # Zephyr's nRF PWM driver defines the PWM instance devices.
-                # Without it, PWM nodes have no device to reference, and
-                # neopixel_write (the neopixel module's nRF implementation,
-                # which allocates an instance through iobroker) cannot transmit, so
-                # both the pwm pool and the module follow this symbol. pwmio
-                # allocates its channels through iobroker's nRF implementation
-                # too.
+                # Without it, PWM nodes have no device to reference. pwmio
+                # allocates its channels through iobroker's nRF implementation.
                 pwm_nrfx = line.strip().endswith("=y")
             elif line.startswith("CONFIG_PWM_ADAFRUIT_EMUL="):
                 # The emulated PWM controllers on native_sim (pwm_emul
                 # module), which iobroker allocates pwmio channels on too.
                 pwm_emul = line.strip().endswith("=y")
-    board_info["neopixel_write"] = pwm_nrfx
     standard_bus_pins = _standard_bus_pins(board_names)
     stemma_i2c_pins = _named_pins(board_names, STEMMA_I2C_PINS)
     pin_object_of = {}
@@ -2206,6 +2205,8 @@ MP_DEFINE_CONST_DICT(board_module_globals, board_module_globals_table);
     board_info["analogio"] = (adc_present and config_adc_enabled) or (
         dac_present and config_dac_enabled
     )
+    # Not named "ssl": a board_info key that matches a module name enables it.
+    board_info["mbedtls_tls"] = config_mbedtls_tls_enabled
     board_info["rtc"] = False
     # RTC needs both a devicetree `rtc` alias pointing at the RTC device
     # (the same selection Zephyr's own RTC sample uses) and the Zephyr RTC

@@ -37,8 +37,7 @@ static mp_obj_t hashlib_hash_digest_size_get(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_hashlib_hash_get_digest_size(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(hashlib_hash_digest_size_get_obj, hashlib_hash_digest_size_get);
-MP_PROPERTY_GETTER(hashlib_hash_digest_size_obj, (mp_obj_t)&hashlib_hash_digest_size_get_obj);
+MP_PROPERTY_GETTER_FN(hashlib_hash_digest_size_obj, hashlib_hash_digest_size_get);
 
 //|     def update(self, data: ReadableBuffer) -> None:
 //|         """Update the hash with the given bytes.

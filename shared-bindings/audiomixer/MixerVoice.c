@@ -101,18 +101,16 @@ MP_DEFINE_CONST_FUN_OBJ_1(audiomixer_mixervoice_end_obj, audiomixer_mixervoice_o
 static mp_obj_t audiomixer_mixervoice_obj_get_level(mp_obj_t self_in) {
     return common_hal_audiomixer_mixervoice_get_level(self_in);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiomixer_mixervoice_get_level_obj, audiomixer_mixervoice_obj_get_level);
 
 static mp_obj_t audiomixer_mixervoice_obj_set_level(mp_obj_t self_in, mp_obj_t level_in) {
     audiomixer_mixervoice_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiomixer_mixervoice_set_level(self, level_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiomixer_mixervoice_set_level_obj, audiomixer_mixervoice_obj_set_level);
 
-MP_PROPERTY_GETSET(audiomixer_mixervoice_level_obj,
-    (mp_obj_t)&audiomixer_mixervoice_get_level_obj,
-    (mp_obj_t)&audiomixer_mixervoice_set_level_obj);
+MP_PROPERTY_GETSET_FN(audiomixer_mixervoice_level_obj,
+    audiomixer_mixervoice_obj_get_level,
+    audiomixer_mixervoice_obj_set_level);
 
 //|     panning: synthio.BlockInput
 //|     """Defines the channel(s) in which the voice appears, as a floating point number between
@@ -126,25 +124,22 @@ MP_PROPERTY_GETSET(audiomixer_mixervoice_level_obj,
 static mp_obj_t audiomixer_mixervoice_obj_get_panning(mp_obj_t self_in) {
     return common_hal_audiomixer_mixervoice_get_panning(self_in);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiomixer_mixervoice_get_panning_obj, audiomixer_mixervoice_obj_get_panning);
 
 static mp_obj_t audiomixer_mixervoice_obj_set_panning(mp_obj_t self_in, mp_obj_t panning_in) {
     audiomixer_mixervoice_obj_t *self = MP_OBJ_TO_PTR(self_in);
     common_hal_audiomixer_mixervoice_set_panning(self, panning_in);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiomixer_mixervoice_set_panning_obj, audiomixer_mixervoice_obj_set_panning);
 
-MP_PROPERTY_GETSET(audiomixer_mixervoice_panning_obj,
-    (mp_obj_t)&audiomixer_mixervoice_get_panning_obj,
-    (mp_obj_t)&audiomixer_mixervoice_set_panning_obj);
+MP_PROPERTY_GETSET_FN(audiomixer_mixervoice_panning_obj,
+    audiomixer_mixervoice_obj_get_panning,
+    audiomixer_mixervoice_obj_set_panning);
 
 //|     loop: bool
 //|     """Get or set the loop status of the currently playing sample."""
 static mp_obj_t audiomixer_mixervoice_obj_get_loop(mp_obj_t self_in) {
     return mp_obj_new_bool(common_hal_audiomixer_mixervoice_get_loop(self_in));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiomixer_mixervoice_get_loop_obj, audiomixer_mixervoice_obj_get_loop);
 
 static mp_obj_t audiomixer_mixervoice_obj_set_loop(mp_obj_t self_in, mp_obj_t loop_in) {
     audiomixer_mixervoice_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -152,11 +147,10 @@ static mp_obj_t audiomixer_mixervoice_obj_set_loop(mp_obj_t self_in, mp_obj_t lo
     common_hal_audiomixer_mixervoice_set_loop(self, loop);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiomixer_mixervoice_set_loop_obj, audiomixer_mixervoice_obj_set_loop);
 
-MP_PROPERTY_GETSET(audiomixer_mixervoice_loop_obj,
-    (mp_obj_t)&audiomixer_mixervoice_get_loop_obj,
-    (mp_obj_t)&audiomixer_mixervoice_set_loop_obj);
+MP_PROPERTY_GETSET_FN(audiomixer_mixervoice_loop_obj,
+    audiomixer_mixervoice_obj_get_loop,
+    audiomixer_mixervoice_obj_set_loop);
 
 //|     playing: bool
 //|     """True when this voice is being output. (read-only)"""
@@ -169,10 +163,8 @@ static mp_obj_t audiomixer_mixervoice_obj_get_playing(mp_obj_t self_in) {
     return mp_obj_new_bool(common_hal_audiomixer_mixervoice_get_playing(self));
 
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiomixer_mixervoice_get_playing_obj, audiomixer_mixervoice_obj_get_playing);
 
-MP_PROPERTY_GETTER(audiomixer_mixervoice_playing_obj,
-    (mp_obj_t)&audiomixer_mixervoice_get_playing_obj);
+MP_PROPERTY_GETTER_FN(audiomixer_mixervoice_playing_obj, audiomixer_mixervoice_obj_get_playing);
 
 static const mp_rom_map_elem_t audiomixer_mixervoice_locals_dict_table[] = {
     // Methods

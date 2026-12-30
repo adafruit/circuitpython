@@ -32,6 +32,7 @@ typedef struct {
     //   exactly what we left behind.
     displayio_area_t ephemeral_dirty_area;
     displayio_area_t current_area;
+    displayio_palette_state_t palette_state; // The pixel_shader Palette's state when last drawn.
     bool current_area_dirty;
     bool hidden;
     bool in_group;

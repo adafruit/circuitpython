@@ -108,7 +108,6 @@ static mp_obj_t qrio_qrdecoder_get_width(mp_obj_t self_in) {
     qrio_qrdecoder_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_int(shared_module_qrio_qrdecoder_get_width(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(qrio_qrdecoder_get_width_obj, qrio_qrdecoder_get_width);
 
 static mp_obj_t qrio_qrdecoder_set_width(mp_obj_t self_in, mp_obj_t width_in) {
     qrio_qrdecoder_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -116,11 +115,8 @@ static mp_obj_t qrio_qrdecoder_set_width(mp_obj_t self_in, mp_obj_t width_in) {
     shared_module_qrio_qrdecoder_set_width(self, width);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(qrio_qrdecoder_set_width_obj, qrio_qrdecoder_set_width);
 
-MP_PROPERTY_GETSET(qrio_qrdecoder_width_obj,
-    (mp_obj_t)&qrio_qrdecoder_get_width_obj,
-    (mp_obj_t)&qrio_qrdecoder_set_width_obj);
+MP_PROPERTY_GETSET_FN(qrio_qrdecoder_width_obj, qrio_qrdecoder_get_width, qrio_qrdecoder_set_width);
 
 //|     height: int
 //|     """The height of image the decoder expects"""
@@ -130,7 +126,6 @@ static mp_obj_t qrio_qrdecoder_get_height(mp_obj_t self_in) {
     qrio_qrdecoder_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_int(shared_module_qrio_qrdecoder_get_height(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(qrio_qrdecoder_get_height_obj, qrio_qrdecoder_get_height);
 
 static mp_obj_t qrio_qrdecoder_set_height(mp_obj_t self_in, mp_obj_t height_in) {
     qrio_qrdecoder_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -138,11 +133,10 @@ static mp_obj_t qrio_qrdecoder_set_height(mp_obj_t self_in, mp_obj_t height_in) 
     shared_module_qrio_qrdecoder_set_height(self, height);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(qrio_qrdecoder_set_height_obj, qrio_qrdecoder_set_height);
 
-MP_PROPERTY_GETSET(qrio_qrdecoder_height_obj,
-    (mp_obj_t)&qrio_qrdecoder_get_height_obj,
-    (mp_obj_t)&qrio_qrdecoder_set_height_obj);
+MP_PROPERTY_GETSET_FN(qrio_qrdecoder_height_obj,
+    qrio_qrdecoder_get_height,
+    qrio_qrdecoder_set_height);
 
 static const mp_rom_map_elem_t qrio_qrdecoder_locals_table[] = {
     { MP_ROM_QSTR(MP_QSTR___name__), MP_ROM_QSTR(MP_QSTR_QRDecoder) },

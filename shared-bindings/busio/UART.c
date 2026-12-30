@@ -304,7 +304,6 @@ static mp_obj_t busio_uart_obj_get_baudrate(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_busio_uart_get_baudrate(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(busio_uart_get_baudrate_obj, busio_uart_obj_get_baudrate);
 
 static mp_obj_t busio_uart_obj_set_baudrate(mp_obj_t self_in, mp_obj_t baudrate) {
     busio_uart_obj_t *self = native_uart(self_in);
@@ -312,12 +311,11 @@ static mp_obj_t busio_uart_obj_set_baudrate(mp_obj_t self_in, mp_obj_t baudrate)
     common_hal_busio_uart_set_baudrate(self, mp_obj_get_int(baudrate));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(busio_uart_set_baudrate_obj, busio_uart_obj_set_baudrate);
 
 
-MP_PROPERTY_GETSET(busio_uart_baudrate_obj,
-    (mp_obj_t)&busio_uart_get_baudrate_obj,
-    (mp_obj_t)&busio_uart_set_baudrate_obj);
+MP_PROPERTY_GETSET_FN(busio_uart_baudrate_obj,
+    busio_uart_obj_get_baudrate,
+    busio_uart_obj_set_baudrate);
 
 //|     in_waiting: int
 //|     """The number of bytes in the input buffer, available to be read"""
@@ -326,10 +324,8 @@ static mp_obj_t busio_uart_obj_get_in_waiting(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_busio_uart_rx_characters_available(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(busio_uart_get_in_waiting_obj, busio_uart_obj_get_in_waiting);
 
-MP_PROPERTY_GETTER(busio_uart_in_waiting_obj,
-    (mp_obj_t)&busio_uart_get_in_waiting_obj);
+MP_PROPERTY_GETTER_FN(busio_uart_in_waiting_obj, busio_uart_obj_get_in_waiting);
 
 //|     timeout: float
 //|     """The current timeout, in seconds (float)."""
@@ -339,7 +335,6 @@ static mp_obj_t busio_uart_obj_get_timeout(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_float(common_hal_busio_uart_get_timeout(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(busio_uart_get_timeout_obj, busio_uart_obj_get_timeout);
 
 static mp_obj_t busio_uart_obj_set_timeout(mp_obj_t self_in, mp_obj_t timeout) {
     busio_uart_obj_t *self = native_uart(self_in);
@@ -349,12 +344,11 @@ static mp_obj_t busio_uart_obj_set_timeout(mp_obj_t self_in, mp_obj_t timeout) {
     common_hal_busio_uart_set_timeout(self, timeout_float);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(busio_uart_set_timeout_obj, busio_uart_obj_set_timeout);
 
 
-MP_PROPERTY_GETSET(busio_uart_timeout_obj,
-    (mp_obj_t)&busio_uart_get_timeout_obj,
-    (mp_obj_t)&busio_uart_set_timeout_obj);
+MP_PROPERTY_GETSET_FN(busio_uart_timeout_obj,
+    busio_uart_obj_get_timeout,
+    busio_uart_obj_set_timeout);
 
 //|     def reset_input_buffer(self) -> None:
 //|         """Discard any unread characters in the input buffer."""

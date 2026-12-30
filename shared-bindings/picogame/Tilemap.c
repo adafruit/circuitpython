@@ -205,26 +205,22 @@ static MP_DEFINE_CONST_FUN_OBJ_2(picogame_tilemap_fill_obj, picogame_tilemap_fil
 static mp_obj_t tilemap_get_x(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(((picogame_tilemap_obj_t *)MP_OBJ_TO_PTR(self_in))->x);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(tilemap_get_x_obj, tilemap_get_x);
-MP_PROPERTY_GETTER(tilemap_x_obj, (mp_obj_t)&tilemap_get_x_obj);
+MP_PROPERTY_GETTER_FN(tilemap_x_obj, tilemap_get_x);
 
 static mp_obj_t tilemap_get_y(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(((picogame_tilemap_obj_t *)MP_OBJ_TO_PTR(self_in))->y);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(tilemap_get_y_obj, tilemap_get_y);
-MP_PROPERTY_GETTER(tilemap_y_obj, (mp_obj_t)&tilemap_get_y_obj);
+MP_PROPERTY_GETTER_FN(tilemap_y_obj, tilemap_get_y);
 
 static mp_obj_t tilemap_get_cols(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(((picogame_tilemap_obj_t *)MP_OBJ_TO_PTR(self_in))->map_w);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(tilemap_get_cols_obj, tilemap_get_cols);
-MP_PROPERTY_GETTER(tilemap_cols_obj, (mp_obj_t)&tilemap_get_cols_obj);
+MP_PROPERTY_GETTER_FN(tilemap_cols_obj, tilemap_get_cols);
 
 static mp_obj_t tilemap_get_rows(mp_obj_t self_in) {
     return MP_OBJ_NEW_SMALL_INT(((picogame_tilemap_obj_t *)MP_OBJ_TO_PTR(self_in))->map_h);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(tilemap_get_rows_obj, tilemap_get_rows);
-MP_PROPERTY_GETTER(tilemap_rows_obj, (mp_obj_t)&tilemap_get_rows_obj);
+MP_PROPERTY_GETTER_FN(tilemap_rows_obj, tilemap_get_rows);
 
 static const mp_rom_map_elem_t picogame_tilemap_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_get_tile), MP_ROM_PTR(&picogame_tilemap_get_tile_obj) },

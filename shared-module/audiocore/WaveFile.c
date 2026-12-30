@@ -70,16 +70,18 @@ void common_hal_audioio_wavefile_construct(audioio_wavefile_obj_t *self,
     }
     uint32_t format_size;
     wavefile_read_exactly(file, &format_size, 4);
-    if (format_size > sizeof(struct wave_format_chunk)) {
+    // A PCM format chunk is at least 16 bytes. A shorter one would leave the
+    // fields after it uninitialized.
+    if (format_size < 16 || format_size > sizeof(struct wave_format_chunk)) {
         mp_raise_ValueError(MP_ERROR_TEXT("Invalid format chunk size"));
     }
     struct wave_format_chunk format;
     wavefile_read_exactly(file, &format, format_size);
 
     if ((format_size != 40 && format.audio_format != 1) ||
-        format.num_channels > 2 ||
+        format.num_channels < 1 || format.num_channels > 2 ||
         format.sample_rate == 0 ||
-        format.bits_per_sample > 16 ||
+        (format.bits_per_sample != 8 && format.bits_per_sample != 16) ||
         (format_size == 18 && format.extra_params != 0) ||
         (format_size == 40 &&
          (format.audio_format != 0xfffe ||

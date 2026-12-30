@@ -162,9 +162,7 @@ static mp_obj_t videocore_videobuffer_get_playing(mp_obj_t self_in) {
     videocore_videobuffer_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_bool(common_hal_videocore_videobuffer_get_playing(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(videocore_videobuffer_get_playing_obj, videocore_videobuffer_get_playing);
-MP_PROPERTY_GETTER(videocore_videobuffer_playing_obj,
-    (mp_obj_t)&videocore_videobuffer_get_playing_obj);
+MP_PROPERTY_GETTER_FN(videocore_videobuffer_playing_obj, videocore_videobuffer_get_playing);
 
 //|     source: Optional[circuitpython_typing.VideoSource]
 //|     """The video source being played, or None when not playing. (read-only)"""
@@ -173,9 +171,7 @@ static mp_obj_t videocore_videobuffer_get_source(mp_obj_t self_in) {
     videocore_videobuffer_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return common_hal_videocore_videobuffer_get_source(self);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(videocore_videobuffer_get_source_obj, videocore_videobuffer_get_source);
-MP_PROPERTY_GETTER(videocore_videobuffer_source_obj,
-    (mp_obj_t)&videocore_videobuffer_get_source_obj);
+MP_PROPERTY_GETTER_FN(videocore_videobuffer_source_obj, videocore_videobuffer_get_source);
 
 //|     x: int
 //|     """The x position of the video within its Group. Framebuffer targets
@@ -196,7 +192,6 @@ static mp_obj_t videocore_videobuffer_get_x(mp_obj_t self_in) {
     videocore_videobuffer_get_position(self_in, &x, &y);
     return MP_OBJ_NEW_SMALL_INT(x);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(videocore_videobuffer_get_x_obj, videocore_videobuffer_get_x);
 
 static mp_obj_t videocore_videobuffer_set_x(mp_obj_t self_in, mp_obj_t value) {
     videocore_videobuffer_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -204,17 +199,15 @@ static mp_obj_t videocore_videobuffer_set_x(mp_obj_t self_in, mp_obj_t value) {
     common_hal_videocore_videobuffer_set_position(self, x, self->y);
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(videocore_videobuffer_set_x_obj, videocore_videobuffer_set_x);
-MP_PROPERTY_GETSET(videocore_videobuffer_x_obj,
-    (mp_obj_t)&videocore_videobuffer_get_x_obj,
-    (mp_obj_t)&videocore_videobuffer_set_x_obj);
+MP_PROPERTY_GETSET_FN(videocore_videobuffer_x_obj,
+    videocore_videobuffer_get_x,
+    videocore_videobuffer_set_x);
 
 static mp_obj_t videocore_videobuffer_get_y(mp_obj_t self_in) {
     mp_int_t x, y;
     videocore_videobuffer_get_position(self_in, &x, &y);
     return MP_OBJ_NEW_SMALL_INT(y);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(videocore_videobuffer_get_y_obj, videocore_videobuffer_get_y);
 
 static mp_obj_t videocore_videobuffer_set_y(mp_obj_t self_in, mp_obj_t value) {
     videocore_videobuffer_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -222,10 +215,9 @@ static mp_obj_t videocore_videobuffer_set_y(mp_obj_t self_in, mp_obj_t value) {
     common_hal_videocore_videobuffer_set_position(self, self->x, y);
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(videocore_videobuffer_set_y_obj, videocore_videobuffer_set_y);
-MP_PROPERTY_GETSET(videocore_videobuffer_y_obj,
-    (mp_obj_t)&videocore_videobuffer_get_y_obj,
-    (mp_obj_t)&videocore_videobuffer_set_y_obj);
+MP_PROPERTY_GETSET_FN(videocore_videobuffer_y_obj,
+    videocore_videobuffer_get_y,
+    videocore_videobuffer_set_y);
 
 //|     def deinit(self) -> None:
 //|         """Stop playing and stop the video source."""

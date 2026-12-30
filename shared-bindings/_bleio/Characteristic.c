@@ -170,10 +170,8 @@ static mp_obj_t bleio_characteristic_get_properties(mp_obj_t self_in) {
 
     return MP_OBJ_NEW_SMALL_INT(common_hal_bleio_characteristic_get_properties(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(bleio_characteristic_get_properties_obj, bleio_characteristic_get_properties);
 
-MP_PROPERTY_GETTER(bleio_characteristic_properties_obj,
-    (mp_obj_t)&bleio_characteristic_get_properties_obj);
+MP_PROPERTY_GETTER_FN(bleio_characteristic_properties_obj, bleio_characteristic_get_properties);
 
 //|     uuid: Optional[UUID]
 //|     """The UUID of this characteristic. (read-only)
@@ -186,10 +184,8 @@ static mp_obj_t bleio_characteristic_get_uuid(mp_obj_t self_in) {
     bleio_uuid_obj_t *uuid = common_hal_bleio_characteristic_get_uuid(self);
     return uuid ? MP_OBJ_FROM_PTR(uuid) : mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(bleio_characteristic_get_uuid_obj, bleio_characteristic_get_uuid);
 
-MP_PROPERTY_GETTER(bleio_characteristic_uuid_obj,
-    (mp_obj_t)&bleio_characteristic_get_uuid_obj);
+MP_PROPERTY_GETTER_FN(bleio_characteristic_uuid_obj, bleio_characteristic_get_uuid);
 
 //|     value: bytearray
 //|     """The value of this characteristic."""
@@ -201,7 +197,6 @@ static mp_obj_t bleio_characteristic_get_value(mp_obj_t self_in) {
     size_t actual_len = common_hal_bleio_characteristic_get_value(self, temp, sizeof(temp));
     return mp_obj_new_bytearray(actual_len, temp);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(bleio_characteristic_get_value_obj, bleio_characteristic_get_value);
 
 static mp_obj_t bleio_characteristic_set_value(mp_obj_t self_in, mp_obj_t value_in) {
     bleio_characteristic_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -214,11 +209,10 @@ static mp_obj_t bleio_characteristic_set_value(mp_obj_t self_in, mp_obj_t value_
 
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(bleio_characteristic_set_value_obj, bleio_characteristic_set_value);
 
-MP_PROPERTY_GETSET(bleio_characteristic_value_obj,
-    (mp_obj_t)&bleio_characteristic_get_value_obj,
-    (mp_obj_t)&bleio_characteristic_set_value_obj);
+MP_PROPERTY_GETSET_FN(bleio_characteristic_value_obj,
+    bleio_characteristic_get_value,
+    bleio_characteristic_set_value);
 
 //|     max_length: int
 //|     """The max length of this characteristic."""
@@ -228,10 +222,8 @@ static mp_obj_t bleio_characteristic_get_max_length(mp_obj_t self_in) {
 
     return MP_OBJ_NEW_SMALL_INT(common_hal_bleio_characteristic_get_max_length(self));
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(bleio_characteristic_get_max_length_obj, bleio_characteristic_get_max_length);
 
-MP_PROPERTY_GETTER(bleio_characteristic_max_length_obj,
-    (mp_obj_t)&bleio_characteristic_get_max_length_obj);
+MP_PROPERTY_GETTER_FN(bleio_characteristic_max_length_obj, bleio_characteristic_get_max_length);
 
 //|     descriptors: Descriptor
 //|     """A tuple of :py:class:`Descriptor` objects related to this characteristic. (read-only)"""
@@ -243,10 +235,7 @@ static mp_obj_t bleio_characteristic_get_descriptors(mp_obj_t self_in) {
     return MP_OBJ_FROM_PTR(common_hal_bleio_characteristic_get_descriptors(self));
 }
 
-static MP_DEFINE_CONST_FUN_OBJ_1(bleio_characteristic_get_descriptors_obj, bleio_characteristic_get_descriptors);
-
-MP_PROPERTY_GETTER(bleio_characteristic_descriptors_obj,
-    (mp_obj_t)&bleio_characteristic_get_descriptors_obj);
+MP_PROPERTY_GETTER_FN(bleio_characteristic_descriptors_obj, bleio_characteristic_get_descriptors);
 
 //|     service: Service
 //|     """The Service this Characteristic is a part of."""
@@ -257,10 +246,8 @@ static mp_obj_t bleio_characteristic_get_service(mp_obj_t self_in) {
 
     return common_hal_bleio_characteristic_get_service(self);
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(bleio_characteristic_get_service_obj, bleio_characteristic_get_service);
 
-MP_PROPERTY_GETTER(bleio_characteristic_service_obj,
-    (mp_obj_t)&bleio_characteristic_get_service_obj);
+MP_PROPERTY_GETTER_FN(bleio_characteristic_service_obj, bleio_characteristic_get_service);
 
 //|     def set_cccd(self, *, notify: bool = False, indicate: bool = False) -> None:
 //|         """Set the remote characteristic's CCCD to enable or disable notification and indication.

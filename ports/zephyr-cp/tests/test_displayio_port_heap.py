@@ -55,6 +55,8 @@ for operation in operations:
 assert type(board.DISPLAY) is board_display_type
 board.DISPLAY.deinit()
 assert supervisor.runtime.display is None
+check_deinited(lambda: setattr(supervisor.runtime, 'display', board.DISPLAY))
+assert supervisor.runtime.display is None
 
 bus = fourwire.FourWire(board.SPI(), command=pin.P_10, chip_select=pin.P_11, reset=pin.P_12)
 assert bus
@@ -119,6 +121,7 @@ assert not bus
 for display in displays[1:] + [custom]:
     assert not display
     display.deinit()
+check_deinited(lambda: setattr(supervisor.runtime, 'display', custom))
 
 print('shared bus lifetime ok')
 while True:
@@ -307,6 +310,58 @@ else:
     assert supervisor.runtime.display is None
     assert not board.DISPLAY
     print('built-in survived both reloads')
+time.sleep(1)
+"""
+
+
+SUBCLASS_AND_RELEASED_BUILTIN_CODE = """\
+import board
+import busdisplay
+import fourwire
+import supervisor
+import time
+from microcontroller import pin
+
+try:
+    with open('display-run.txt', 'r') as f:
+        run = int(f.read()) + 1
+except OSError:
+    run = 0
+with open('display-run.txt', 'w') as f:
+    f.write(str(run))
+
+if run == 0:
+    class CustomDisplay(busdisplay.BusDisplay):
+        pass
+
+    bus = fourwire.FourWire(board.SPI(), command=pin.P_10, chip_select=pin.P_11)
+    custom = CustomDisplay(bus, b'', width=64, height=64, auto_refresh=False)
+    supervisor.runtime.display = custom
+    # In the same run, the assigned object comes back.
+    assert supervisor.runtime.display is custom
+    # Release the built-in display while it is not the primary display.
+    assert board.DISPLAY
+    board.DISPLAY.deinit()
+    assert not board.DISPLAY
+    print('subclass primary set, built-in released')
+else:
+    # The subclass object belonged to the old VM. The primary display is now
+    # a plain object of its native type.
+    primary = supervisor.runtime.display
+    assert type(primary) is busdisplay.BusDisplay
+    assert primary.width == 64
+    # A released built-in display stays released until a hard reset.
+    assert not board.DISPLAY
+    try:
+        supervisor.runtime.display = board.DISPLAY
+        raise AssertionError('released display assigned')
+    except ValueError:
+        pass
+    assert supervisor.runtime.display is primary
+    bus = primary.bus
+    primary.deinit()
+    bus.deinit()
+    print('subclass read back as native type, built-in still released')
 time.sleep(1)
 """
 
@@ -606,6 +661,22 @@ def test_builtin_survives_with_different_or_no_primary(circuitpython):
     circuitpython.serial.wait_for("primary cleared before reload")
     circuitpython.serial.write("\x04")
     circuitpython.serial.wait_for("built-in survived both reloads")
+    circuitpython.wait_until_done()
+    assert "Traceback" not in circuitpython.serial.all_output
+
+
+@pytest.mark.parametrize(
+    "board",
+    ["native_native_sim", "native_native_sim_asan", "native_native_sim_lvgl_asan"],
+    indirect=True,
+)
+@pytest.mark.circuitpy_drive({"code.py": SUBCLASS_AND_RELEASED_BUILTIN_CODE})
+@pytest.mark.port_resets(3)
+@pytest.mark.duration(20)
+def test_subclass_primary_and_released_builtin_across_reload(circuitpython):
+    circuitpython.serial.wait_for("subclass primary set, built-in released")
+    circuitpython.serial.write("\x04")
+    circuitpython.serial.wait_for("subclass read back as native type, built-in still released")
     circuitpython.wait_until_done()
     assert "Traceback" not in circuitpython.serial.all_output
 

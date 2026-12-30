@@ -28,8 +28,9 @@
 //|
 //|     This initializes an epaper display and connects it into CircuitPython. Unlike other
 //|     objects in CircuitPython, an EPaperDisplay stays active after your code finishes if it is
-//|     `supervisor.runtime.display <supervisor.Runtime.display>`, so that CircuitPython can use it. Otherwise, it is released
-//|     when your code finishes.
+//|     `supervisor.runtime.display <supervisor.Runtime.display>`, so that CircuitPython can use it as the terminal.
+//|     Otherwise, a user-created display is released when your code finishes. Built-in displays, such as
+//|     ``board.DISPLAY``, are preserved across code runs unless you call ``deinit()`` on them.
 //|
 //|     Most people should not use this class directly. Use a specific display driver instead that will
 //|     contain the startup and shutdown sequences at minimum.
@@ -386,8 +387,8 @@ static void check_for_deinit(epaperdisplay_epaperdisplay_obj_t *self) {
 //|         If the display uses ``lag_frames`` and can't get its bus, this waits up to 30 seconds
 //|         for the panel and bus before continuing. It does not raise.
 //|
-//|         To release a built-in display, or a display kept from an earlier run,
-//|         use ``supervisor.runtime.display.deinit()``.
+//|         To release a built-in display, use ``board.DISPLAY.deinit()``.
+//|         To release a display kept from an earlier run, use ``supervisor.runtime.display.deinit()``.
 //|         """
 //|         ...
 //|
@@ -555,10 +556,9 @@ static mp_obj_t epaperdisplay_epaperdisplay_obj_get_time_to_refresh(mp_obj_t sel
     // Make sure non-zero values are always more than zero (the float conversion may round down.)
     return mp_obj_new_float((refresh_ms + 100) / 1000.0);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(epaperdisplay_epaperdisplay_get_time_to_refresh_obj, epaperdisplay_epaperdisplay_obj_get_time_to_refresh);
 
-MP_PROPERTY_GETTER(epaperdisplay_epaperdisplay_time_to_refresh_obj,
-    (mp_obj_t)&epaperdisplay_epaperdisplay_get_time_to_refresh_obj);
+MP_PROPERTY_GETTER_FN(epaperdisplay_epaperdisplay_time_to_refresh_obj,
+    epaperdisplay_epaperdisplay_obj_get_time_to_refresh);
 
 //|     busy: bool
 //|     """True when the display is refreshing. This uses the ``busy_pin`` when available or the
@@ -569,10 +569,9 @@ static mp_obj_t epaperdisplay_epaperdisplay_obj_get_busy(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_epaperdisplay_epaperdisplay_get_busy(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(epaperdisplay_epaperdisplay_get_busy_obj, epaperdisplay_epaperdisplay_obj_get_busy);
 
-MP_PROPERTY_GETTER(epaperdisplay_epaperdisplay_busy_obj,
-    (mp_obj_t)&epaperdisplay_epaperdisplay_get_busy_obj);
+MP_PROPERTY_GETTER_FN(epaperdisplay_epaperdisplay_busy_obj,
+    epaperdisplay_epaperdisplay_obj_get_busy);
 
 //|     width: int
 //|     """Gets the width of the display in pixels"""
@@ -581,10 +580,9 @@ static mp_obj_t epaperdisplay_epaperdisplay_obj_get_width(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_epaperdisplay_epaperdisplay_get_width(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(epaperdisplay_epaperdisplay_get_width_obj, epaperdisplay_epaperdisplay_obj_get_width);
 
-MP_PROPERTY_GETTER(epaperdisplay_epaperdisplay_width_obj,
-    (mp_obj_t)&epaperdisplay_epaperdisplay_get_width_obj);
+MP_PROPERTY_GETTER_FN(epaperdisplay_epaperdisplay_width_obj,
+    epaperdisplay_epaperdisplay_obj_get_width);
 
 //|     height: int
 //|     """Gets the height of the display in pixels"""
@@ -593,10 +591,9 @@ static mp_obj_t epaperdisplay_epaperdisplay_obj_get_height(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_epaperdisplay_epaperdisplay_get_height(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(epaperdisplay_epaperdisplay_get_height_obj, epaperdisplay_epaperdisplay_obj_get_height);
 
-MP_PROPERTY_GETTER(epaperdisplay_epaperdisplay_height_obj,
-    (mp_obj_t)&epaperdisplay_epaperdisplay_get_height_obj);
+MP_PROPERTY_GETTER_FN(epaperdisplay_epaperdisplay_height_obj,
+    epaperdisplay_epaperdisplay_obj_get_height);
 
 //|     rotation: int
 //|     """The rotation of the display as an int in degrees."""
@@ -605,19 +602,17 @@ static mp_obj_t epaperdisplay_epaperdisplay_obj_get_rotation(mp_obj_t self_in) {
     check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(common_hal_epaperdisplay_epaperdisplay_get_rotation(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(epaperdisplay_epaperdisplay_get_rotation_obj, epaperdisplay_epaperdisplay_obj_get_rotation);
 static mp_obj_t epaperdisplay_epaperdisplay_obj_set_rotation(mp_obj_t self_in, mp_obj_t value) {
     epaperdisplay_epaperdisplay_obj_t *self = native_display(self_in);
     check_for_deinit(self);
     common_hal_epaperdisplay_epaperdisplay_set_rotation(self, mp_obj_get_int(value));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(epaperdisplay_epaperdisplay_set_rotation_obj, epaperdisplay_epaperdisplay_obj_set_rotation);
 
 
-MP_PROPERTY_GETSET(epaperdisplay_epaperdisplay_rotation_obj,
-    (mp_obj_t)&epaperdisplay_epaperdisplay_get_rotation_obj,
-    (mp_obj_t)&epaperdisplay_epaperdisplay_set_rotation_obj);
+MP_PROPERTY_GETSET_FN(epaperdisplay_epaperdisplay_rotation_obj,
+    epaperdisplay_epaperdisplay_obj_get_rotation,
+    epaperdisplay_epaperdisplay_obj_set_rotation);
 
 //|     bus: _DisplayBus
 //|     """The bus being used by the display"""
@@ -627,10 +622,8 @@ static mp_obj_t epaperdisplay_epaperdisplay_obj_get_bus(mp_obj_t self_in) {
     check_for_deinit(self);
     return common_hal_epaperdisplay_epaperdisplay_get_bus(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(epaperdisplay_epaperdisplay_get_bus_obj, epaperdisplay_epaperdisplay_obj_get_bus);
 
-MP_PROPERTY_GETTER(epaperdisplay_epaperdisplay_bus_obj,
-    (mp_obj_t)&epaperdisplay_epaperdisplay_get_bus_obj);
+MP_PROPERTY_GETTER_FN(epaperdisplay_epaperdisplay_bus_obj, epaperdisplay_epaperdisplay_obj_get_bus);
 
 //|     root_group: displayio.Group
 //|     """The root group on the epaper display.
@@ -644,7 +637,6 @@ static mp_obj_t epaperdisplay_epaperdisplay_obj_get_root_group(mp_obj_t self_in)
     check_for_deinit(self);
     return common_hal_epaperdisplay_epaperdisplay_get_root_group(self);
 }
-MP_DEFINE_CONST_FUN_OBJ_1(epaperdisplay_epaperdisplay_get_root_group_obj, epaperdisplay_epaperdisplay_obj_get_root_group);
 
 static mp_obj_t epaperdisplay_epaperdisplay_obj_set_root_group(mp_obj_t self_in, mp_obj_t group_in) {
     epaperdisplay_epaperdisplay_obj_t *self = native_display(self_in);
@@ -657,11 +649,10 @@ static mp_obj_t epaperdisplay_epaperdisplay_obj_set_root_group(mp_obj_t self_in,
     common_hal_epaperdisplay_epaperdisplay_set_root_group(self, group);
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(epaperdisplay_epaperdisplay_set_root_group_obj, epaperdisplay_epaperdisplay_obj_set_root_group);
 
-MP_PROPERTY_GETSET(epaperdisplay_epaperdisplay_root_group_obj,
-    (mp_obj_t)&epaperdisplay_epaperdisplay_get_root_group_obj,
-    (mp_obj_t)&epaperdisplay_epaperdisplay_set_root_group_obj);
+MP_PROPERTY_GETSET_FN(epaperdisplay_epaperdisplay_root_group_obj,
+    epaperdisplay_epaperdisplay_obj_get_root_group,
+    epaperdisplay_epaperdisplay_obj_set_root_group);
 
 static const mp_rom_map_elem_t epaperdisplay_epaperdisplay_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_deinit), MP_ROM_PTR(&epaperdisplay_epaperdisplay_deinit_obj) },

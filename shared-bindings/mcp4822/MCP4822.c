@@ -166,10 +166,8 @@ static mp_obj_t mcp4822_mcp4822_obj_get_playing(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_mcp4822_mcp4822_get_playing(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(mcp4822_mcp4822_get_playing_obj, mcp4822_mcp4822_obj_get_playing);
 
-MP_PROPERTY_GETTER(mcp4822_mcp4822_playing_obj,
-    (mp_obj_t)&mcp4822_mcp4822_get_playing_obj);
+MP_PROPERTY_GETTER_FN(mcp4822_mcp4822_playing_obj, mcp4822_mcp4822_obj_get_playing);
 
 //|     def pause(self) -> None:
 //|         """Stops playback temporarily while remembering the position. Use `resume` to resume playback."""
@@ -212,10 +210,8 @@ static mp_obj_t mcp4822_mcp4822_obj_get_paused(mp_obj_t self_in) {
     check_for_deinit(self);
     return mp_obj_new_bool(common_hal_mcp4822_mcp4822_get_paused(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(mcp4822_mcp4822_get_paused_obj, mcp4822_mcp4822_obj_get_paused);
 
-MP_PROPERTY_GETTER(mcp4822_mcp4822_paused_obj,
-    (mp_obj_t)&mcp4822_mcp4822_get_paused_obj);
+MP_PROPERTY_GETTER_FN(mcp4822_mcp4822_paused_obj, mcp4822_mcp4822_obj_get_paused);
 
 static const mp_rom_map_elem_t mcp4822_mcp4822_locals_dict_table[] = {
     // Methods

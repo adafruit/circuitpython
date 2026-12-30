@@ -129,10 +129,8 @@ static mp_obj_t audiosample_obj_get_channel_count(mp_obj_t self_in) {
     audiosample_check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(audiosample_get_channel_count(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiosample_get_channel_count_obj, audiosample_obj_get_channel_count);
 
-MP_PROPERTY_GETTER(audiosample_channel_count_obj,
-    (mp_obj_t)&audiosample_get_channel_count_obj);
+MP_PROPERTY_GETTER_FN(audiosample_channel_count_obj, audiosample_obj_get_channel_count);
 
 
 // common implementation of bits_per_sample property for audio samples
@@ -141,10 +139,8 @@ static mp_obj_t audiosample_obj_get_bits_per_sample(mp_obj_t self_in) {
     audiosample_check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(audiosample_get_bits_per_sample(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiosample_get_bits_per_sample_obj, audiosample_obj_get_bits_per_sample);
 
-MP_PROPERTY_GETTER(audiosample_bits_per_sample_obj,
-    (mp_obj_t)&audiosample_get_bits_per_sample_obj);
+MP_PROPERTY_GETTER_FN(audiosample_bits_per_sample_obj, audiosample_obj_get_bits_per_sample);
 
 // common implementation of sample_rate property for audio samples
 static mp_obj_t audiosample_obj_get_sample_rate(mp_obj_t self_in) {
@@ -152,7 +148,6 @@ static mp_obj_t audiosample_obj_get_sample_rate(mp_obj_t self_in) {
     audiosample_check_for_deinit(self);
     return MP_OBJ_NEW_SMALL_INT(audiosample_get_sample_rate(audiosample_check(self_in)));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(audiosample_get_sample_rate_obj, audiosample_obj_get_sample_rate);
 
 static mp_obj_t audiosample_obj_set_sample_rate(mp_obj_t self_in, mp_obj_t sample_rate) {
     audiosample_base_t *self = MP_OBJ_TO_PTR(self_in);
@@ -161,10 +156,9 @@ static mp_obj_t audiosample_obj_set_sample_rate(mp_obj_t self_in, mp_obj_t sampl
         (uint32_t)mp_arg_validate_int_min(mp_obj_get_int(sample_rate), 1, MP_QSTR_sample_rate));
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(audiosample_set_sample_rate_obj, audiosample_obj_set_sample_rate);
 
-MP_PROPERTY_GETSET(audiosample_sample_rate_obj,
-    (mp_obj_t)&audiosample_get_sample_rate_obj,
-    (mp_obj_t)&audiosample_set_sample_rate_obj);
+MP_PROPERTY_GETSET_FN(audiosample_sample_rate_obj,
+    audiosample_obj_get_sample_rate,
+    audiosample_obj_set_sample_rate);
 
 MP_REGISTER_MODULE(MP_QSTR_audiocore, audiocore_module);

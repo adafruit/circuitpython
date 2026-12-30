@@ -66,7 +66,6 @@ static mp_obj_t displayio_colorconverter_obj_get_dither(mp_obj_t self_in) {
     displayio_colorconverter_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_bool(common_hal_displayio_colorconverter_get_dither(self));
 }
-MP_DEFINE_CONST_FUN_OBJ_1(displayio_colorconverter_get_dither_obj, displayio_colorconverter_obj_get_dither);
 
 static mp_obj_t displayio_colorconverter_obj_set_dither(mp_obj_t self_in, mp_obj_t dither) {
     displayio_colorconverter_t *self = MP_OBJ_TO_PTR(self_in);
@@ -75,11 +74,10 @@ static mp_obj_t displayio_colorconverter_obj_set_dither(mp_obj_t self_in, mp_obj
 
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_2(displayio_colorconverter_set_dither_obj, displayio_colorconverter_obj_set_dither);
 
-MP_PROPERTY_GETSET(displayio_colorconverter_dither_obj,
-    (mp_obj_t)&displayio_colorconverter_get_dither_obj,
-    (mp_obj_t)&displayio_colorconverter_set_dither_obj);
+MP_PROPERTY_GETSET_FN(displayio_colorconverter_dither_obj,
+    displayio_colorconverter_obj_get_dither,
+    displayio_colorconverter_obj_set_dither);
 
 //|     def make_transparent(self, color: int) -> None:
 //|         """Set the transparent color or index for the ColorConverter. This will
