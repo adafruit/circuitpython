@@ -292,7 +292,7 @@ static bool usb_build_configuration_descriptor(void) {
 
 // str must not be on the heap.
 void usb_add_interface_name(uint8_t interface_string_index, const char *custom_name, const char *default_suffix) {
-    if (interface_string_index > MAX_INTERFACE_STRINGS) {
+    if (interface_string_index >= MAX_INTERFACE_STRINGS) {
         reset_into_safe_mode(SAFE_MODE_USB_TOO_MANY_INTERFACE_NAMES);
     }
 
@@ -400,7 +400,7 @@ uint8_t const *tud_descriptor_configuration_cb(uint8_t index) {
 // Invoked when GET STRING DESCRIPTOR request is received.
 // Application return pointer to descriptor, whose contents must exist long enough for transfer to complete
 uint16_t const *tud_descriptor_string_cb(uint8_t index, uint16_t langid) {
-    if (index > MAX_INTERFACE_STRINGS) {
+    if (index >= MAX_INTERFACE_STRINGS) {
         return NULL;
     }
     return collected_interface_strings[index].descriptor;

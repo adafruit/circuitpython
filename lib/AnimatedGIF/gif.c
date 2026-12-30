@@ -425,6 +425,14 @@ static int GIFParseInfo(GIFIMAGE *pPage, int bInfoOnly)
                     pPage->iError = GIF_DECODE_ERROR;
                     return 0;
             } /* switch */
+            // CIRCUITPY-CHANGE: the reader may leave the last byte of the file unread.
+            // If all the bytes before it are used up, no image can follow, and
+            // p[iOffset] is left over from an earlier read.
+            if (iOffset >= iBytesRead && pPage->GIFFile.iPos >= pPage->GIFFile.iSize-1)
+            {
+                pPage->iError = GIF_EMPTY_FRAME;
+                return 1;
+            }
         }
         else // invalid byte, stop decoding
         {

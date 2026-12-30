@@ -30,4 +30,7 @@ void common_hal_synthio_biquad_set_frequency(synthio_biquad_t *self, mp_obj_t fr
 
 synthio_filter_mode common_hal_synthio_biquad_get_mode(synthio_biquad_t *self);
 
+// Fills coefficients with a1, a2, b0, b1, b2, normalized so that a0 is 1.
+void common_hal_synthio_biquad_get_coefficients(synthio_biquad_t *self, mp_float_t sample_rate, mp_float_t coefficients[5]);
+
 mp_obj_t common_hal_synthio_biquad_new(synthio_filter_mode mode);

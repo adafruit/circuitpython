@@ -341,7 +341,7 @@ hci_result_t hci_poll_for_incoming_pkt(void) {
             return HCI_OK;
         }
         if (errcode) {
-            if (errcode == EAGAIN) {
+            if (errcode == MP_EAGAIN) {
                 continue;
             }
             hci_poll_in_progress = false;

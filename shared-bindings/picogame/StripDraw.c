@@ -39,10 +39,10 @@
 //|
 //|     ``(vx, vy)`` is the view origin in screen coordinates and ``(vw, vh)`` is
 //|     its size: to draw a screen point ``(sx, sy)``, draw at ``(sx - vx, sy - vy)``
-//|     in ``view``. The view may span the full render-region width even when the
-//|     layer is narrower (the layer's rectangle only limits which rows are drawn),
-//|     so fill your own rectangle with :py:meth:`Canvas.fill_rect` rather than
-//|     ``view.clear()``, which fills the whole width.
+//|     in ``view``. The callback runs only for regions that meet the layer's
+//|     rectangle, but the view may span the full render-region width even when the
+//|     layer is narrower, so fill your own rectangle with :py:meth:`Canvas.fill_rect`
+//|     rather than ``view.clear()``, which fills the whole width.
 //|
 //|     Moving or resizing the layer by assigning :py:attr:`x`, :py:attr:`y`,
 //|     :py:attr:`width` or :py:attr:`height` can leave the old area stale; call
