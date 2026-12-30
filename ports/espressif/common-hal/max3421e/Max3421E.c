@@ -28,14 +28,19 @@
 // waiting for more device tasks. The stack is allocated on first use when the
 // task is started.
 TaskHandle_t usb_host_task_handle;
+static volatile bool usb_host_task_running;
 
 static void usb_host_task(void *param) {
     (void)param;
-    // RTOS forever loop
-    while (1) {
-        tuh_task();
+    // tuh_task() returns true after tuh_task_stop(), and also before tuh_init(),
+    // which runs after this task starts.
+    while (!(tuh_task() && tuh_inited())) {
         vTaskDelay(1);
     }
+    // TinyUSB must be deinited from the task that runs tuh_task(), after it returns.
+    tuh_deinit(CIRCUITPY_USB_MAX3421_INSTANCE);
+    usb_host_task_running = false;
+    vTaskDelete(NULL);
 }
 
 static void _interrupt_wrapper(void *arg) {
@@ -47,6 +52,7 @@ void common_hal_max3421e_max3421e_init_irq(max3421e_max3421e_obj_t *self) {
 
     // Pin the USB task to the same core as CircuitPython. This way we leave
     // the other core for networking.
+    usb_host_task_running = true;
     BaseType_t base_type = xTaskCreatePinnedToCore(usb_host_task,
         "usbh",
         USBH_STACK_SIZE,
@@ -80,11 +86,19 @@ void common_hal_max3421e_max3421e_init_irq(max3421e_max3421e_obj_t *self) {
 }
 
 void common_hal_max3421e_max3421e_deinit_irq(max3421e_max3421e_obj_t *self) {
+    if (tuh_task_stop()) {
+        while (usb_host_task_running) {
+            vTaskDelay(1);
+        }
+    } else {
+        // tuh_init() failed, so the task is only waiting in vTaskDelay().
+        vTaskDelete(usb_host_task_handle);
+    }
+
+    // The task uses the interrupt until it is done, so remove the handler last.
     const mcu_pin_obj_t *pin = self->irq.pin;
     gpio_isr_handler_remove(pin->number);
     // Leave the GPIO ISR service installed: other objects may have handlers on it.
-
-    vTaskDelete(usb_host_task_handle);
 }
 
 // Enable or disable the irq interrupt.
