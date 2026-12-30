@@ -141,6 +141,7 @@ static void _setup_sleep_alarms(bool deep_sleep, size_t n_alarms, const mp_obj_t
     #endif
 }
 
+#if CONFIG_PM_ENABLE
 // How often to recheck whether we can light sleep, in 1/1024 second ticks.
 #define LIGHT_SLEEP_RECHECK_TICKS (128)
 
@@ -175,12 +176,14 @@ static bool _usb_host_active(void) {
     return false;
     #endif
 }
+#endif // CONFIG_PM_ENABLE
 
 mp_obj_t common_hal_alarm_light_sleep_until_alarms(size_t n_alarms, const mp_obj_t *alarms) {
     _setup_sleep_alarms(false, n_alarms, alarms);
 
     mp_obj_t wake_alarm = mp_const_none;
 
+    #if CONFIG_PM_ENABLE
     // Slow the CPU when idle, and let the IDF enter light sleep automatically when
     // nothing needs to stay awake. APB peripherals run at full speed down to 80 MHz.
     esp_pm_config_t old_pm;
@@ -198,6 +201,7 @@ mp_obj_t common_hal_alarm_light_sleep_until_alarms(size_t n_alarms, const mp_obj
     _console_uart_woke_us = false;
     uint64_t awake_until = 0;
     #endif
+    #endif // CONFIG_PM_ENABLE
 
     // We cannot esp_light_sleep_start() here because it shuts down all non-RTC peripherals.
     while (!mp_hal_is_interrupted()) {
@@ -223,6 +227,7 @@ mp_obj_t common_hal_alarm_light_sleep_until_alarms(size_t n_alarms, const mp_obj
             shared_alarm_save_wake_alarm(wake_alarm);
             break;
         }
+        #if CONFIG_PM_ENABLE
         // The host may suspend the bus or go away while we wait, so recheck.
         bool allow_light_sleep = !_usb_host_active();
         #if CIRCUITPY_CONSOLE_UART
@@ -240,13 +245,16 @@ mp_obj_t common_hal_alarm_light_sleep_until_alarms(size_t n_alarms, const mp_obj
         if (!allow_light_sleep) {
             port_interrupt_after_ticks(LIGHT_SLEEP_RECHECK_TICKS);
         }
+        #endif
         port_idle_until_interrupt();
     }
 
+    #if CONFIG_PM_ENABLE
     ESP_ERROR_CHECK_WITHOUT_ABORT(esp_pm_configure(&old_pm));
     #if CIRCUITPY_CONSOLE_UART
     esp_pm_light_sleep_unregister_cbs(&callbacks);
     #endif
+    #endif // CONFIG_PM_ENABLE
 
     if (mp_hal_is_interrupted()) {
         return mp_const_none; // Shouldn't be given to python code because exception handling should kick in.
