@@ -37,6 +37,12 @@
 
 #if CIRCUITPY_TINYUSB && CIRCUITPY_USB_DEVICE
 #include "tusb.h"
+#if defined(CONFIG_IDF_TARGET_ESP32S2) || defined(CONFIG_IDF_TARGET_ESP32S3)
+#include "soc/usb_pins.h"
+// USB can't wake us itself on these chips. D+ is pulled up while the bus is idle, and goes
+// low when a host resumes or resets the bus, so use it as a wakeup pin.
+#define USB_WAKEUP_PIN (USBPHY_DP_NUM)
+#endif
 #elif CIRCUITPY_ESP_USB_SERIAL_JTAG
 #include "driver/usb_serial_jtag.h"
 #endif
@@ -44,7 +50,6 @@
 #if CIRCUITPY_CONSOLE_UART
 #include "common-hal/busio/UART.h"
 extern busio_uart_obj_t console_uart;
-extern TaskHandle_t circuitpython_task;
 #endif
 
 // Singleton instance of SleepMemory.
@@ -141,29 +146,29 @@ static void _setup_sleep_alarms(bool deep_sleep, size_t n_alarms, const mp_obj_t
     #endif
 }
 
-#if CONFIG_PM_ENABLE
+#ifdef CONFIG_PM_ENABLE
 // How often to recheck whether we can light sleep, in 1/1024 second ticks.
 #define LIGHT_SLEEP_RECHECK_TICKS (128)
 
 // Rising edges on the console RX pin that wake us. 3 is the smallest value the IDF allows.
 #define CONSOLE_UART_WAKEUP_EDGES (3)
 
-// How long to stay awake after console input, in 1/1024 second ticks. The characters that
-// wake us are lost, so this gives the user time to type more, such as another ctrl-C.
-#define CONSOLE_UART_AWAKE_TICKS (5 * 1024)
+// How long to stay awake after console input or USB activity, in 1/1024 second ticks.
+// Console characters that wake us are lost, so this gives the user time to type more, such
+// as another ctrl-C. It also gives a USB host time to enumerate us.
+#define ACTIVITY_AWAKE_TICKS (5 * 1024)
 
-#if CIRCUITPY_CONSOLE_UART
-static volatile bool _console_uart_woke_us;
+extern TaskHandle_t circuitpython_task;
+static volatile bool _activity_woke_us;
 
 // Called from the idle task with interrupts disabled, so don't block or yield.
 static esp_err_t _light_sleep_exit_cb(int64_t sleep_time_us, void *arg) {
-    if (esp_sleep_get_wakeup_causes() & (1 << ESP_SLEEP_WAKEUP_UART)) {
-        _console_uart_woke_us = true;
+    if (esp_sleep_get_wakeup_causes() & ((1 << ESP_SLEEP_WAKEUP_UART) | (1 << ESP_SLEEP_WAKEUP_GPIO))) {
+        _activity_woke_us = true;
         vTaskNotifyGiveFromISR(circuitpython_task, NULL);
     }
     return ESP_OK;
 }
-#endif
 
 // USB stops working in light sleep, and a host that gets no answer may reset or
 // power cycle the board. So, only sleep when no host is using the bus.
@@ -183,7 +188,7 @@ mp_obj_t common_hal_alarm_light_sleep_until_alarms(size_t n_alarms, const mp_obj
 
     mp_obj_t wake_alarm = mp_const_none;
 
-    #if CONFIG_PM_ENABLE
+    #ifdef CONFIG_PM_ENABLE
     // Slow the CPU when idle, and let the IDF enter light sleep automatically when
     // nothing needs to stay awake. APB peripherals run at full speed down to 80 MHz.
     esp_pm_config_t old_pm;
@@ -193,14 +198,19 @@ mp_obj_t common_hal_alarm_light_sleep_until_alarms(size_t n_alarms, const mp_obj
     ESP_ERROR_CHECK_WITHOUT_ABORT(esp_pm_configure(&pm));
 
     #if CIRCUITPY_CONSOLE_UART
-    // Let console input wake us.
     uart_set_wakeup_threshold(console_uart.uart_num, CONSOLE_UART_WAKEUP_EDGES);
     esp_sleep_enable_uart_wakeup(console_uart.uart_num);
+    #endif
+    #ifdef USB_WAKEUP_PIN
+    gpio_input_enable(USB_WAKEUP_PIN);
+    gpio_sleep_sel_dis(USB_WAKEUP_PIN);
+    gpio_wakeup_enable(USB_WAKEUP_PIN, GPIO_INTR_LOW_LEVEL);
+    esp_sleep_enable_gpio_wakeup();
+    #endif
     esp_pm_sleep_cbs_register_config_t callbacks = { .exit_cb = _light_sleep_exit_cb };
     esp_pm_light_sleep_register_cbs(&callbacks);
-    _console_uart_woke_us = false;
+    _activity_woke_us = false;
     uint64_t awake_until = 0;
-    #endif
     #endif // CONFIG_PM_ENABLE
 
     // We cannot esp_light_sleep_start() here because it shuts down all non-RTC peripherals.
@@ -227,17 +237,14 @@ mp_obj_t common_hal_alarm_light_sleep_until_alarms(size_t n_alarms, const mp_obj
             shared_alarm_save_wake_alarm(wake_alarm);
             break;
         }
-        #if CONFIG_PM_ENABLE
+        #ifdef CONFIG_PM_ENABLE
         // The host may suspend the bus or go away while we wait, so recheck.
-        bool allow_light_sleep = !_usb_host_active();
-        #if CIRCUITPY_CONSOLE_UART
         const uint64_t now = port_get_raw_ticks(NULL);
-        if (_console_uart_woke_us) {
-            _console_uart_woke_us = false;
-            awake_until = now + CONSOLE_UART_AWAKE_TICKS;
+        if (_activity_woke_us) {
+            _activity_woke_us = false;
+            awake_until = now + ACTIVITY_AWAKE_TICKS;
         }
-        allow_light_sleep = allow_light_sleep && now >= awake_until;
-        #endif
+        const bool allow_light_sleep = !_usb_host_active() && now >= awake_until;
         if (pm.light_sleep_enable != allow_light_sleep) {
             pm.light_sleep_enable = allow_light_sleep;
             ESP_ERROR_CHECK_WITHOUT_ABORT(esp_pm_configure(&pm));
@@ -249,10 +256,11 @@ mp_obj_t common_hal_alarm_light_sleep_until_alarms(size_t n_alarms, const mp_obj
         port_idle_until_interrupt();
     }
 
-    #if CONFIG_PM_ENABLE
+    #ifdef CONFIG_PM_ENABLE
     ESP_ERROR_CHECK_WITHOUT_ABORT(esp_pm_configure(&old_pm));
-    #if CIRCUITPY_CONSOLE_UART
     esp_pm_light_sleep_unregister_cbs(&callbacks);
+    #ifdef USB_WAKEUP_PIN
+    gpio_wakeup_disable(USB_WAKEUP_PIN);
     #endif
     #endif // CONFIG_PM_ENABLE
 
