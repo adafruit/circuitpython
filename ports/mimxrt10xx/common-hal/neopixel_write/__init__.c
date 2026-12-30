@@ -45,6 +45,9 @@ void PLACE_IN_ITCM(common_hal_neopixel_write)(const digitalio_digitalinout_obj_t
 
     __disable_irq();
     // Use DWT in debug core. Usable when interrupts disabled, as opposed to Systick->VAL
+    // Enable it every time because a debugger may have turned it off.
+    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
     DWT->CYCCNT = 0;
 
     for (;;) {
