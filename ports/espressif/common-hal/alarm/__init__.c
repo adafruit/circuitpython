@@ -34,17 +34,33 @@
 #include "driver/gpio.h"
 #include "driver/uart.h"
 
-#if CIRCUITPY_TINYUSB && CIRCUITPY_USB_DEVICE
+#if CIRCUITPY_TINYUSB
 #include "tusb.h"
-#elif CIRCUITPY_ESP_USB_SERIAL_JTAG
+#endif
+#if CIRCUITPY_ESP_USB_SERIAL_JTAG
 #include "driver/usb_serial_jtag.h"
 #endif
 
-// USB can't wake us itself. D+ is pulled up while the bus is idle, and goes low when a host
-// resumes or resets the bus, so use it as a wakeup pin.
+// The high speed USB peripheral can wake us itself.
+#if defined(SOC_PM_SUPPORT_USB_WAKEUP) && CIRCUITPY_USB_DEVICE && CIRCUITPY_USB_DEVICE_HIGH_SPEED
+#include "esp_private/usb_phy.h"
+#define USB_HIGH_SPEED_WAKEUP (1)
+#else
+#define USB_HIGH_SPEED_WAKEUP (0)
+#endif
+
+// Other USB peripherals can't wake us. D+ is pulled up while the bus is idle, and goes low
+// when a host resumes or resets the bus, so use it as a wakeup pin.
 #if defined(CONFIG_IDF_TARGET_ESP32S2) || defined(CONFIG_IDF_TARGET_ESP32S3)
 #include "soc/usb_pins.h"
 #define USB_WAKEUP_PIN (USBPHY_DP_NUM)
+#elif defined(CONFIG_IDF_TARGET_ESP32P4) && CIRCUITPY_USB_DEVICE && !USB_HIGH_SPEED_WAKEUP
+#include "soc/io_mux_reg.h"
+#if CIRCUITPY_ESP32P4_SWAP_LSFS
+#define USB_WAKEUP_PIN (USB_USJ_INT_PHY_DP_GPIO_NUM)
+#else
+#define USB_WAKEUP_PIN (USB_OTG_INT_PHY_DP_GPIO_NUM)
+#endif
 #elif CIRCUITPY_ESP_USB_SERIAL_JTAG && !(CIRCUITPY_TINYUSB && CIRCUITPY_USB_DEVICE)
 #include "soc/io_mux_reg.h"
 #define USB_WAKEUP_PIN (USB_INT_PHY0_DP_GPIO_NUM)
@@ -163,11 +179,25 @@ static void _setup_sleep_alarms(bool deep_sleep, size_t n_alarms, const mp_obj_t
 extern TaskHandle_t circuitpython_task;
 static volatile bool _activity_woke_us;
 
-// Called from the idle task with interrupts disabled, so don't block or yield.
+// These are called from the idle task with interrupts disabled, so don't block or yield.
+#if USB_HIGH_SPEED_WAKEUP
+static esp_err_t _light_sleep_enter_cb(int64_t sleep_time_us, void *arg) {
+    // The USB peripheral only wakes us when it knows that the bus is suspended.
+    usb_phy_set_otg_suspend_state(true);
+    return ESP_OK;
+}
+#endif
+
 static esp_err_t _light_sleep_exit_cb(int64_t sleep_time_us, void *arg) {
+    #if USB_HIGH_SPEED_WAKEUP
+    usb_phy_set_otg_suspend_state(false);
+    usb_phy_clear_otg_wakeup_status();
+    #endif
     // The time is 0, and the cause is an old one, when we didn't actually sleep.
     if (sleep_time_us > 0 &&
-        esp_sleep_get_wakeup_causes() & ((1 << ESP_SLEEP_WAKEUP_UART) | (1 << ESP_SLEEP_WAKEUP_GPIO))) {
+        esp_sleep_get_wakeup_causes() & ((1 << ESP_SLEEP_WAKEUP_UART) |
+                                         (1 << ESP_SLEEP_WAKEUP_GPIO) |
+                                         (1 << ESP_SLEEP_WAKEUP_USB))) {
         _activity_woke_us = true;
         vTaskNotifyGiveFromISR(circuitpython_task, NULL);
     }
@@ -237,7 +267,17 @@ mp_obj_t common_hal_alarm_light_sleep_until_alarms(size_t n_alarms, const mp_obj
     gpio_wakeup_enable(USB_WAKEUP_PIN, GPIO_INTR_LOW_LEVEL);
     esp_sleep_enable_gpio_wakeup();
     #endif
-    esp_pm_sleep_cbs_register_config_t callbacks = { .exit_cb = _light_sleep_exit_cb };
+    #if USB_HIGH_SPEED_WAKEUP
+    esp_sleep_enable_usb_wakeup();
+    // USB loses its state without power.
+    esp_sleep_pd_config(ESP_PD_DOMAIN_CNNT, ESP_PD_OPTION_ON);
+    #endif
+    esp_pm_sleep_cbs_register_config_t callbacks = {
+        #if USB_HIGH_SPEED_WAKEUP
+        .enter_cb = _light_sleep_enter_cb,
+        #endif
+        .exit_cb = _light_sleep_exit_cb,
+    };
     esp_pm_light_sleep_register_cbs(&callbacks);
     _activity_woke_us = false;
     uint64_t awake_until = 0;
@@ -287,6 +327,9 @@ mp_obj_t common_hal_alarm_light_sleep_until_alarms(size_t n_alarms, const mp_obj
 
     ESP_ERROR_CHECK_WITHOUT_ABORT(esp_pm_configure(&old_pm));
     esp_pm_light_sleep_unregister_cbs(&callbacks);
+    #if USB_HIGH_SPEED_WAKEUP
+    esp_sleep_pd_config(ESP_PD_DOMAIN_CNNT, ESP_PD_OPTION_AUTO);
+    #endif
     #if defined(USB_WAKEUP_PIN)
     gpio_wakeup_disable(USB_WAKEUP_PIN);
     #endif
