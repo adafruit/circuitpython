@@ -239,12 +239,11 @@ static void _claim_spi_ram_flash_pins(void) {
 #endif // CONFIG_IDF_TARGET_ESP32
 
 safe_mode_t port_init(void) {
-    esp_timer_create_args_t args;
+    esp_timer_create_args_t args = {0};
     args.callback = &tick_timer_cb;
     args.arg = NULL;
     args.dispatch_method = ESP_TIMER_TASK;
     args.name = "CircuitPython Tick";
-    args.skip_unhandled_events = true;
     esp_timer_create(&args, &_tick_timer);
 
     args.callback = &sleep_timer_cb;

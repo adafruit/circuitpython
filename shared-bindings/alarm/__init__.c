@@ -91,10 +91,12 @@ static void validate_objs_are_alarms(size_t n_args, const mp_obj_t *objs) {
 //|     it may be necessary to disconnect from the host.
 //|
 //|     .. note::
-//|       On Espressif chips, a `busio.UART` with an ``rx`` pin, a `pwmio.PWMOut`, and other
-//|       peripherals that are running also prevent light sleep. So does Bluetooth on some chips.
+//|       On Espressif chips, only time and pin alarms allow light sleep. A `pwmio.PWMOut`, which
+//|       may control a display's backlight, a `busio.UART` with an ``rx`` pin, and other
+//|       peripherals that are running prevent it. So does Bluetooth on some chips.
 //|       On a board without native USB, the BLE workflow may be on by default. To save the most
 //|       power, set `supervisor.runtime.ble_workflow` and ``_bleio.adapter.enabled`` to ``False``.
+//|       Pins that are in use stay as they are, so turn off anything you don't need.
 //|     """
 //|     ...
 //|
