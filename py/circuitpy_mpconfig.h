@@ -278,6 +278,9 @@ typedef long mp_off_t;
 
 #define MICROPY_PY_BUILTINS_FROZENSET         (CIRCUITPY_FULL_BUILD)
 
+// Support the two-argument form, next(iterator, default).
+#define MICROPY_PY_BUILTINS_NEXT2             (CIRCUITPY_FULL_BUILD)
+
 #ifndef MICROPY_PY_BUILTINS_NOTIMPLEMENTED
 #define MICROPY_PY_BUILTINS_NOTIMPLEMENTED    (CIRCUITPY_FULL_BUILD)
 #endif
