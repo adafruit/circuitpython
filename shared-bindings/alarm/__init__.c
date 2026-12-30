@@ -89,6 +89,12 @@ static void validate_objs_are_alarms(size_t n_args, const mp_obj_t *objs) {
 //|     and to edit the files in CIRCUITPY, which would not be possible in true light sleep.
 //|     Thus, to use light sleep and save significant power,
 //|     it may be necessary to disconnect from the host.
+//|
+//|     .. note::
+//|       On Espressif chips, a `busio.UART` with an ``rx`` pin, a `pwmio.PWMOut`, and other
+//|       peripherals that are running also prevent light sleep. So does Bluetooth on some chips.
+//|       On a board without native USB, the BLE workflow may be on by default. To save the most
+//|       power, set `supervisor.runtime.ble_workflow` and ``_bleio.adapter.enabled`` to ``False``.
 //|     """
 //|     ...
 //|
