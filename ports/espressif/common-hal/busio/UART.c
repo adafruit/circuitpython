@@ -18,9 +18,9 @@
 #include "py/mperrno.h"
 #include "py/runtime.h"
 #include "py/stream.h"
+#include "supervisor/light_sleep.h"
 #include "supervisor/port.h"
 #include "supervisor/shared/tick.h"
-#include "esp_sleep.h"
 
 static void uart_event_task(void *param) {
     busio_uart_obj_t *self = param;
@@ -228,8 +228,7 @@ void common_hal_busio_uart_construct(busio_uart_obj_t *self,
         uart_driver_delete(self->uart_num);
         mp_raise_RuntimeError(MP_ERROR_TEXT("UART init"));
     }
-    uart_set_wakeup_threshold(self->uart_num, 1);
-    esp_sleep_enable_uart_wakeup(self->uart_num);
+
     self->tx_pin = NULL;
     self->rx_pin = NULL;
     self->rts_pin = NULL;
@@ -249,6 +248,11 @@ void common_hal_busio_uart_construct(busio_uart_obj_t *self,
         claim_pin(rx);
         self->rx_pin = rx;
         rx_num = rx->number;
+        // Incoming data is lost in light sleep. The console may lose some, so that it
+        // doesn't always keep us awake.
+        if (!self->is_console) {
+            light_sleep_block();
+        }
     }
 
     if (have_rts) {
@@ -295,6 +299,9 @@ void common_hal_busio_uart_deinit(busio_uart_obj_t *self) {
     }
     vTaskDelete(self->event_task);
     uart_driver_delete(self->uart_num);
+    if (self->rx_pin != NULL && !self->is_console) {
+        light_sleep_unblock();
+    }
 
     common_hal_reset_pin(self->rx_pin);
     common_hal_reset_pin(self->tx_pin);
