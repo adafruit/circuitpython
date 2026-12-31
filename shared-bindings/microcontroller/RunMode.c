@@ -14,25 +14,17 @@
 //|         CircuitPython."""
 //|
 //|     NORMAL: RunMode
-//|     """Run CircuitPython as normal.
-//|
-//|     :type microcontroller.RunMode:"""
+//|     """Run CircuitPython as normal."""
 //|
 //|     SAFE_MODE: RunMode
 //|     """Run CircuitPython in safe mode. User code will not run and the
-//|     file system will be writeable over USB.
-//|
-//|     :type microcontroller.RunMode:"""
+//|     file system will be writeable over USB."""
 //|
 //|     UF2: RunMode
-//|     """Run the uf2 bootloader.
-//|
-//|     :type microcontroller.RunMode:"""
+//|     """Run the UF2 bootloader."""
 //|
 //|     BOOTLOADER: RunMode
-//|     """Run the default bootloader.
-//|
-//|     :type microcontroller.RunMode:"""
+//|     """Run the default bootloader."""
 //|
 //|
 const mp_obj_type_t mcu_runmode_type;
