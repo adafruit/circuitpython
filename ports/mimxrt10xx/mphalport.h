@@ -13,6 +13,12 @@
 
 #include "supervisor/shared/tick.h"
 
+#include "fsl_device_registers.h"
+
+// Write loaded native code out of the D-cache so the CPU can fetch it. Cache lines are 32 bytes.
+#define MP_HAL_CLEAN_DCACHE(addr, size) \
+        SCB_CleanDCache_by_Addr((uint32_t *)((uint32_t)(addr) & ~0x1fu), (size) + ((uint32_t)(addr) & 0x1fu))
+
 // Global millisecond tick count (driven by SysTick interrupt).
 static inline mp_uint_t mp_hal_ticks_ms(void) {
     return supervisor_ticks_ms32();
