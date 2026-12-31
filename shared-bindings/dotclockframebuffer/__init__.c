@@ -98,7 +98,7 @@ static mp_obj_t ioexpander_send_init_sequence(size_t n_args, const mp_obj_t *pos
     mp_get_buffer_raise(args[ARG_init_sequence].u_obj, &bufinfo_display_init_sequence, MP_BUFFER_READ);
 
     mp_arg_validate_int_range(i2c_address, 0, 127, MP_QSTR_i2c_address);
-    mp_arg_validate_int_range(gpio_data_len, 1, 2, MP_QSTR_gpio_dat_len);
+    mp_arg_validate_int_range(gpio_data_len, 1, 2, MP_QSTR_gpio_data_len);
 
     int max_bit = gpio_data_len * 8 - 1;
     mp_arg_validate_int_range(cs_bit, 0, max_bit, MP_QSTR_cs_bit);
