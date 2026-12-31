@@ -121,8 +121,8 @@ static mp_obj_t usb_core_find(size_t n_args, const mp_obj_t *pos_args, mp_map_t 
     enum { ARG_find_all, ARG_idVendor, ARG_idProduct };
     static const mp_arg_t allowed_args[] = {
         { MP_QSTR_find_all, MP_ARG_BOOL, {.u_bool = false} },
-        { MP_QSTR_idVendor, MP_ARG_OBJ, {.u_obj = mp_const_none} },
-        { MP_QSTR_idProduct, MP_ARG_OBJ, {.u_obj = mp_const_none} },
+        { MP_QSTR_idVendor, MP_ARG_OBJ | MP_ARG_KW_ONLY, {.u_obj = mp_const_none} },
+        { MP_QSTR_idProduct, MP_ARG_OBJ | MP_ARG_KW_ONLY, {.u_obj = mp_const_none} },
     };
     mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
     mp_arg_parse_all(n_args, pos_args, kw_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
