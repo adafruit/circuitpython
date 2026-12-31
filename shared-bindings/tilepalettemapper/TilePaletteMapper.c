@@ -26,7 +26,7 @@
 //|         pixel_shader: Union[displayio.Palette, displayio.ColorConverter],
 //|         input_color_count: int,
 //|     ) -> None:
-//|         """Create a TilePaletteMApper object to store a set of color mappings for tiles.
+//|         """Create a TilePaletteMapper object to store a set of color mappings for tiles.
 //|
 //|         :param Union[displayio.Palette, displayio.ColorConverter] pixel_shader:
 //|           The palette or ColorConverter to get mapped colors from.
