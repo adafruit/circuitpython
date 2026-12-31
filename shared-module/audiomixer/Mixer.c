@@ -173,6 +173,11 @@ static inline uint32_t copy16msb(uint32_t val) {
     #endif
 }
 
+// Exchange the two 16-bit halves of a word, which are the left and right channels of a stereo frame.
+static inline uint32_t swap16(uint32_t val) {
+    return (val << 16) | (val >> 16);
+}
+
 #if CIRCUITPY_AUDIOMIXER_USE_PORT_MIX
 // Mix with the port's vector code once the active levels equal the pending levels, so
 // assignmul() has nothing left to do. Returns how many words, starting at index 0, it
@@ -298,6 +303,10 @@ static void mix_down_one_voice(audiomixer_mixer_obj_t *self,
         int32_t active_hi_level = voice->active_hi_level;
         uint32_t last_word = 0;
 
+        // Only a stereo sample has channels to swap. In a mono sample, a word holds two
+        // consecutive samples instead.
+        const bool swap_channels = voice->swap_channels && sample->channel_count == 2;
+
         // First active voice gets copied over verbatim.
         if (!voices_active) {
             if (MP_LIKELY(self->base.bits_per_sample == 16)) {
@@ -305,12 +314,12 @@ static void mix_down_one_voice(audiomixer_mixer_obj_t *self,
                     if (MP_LIKELY(self->base.channel_count == sample->channel_count)) {
                         uint32_t i = 0;
                         #if CIRCUITPY_AUDIOMIXER_USE_PORT_MIX
-                        if (active_lo_level == pending_lo_level && active_hi_level == pending_hi_level) {
+                        if (!swap_channels && active_lo_level == pending_lo_level && active_hi_level == pending_hi_level) {
                             i = mix_with_port(word_buffer, src, n, active_lo_level, active_hi_level, false);
                         }
                         #endif
                         for (; i < n; i++) {
-                            uint32_t word = src[i];
+                            uint32_t word = swap_channels ? swap16(src[i]) : src[i];
                             assignmul(word, &last_word, &active_lo_level, &active_hi_level, pending_lo_level, pending_hi_level);
                             word_buffer[i] = mult16signed(word, active_lo_level, active_hi_level);
                         }
@@ -328,7 +337,7 @@ static void mix_down_one_voice(audiomixer_mixer_obj_t *self,
                 } else {
                     if (MP_LIKELY(self->base.channel_count == sample->channel_count)) {
                         for (uint32_t i = 0; i < n; i++) {
-                            uint32_t word = src[i];
+                            uint32_t word = swap_channels ? swap16(src[i]) : src[i];
                             word = tosigned16(word);
                             assignmul(word, &last_word, &active_lo_level, &active_hi_level, pending_lo_level, pending_hi_level);
                             word_buffer[i] = mult16signed(word, active_lo_level, active_hi_level);
@@ -352,6 +361,9 @@ static void mix_down_one_voice(audiomixer_mixer_obj_t *self,
                 if (MP_LIKELY(self->base.channel_count == sample->channel_count)) {
                     for (uint32_t i = 0; i < n * 2; i++) {
                         uint32_t word = unpack8(hsrc[i]);
+                        if (swap_channels) {
+                            word = swap16(word);
+                        }
                         if (MP_LIKELY(!self->base.samples_signed)) {
                             word = tosigned16(word);
                         }
@@ -380,12 +392,12 @@ static void mix_down_one_voice(audiomixer_mixer_obj_t *self,
                     if (MP_LIKELY(self->base.channel_count == sample->channel_count)) {
                         uint32_t i = 0;
                         #if CIRCUITPY_AUDIOMIXER_USE_PORT_MIX
-                        if (active_lo_level == pending_lo_level && active_hi_level == pending_hi_level) {
+                        if (!swap_channels && active_lo_level == pending_lo_level && active_hi_level == pending_hi_level) {
                             i = mix_with_port(word_buffer, src, n, active_lo_level, active_hi_level, true);
                         }
                         #endif
                         for (; i < n; i++) {
-                            uint32_t word = src[i];
+                            uint32_t word = swap_channels ? swap16(src[i]) : src[i];
                             assignmul(word, &last_word, &active_lo_level, &active_hi_level, pending_lo_level, pending_hi_level);
                             word_buffer[i] = add16signed(mult16signed(word, active_lo_level, active_hi_level), word_buffer[i]);
                         }
@@ -403,7 +415,7 @@ static void mix_down_one_voice(audiomixer_mixer_obj_t *self,
                 } else {
                     if (MP_LIKELY(self->base.channel_count == sample->channel_count)) {
                         for (uint32_t i = 0; i < n; i++) {
-                            uint32_t word = src[i];
+                            uint32_t word = swap_channels ? swap16(src[i]) : src[i];
                             word = tosigned16(word);
                             assignmul(word, &last_word, &active_lo_level, &active_hi_level, pending_lo_level, pending_hi_level);
                             word_buffer[i] = add16signed(mult16signed(word, active_lo_level, active_hi_level), word_buffer[i]);
@@ -427,6 +439,9 @@ static void mix_down_one_voice(audiomixer_mixer_obj_t *self,
                 if (MP_LIKELY(self->base.channel_count == sample->channel_count)) {
                     for (uint32_t i = 0; i < n * 2; i++) {
                         uint32_t word = unpack8(hsrc[i]);
+                        if (swap_channels) {
+                            word = swap16(word);
+                        }
                         if (MP_LIKELY(!self->base.samples_signed)) {
                             word = tosigned16(word);
                         }

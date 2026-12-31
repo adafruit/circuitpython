@@ -15,6 +15,7 @@
 
 void common_hal_audiomixer_mixervoice_construct(audiomixer_mixervoice_obj_t *self) {
     self->sample = NULL;
+    self->swap_channels = false;
     common_hal_audiomixer_mixervoice_set_level(self, mp_obj_new_float(1.0));
     common_hal_audiomixer_mixervoice_set_panning(self, mp_obj_new_float(0.0));
 }
@@ -53,6 +54,14 @@ void common_hal_audiomixer_mixervoice_set_panning(audiomixer_mixervoice_obj_t *s
     #else
     self->panning = (int16_t)(mp_arg_validate_obj_float_range(arg, -1, 1, MP_QSTR_panning) * ((1 << 15) - 1));
     #endif
+}
+
+bool common_hal_audiomixer_mixervoice_get_swap_channels(audiomixer_mixervoice_obj_t *self) {
+    return self->swap_channels;
+}
+
+void common_hal_audiomixer_mixervoice_set_swap_channels(audiomixer_mixervoice_obj_t *self, bool swap_channels) {
+    self->swap_channels = swap_channels;
 }
 
 bool common_hal_audiomixer_mixervoice_get_loop(audiomixer_mixervoice_obj_t *self) {
