@@ -398,7 +398,7 @@ static const mp_rom_map_elem_t storage_module_globals_table[] = {
 //|         """Like `os.stat`"""
 //|         ...
 //|
-//|     def statvfs(self, path: int) -> Tuple[int, int, int, int, int, int, int, int, int, int]:
+//|     def statvfs(self, path: str) -> Tuple[int, int, int, int, int, int, int, int, int, int]:
 //|         """Like `os.statvfs`"""
 //|         ...
 //|

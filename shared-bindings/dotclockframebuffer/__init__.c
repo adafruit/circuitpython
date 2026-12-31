@@ -22,7 +22,7 @@
 //|     bus: busio.I2C,
 //|     init_sequence: ReadableBuffer,
 //|     *,
-//|     i2c_init_sequence: ReadableBuffer,
+//|     i2c_init_sequence: Optional[ReadableBuffer] = None,
 //|     i2c_address: int,
 //|     gpio_address: int,
 //|     gpio_data_len: Length,
@@ -30,7 +30,7 @@
 //|     cs_bit: int,
 //|     mosi_bit: int,
 //|     clk_bit: int,
-//|     reset_bit: Optional[int],
+//|     reset_bit: Optional[int] = None,
 //| ) -> None:
 //|     """Send a displayio-style initialization sequence over an I2C I/O expander
 //|
@@ -50,15 +50,15 @@
 //|     If the board has an integrated display that requires an initialization sequence, ``board.TFT_INIT_SEQUENCE`` is the initialization string for the display.
 //|
 //|     :param busio.I2C bus: The I2C bus where the I/O expander resides
-//|     :param int busio.i2c_address: The I2C bus address of the I/O expander
+//|     :param int i2c_address: The I2C bus address of the I/O expander
 //|     :param ReadableBuffer init_sequence: The initialization sequence to send to the display
 //|     :param int gpio_address: The address portion of the I2C transaction (1 byte)
 //|     :param int gpio_data_len: The size of the data portion of the I2C transaction, 1 or 2 bytes
 //|     :param int gpio_data: The output value for all GPIO bits other than cs, mosi, and clk (needed because GPIO expanders may be unable to read back the current output value)
 //|     :param int cs_bit: The bit number (from 0 to 7, or from 0 to 15) of the chip select bit in the GPIO register
-//|     :param int mosi_value: The bit number (from 0 to 7, or from 0 to 15) of the data out bit in the GPIO register
-//|     :param int clk_value: The bit number (from 0 to 7, or from 0 to 15) of the clock out bit in the GPIO register
-//|     :param Optional[int] reset_value: The bit number (from 0 to 7, or from 0 to 15) of the display reset bit in the GPIO register
+//|     :param int mosi_bit: The bit number (from 0 to 7, or from 0 to 15) of the data out bit in the GPIO register
+//|     :param int clk_bit: The bit number (from 0 to 7, or from 0 to 15) of the clock out bit in the GPIO register
+//|     :param Optional[int] reset_bit: The bit number (from 0 to 7, or from 0 to 15) of the display reset bit in the GPIO register
 //|     :param Optional[ReadableBuffer] i2c_init_sequence: An initialization sequence to send to the I2C expander
 //|     """
 //|

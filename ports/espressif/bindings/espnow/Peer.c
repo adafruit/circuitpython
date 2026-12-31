@@ -18,7 +18,7 @@
 //|         self,
 //|         mac: bytes,
 //|         *,
-//|         lmk: Optional[bytes],
+//|         lmk: Optional[bytes] = None,
 //|         channel: int = 0,
 //|         interface: int = 0,
 //|         encrypted: bool = False,

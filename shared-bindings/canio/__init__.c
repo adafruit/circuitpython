@@ -19,8 +19,8 @@
 //|
 //| For example::
 //|
+//|   import board
 //|   import canio
-//|   from board import *
 //|
 //|   can = canio.CAN(board.CAN_TX, board.CAN_RX, baudrate=1000000)
 //|   message = canio.Message(id=0x0408, data=b"adafruit")

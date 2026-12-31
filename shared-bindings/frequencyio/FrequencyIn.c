@@ -168,10 +168,8 @@ MP_PROPERTY_GETSET_FN(frequencyio_frequencyin_capture_period_obj,
     frequencyio_frequencyin_obj_get_capture_period,
     frequencyio_frequencyin_obj_set_capture_period);
 
-//|     def __get__(self, index: int) -> int:
-//|         """Returns the value of the last frequency captured."""
-//|         ...
-//|
+//|     value: int
+//|     """The last frequency captured, in hertz. (read-only)"""
 //|
 static mp_obj_t frequencyio_frequencyin_obj_get_value(mp_obj_t self_in) {
     frequencyio_frequencyin_obj_t *self = MP_OBJ_TO_PTR(self_in);

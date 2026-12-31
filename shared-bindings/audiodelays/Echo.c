@@ -148,7 +148,7 @@ static void check_for_deinit(audiodelays_echo_obj_t *self) {
 
 
 //|     delay_ms: synthio.BlockInput
-//|     """Delay of the echo in milliseconds. (read-only)"""
+//|     """Delay of the echo in milliseconds."""
 //|
 static mp_obj_t audiodelays_echo_obj_get_delay_ms(mp_obj_t self_in) {
     audiodelays_echo_obj_t *self = MP_OBJ_TO_PTR(self_in);

@@ -41,7 +41,7 @@
 //|
 //|     import dualbank
 //|
-//|     dualbank.flash(buffer, offset)
+//|     dualbank.flash(buffer, offset=offset)
 //|     dualbank.switch()
 //| """
 //|

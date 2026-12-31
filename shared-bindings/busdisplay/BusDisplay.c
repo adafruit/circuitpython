@@ -106,7 +106,7 @@
 //|         of the display to minimize tearing artifacts.
 //|
 //|         :param display_bus: The bus that the display is connected to
-//|         :type _DisplayBus: FourWire, ParallelBus or I2CDisplay
+//|         :type display_bus: FourWire, ParallelBus or I2CDisplayBus
 //|         :param ~circuitpython_typing.ReadableBuffer init_sequence: Byte-packed initialization sequence.
 //|         :param int width: Width in pixels
 //|         :param int height: Height in pixels

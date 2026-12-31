@@ -12,7 +12,7 @@
 //| class TouchAlarm:
 //|     """Trigger an alarm when touch is detected."""
 //|
-//|     def __init__(self, *pin: microcontroller.Pin) -> None:
+//|     def __init__(self, pin: microcontroller.Pin) -> None:
 //|         """Create an alarm that will be triggered when the given pin is touched.
 //|         The alarm is not active until it is passed to an `alarm`-enabling function, such as
 //|         `alarm.light_sleep_until_alarms()` or `alarm.exit_and_deep_sleep_until_alarms()`.

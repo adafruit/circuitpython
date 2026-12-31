@@ -132,17 +132,17 @@ static void validate_clip_region(displayio_bitmap_t *bitmap, mp_obj_t clip0_tupl
 //|     dest_bitmap: displayio.Bitmap,
 //|     source_bitmap: displayio.Bitmap,
 //|     *,
-//|     ox: int,
-//|     oy: int,
-//|     dest_clip0: Tuple[int, int],
-//|     dest_clip1: Tuple[int, int],
-//|     px: int,
-//|     py: int,
-//|     source_clip0: Tuple[int, int],
-//|     source_clip1: Tuple[int, int],
-//|     angle: float,
-//|     scale: float,
-//|     skip_index: int,
+//|     ox: Optional[int] = None,
+//|     oy: Optional[int] = None,
+//|     dest_clip0: Optional[Tuple[int, int]] = None,
+//|     dest_clip1: Optional[Tuple[int, int]] = None,
+//|     px: Optional[int] = None,
+//|     py: Optional[int] = None,
+//|     source_clip0: Optional[Tuple[int, int]] = None,
+//|     source_clip1: Optional[Tuple[int, int]] = None,
+//|     angle: Optional[float] = None,
+//|     scale: Optional[float] = None,
+//|     skip_index: Optional[int] = None,
 //| ) -> None:
 //|     """Inserts the source bitmap region into the destination bitmap with rotation
 //|     (angle), scale and clipping (both on source and destination bitmaps).
@@ -526,10 +526,10 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitmaptools_fill_region_obj, 0, bitmaptools_obj_fill_
 //|     x: int,
 //|     y: int,
 //|     fill_color_value: int,
-//|     replaced_color_value: int,
+//|     replaced_color_value: int = ...,
 //| ) -> None:
 //|     """Draws the color value into the destination bitmap enclosed
-//|     area of pixels of the background_value color. Like "Paint Bucket"
+//|     area of pixels of the ``replaced_color_value`` color. Like "Paint Bucket"
 //|     fill tool.
 //|
 //|     :param bitmap dest_bitmap: Destination bitmap that will be written into
@@ -537,8 +537,9 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitmaptools_fill_region_obj, 0, bitmaptools_obj_fill_
 //|     :param int y: y-pixel position of the first pixel to check and fill if needed
 //|     :param int fill_color_value: Bitmap palette index that will be written into the
 //|            enclosed area in the destination bitmap
-//|     :param int replaced_color_value: Bitmap palette index that will filled with the
-//|            value color in the enclosed area in the destination bitmap"""
+//|     :param int replaced_color_value: Bitmap palette index that will be filled with the
+//|            value color in the enclosed area in the destination bitmap. If unspecified,
+//|            the color at ``(x, y)`` is used."""
 //|     ...
 //|
 //|
@@ -923,7 +924,7 @@ MAKE_ENUM_TYPE(bitmaptools, DitherAlgorithm, bitmaptools_dither_algorithm);
 //|
 //|     :param bitmap dest_bitmap: Destination bitmap.  It must have a value_count of 2 or 65536.  The stored values are 0 and the maximum pixel value.
 //|     :param bitmap source_bitmap: Source bitmap that contains the graphical region to be dithered.  It must have a value_count of 65536.
-//|     :param colorspace: The colorspace of the image.  The supported colorspaces are ``RGB565``, ``BGR565``, ``RGB565_SWAPPED``, and ``BGR565_SWAPPED``
+//|     :param source_colorspace: The colorspace of the image.  The supported colorspaces are ``RGB565``, ``BGR565``, ``RGB565_SWAPPED``, and ``BGR565_SWAPPED``
 //|     :param algorithm: The dither algorithm to use, one of the `DitherAlgorithm` values.
 //|     """
 //|     ...
@@ -1010,7 +1011,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitmaptools_dither_obj, 0, bitmaptools_dither);
 //|        bmp = displayio.Bitmap(128,128, 2)
 //|        bmp.fill(0)
 //|
-//|        bitmaptools.circle(64,64, 32, 1)
+//|        bitmaptools.draw_circle(bmp, 64, 64, 32, 1)
 //|
 //|        tilegrid = displayio.TileGrid(bitmap=bmp, pixel_shader=palette)
 //|        main_group.append(tilegrid)
@@ -1066,11 +1067,11 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitmaptools_draw_circle_obj, 0, bitmaptools_obj_draw_
 //|     source_bitmap: displayio.Bitmap,
 //|     x: int,
 //|     y: int,
-//|     *,
 //|     x1: int = 0,
 //|     y1: int = 0,
 //|     x2: int | None = None,
 //|     y2: int | None = None,
+//|     *,
 //|     skip_source_index: int | None = None,
 //|     skip_dest_index: int | None = None,
 //| ) -> None:

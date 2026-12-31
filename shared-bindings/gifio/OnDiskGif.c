@@ -62,6 +62,9 @@
 //|
 //|     .. code-block:: Python
 //|
+//|       import gc
+//|       import struct
+//|
 //|       # Initial set-up the same as above
 //|
 //|       # Take over display to drive directly
@@ -88,12 +91,14 @@
 //|
 //|     """
 //|
-//|     def __init__(self, filename: str, *, use_palette: bool = False) -> None:
+//|     def __init__(
+//|         self, filename: Union[str, typing.BinaryIO], *, use_palette: bool = False
+//|     ) -> None:
 //|         """Create an `OnDiskGif` object with the given file.
-//|         The GIF frames are decoded into RGB565 big-endian format.
+//|         By default, the GIF frames are decoded into RGB565 big-endian format.
 //|         `displayio` expects little-endian, so the example above uses `Colorspace.RGB565_SWAPPED`.
 //|
-//|         :param str filename: The name of the GIF file.
+//|         :param Union[str, typing.BinaryIO] filename: The name of the GIF file, or a file opened in binary mode.
 //|         :param bool use_palette: If True, `bitmap` holds 8-bit palette indices, and `palette` holds the colors.
 //|           If False, `bitmap` holds RGB565 colors, and `palette` is ``None``.
 //|

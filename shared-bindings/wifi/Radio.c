@@ -620,7 +620,7 @@ MP_PROPERTY_GETTER_FN(wifi_radio_ipv4_subnet_ap_obj, wifi_radio_get_ipv4_subnet_
 //|         ipv4: ipaddress.IPv4Address,
 //|         netmask: ipaddress.IPv4Address,
 //|         gateway: ipaddress.IPv4Address,
-//|         ipv4_dns: Optional[ipaddress.IPv4Address],
+//|         ipv4_dns: ipaddress.IPv4Address = ...,
 //|     ) -> None:
 //|         """Sets the IP v4 address of the station. Must include the netmask and gateway. DNS address is optional.
 //|         Setting the address manually will stop the DHCP client.

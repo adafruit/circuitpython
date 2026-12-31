@@ -296,7 +296,7 @@ static MP_DEFINE_CONST_FUN_OBJ_KW(bitbangio_i2c_writeto_obj, 1, bitbangio_i2c_wr
 //|         self,
 //|         address: int,
 //|         out_buffer: ReadableBuffer,
-//|         in_buffer: ReadableBuffer,
+//|         in_buffer: WriteableBuffer,
 //|         *,
 //|         out_start: int = 0,
 //|         out_end: int = sys.maxsize,

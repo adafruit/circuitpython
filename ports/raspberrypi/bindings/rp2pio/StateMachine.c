@@ -154,12 +154,12 @@
 //|             OSR. It is shifted out the left (MSB) otherwise. NOTE! This impacts data alignment
 //|             when the number of bytes is not a power of two (1, 2 or 4 bytes).
 //|         :param int wrap_target: The target instruction number of automatic wrap. Defaults to the first instruction of the program.
-//|         :param int wrap: The instruction after which to wrap to the ``wrap``
+//|         :param int wrap: The instruction after which to wrap to the ``wrap_target``
 //|             instruction. As a special case, -1 (the default) indicates the
 //|             last instruction of the program.
 //|         :param FifoType fifo_type: How the program accessess the FIFOs. PIO version 0 in the RP2040 only supports a subset of values, `FifoType_piov0`.
 //|         :param MovStatusType mov_status_type: What condition the ``mov status`` instruction checks. PIO version 0 in the RP2040 only supports a subset of values, `MovStatusType_piov0`.
-//|         :param MovStatusType mov_status_n: The FIFO depth or IRQ the ``mov status`` instruction checks for. For ``mov_status irq`` this includes the encoding of the ``next``/``prev`` selection bits.
+//|         :param int mov_status_n: The FIFO depth or IRQ the ``mov status`` instruction checks for. For ``mov_status irq`` this includes the encoding of the ``next``/``prev`` selection bits.
 //|         """
 //|         ...
 //|

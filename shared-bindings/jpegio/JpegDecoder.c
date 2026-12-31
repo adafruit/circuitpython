@@ -104,13 +104,13 @@ MP_DEFINE_CONST_FUN_OBJ_2(jpegio_jpegdecoder_open_obj, jpegio_jpegdecoder_open);
 //|         scale: int = 0,
 //|         x: int = 0,
 //|         y: int = 0,
+//|         x1: int = 0,
+//|         y1: int = 0,
+//|         x2: int | None = None,
+//|         y2: int | None = None,
 //|         *,
-//|         x1: int,
-//|         y1: int,
-//|         x2: int,
-//|         y2: int,
-//|         skip_source_index: int,
-//|         skip_dest_index: int,
+//|         skip_source_index: int | None = None,
+//|         skip_dest_index: int | None = None,
 //|     ) -> None:
 //|         """Decode JPEG data
 //|
@@ -142,7 +142,7 @@ MP_DEFINE_CONST_FUN_OBJ_2(jpegio_jpegdecoder_open_obj, jpegio_jpegdecoder_open);
 //|         Some builds use a faster decoder for common JPEG types. Colors may differ slightly
 //|         between decoders.
 //|
-//|         :param Bitmap bitmap: Optional output buffer
+//|         :param Bitmap bitmap: Bitmap to decode into
 //|         :param int scale: Scale factor from 0 to 3, inclusive.
 //|         :param int x: Horizontal pixel location in bitmap where source_bitmap upper-left
 //|                       corner will be placed
