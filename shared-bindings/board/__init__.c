@@ -24,7 +24,7 @@
 //| board so don't expect portability when using this module.
 //|
 //| Another common use of this module is to use serial communication buses with
-//| the default pins and settings.  For more information about serial communcication
+//| the default pins and settings.  For more information about serial communication
 //| in CircuitPython, see the :mod:`busio`.
 //|
 //| For more information regarding the typical usage of :py:mod:`board`, refer to the `CircuitPython

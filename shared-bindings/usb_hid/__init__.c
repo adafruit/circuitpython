@@ -57,7 +57,7 @@ MP_DEFINE_CONST_FUN_OBJ_0(usb_hid_disable_obj, usb_hid_disable);
 //|
 //|     :param Sequence devices: `Device` objects.
 //|       If `devices` is empty, HID is disabled. The order of the ``Devices``
-//|       may matter to the host. For instance, for MacOS, put the mouse device
+//|       may matter to the host. For instance, for macOS, put the mouse device
 //|       before any Gamepad or Digitizer HID device or else it will not work.
 //|     :param int boot_device: If non-zero, inform the host that support for a
 //|       boot HID device is available.

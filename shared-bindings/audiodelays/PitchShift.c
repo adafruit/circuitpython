@@ -42,7 +42,7 @@
 //|
 //|         :param synthio.BlockInput semitones: The amount of pitch shifting in semitones (1/12th of an octave)
 //|         :param synthio.BlockInput mix: The mix as a ratio of the sample (0.0) to the effect (1.0)
-//|         :param int window: The total size in bytes of the window buffer used alter the playback pitch
+//|         :param int window: The total size in bytes of the window buffer used to alter the playback pitch
 //|         :param int overlap: The total size in bytes of the overlap buffer used to prevent popping in the output. If set as 0, no overlap will be used.
 //|         :param int buffer_size: The total size in bytes of each of the two playback buffers to use
 //|         :param int sample_rate: The sample rate to be used
@@ -186,7 +186,7 @@ MP_PROPERTY_GETSET_FN(audiodelays_pitch_shift_mix_obj,
 
 //|     freeze: bool
 //|     """If True, the window buffer won't accept new audio information and will be "frozen" in
-//|     it's current state, resulting in a sustaining tone. Normal operation is resumed when set to
+//|     its current state, resulting in a sustaining tone. Normal operation is resumed when set to
 //|     False. If the audio buffer is reset, this value will also be reset to False."""
 static mp_obj_t audiodelays_pitch_shift_obj_get_freeze(mp_obj_t self_in) {
     return mp_obj_new_bool(common_hal_audiodelays_pitch_shift_get_freeze(self_in));

@@ -75,7 +75,7 @@
 //|    input pins adequately, with no resistor needed.
 //|
 //|    There is no problem when pull-ups are used, even weak ones. Using the internal pull-up resistor
-//|    (``digitalioDigitalInOut.pull = digitalio.Pull.UP``) will work fine.
+//|    (``digitalio.DigitalInOut.pull = digitalio.Pull.UP``) will work fine.
 //|
 //|    For more information, see the RP2350-E9 erratum in the
 //|    `RP2350 datasheet <https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf>`_

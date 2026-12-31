@@ -22,7 +22,7 @@
 //| On Linux, the ports are typically ``/dev/ttyACM0`` and ``/dev/ttyACM1``.
 //| The `console` port will usually be first.
 //|
-//| On MacOS, the ports are typically ``/dev/cu.usbmodem<something>``. The something
+//| On macOS, the ports are typically ``/dev/cu.usbmodem<something>``. The something
 //| varies based on the USB bus and port used. The `console` port will usually be first.
 //| """
 //|

@@ -43,7 +43,7 @@
 //|         debounce_threshold: int = 1,
 //|     ) -> None:
 //|         """
-//|         Create a `Keys` object that will scan the key matrix attached to the given row and column pins.
+//|         Create a `KeyMatrix` object that will scan the key matrix attached to the given row and column pins.
 //|         There should not be any external pull-ups or pull-downs on the matrix:
 //|         ``KeyMatrix`` enables internal pull-ups or pull-downs on the pins as necessary.
 //|
@@ -72,7 +72,7 @@
 //|         .. warning:: On Raspberry Pi RP2350, using ``columns_to_anodes=False``
 //|            normally depends on the internal pull-down resistors.
 //|            This will not work, due to an RP2350 issue.
-//|            The easiest fix is simply to swap the ``row_pins`` and ```column_pins`` and to set
+//|            The easiest fix is simply to swap the ``row_pins`` and ``column_pins`` and to set
 //|            ``columns_to_anodes=True``. This requires no external components.
 //|            An alternative is to add external pull-downs of 8.2 kohms or less, but that will draw more current.
 //|            See the Warning in `digitalio` for more information.
@@ -233,7 +233,7 @@ static mp_obj_t keypad_keymatrix_row_column_to_key_number(mp_obj_t self_in, mp_o
 MP_DEFINE_CONST_FUN_OBJ_3(keypad_keymatrix_row_column_to_key_number_obj, keypad_keymatrix_row_column_to_key_number);
 
 //|     events: EventQueue
-//|     """The `EventQueue` associated with this `Keys` object. (read-only)
+//|     """The `EventQueue` associated with this `KeyMatrix` object. (read-only)
 //|     """
 //|
 //|

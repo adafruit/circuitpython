@@ -278,7 +278,7 @@ static mp_obj_t bitmaptools_obj_rotozoom(size_t n_args, const mp_obj_t *pos_args
 MP_DEFINE_CONST_FUN_OBJ_KW(bitmaptools_rotozoom_obj, 0, bitmaptools_obj_rotozoom);
 
 //| class BlendMode:
-//|     """The blend mode for `alphablend` to operate use"""
+//|     """The blend mode for `alphablend` to use"""
 //|
 //|     Normal: BlendMode
 //|     """Blend with equal parts of the two source bitmaps"""
@@ -443,7 +443,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitmaptools_alphablend_obj, 0, bitmaptools_alphablend
 //|     """Replace any pixels of ``old_color`` with ``new_color`` in the ``bitmap``
 //|
 //|     :param displayio.Bitmap bitmap: Bitmap that will be changed
-//|     :param int old_color: Bitmap palette index that will overwritten
+//|     :param int old_color: Bitmap palette index that will be overwritten
 //|     :param int new_color: Bitmap palette index that will get put in the bitmap"""
 //|     ...
 //|
@@ -592,7 +592,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitmaptools_boundary_fill_obj, 0, bitmaptools_obj_bou
 //| def draw_line(
 //|     dest_bitmap: displayio.Bitmap, x1: int, y1: int, x2: int, y2: int, value: int
 //| ) -> None:
-//|     """Draws a line into a bitmap specified two endpoints (x1,y1) and (x2,y2).
+//|     """Draws a line into a bitmap specified by two endpoints (x1,y1) and (x2,y2).
 //|
 //|     :param bitmap dest_bitmap: Destination bitmap that will be written into
 //|     :param int x1: x-pixel position of the line's first endpoint
@@ -745,7 +745,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitmaptools_draw_polygon_obj, 0, bitmaptools_obj_draw
 //|     y2: Optional[int] = None,
 //|     skip_index: Optional[int] = None,
 //| ) -> None:
-//|     """Inserts pixels from ``data`` into the rectangle of width×height pixels with the upper left corner at ``(x,y)``
+//|     """Inserts pixels from ``data`` into the rectangle of width×height pixels with the upper left corner at ``(x1,y1)``
 //|
 //|     The values from ``data`` are taken modulo the number of color values
 //|     available in the destination bitmap.
@@ -823,7 +823,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitmaptools_arrayblit_obj, 0, bitmaptools_arrayblit);
 //|     The file must be positioned so that it consists of ``bitmap.height`` rows of pixel data, where each row is the smallest multiple of ``element_size`` bytes that can hold ``bitmap.width`` pixels.
 //|
 //|     The bytes in an element can be optionally swapped, and the pixels in an element can be reversed.  Also, the
-//|     row loading direction can be reversed, which may be requires for loading certain bitmap files.
+//|     row loading direction can be reversed, which may be required for loading certain bitmap files.
 //|
 //|     This function doesn't parse image headers, but is useful to speed up loading of uncompressed image formats such as PCF glyph data.
 //|
@@ -895,10 +895,10 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitmaptools_readinto_obj, 0, bitmaptools_readinto);
 //|     """Identifies the algorithm for dither to use"""
 //|
 //|     Atkinson: "DitherAlgorithm"
-//|     """The classic Atkinson dither, often associated with the Hypercard esthetic"""
+//|     """The classic Atkinson dither, often associated with the HyperCard esthetic"""
 //|
 //|     FloydStenberg: "DitherAlgorithm"
-//|     """The Floyd-Stenberg dither"""
+//|     """The Floyd-Steinberg dither"""
 //|
 //|
 MAKE_ENUM_VALUE(bitmaptools_dither_algorithm_type, dither_algorithm, Atkinson, DITHER_ALGORITHM_ATKINSON);
@@ -985,7 +985,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitmaptools_dither_obj, 0, bitmaptools_dither);
 //| def draw_circle(
 //|     dest_bitmap: displayio.Bitmap, x: int, y: int, radius: int, value: int
 //| ) -> None:
-//|     """Draws a circle into a bitmap specified using a center (x0,y0) and radius r.
+//|     """Draws a circle into a bitmap specified using a center (x,y) and ``radius``.
 //|
 //|     :param bitmap dest_bitmap: Destination bitmap that will be written into
 //|     :param int x: x-pixel position of the circle's center

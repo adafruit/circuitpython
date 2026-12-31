@@ -233,7 +233,7 @@ MP_PROPERTY_GETTER_FN(dotclockframebuffer_framebuffer_height_obj,
 //|     Due to overscan or alignment requirements, the memory address for row N+1 may not be exactly ``2*width`` bytes after the memory address for row N.
 //|     This property gives the stride in **bytes**.
 //|
-//|     On Espressif this value is **guaranteed** to be a multiple of the 2 (i.e., it is a whole number of pixels)"""
+//|     On Espressif this value is **guaranteed** to be a multiple of 2 (i.e., it is a whole number of pixels)"""
 //|
 static mp_obj_t dotclockframebuffer_framebuffer_get_row_stride(mp_obj_t self_in) {
     dotclockframebuffer_framebuffer_obj_t *self = native_framebuffer(self_in);
@@ -250,7 +250,7 @@ MP_PROPERTY_GETTER_FN(dotclockframebuffer_framebuffer_row_stride_obj,
 //|     Due to overscan or alignment requirements, the memory address for row N+1 may not be exactly ``2*width`` bytes after the memory address for row N.
 //|     This property gives the stride in **bytes**.
 //|
-//|     On Espressif this value is **guaranteed** to be a multiple of the 2 (i.e., it is a whole number of pixels)"""
+//|     On Espressif this value is **guaranteed** to be a multiple of 2 (i.e., it is a whole number of pixels)"""
 //|
 //|
 static mp_obj_t dotclockframebuffer_framebuffer_get_first_pixel_offset(mp_obj_t self_in) {

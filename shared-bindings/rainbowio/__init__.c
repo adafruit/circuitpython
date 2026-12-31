@@ -17,7 +17,7 @@
 //| def colorwheel(n: float) -> int:
 //|     """C implementation of the common colorwheel() function found in many examples.
 //|     Takes a hue, a value between 0-255, and returns an RGB tuple encoded as an
-//|     integer value (usable in neopixel and dotstar).
+//|     integer value (usable in NeoPixel and DotStar).
 //|     """
 //|     ...
 //|

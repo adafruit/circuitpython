@@ -22,7 +22,7 @@
 //| """zlib decompression functionality
 //|
 //| The `zlib` module allows limited functionality similar to the CPython zlib library.
-//| This module allows to decompress binary data compressed with DEFLATE algorithm
+//| This module allows decompressing binary data compressed with DEFLATE algorithm
 //| (commonly used in zlib library and gzip archiver). Compression is not yet implemented."""
 //|
 //|

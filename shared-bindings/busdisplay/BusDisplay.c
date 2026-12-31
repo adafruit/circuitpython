@@ -121,8 +121,8 @@
 //|         :param bool reverse_pixels_in_byte: Reverses the pixel order within each byte when color_depth < 8. Does not apply across multiple bytes even if there is more than one byte per cell (bytes_per_cell.)
 //|         :param bool reverse_bytes_in_word: Reverses the order of bytes within a word when color_depth == 16
 //|         :param int set_column_command: Command used to set the start and end columns to update
-//|         :param int set_row_command: Command used so set the start and end rows to update
-//|         :param int write_ram_command: Command used to write pixels values into the update region. Ignored if data_as_commands is set.
+//|         :param int set_row_command: Command used to set the start and end rows to update
+//|         :param int write_ram_command: Command used to write pixel values into the update region. Ignored if data_as_commands is set.
 //|         :param microcontroller.Pin backlight_pin: Pin connected to the display's backlight.
 //|         :param Union[digitalio.DigitalInOut, pwmio.PWMOut] backlight: Existing backlight object.
 //|             Supplied objects are not owned by the display and are not deinitialized when the display is released.
@@ -471,7 +471,7 @@ MP_PROPERTY_GETSET_FN(busdisplay_busdisplay_brightness_obj,
     busdisplay_busdisplay_obj_set_brightness);
 
 //|     width: int
-//|     """Gets the width of the board"""
+//|     """Gets the width of the display"""
 static mp_obj_t busdisplay_busdisplay_obj_get_width(mp_obj_t self_in) {
     busdisplay_busdisplay_obj_t *self = native_display(self_in);
     check_for_deinit(self);
@@ -481,7 +481,7 @@ static mp_obj_t busdisplay_busdisplay_obj_get_width(mp_obj_t self_in) {
 MP_PROPERTY_GETTER_FN(busdisplay_busdisplay_width_obj, busdisplay_busdisplay_obj_get_width);
 
 //|     height: int
-//|     """Gets the height of the board"""
+//|     """Gets the height of the display"""
 static mp_obj_t busdisplay_busdisplay_obj_get_height(mp_obj_t self_in) {
     busdisplay_busdisplay_obj_t *self = native_display(self_in);
     check_for_deinit(self);

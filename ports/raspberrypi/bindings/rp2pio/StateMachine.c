@@ -157,7 +157,7 @@
 //|         :param int wrap: The instruction after which to wrap to the ``wrap_target``
 //|             instruction. As a special case, -1 (the default) indicates the
 //|             last instruction of the program.
-//|         :param FifoType fifo_type: How the program accessess the FIFOs. PIO version 0 in the RP2040 only supports a subset of values, `FifoType_piov0`.
+//|         :param FifoType fifo_type: How the program accesses the FIFOs. PIO version 0 in the RP2040 only supports a subset of values, `FifoType_piov0`.
 //|         :param MovStatusType mov_status_type: What condition the ``mov status`` instruction checks. PIO version 0 in the RP2040 only supports a subset of values, `MovStatusType_piov0`.
 //|         :param int mov_status_n: The FIFO depth or IRQ the ``mov status`` instruction checks for. For ``mov_status irq`` this includes the encoding of the ``next``/``prev`` selection bits.
 //|         """
@@ -461,7 +461,7 @@ MP_DEFINE_CONST_FUN_OBJ_1(rp2pio_statemachine_stop_obj, rp2pio_statemachine_stop
 //|         will perform 8 bit writes to the PIO FIFO. The RP2040's memory bus will duplicate the value into
 //|         the other byte positions. So, pulling more data in the PIO assembly will read the duplicated values.
 //|
-//|         To perform 16 or 32 bits writes into the FIFO use an `array.array` with a type code of the desired
+//|         To perform 16 or 32 bit writes into the FIFO use an `array.array` with a type code of the desired
 //|         size.
 //|
 //|         :param ~circuitpython_typing.ReadableBuffer buffer: Write out the data in this buffer
@@ -525,7 +525,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(rp2pio_statemachine_write_obj, 2, rp2pio_statemachine
 //|
 //|         First, if any previous ``once`` or ``loop`` buffer has not been started, this function blocks until they have been started.
 //|         This means that any ``once`` or ``loop`` buffer will be written at least once.
-//|         Then the ``once`` and/or ``loop`` buffers are queued. and the function returns.
+//|         Then the ``once`` and/or ``loop`` buffers are queued, and the function returns.
 //|         The ``once`` buffer (if specified) will be written just once.
 //|         Finally, the ``loop`` and/or ``loop2`` buffer (if specified) will continue being looped indefinitely.  If both ``loop`` and ``loop2`` are specified, they will alternate.
 //|
@@ -533,13 +533,13 @@ MP_DEFINE_CONST_FUN_OBJ_KW(rp2pio_statemachine_write_obj, 2, rp2pio_statemachine
 //|         will perform 8 bit writes to the PIO FIFO. The RP2040's memory bus will duplicate the value into
 //|         the other byte positions. So, pulling more data in the PIO assembly will read the duplicated values.
 //|
-//|         To perform 16 or 32 bits writes into the FIFO use an `array.array` with a type code of the desired
+//|         To perform 16 or 32 bit writes into the FIFO use an `array.array` with a type code of the desired
 //|         size, or use `memoryview.cast` to change the interpretation of an
 //|         existing buffer.  To send just part of a larger buffer, slice a `memoryview`
 //|         of it.
 //|
 //|         If a buffer is modified while it is being written out, the updated
-//|         values will be used. However, because of interactions between CPU
+//|         values will be used. However, because interactions between CPU
 //|         writes, DMA and the PIO FIFO are complex, it is difficult to predict
 //|         the result of modifying multiple values. Instead, alternate between
 //|         a pair of buffers.
@@ -675,7 +675,7 @@ MP_PROPERTY_GETTER_FN(rp2pio_statemachine_pending_write_obj,
 //|
 //|         First, if any previous ``once`` or ``loop`` buffer has not been started, this function blocks until they have been started.
 //|         This means that any ``once`` or ``loop`` buffer will be read at least once.
-//|         Then the ``once`` and/or ``loop`` buffers are queued. and the function returns.
+//|         Then the ``once`` and/or ``loop`` buffers are queued, and the function returns.
 //|         The ``once`` buffer (if specified) will be read just once.
 //|         Finally, the ``loop`` and/or ``loop2`` buffer (if specified) will continue being read indefinitely.  If both ``loop`` and ``loop2`` are specified, they will alternate.
 //|
@@ -797,7 +797,7 @@ MP_PROPERTY_GETTER_FN(rp2pio_statemachine_pending_read_obj,
 //|         ``in_shift_right``. When ``in_shift_right`` is True, the upper N bits will be read. The lower
 //|         bits will be read when ``in_shift_right`` is False.
 //|
-//|         To perform 16 or 32 bits writes into the FIFO use an `array.array` with a type code of the desired
+//|         To perform 16 or 32 bit reads from the FIFO use an `array.array` with a type code of the desired
 //|         size.
 //|
 //|         :param ~circuitpython_typing.WriteableBuffer buffer: Read data into this buffer
@@ -868,7 +868,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(rp2pio_statemachine_readinto_obj, 2, rp2pio_statemach
 //|         Data transfers to and from the FIFOs will match the corresponding buffer's element size. See
 //|         `write` and `readinto` for details.
 //|
-//|         To perform 16 or 32 bits writes into the FIFO use an `array.array` with a type code of the desired
+//|         To perform 16 or 32 bit writes into the FIFO use an `array.array` with a type code of the desired
 //|         size.
 //|
 //|         :param ~circuitpython_typing.ReadableBuffer buffer_out: Write out the data in this buffer

@@ -17,7 +17,7 @@
 
 //| """Storage management
 //|
-//| The `storage` provides storage management functionality such as mounting and
+//| The `storage` module provides storage management functionality such as mounting and
 //| unmounting which is typically handled by the operating system hosting Python.
 //| CircuitPython does not have an OS, so this module provides this functionality
 //| directly.
@@ -145,7 +145,7 @@ MP_DEFINE_CONST_FUN_OBJ_1(storage_getmount_obj, storage_getmount);
 //| def erase_filesystem(*, extended: Optional[bool] = None) -> None:
 //|     """Erase and re-create the **CIRCUITPY** filesystem.
 //|
-//|     On boards that present USB-visible **CIRCUITPY** drive (e.g., SAMD21 and SAMD51),
+//|     On boards that present a USB-visible **CIRCUITPY** drive (e.g., SAMD21 and SAMD51),
 //|     then call `microcontroller.reset()` to restart CircuitPython and have the
 //|     host computer remount **CIRCUITPY**.
 //|
@@ -190,7 +190,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(storage_erase_filesystem_obj, 0, storage_erase_filesy
 //| def disable_usb_drive() -> None:
 //|     """Disable presenting **CIRCUITPY** as a USB mass storage device.
 //|     By default, the device is enabled and **CIRCUITPY** is visible, if USB is available.
-//|     Must called in ``boot.py``, before USB is connected.
+//|     Must be called in ``boot.py``, before USB is connected.
 //      If you want to disable the USB drive after `boot.py` has run, see `unsafe_disable_usb_drive()`.
 //|     """
 //|     ...

@@ -21,7 +21,7 @@
 //|     on an incoming pin. Accuracy has shown to be within 10%, if not better. It
 //|     is recommended to utilize an average of multiple samples to smooth out readings.
 //|
-//|     Frequencies below 1KHz are not currently detectable.
+//|     Frequencies below 1 kHz are not currently detectable.
 //|
 //|     FrequencyIn will not determine pulse width (use ``PulseIn``)."""
 //|

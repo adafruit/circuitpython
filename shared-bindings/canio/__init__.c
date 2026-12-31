@@ -31,7 +31,7 @@
 //| device listening for message id 0x0408.
 //|
 //| A CAN bus involves a transceiver, which is often a separate chip with a "standby" pin.
-//| If your board has a CAN_STANDBY pin, ensure to set it to an output with the value False
+//| If your board has a CAN_STANDBY pin, be sure to set it to an output with the value False
 //| to enable the transceiver.
 //|
 //| Other implementations of the CAN device may exist (for instance, attached
@@ -80,7 +80,7 @@ MAKE_ENUM_VALUE(canio_bus_state_type, bus_state, BUS_OFF, BUS_STATE_OFF);
 //|     BUS_OFF: object
 //|     """The bus has turned off due to the number of errors that have
 //|     occurred recently.  It must be restarted before it will send or receive
-//|     packets.  This device will neither send or acknowledge packets on the bus."""
+//|     packets.  This device will neither send nor acknowledge packets on the bus."""
 //|
 //|
 MAKE_ENUM_MAP(canio_bus_state) {

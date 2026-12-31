@@ -53,12 +53,12 @@ static void check_for_deinit(digitalio_digitalinout_obj_t *self) {
     }
 }
 
-//| """Low-level neopixel implementation
+//| """Low-level NeoPixel implementation
 //|
 //| The `neopixel_write` module contains a helper method to write out bytes in
-//| the 800khz neopixel protocol.
+//| the 800 kHz NeoPixel protocol.
 //|
-//| For example, to turn off a single neopixel (like the status pixel on Express
+//| For example, to turn off a single NeoPixel (like the status pixel on Express
 //| boards.)
 //|
 //| .. code-block:: python

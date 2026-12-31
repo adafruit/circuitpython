@@ -19,7 +19,7 @@
 #include "shared-bindings/busio/I2C.h"
 
 //| class IS31FL3741_FrameBuffer:
-//|     """Creates an in-memory framebuffer for a IS31FL3741 device."""
+//|     """Creates an in-memory framebuffer for an IS31FL3741 device."""
 //|
 //|     def __init__(
 //|         self,
@@ -39,9 +39,9 @@
 //|
 //|         If a framebuffer is not passed in, one is allocated and initialized
 //|         to all black.  In any case, the framebuffer can be retrieved
-//|         by passing the Is31fl3741 object to memoryview().
+//|         by passing the IS31FL3741 object to memoryview().
 //|
-//|         A Is31fl3741 is often used in conjunction with a
+//|         An IS31FL3741 is often used in conjunction with a
 //|         `framebufferio.FramebufferDisplay`.
 //|
 //|         :param is31fl3741.IS31FL3741 is31: base IS31FL3741 instance to drive the framebuffer

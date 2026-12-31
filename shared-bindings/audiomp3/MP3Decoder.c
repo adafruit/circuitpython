@@ -53,7 +53,7 @@
 //|           import audioio
 //|           import digitalio
 //|
-//|           # Required for CircuitPlayground Express
+//|           # Required for Circuit Playground Express
 //|           speaker_enable = digitalio.DigitalInOut(board.SPEAKER_ENABLE)
 //|           speaker_enable.switch_to_output(value=True)
 //|

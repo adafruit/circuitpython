@@ -36,7 +36,7 @@
 //|     :param data: Pin on which the flux data appears
 //|     :param index: Pin on which the index pulse appears
 //|     :param index_wait: Time to wait, in seconds, for the index pulse
-//|     :return: The actual number of bytes of read
+//|     :return: The actual number of bytes read
 //|     """
 //|     ...
 //|

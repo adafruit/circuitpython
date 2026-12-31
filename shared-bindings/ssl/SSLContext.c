@@ -115,7 +115,7 @@ static MP_DEFINE_CONST_FUN_OBJ_KW(ssl_sslcontext_load_cert_chain_obj, 1, ssl_ssl
 //|         Load a set of certification authority (CA) certificates used to validate
 //|         other peers' certificates.
 //|
-//|         :param str cafile: path to a file of contcatenated CA certificates in PEM format. **Not implemented**.
+//|         :param str cafile: path to a file of concatenated CA certificates in PEM format. **Not implemented**.
 //|         :param str capath: path to a directory of CA certificate files in PEM format. **Not implemented**.
 //|         :param str cadata: A single CA certificate in PEM format. **Limitation**: CPython allows one
 //|           or more certificates, but this implementation is limited to one.

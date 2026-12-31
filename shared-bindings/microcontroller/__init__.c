@@ -20,7 +20,7 @@
 #include "shared-bindings/microcontroller/Pin.h"
 #include "shared-bindings/microcontroller/Processor.h"
 
-//| """Pin references and cpu functionality
+//| """Pin references and CPU functionality
 //|
 //| The `microcontroller` module defines the pins and other bare-metal hardware
 //| from the perspective of the microcontroller. See :py:mod:`board` for
@@ -37,7 +37,7 @@
 
 //| cpus: Processor
 //| """CPU information and control, such as ``cpus[0].temperature`` and ``cpus[1].frequency``
-//| (clock frequency) on chips with more than 1 cpu. The index selects which cpu.
+//| (clock frequency) on chips with more than 1 CPU. The index selects which CPU.
 //| This object is an instance of `microcontroller.Processor`."""
 //|
 //|
@@ -114,8 +114,8 @@ static MP_DEFINE_CONST_FUN_OBJ_1(mcu_on_next_reset_obj, mcu_on_next_reset);
 //|     run mode last set by `on_next_reset`.
 //|
 //|     .. warning:: This may result in file system corruption when connected to a
-//|       host computer. Be very careful when calling this! Make sure the device
-//|       "Safely removed" on Windows or "ejected" on Mac OSX and Linux."""
+//|       host computer. Be very careful when calling this! Make sure the device is
+//|       "Safely removed" on Windows or "ejected" on macOS and Linux."""
 //|     ...
 //|
 //|

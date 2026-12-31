@@ -17,7 +17,7 @@
 //|     """A 16-bit or 128-bit UUID. Can be used for services, characteristics, descriptors and more."""
 //|
 //|     def __init__(self, value: Union[int, ReadableBuffer, str]) -> None:
-//|         """Create a new UUID or UUID object encapsulating the uuid value.
+//|         """Create a new UUID object encapsulating the uuid value.
 //|         The value can be one of:
 //|
 //|         - an `int` value in range 0 to 0xFFFF (Bluetooth SIG 16-bit UUID)

@@ -15,7 +15,7 @@
 //|
 //| .. seealso::
 //|
-//|     Espressif microcontrollers use the `espcamera` module together.
+//|     Espressif microcontrollers use the `espcamera` module instead.
 //|
 //| """
 static const mp_rom_map_elem_t imagecapture_module_globals_table[] = {

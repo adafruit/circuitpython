@@ -100,7 +100,7 @@ static mp_obj_t group_unary_op(mp_unary_op_t op, mp_obj_t self_in) {
 //|           palette[0] = 0xFFFFFF                     # set using an integer
 //|           palette[1] = b'\xff\xff\x00'              # set using 3 bytes
 //|           palette[2] = b'\xff\xff\x00\x00'          # set using 4 bytes
-//|           palette[3] = bytearray(b'\x00\x00\xFF')   # set using a bytearay of 3 or 4 bytes
+//|           palette[3] = bytearray(b'\x00\x00\xFF')   # set using a bytearray of 3 or 4 bytes
 //|           palette[4] = (10, 20, 30)                 # set using a tuple of 3 integers"""
 //|         ...
 //|

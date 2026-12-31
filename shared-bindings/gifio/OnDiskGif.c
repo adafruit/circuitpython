@@ -154,7 +154,7 @@ static void check_for_deinit(gifio_ondiskgif_t *self) {
 //  Provided by context manager helper.
 
 //|     width: int
-//|     """Width of the gif. (read only)"""
+//|     """Width of the GIF. (read only)"""
 static mp_obj_t gifio_ondiskgif_obj_get_width(mp_obj_t self_in) {
     gifio_ondiskgif_t *self = MP_OBJ_TO_PTR(self_in);
 
@@ -165,7 +165,7 @@ static mp_obj_t gifio_ondiskgif_obj_get_width(mp_obj_t self_in) {
 MP_PROPERTY_GETTER_FN(gifio_ondiskgif_width_obj, gifio_ondiskgif_obj_get_width);
 
 //|     height: int
-//|     """Height of the gif. (read only)"""
+//|     """Height of the GIF. (read only)"""
 static mp_obj_t gifio_ondiskgif_obj_get_height(mp_obj_t self_in) {
     gifio_ondiskgif_t *self = MP_OBJ_TO_PTR(self_in);
 

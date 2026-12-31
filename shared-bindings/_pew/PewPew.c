@@ -35,8 +35,8 @@
 //|
 //|         The ``buffer`` is a 64 byte long ``bytearray`` that stores what should
 //|         be displayed on the matrix. ``rows`` and ``cols`` are both lists of
-//|         eight ``DigitalInputOutput`` objects that are connected to the matrix
-//|         rows and columns. ``buttons`` is a ``DigitalInputOutput`` object that
+//|         eight ``DigitalInOut`` objects that are connected to the matrix
+//|         rows and columns. ``buttons`` is a ``DigitalInOut`` object that
 //|         is connected to the common side of all buttons (the other sides of the
 //|         buttons are connected to rows of the matrix)."""
 //|         ...

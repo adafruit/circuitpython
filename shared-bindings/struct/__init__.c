@@ -113,7 +113,7 @@ MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(struct_unpack_obj, 2, 3, struct_unpack);
 //|     """Unpack from the buffer starting at offset according to the format string.
 //|     offset may be negative to count from the end of buffer. The return value is
 //|     a tuple of the unpacked values. The buffer size must be at least as big
-//|     as the size required by the form."""
+//|     as the size required by the format."""
 //|     ...
 //|
 //|

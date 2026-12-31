@@ -17,9 +17,9 @@
 //|     """Driver for an IS31FL3741 device."""
 //|
 //|     def __init__(self, i2c: busio.I2C, *, addr: int = 0x30) -> None:
-//|         """Create a IS31FL3741 object with the given attributes.
+//|         """Create an IS31FL3741 object with the given attributes.
 //|
-//|         Designed to work low level or passed to and object such as
+//|         Designed to work low level or passed to an object such as
 //|         :class:`~is31fl3741.IS31FL3741_FrameBuffer`.
 //|
 //|         :param ~busio.I2C i2c: I2C bus the IS31FL3741 is on

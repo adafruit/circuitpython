@@ -26,7 +26,7 @@
 //|     main device.  It is typically faster than :py:class:`~bitbangio.I2C` because a
 //|     separate pin is used to select a device rather than a transmitted
 //|     address. This class only manages three of the four SPI lines: `!clock`,
-//|     `!MOSI`, `!MISO`. Its up to the client to manage the appropriate
+//|     `!MOSI`, `!MISO`. It's up to the client to manage the appropriate
 //|     select line, often abbreviated `!CS` or `!SS`. (This is common because
 //|     multiple secondaries can share the `!clock`, `!MOSI` and `!MISO` lines
 //|     and therefore the hardware.)"""
@@ -308,7 +308,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitbangio_spi_readinto_obj, 1, bitbangio_spi_readinto
 //|
 //|         If ``in_start`` or ``in_end`` is provided, then the input buffer will be sliced
 //|         as if ``in_buffer[in_start:in_end]`` were passed,
-//|         The number of bytes read will be the length of ``out_buffer[in_start:in_end]``.
+//|         The number of bytes read will be the length of ``in_buffer[in_start:in_end]``.
 //|
 //|         The lengths of the slices defined by ``out_buffer[out_start:out_end]``
 //|         and ``in_buffer[in_start:in_end]`` must be equal.
@@ -319,7 +319,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitbangio_spi_readinto_obj, 1, bitbangio_spi_readinto
 //|         :param int out_start: beginning of ``out_buffer`` slice
 //|         :param int out_end: end of ``out_buffer`` slice; if not specified, use ``len(out_buffer)``
 //|         :param int in_start: beginning of ``in_buffer`` slice
-//|         :param int in_end: end of ``in_buffer slice``; if not specified, use ``len(in_buffer)``
+//|         :param int in_end: end of ``in_buffer`` slice; if not specified, use ``len(in_buffer)``
 //|         """
 //|         ...
 //|

@@ -61,7 +61,7 @@
 //|         ...
 //|
 //|     KEYBOARD: Device
-//|     """Standard keyboard device supporting keycodes 0x00-0xDD, modifiers 0xE-0xE7, and five LED indicators.
+//|     """Standard keyboard device supporting keycodes 0x00-0xDD, modifiers 0xE0-0xE7, and five LED indicators.
 //|     Uses Report ID 1 for its IN and OUT reports.
 //|     """
 //|

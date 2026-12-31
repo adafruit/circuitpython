@@ -18,7 +18,7 @@
 #include "shared-module/synthio/block.h"
 
 //| class Chorus:
-//|     """An Chorus effect"""
+//|     """A Chorus effect"""
 //|
 //|     def __init__(
 //|         self,
@@ -41,7 +41,7 @@
 //|            memory.
 //|
 //|         :param int max_delay_ms: The maximum time the chorus can be in milliseconds
-//|         :param synthio.BlockInput delay_ms: The current time of the chorus delay in milliseconds. Must be less the max_delay_ms.
+//|         :param synthio.BlockInput delay_ms: The current time of the chorus delay in milliseconds. Must be less than max_delay_ms.
 //|         :param synthio.BlockInput voices: The number of voices playing split evenly over the delay buffer.
 //|         :param synthio.BlockInput mix: How much of the wet audio to include along with the original signal.
 //|         :param int buffer_size: The total size in bytes of each of the two playback buffers to use
@@ -140,7 +140,7 @@ static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(audiodelays_chorus___exit___obj, 4, 4
 
 
 //|     delay_ms: synthio.BlockInput
-//|     """The current time of the chorus delay in milliseconds. Must be less the max_delay_ms."""
+//|     """The current time of the chorus delay in milliseconds. Must be less than max_delay_ms."""
 //|
 static mp_obj_t audiodelays_chorus_obj_get_delay_ms(mp_obj_t self_in) {
     audiodelays_chorus_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -175,7 +175,7 @@ MP_PROPERTY_GETSET_FN(audiodelays_chorus_voices_obj,
     audiodelays_chorus_obj_set_voices);
 
 //|     mix: synthio.BlockInput
-//|     """The rate the echo mix between 0 and 1 where 0 is only sample and 1 is all effect."""
+//|     """The rate the chorus mix between 0 and 1 where 0 is only sample and 1 is all effect."""
 static mp_obj_t audiodelays_chorus_obj_get_mix(mp_obj_t self_in) {
     return common_hal_audiodelays_chorus_get_mix(self_in);
 }

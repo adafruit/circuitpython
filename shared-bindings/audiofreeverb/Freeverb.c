@@ -18,7 +18,7 @@
 #include "shared-module/synthio/block.h"
 
 //| class Freeverb:
-//|     """An Freeverb effect"""
+//|     """A Freeverb effect"""
 //|
 //|     def __init__(
 //|         self,
@@ -34,7 +34,7 @@
 //|         samples_signed: bool = True,
 //|         channel_count: int = 1,
 //|     ) -> None:
-//|         """Create a Reverb effect simulating the audio taking place in a large room where you get echos
+//|         """Create a Reverb effect simulating the audio taking place in a large room where you get echoes
 //|            off of various surfaces at various times. The size of the room can be adjusted as well as how
 //|            much the higher frequencies get absorbed by the walls.
 //|

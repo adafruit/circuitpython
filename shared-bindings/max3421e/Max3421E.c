@@ -11,7 +11,7 @@
 #include "shared-bindings/microcontroller/Pin.h"
 
 //| class Max3421E:
-//|     """Interface with a Max3421E usb host chip."""
+//|     """Interface with a Max3421E USB host chip."""
 //|
 //|     def __init__(
 //|         self,
@@ -23,10 +23,10 @@
 //|     ) -> None:
 //|         """Create a Max3421E object associated with the given pins.
 //|
-//|         Although this object isn't used directly for USB host (the `usb` module is).
-//|         You must keep it alive in memory. When deinit, it will shut down USB host functionality.
+//|         Although this object isn't used directly for USB host (the `usb` module is),
+//|         you must keep it alive in memory. When deinit, it will shut down USB host functionality.
 //|
-//|         :param busio.SPI spi_bus: The SPI bus that make up the clock and data lines
+//|         :param busio.SPI spi_bus: The SPI bus that makes up the clock and data lines
 //|         :param microcontroller.Pin chip_select: Chip select pin
 //|         :param microcontroller.Pin irq: Interrupt pin
 //|         :param int baudrate: Maximum baudrate to talk to the Max chip in Hz"""

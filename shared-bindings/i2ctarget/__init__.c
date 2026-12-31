@@ -16,9 +16,9 @@
 
 //| """Two wire serial protocol target
 //|
-//| In many cases, i2c is used by a controller to retrieve (or send) to a peripheral (target). It is also possible
+//| In many cases, I2C is used by a controller to retrieve (or send) to a peripheral (target). It is also possible
 //| for a device to act as a target for another controller.  However, a device can only be a controller or a target on
-//| an I2C bus (although many devices now support multiple I2C busses).
+//| an I2C bus (although many devices now support multiple I2C buses).
 //|
 //| .. note::
 //|    `I2CTarget` takes a list of addresses, but not all devices support this feature
@@ -88,7 +88,7 @@
 //|        print(f"wrote {buffer} to device")
 //|        i2c.unlock()
 //|
-//| Typically, i2c devices support writes and reads to/from multiple register indices as in this example    ::
+//| Typically, I2C devices support writes and reads to/from multiple register indices as in this example    ::
 //|
 //|    import board
 //|    from i2ctarget import I2CTarget

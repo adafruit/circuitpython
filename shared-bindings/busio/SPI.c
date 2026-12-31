@@ -24,7 +24,7 @@
 //|     """A 3-4 wire serial protocol
 //|
 //|     SPI is a serial protocol that has exclusive pins for data in and out of the
-//|     main device.  It is typically faster than :py:class:`~bitbangio.I2C` because a
+//|     main device.  It is typically faster than :py:class:`~busio.I2C` because a
 //|     separate pin is used to select a device rather than a transmitted
 //|     address. This class only manages three of the four SPI lines: `!clock`,
 //|     `!MOSI`, `!MISO`. It is up to the client to manage the appropriate
@@ -67,7 +67,7 @@
 //|            peripherals.
 //|
 //|         .. seealso:: Using this class directly requires careful lock management.
-//|             Instead, use :class:`~adafruit_bus_device.SPIDevice` to
+//|             Instead, use :class:`~adafruit_bus_device.spi_device.SPIDevice` to
 //|             manage locks.
 //|
 //|         .. seealso:: Using this class to directly read registers requires manual
@@ -210,7 +210,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(busio_spi_configure_obj, 1, busio_spi_configure);
 //|         """Attempts to grab the SPI lock. Returns True on success.
 //|
 //|         .. warning:: Ideally, release the lock with `unlock()` as soon as you are done with the bus.
-//|           Use :class:`~adafruit_bus_device.SPIDevice`, which holds the lock only
+//|           Use :class:`~adafruit_bus_device.spi_device.SPIDevice`, which holds the lock only
 //|           during each transaction.
 //|           On Espressif boards, holding the lock for a long time while using WiFi
 //|           can starve the WiFi and USB tasks, and the board may hang or restart in safe mode.
@@ -365,7 +365,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(busio_spi_readinto_obj, 1, busio_spi_readinto);
 //|
 //|         If ``in_start`` or ``in_end`` is provided, then the input buffer will be sliced
 //|         as if ``in_buffer[in_start:in_end]`` were passed,
-//|         The number of bytes read will be the length of ``out_buffer[in_start:in_end]``.
+//|         The number of bytes read will be the length of ``in_buffer[in_start:in_end]``.
 //|
 //|         The lengths of the slices defined by ``out_buffer[out_start:out_end]``
 //|         and ``in_buffer[in_start:in_end]`` must be equal.
@@ -376,7 +376,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(busio_spi_readinto_obj, 1, busio_spi_readinto);
 //|         :param int out_start: beginning of ``out_buffer`` slice
 //|         :param int out_end: end of ``out_buffer`` slice; if not specified, use ``len(out_buffer)``
 //|         :param int in_start: beginning of ``in_buffer`` slice
-//|         :param int in_end: end of ``in_buffer slice``; if not specified, use ``len(in_buffer)``
+//|         :param int in_end: end of ``in_buffer`` slice; if not specified, use ``len(in_buffer)``
 //|         """
 //|         ...
 //|

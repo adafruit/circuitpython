@@ -37,7 +37,7 @@
 //|         :param int baudrate: The SPI data rate to use after card setup
 //|
 //|         Note that during detection and configuration, a hard-coded low baudrate is used.
-//|         Data transfers use the specified baurate (rounded down to one that is supported by
+//|         Data transfers use the specified baudrate (rounded down to one that is supported by
 //|         the microcontroller)
 //|
 //|         .. important::
