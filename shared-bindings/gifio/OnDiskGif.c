@@ -88,12 +88,14 @@
 //|
 //|     """
 //|
-//|     def __init__(self, file: str) -> None:
+//|     def __init__(self, filename: str, *, use_palette: bool = False) -> None:
 //|         """Create an `OnDiskGif` object with the given file.
 //|         The GIF frames are decoded into RGB565 big-endian format.
 //|         `displayio` expects little-endian, so the example above uses `Colorspace.RGB565_SWAPPED`.
 //|
-//|         :param file file: The name of the GIF file.
+//|         :param str filename: The name of the GIF file.
+//|         :param bool use_palette: If True, `bitmap` holds 8-bit palette indices, and `palette` holds the colors.
+//|           If False, `bitmap` holds RGB565 colors, and `palette` is ``None``.
 //|
 //|         If the image is too large it will be cropped at the bottom and right when displayed.
 //|

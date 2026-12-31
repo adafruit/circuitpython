@@ -172,8 +172,8 @@ MP_DEFINE_CONST_FUN_OBJ_1(bitbangio_spi_unlock_obj, bitbangio_spi_obj_unlock);
 
 //|     import sys
 //|
-//|     def write(self, buf: ReadableBuffer, *, start: int = 0, end: int = sys.maxsize) -> None:
-//|         """Write the data contained in ``buf``. Requires the SPI being locked.
+//|     def write(self, buffer: ReadableBuffer, *, start: int = 0, end: int = sys.maxsize) -> None:
+//|         """Write the data contained in ``buffer``. Requires the SPI being locked.
 //|         If the buffer is empty, nothing happens.
 //|
 //|         If ``start`` or ``end`` is provided, then the buffer will be sliced

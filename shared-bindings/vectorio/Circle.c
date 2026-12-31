@@ -22,6 +22,7 @@
 //|         radius: int,
 //|         x: int,
 //|         y: int,
+//|         color_index: int = 0,
 //|         outline_width: int = 0,
 //|         outline_color_index: Optional[int] = None,
 //|     ) -> None:

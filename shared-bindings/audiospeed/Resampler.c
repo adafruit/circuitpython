@@ -17,7 +17,7 @@
 //| class Resampler:
 //|     """Wraps an audio sample to match it to the destination sample rate."""
 //|
-//|     def __init__(self) -> None:
+//|     def __init__(self, source: circuitpython_typing.AudioSample) -> None:
 //|         """Create a Resampler that wraps ``source``.
 //|
 //|         The value of each frame is computed using linear interpolation.

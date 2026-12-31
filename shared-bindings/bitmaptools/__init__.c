@@ -306,8 +306,8 @@ MAKE_ENUM_TYPE(bitmaptools, BlendMode, bitmaptools_blendmode);
 //|     source_bitmap_1: displayio.Bitmap,
 //|     source_bitmap_2: displayio.Bitmap,
 //|     colorspace: displayio.Colorspace,
-//|     factor1: float = 0.5,
-//|     factor2: Optional[float] = None,
+//|     factor_1: float = 0.5,
+//|     factor_2: Optional[float] = None,
 //|     blendmode: Optional[BlendMode] = BlendMode.Normal,
 //|     skip_source1_index: Union[int, None] = None,
 //|     skip_source2_index: Union[int, None] = None,
@@ -321,8 +321,8 @@ MAKE_ENUM_TYPE(bitmaptools, BlendMode, bitmaptools_blendmode);
 //|     :param bitmap dest_bitmap: Destination bitmap that will be written into
 //|     :param bitmap source_bitmap_1: The first source bitmap
 //|     :param bitmap source_bitmap_2: The second source bitmap
-//|     :param float factor1: The proportion of bitmap 1 to mix in
-//|     :param float factor2: The proportion of bitmap 2 to mix in.  If specified as `None`, ``1-factor1`` is used.  Usually the proportions should sum to 1.
+//|     :param float factor_1: The proportion of bitmap 1 to mix in
+//|     :param float factor_2: The proportion of bitmap 2 to mix in.  If specified as `None`, ``1-factor_1`` is used.  Usually the proportions should sum to 1.
 //|     :param displayio.Colorspace colorspace: The colorspace of the bitmaps. They must all have the same colorspace.  Only the following colorspaces are permitted:  ``L8``, ``RGB565``, ``RGB565_SWAPPED``, ``BGR565`` and ``BGR565_SWAPPED``.
 //|     :param bitmaptools.BlendMode blendmode: The blend mode to use. Default is Normal.
 //|     :param int skip_source1_index: Bitmap palette or luminance index in source_bitmap_1 that will not be blended, set to None to blend all pixels
@@ -330,7 +330,7 @@ MAKE_ENUM_TYPE(bitmaptools, BlendMode, bitmaptools_blendmode);
 //|     :param displayio.Bitmap mask: Optional 8-bits-per-value grayscale mask bitmap controlling per-pixel opacity of ``source_bitmap_2``.
 //|         The mask must have the same width and height as the other bitmaps and a ``bits_per_value`` of 8. A mask value of 0
 //|         means ``source_bitmap_2`` is fully transparent at that pixel (only ``source_bitmap_1`` contributes); a value of 255 means
-//|         ``source_bitmap_2`` is fully opaque at that pixel (subject to ``factor2``). Intermediate values scale ``factor2`` linearly.
+//|         ``source_bitmap_2`` is fully opaque at that pixel (subject to ``factor_2``). Intermediate values scale ``factor_2`` linearly.
 //|         Pass ``None`` to disable per-pixel masking.
 //|
 //|     For the L8 colorspace, the bitmaps must have a bits-per-value of 8.
@@ -437,7 +437,7 @@ static mp_obj_t bitmaptools_alphablend(size_t n_args, const mp_obj_t *pos_args, 
 MP_DEFINE_CONST_FUN_OBJ_KW(bitmaptools_alphablend_obj, 0, bitmaptools_alphablend);
 
 //| def replace_color(
-//|     dest_bitmap: displayio.Bitmap, old_color: int, new_color: int
+//|     bitmap: displayio.Bitmap, old_color: int, new_color: int
 //| ) -> None:
 //|     """Replace any pixels of ``old_color`` with ``new_color`` in the ``bitmap``
 //|
@@ -914,7 +914,7 @@ MAKE_ENUM_TYPE(bitmaptools, DitherAlgorithm, bitmaptools_dither_algorithm);
 
 //| def dither(
 //|     dest_bitmap: displayio.Bitmap,
-//|     source_bitmapp: displayio.Bitmap,
+//|     source_bitmap: displayio.Bitmap,
 //|     source_colorspace: displayio.Colorspace,
 //|     algorithm: DitherAlgorithm = DitherAlgorithm.Atkinson,
 //| ) -> None:

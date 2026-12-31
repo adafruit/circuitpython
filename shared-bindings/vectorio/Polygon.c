@@ -28,6 +28,7 @@
 //|         points: List[Tuple[int, int]],
 //|         x: int,
 //|         y: int,
+//|         color_index: int = 0,
 //|     ) -> None:
 //|         """Represents a closed shape by ordered vertices. The path will be treated as
 //|         'closed', the last point will connect to the first point.

@@ -62,6 +62,7 @@
 //|         pixels_in_byte_share_row: bool = True,
 //|         bytes_per_cell: int = 1,
 //|         reverse_pixels_in_byte: bool = False,
+//|         reverse_bytes_in_word: bool = True,
 //|         set_column_command: int = 0x2A,
 //|         set_row_command: int = 0x2B,
 //|         write_ram_command: int = 0x2C,
@@ -75,6 +76,7 @@
 //|         native_frames_per_second: int = 60,
 //|         backlight_on_high: bool = True,
 //|         SH1107_addressing: bool = False,
+//|         backlight_pwm_frequency: int = 50000,
 //|     ) -> None:
 //|         r"""Create a Display object on the given display bus (`FourWire`, `paralleldisplaybus.ParallelBus` or `I2CDisplayBus`).
 //|

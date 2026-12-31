@@ -109,8 +109,8 @@ static mp_obj_t struct_unpack(size_t n_args, const mp_obj_t *args) {
 }
 MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(struct_unpack_obj, 2, 3, struct_unpack);
 
-//| def unpack_from(fmt: str, data: ReadableBuffer, offset: int = 0) -> Tuple[Any, ...]:
-//|     """Unpack from the data starting at offset according to the format string fmt.
+//| def unpack_from(format: str, buffer: ReadableBuffer, offset: int = 0) -> Tuple[Any, ...]:
+//|     """Unpack from the buffer starting at offset according to the format string.
 //|     offset may be negative to count from the end of buffer. The return value is
 //|     a tuple of the unpacked values. The buffer size must be at least as big
 //|     as the size required by the form."""

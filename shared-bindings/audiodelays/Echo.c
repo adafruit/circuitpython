@@ -32,6 +32,7 @@
 //|         bits_per_sample: int = 16,
 //|         samples_signed: bool = True,
 //|         channel_count: int = 1,
+//|         freq_shift: bool = True,
 //|     ) -> None:
 //|         """Create an Echo effect where you hear the original sample play back, at a lesser volume after
 //|            a set number of millisecond delay. The delay timing of the echo can be changed at runtime

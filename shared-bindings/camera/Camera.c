@@ -66,11 +66,13 @@ static void check_for_deinit(camera_obj_t *self) {
     }
 }
 
-//|     def take_picture(self, buf: WriteableBuffer, format: ImageFormat) -> int:
-//|         """Take picture and save to ``buf`` in the given ``format``. The size of the picture
+//|     def take_picture(
+//|         self, buffer: WriteableBuffer, *, width: int, height: int, format: ImageFormat
+//|     ) -> int:
+//|         """Take picture and save to ``buffer`` in the given ``format``. The size of the picture
 //|         taken is ``width`` by ``height`` in pixels.
 //|
-//|         :return: the number of bytes written into buf
+//|         :return: the number of bytes written into ``buffer``
 //|         :rtype: int"""
 //|         ...
 //|

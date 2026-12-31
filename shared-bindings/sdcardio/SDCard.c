@@ -26,7 +26,7 @@
 //|
 //|     def __init__(
 //|         self,
-//|         bus: busio.SPI,
+//|         spi: busio.SPI,
 //|         cs: Union[microcontroller.Pin, digitalio.DigitalInOutProtocol],
 //|         baudrate: int = 8000000
 //|     ) -> None:

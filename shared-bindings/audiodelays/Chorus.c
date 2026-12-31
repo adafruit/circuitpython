@@ -25,6 +25,7 @@
 //|         max_delay_ms: int = 50,
 //|         delay_ms: synthio.BlockInput = 50.0,
 //|         voices: synthio.BlockInput = 1.0,
+//|         mix: synthio.BlockInput = 0.5,
 //|         buffer_size: int = 512,
 //|         sample_rate: int = 8000,
 //|         bits_per_sample: int = 16,
