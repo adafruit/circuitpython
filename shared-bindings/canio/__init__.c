@@ -22,7 +22,7 @@
 //|   import canio
 //|   from board import *
 //|
-//|   can = canio.CAN(board.CAN_RX, board.CAN_TX, baudrate=1000000)
+//|   can = canio.CAN(board.CAN_TX, board.CAN_RX, baudrate=1000000)
 //|   message = canio.Message(id=0x0408, data=b"adafruit")
 //|   can.send(message)
 //|   can.deinit()
