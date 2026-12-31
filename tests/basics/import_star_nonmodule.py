@@ -10,6 +10,22 @@ except TypeError:
     print("SKIP")
     raise SystemExit
 
+# CIRCUITPY-CHANGE: boards may have two-argument next() but not __all__ support,
+# so check for __all__ directly.
+
+
+class AllProbe:
+    __all__ = ()
+    all_ignored = True
+
+
+sys.modules["all_probe"] = AllProbe
+from all_probe import *
+
+if "all_ignored" in globals():
+    print("SKIP")
+    raise SystemExit
+
 print("== test with a class as a module ==")
 
 
