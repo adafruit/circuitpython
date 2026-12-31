@@ -50,7 +50,7 @@ static mp_obj_t imagecapture_parallelimagecapture_make_new(const mp_obj_type_t *
 
     const mcu_pin_obj_t *pins[32];
     uint8_t pin_count;
-    validate_list_is_free_pins(MP_QSTR_data, pins, MP_ARRAY_SIZE(pins), args[ARG_data_pins].u_obj, &pin_count);
+    validate_list_is_free_pins(MP_QSTR_data_pins, pins, MP_ARRAY_SIZE(pins), args[ARG_data_pins].u_obj, &pin_count);
 
     const mcu_pin_obj_t *clock = validate_obj_is_free_pin(args[ARG_clock].u_obj, MP_QSTR_clock);
     const mcu_pin_obj_t *vsync = validate_obj_is_free_pin_or_none(args[ARG_vsync].u_obj, MP_QSTR_vsync);

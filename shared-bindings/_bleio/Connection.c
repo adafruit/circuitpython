@@ -80,7 +80,7 @@ static mp_obj_t bleio_connection_pair(mp_uint_t n_args, const mp_obj_t *pos_args
 
     enum { ARG_bond };
     static const mp_arg_t allowed_args[] = {
-        { MP_QSTR_bond, MP_ARG_BOOL, {.u_bool = true} },
+        { MP_QSTR_bond, MP_ARG_BOOL | MP_ARG_KW_ONLY, {.u_bool = true} },
     };
 
     mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
