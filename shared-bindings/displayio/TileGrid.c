@@ -52,8 +52,8 @@ void displayio_tilegrid_validate_pixel_shader(mp_obj_t pixel_shader) {
 //|         pixel_shader: Union[ColorConverter, Palette, tilepalettemapper.TilePaletteMapper],
 //|         width: int = 1,
 //|         height: int = 1,
-//|         tile_width: Optional[int] = None,
-//|         tile_height: Optional[int] = None,
+//|         tile_width: int = 0,
+//|         tile_height: int = 0,
 //|         default_tile: int = 0,
 //|         x: int = 0,
 //|         y: int = 0,
@@ -71,8 +71,8 @@ void displayio_tilegrid_validate_pixel_shader(mp_obj_t pixel_shader) {
 //|         :param ColorConverter,Palette,tilepalettemapper.TilePaletteMapper pixel_shader: The pixel shader that produces colors from values
 //|         :param int width: Width of the grid in tiles.
 //|         :param int height: Height of the grid in tiles.
-//|         :param int tile_width: Width of a single tile in pixels. Defaults to the full Bitmap and must evenly divide into the Bitmap's dimensions.
-//|         :param int tile_height: Height of a single tile in pixels. Defaults to the full Bitmap and must evenly divide into the Bitmap's dimensions.
+//|         :param int tile_width: Width of a single tile in pixels. 0, the default, uses the full Bitmap width. Must evenly divide into the Bitmap's dimensions.
+//|         :param int tile_height: Height of a single tile in pixels. 0, the default, uses the full Bitmap height. Must evenly divide into the Bitmap's dimensions.
 //|         :param int default_tile: Default tile index to show.
 //|         :param int x: Initial x position of the left edge within the parent.
 //|         :param int y: Initial y position of the top edge within the parent."""

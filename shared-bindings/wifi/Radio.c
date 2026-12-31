@@ -355,7 +355,7 @@ MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_stop_station_obj, wifi_radio_stop_station);
 //|         *,
 //|         channel: int = 1,
 //|         authmode: Iterable[AuthMode] = (),
-//|         max_connections: Optional[int] = 4,
+//|         max_connections: int = 4,
 //|     ) -> None:
 //|         """Starts running an access point with the specified ssid and password.
 //|

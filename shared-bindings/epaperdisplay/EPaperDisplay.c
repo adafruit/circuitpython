@@ -49,10 +49,10 @@
 //|         colstart: int = 0,
 //|         rowstart: int = 0,
 //|         rotation: int = 0,
-//|         set_column_window_command: Optional[int] = None,
-//|         set_row_window_command: Optional[int] = None,
-//|         set_current_column_command: Optional[int] = None,
-//|         set_current_row_command: Optional[int] = None,
+//|         set_column_window_command: int = ...,
+//|         set_row_window_command: int = ...,
+//|         set_current_column_command: int = ...,
+//|         set_current_row_command: int = ...,
 //|         write_black_ram_command: int,
 //|         black_bits_inverted: bool = False,
 //|         write_color_ram_command: Optional[int] = None,
@@ -124,10 +124,10 @@
 //|         :param int colstart: The index if the first visible column
 //|         :param int rowstart: The index if the first visible row
 //|         :param int rotation: The rotation of the display in degrees clockwise. Must be in 90 degree increments (0, 90, 180, 270)
-//|         :param int set_column_window_command: Command used to set the start and end columns to update
-//|         :param int set_row_window_command: Command used so set the start and end rows to update
-//|         :param int set_current_column_command: Command used to set the current column location
-//|         :param int set_current_row_command: Command used to set the current row location
+//|         :param int set_column_window_command: Command used to set the start and end columns to update. Must be given if ``set_row_window_command`` is given.
+//|         :param int set_row_window_command: Command used to set the start and end rows to update. If omitted, no window or location commands are sent and each refresh updates the whole display.
+//|         :param int set_current_column_command: Command used to set the current column location. If omitted, it is not sent.
+//|         :param int set_current_row_command: Command used to set the current row location. If omitted, it is not sent.
 //|         :param int write_black_ram_command: Command used to write pixels values into the update region
 //|         :param bool black_bits_inverted: True if 0 bits are used to show black pixels. Otherwise, 1 means to show black.
 //|         :param int write_color_ram_command: Command used to write pixels values into the update region

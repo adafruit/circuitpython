@@ -71,9 +71,9 @@ static void check_for_deinit(bleio_characteristic_buffer_obj_t *self) {
 
 // These are standard stream methods. Code is in py/stream.c.
 //
-//|     def read(self, nbytes: Optional[int] = None) -> Optional[bytes]:
+//|     def read(self, nbytes: int = -1) -> Optional[bytes]:
 //|         """Read characters.  If ``nbytes`` is specified then read at most that many
-//|         bytes. Otherwise, read everything that arrives until the connection
+//|         bytes. If omitted, or if ``nbytes`` is -1, read everything that arrives until the connection
 //|         times out. Providing the number of bytes expected is highly recommended
 //|         because it will be faster.
 //|
@@ -81,10 +81,11 @@ static void check_for_deinit(bleio_characteristic_buffer_obj_t *self) {
 //|         :rtype: bytes or None"""
 //|         ...
 //|
-//|     def readinto(self, buf: WriteableBuffer, nbytes: Optional[int] = None) -> Optional[int]:
+//|     def readinto(self, buf: WriteableBuffer, nbytes: int = -1) -> Optional[int]:
 //|         """Read bytes into the ``buf``. Read at most ``len(buf)`` bytes.
 //|
 //|          You may reduce this maximum read using the ``nbytes`` argument.
+//|          -1, the default, reads up to ``len(buf)`` bytes.
 //|
 //|         :return: number of bytes read and stored into ``buf``
 //|         :rtype: int or None (on a non-blocking error)"""

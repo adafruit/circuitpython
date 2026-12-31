@@ -148,8 +148,9 @@ static void check_for_deinit(usb_host_bulk_instream_obj_t *self) {
     }
 }
 
-//|     def readinto(self, buf: WriteableBuffer, nbytes: Optional[int] = None) -> Optional[int]:
-//|         """Copy waiting bytes into ``buf``, at most ``nbytes`` of them if given.
+//|     def readinto(self, buf: WriteableBuffer, nbytes: int = -1) -> Optional[int]:
+//|         """Copy waiting bytes into ``buf``, at most ``nbytes`` of them. If ``nbytes`` is omitted
+//|         or is -1, copy at most ``len(buf)`` bytes.
 //|
 //|         Capture ends when the stream is deinited, which drops any bytes not yet read.
 //|         It also ends on its own when the device stalls the endpoint, is unplugged, or is
@@ -160,9 +161,10 @@ static void check_for_deinit(usb_host_bulk_instream_obj_t *self) {
 //|         :rtype: int or None"""
 //|         ...
 //|
-//|     def read(self, nbytes: Optional[int] = None) -> Optional[bytes]:
+//|     def read(self, nbytes: int = -1) -> Optional[bytes]:
 //|         """Same as `readinto`, but allocates and returns ``bytes``: ``None`` if nothing
-//|         is waiting yet, ``b""`` once capture has ended and nothing is left to read."""
+//|         is waiting yet, ``b""`` once capture has ended and nothing is left to read.
+//|         If ``nbytes`` is omitted or is -1, read everything that is waiting."""
 //|         ...
 //|
 

@@ -27,9 +27,9 @@
 
 // These are standard stream methods. Code is in py/stream.c.
 //
-//|     def read(self, nbytes: Optional[int] = None) -> Optional[bytes]:
+//|     def read(self, nbytes: int = -1) -> Optional[bytes]:
 //|         """Read characters.  If ``nbytes`` is specified then read at most that many
-//|         bytes. Otherwise, read everything that arrives until the connection
+//|         bytes. If omitted, or if ``nbytes`` is -1, read everything that arrives until the connection
 //|         times out. Providing the number of bytes expected is highly recommended
 //|         because it will be faster.
 //|
@@ -37,9 +37,9 @@
 //|         :rtype: bytes or None"""
 //|         ...
 //|
-//|     def readinto(self, buf: WriteableBuffer, nbytes: Optional[int] = None) -> Optional[bytes]:
+//|     def readinto(self, buf: WriteableBuffer, nbytes: int = -1) -> Optional[bytes]:
 //|         """Read bytes into the ``buf``.  If ``nbytes`` is specified then read at most
-//|         that many bytes.  Otherwise, read at most ``len(buf)`` bytes.
+//|         that many bytes.  If omitted, or if ``nbytes`` is -1, read at most ``len(buf)`` bytes.
 //|
 //|         :return: number of bytes read and stored into ``buf``
 //|         :rtype: bytes or None"""

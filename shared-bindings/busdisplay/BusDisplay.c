@@ -68,7 +68,7 @@
 //|         write_ram_command: int = 0x2C,
 //|         backlight_pin: Optional[microcontroller.Pin] = None,
 //|         backlight: Optional[Union[digitalio.DigitalInOut, pwmio.PWMOut]] = None,
-//|         brightness_command: Optional[int] = None,
+//|         brightness_command: int = ...,
 //|         brightness: float = 1.0,
 //|         single_byte_bounds: bool = False,
 //|         data_as_commands: bool = False,
@@ -126,7 +126,7 @@
 //|         :param microcontroller.Pin backlight_pin: Pin connected to the display's backlight.
 //|         :param Union[digitalio.DigitalInOut, pwmio.PWMOut] backlight: Existing backlight object.
 //|             Supplied objects are not owned by the display and are not deinitialized when the display is released.
-//|         :param int brightness_command: Command to set display brightness. Usually available in OLED controllers.
+//|         :param int brightness_command: Command to set display brightness. Usually available in OLED controllers. If omitted, `brightness` only controls the backlight.
 //|         :param float brightness: Initial display brightness.
 //|         :param bool single_byte_bounds: Display column and row commands use single bytes
 //|         :param bool data_as_commands: Treat all init and boundary data as SPI commands. Certain displays require this.

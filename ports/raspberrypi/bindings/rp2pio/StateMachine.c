@@ -444,7 +444,7 @@ MP_DEFINE_CONST_FUN_OBJ_1(rp2pio_statemachine_stop_obj, rp2pio_statemachine_stop
 //|         buffer: ReadableBuffer,
 //|         *,
 //|         start: int = 0,
-//|         end: Optional[int] = None,
+//|         end: int = ...,
 //|         swap: bool = False,
 //|     ) -> None:
 //|         """Write the data contained in ``buffer`` to the state machine. If the buffer is empty, nothing happens.
@@ -786,7 +786,7 @@ MP_PROPERTY_GETTER_FN(rp2pio_statemachine_pending_read_obj,
 //|         buffer: WriteableBuffer,
 //|         *,
 //|         start: int = 0,
-//|         end: Optional[int] = None,
+//|         end: int = ...,
 //|         swap: bool = False,
 //|     ) -> None:
 //|         """Read into ``buffer``. If the number of bytes to read is 0, nothing happens. The buffer
@@ -851,9 +851,9 @@ MP_DEFINE_CONST_FUN_OBJ_KW(rp2pio_statemachine_readinto_obj, 2, rp2pio_statemach
 //|         buffer_in: WriteableBuffer,
 //|         *,
 //|         out_start: int = 0,
-//|         out_end: Optional[int] = None,
+//|         out_end: int = ...,
 //|         in_start: int = 0,
-//|         in_end: Optional[int] = None,
+//|         in_end: int = ...,
 //|         swap_out: bool = False,
 //|         swap_in: bool = False,
 //|     ) -> None:
