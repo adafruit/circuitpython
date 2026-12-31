@@ -2520,6 +2520,10 @@ msgid "SocketPool can only be used with %q.%q, %q.%q, or %q.%q"
 msgstr ""
 
 #: ports/zephyr-cp/common-hal/usb_hid/Device.c shared-module/usb_hid/Device.c
+msgid "USB busy"
+msgstr ""
+
+#: ports/zephyr-cp/common-hal/usb_hid/Device.c shared-module/usb_hid/Device.c
 msgid "USB error"
 msgstr ""
 
@@ -4897,10 +4901,6 @@ msgstr ""
 
 #: shared-module/usb/core/Device.c
 msgid "No configuration set"
-msgstr ""
-
-#: shared-module/usb_hid/Device.c
-msgid "USB busy"
 msgstr ""
 
 #: shared-module/vectorio/Circle.c shared-module/vectorio/Polygon.c
