@@ -151,11 +151,85 @@ static bool videocore_videobuffer_overlap_claimed(const uint32_t *mask, const di
     return false;
 }
 
+// Reverse the order of the pixels in a word of 1 bit pixels. Not every CPU has an instruction for it.
+static uint32_t videocore_videobuffer_reverse_bits(uint32_t v) {
+    v = __builtin_bswap32(v);
+    v = ((v >> 4) & 0x0f0f0f0f) | ((v & 0x0f0f0f0f) << 4);
+    v = ((v >> 2) & 0x33333333) | ((v & 0x33333333) << 2);
+    return ((v >> 1) & 0x55555555) | ((v & 0x55555555) << 1);
+}
+
+// Eight 1 bit pixels starting at any bit. Only reads the second byte when the pixels reach it.
+static inline uint8_t videocore_videobuffer_read_8_pixels(const uint8_t *in, uint8_t shift, bool two_bytes) {
+    return (in[0] << shift) | (two_bytes ? in[1] >> (8 - shift) : 0);
+}
+
+// Copy a row of 1 bit pixels backwards into whole bytes. source_x is the pixel shown first.
+static void videocore_videobuffer_copy_row_mirrored_1bit(const uint8_t *row, mp_int_t source_x,
+    uint8_t *out, size_t bytes) {
+    // The last of the first eight pixels, so the lowest address.
+    const mp_int_t first = source_x - 7;
+    const uint8_t shift = first & 7;
+    const uint8_t *in = row + (first >> 3);
+    if (shift == 0) {
+        for (; bytes >= 4; bytes -= 4) {
+            uint32_t pixels;
+            memcpy(&pixels, in - 3, 4);
+            pixels = videocore_videobuffer_reverse_bits(pixels);
+            memcpy(out, &pixels, 4);
+            in -= 4;
+            out += 4;
+        }
+    }
+    for (; bytes > 0; bytes--) {
+        *out++ = videocore_videobuffer_reverse_bits(
+            videocore_videobuffer_read_8_pixels(in--, shift, shift != 0)) >> 24;
+    }
+}
+
+// Turn up to eight source columns into rows of whole bytes, for a display rotated by 90 or 270
+// degrees. in is the byte with the leftmost column in the first source row shown, and in_step leads
+// to the source row for the next screen x. The leftmost column goes to out, the next to
+// out + out_stride and so on. Each 8x8 block is transposed as in Hacker's Delight, section 7-3.
+static void videocore_videobuffer_copy_columns_1bit(const uint8_t *in, uint8_t shift, ptrdiff_t in_step,
+    uint8_t *out, ptrdiff_t out_stride, size_t columns, size_t bytes) {
+    const bool two_bytes = shift + columns > 8;
+    for (; bytes > 0; bytes--) {
+        uint32_t x = 0;
+        uint32_t y = 0;
+        for (size_t i = 0; i < 4; i++, in += in_step) {
+            x = (x << 8) | videocore_videobuffer_read_8_pixels(in, shift, two_bytes);
+        }
+        for (size_t i = 0; i < 4; i++, in += in_step) {
+            y = (y << 8) | videocore_videobuffer_read_8_pixels(in, shift, two_bytes);
+        }
+        uint32_t t = (x ^ (x >> 7)) & 0x00aa00aa;
+        x ^= t ^ (t << 7);
+        t = (y ^ (y >> 7)) & 0x00aa00aa;
+        y ^= t ^ (t << 7);
+        t = (x ^ (x >> 14)) & 0x0000cccc;
+        x ^= t ^ (t << 14);
+        t = (y ^ (y >> 14)) & 0x0000cccc;
+        y ^= t ^ (t << 14);
+        t = (x & 0xf0f0f0f0) | ((y >> 4) & 0x0f0f0f0f);
+        y = ((x << 4) & 0xf0f0f0f0) | (y & 0x0f0f0f0f);
+        uint8_t *column = out++;
+        for (size_t i = 0; i < columns; i++) {
+            if (i == 4) {
+                t = y;
+            }
+            *column = t >> 24;
+            t <<= 8;
+            column += out_stride;
+        }
+    }
+}
+
 // Copy a 1 bit per pixel plain buffer into a 1 bit display's buffer. Both are MSB first with
 // 1 = white, the same as a monochrome EPaperDisplay's first RAM pass before any inversion.
-// On a rotated display each screen pixel is walked back to its source pixel, as the 16 bit copy
-// does. Whole bytes are copied when the source runs forwards along screen x, the rects line up
-// and nothing above claimed these pixels.
+// Whole bytes are copied, turned around as the display needs, when the screen rects line up and
+// nothing above claimed these pixels. Otherwise each screen pixel is walked back to its source
+// pixel, as the 16 bit copy does.
 static bool videocore_videobuffer_fill_area_1bit(videocore_videobuffer_obj_t *self,
     const _displayio_colorspace_t *colorspace, const displayio_area_t *area, const displayio_area_t *overlap,
     bool full_coverage, uint32_t *mask, uint32_t *buffer) {
@@ -183,8 +257,9 @@ static bool videocore_videobuffer_fill_area_1bit(videocore_videobuffer_obj_t *se
     // The first source column of every row when the source runs along screen x.
     const mp_int_t first_x = videocore_videobuffer_source_axis(dx, overlap->x1, origin_x, self->x);
 
-    const bool whole_bytes = contiguous && span_px % 8 == 0 && x_in_area % 8 == 0 && first_x % 8 == 0 &&
-        width % 8 == 0 && !videocore_videobuffer_overlap_claimed(mask, area, overlap);
+    // The rotated copies can start at any source bit.
+    const bool whole_bytes = span_px % 8 == 0 && x_in_area % 8 == 0 && width % 8 == 0 &&
+        (!contiguous || first_x % 8 == 0) && !videocore_videobuffer_overlap_claimed(mask, area, overlap);
     for (int16_t y = overlap->y1; y < overlap->y2; y++) {
         const size_t px = (size_t)(y - area->y1) * span_px + x_in_area;
         if (!contiguous) {
@@ -198,6 +273,27 @@ static bool videocore_videobuffer_fill_area_1bit(videocore_videobuffer_obj_t *se
             } else {
                 source_x = videocore_videobuffer_source_axis(dx, overlap->x1, origin_x, self->x);
                 source_y = videocore_videobuffer_source_axis(dy, y, origin_y, self->y);
+            }
+            if (whole_bytes) {
+                const uint8_t *row = frame + (size_t)source_y * row_bytes;
+                if (!transpose) {
+                    videocore_videobuffer_copy_row_mirrored_1bit(row, source_x, out + px / 8, width / 8);
+                } else if ((y - overlap->y1) % 8 == 0) {
+                    // Copies this row and up to seven after it, which then only need their mask.
+                    const ptrdiff_t span_bytes = span_px / 8;
+                    const size_t columns = MIN(overlap->y2 - y, 8);
+                    // Down the screen is left along the source when dy < 0, so start from the bottom row.
+                    const mp_int_t left_x = dy > 0 ? source_x : source_x - (mp_int_t)(columns - 1);
+                    uint8_t *left = out + px / 8 + (dy > 0 ? 0 : (columns - 1) * span_bytes);
+                    videocore_videobuffer_copy_columns_1bit(row + left_x / 8, left_x % 8,
+                        dx * (ptrdiff_t)row_bytes, left, dy * span_bytes, columns, width / 8);
+                }
+                if (!full_coverage) {
+                    for (size_t p = px; p < px + width; p++) {
+                        mask[p / 32] |= 1u << (p % 32);
+                    }
+                }
+                continue;
             }
             for (size_t i = 0; i < width; i++) {
                 const size_t p = px + i;
