@@ -137,7 +137,6 @@ SRC_BITMAP := \
 	shared-module/synthio/Note.c \
 	shared-module/synthio/Biquad.c \
 	shared-module/synthio/Synthesizer.c \
-	shared-bindings/vectorio/Circle.c \
 	shared-module/vectorio/Circle.c \
 	shared-module/vectorio/__init__.c \
 	shared-module/vectorio/Polygon.c \
