@@ -476,6 +476,7 @@ tests_with_regex_output = [
         "thread/thread_exc2.py",
         "circuitpython/traceback_test.py",
         "circuitpython/traceback_test_chained.py",
+        "circuitpython/uheap_info.py",
     )
 ]
 
