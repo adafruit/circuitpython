@@ -155,12 +155,12 @@ static MP_DEFINE_CONST_FUN_OBJ_KW(mdns_server_find_obj, 1, _mdns_server_find);
 //|         """Respond to queries for the given service with the given port.
 //|
 //|         ``service_type`` and ``protocol`` can only occur on one port. Any call after the first
-//|         will update the entry's port.
+//|         will update the entry's port and TXT records.
 //|
 //|         If web workflow is active, the port it uses can't also be used to advertise a service.
 //|
-//|         **Limitations**: Publishing TXT records (up to 32) is supported only on RP2xxx.
-//|         There is currently no TXT record support on Espressif boards.
+//|         **Limitations**: Up to 32 TXT records can be published. On Espressif boards,
+//|         they can total up to 1200 bytes, counting one extra byte for each record.
 //|
 //|         :param str service_type: The service type such as "_http"
 //|         :param str protocol: The service protocol such as "_tcp"
