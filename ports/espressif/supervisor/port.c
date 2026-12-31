@@ -236,18 +236,21 @@ static void _claim_spi_ram_flash_pins(void) {
 #endif // CONFIG_IDF_TARGET_ESP32
 
 safe_mode_t port_init(void) {
-    esp_timer_create_args_t args;
-    args.callback = &tick_timer_cb;
-    args.arg = NULL;
-    args.dispatch_method = ESP_TIMER_TASK;
-    args.name = "CircuitPython Tick";
-    esp_timer_create(&args, &_tick_timer);
+    const esp_timer_create_args_t tick_timer_args = {
+        .callback = &tick_timer_cb,
+        .arg = NULL,
+        .dispatch_method = ESP_TIMER_TASK,
+        .name = "CircuitPython Tick",
+    };
+    esp_timer_create(&tick_timer_args, &_tick_timer);
 
-    args.callback = &sleep_timer_cb;
-    args.arg = NULL;
-    args.dispatch_method = ESP_TIMER_TASK;
-    args.name = "CircuitPython Sleep";
-    esp_timer_create(&args, &_sleep_timer);
+    const esp_timer_create_args_t sleep_timer_args = {
+        .callback = &sleep_timer_cb,
+        .arg = NULL,
+        .dispatch_method = ESP_TIMER_TASK,
+        .name = "CircuitPython Sleep",
+    };
+    esp_timer_create(&sleep_timer_args, &_sleep_timer);
 
     circuitpython_task = xTaskGetCurrentTaskHandle();
 

@@ -84,11 +84,12 @@ void alarm_time_timealarm_set_alarms(bool deep_sleep, size_t n_alarms, const mp_
         esp_timer_stop(pretend_sleep_timer);
     } else {
         // Configure the timer to use during pretend sleep.
-        esp_timer_create_args_t args;
-        args.callback = timer_callback;
-        args.arg = NULL;
-        args.dispatch_method = ESP_TIMER_TASK;
-        args.name = "Pretend deep sleep";
+        const esp_timer_create_args_t args = {
+            .callback = timer_callback,
+            .arg = NULL,
+            .dispatch_method = ESP_TIMER_TASK,
+            .name = "Pretend deep sleep",
+        };
         esp_timer_create(&args, &pretend_sleep_timer);
     }
 
