@@ -136,7 +136,7 @@ static mp_obj_t socketpool_socketpool_getaddrinfo(size_t n_args, const mp_obj_t 
         { MP_QSTR_port, MP_ARG_INT | MP_ARG_REQUIRED },
         { MP_QSTR_family, MP_ARG_INT, {.u_int = 0} },
         { MP_QSTR_type, MP_ARG_INT, {.u_int = 0} },
-        { MP_QSTR_port, MP_ARG_INT, {.u_int = 0} },
+        { MP_QSTR_proto, MP_ARG_INT, {.u_int = 0} },
         { MP_QSTR_flags, MP_ARG_INT, {.u_int = 0} },
     };
     socketpool_socketpool_obj_t *self = MP_OBJ_TO_PTR(pos_args[0]);
