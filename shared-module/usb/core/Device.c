@@ -214,6 +214,12 @@ static void _prepare_for_transfer(void) {
     _actual_len = 0;
 }
 
+// TinyUSB only queues a control transfer, and the next tuh_task() starts it. Ask for
+// that now. Otherwise it waits for a USB interrupt that has nothing to do with it.
+static void _start_control_transfer(void) {
+    usb_background_schedule();
+}
+
 static void _abort_transfer(tuh_xfer_t *xfer) {
     bool aborted = tuh_edpt_abort_xfer(xfer->daddr, xfer->ep_addr);
     if (aborted) {
@@ -457,6 +463,7 @@ void common_hal_usb_core_device_set_configuration(usb_core_device_obj_t *self, m
     }
     _prepare_for_transfer();
     tuh_configuration_set(self->device_address, configuration, _transfer_done_cb, 0);
+    _start_control_transfer();
     _wait_for_callback();
 }
 
@@ -657,6 +664,7 @@ mp_int_t common_hal_usb_core_device_ctrl_transfer(usb_core_device_obj_t *self,
         mp_raise_usb_core_USBError(NULL);
         return 0;
     }
+    _start_control_transfer();
     mp_int_t result = (mp_int_t)_handle_timed_transfer_callback(&xfer, timeout, dma_buffer != buffer, true);
 
     #if !CIRCUITPY_ALL_MEMORY_DMA_CAPABLE
