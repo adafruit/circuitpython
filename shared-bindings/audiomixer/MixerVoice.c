@@ -66,20 +66,14 @@ MP_DEFINE_CONST_FUN_OBJ_KW(audiomixer_mixervoice_play_obj, 1, audiomixer_mixervo
 //|         """Stops playback of the sample on this voice."""
 //|         ...
 //|
-static mp_obj_t audiomixer_mixervoice_obj_stop(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
-    enum { ARG_voice };
-    static const mp_arg_t allowed_args[] = {
-        { MP_QSTR_voice, MP_ARG_INT, {.u_int = 0} },
-    };
-    audiomixer_mixervoice_obj_t *self = MP_OBJ_TO_PTR(pos_args[0]);
-    mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
-    mp_arg_parse_all(n_args - 1, pos_args + 1, kw_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
+static mp_obj_t audiomixer_mixervoice_obj_stop(mp_obj_t self_in) {
+    audiomixer_mixervoice_obj_t *self = MP_OBJ_TO_PTR(self_in);
 
     common_hal_audiomixer_mixervoice_stop(self);
 
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_KW(audiomixer_mixervoice_stop_obj, 1, audiomixer_mixervoice_obj_stop);
+MP_DEFINE_CONST_FUN_OBJ_1(audiomixer_mixervoice_stop_obj, audiomixer_mixervoice_obj_stop);
 
 //|     def end(self) -> None:
 //|         """ Sets looping to False if sample is playing. This allows the looped

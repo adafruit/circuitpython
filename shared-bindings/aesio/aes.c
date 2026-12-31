@@ -36,8 +36,7 @@
 //|         :param int mode: AES mode to use.  One of: `MODE_ECB`, `MODE_CBC`, or
 //|                          `MODE_CTR`
 //|         :param ~circuitpython_typing.ReadableBuffer IV: Initialization vector to use for CBC or CTR mode
-//|
-//|         Additional arguments are supported for legacy reasons.
+//|         :param int segment_size: Accepted for compatibility, but ignored
 //|
 //|         Encrypting a string::
 //|
@@ -55,12 +54,11 @@
 
 static mp_obj_t aesio_aes_make_new(const mp_obj_type_t *type, size_t n_args,
     size_t n_kw, const mp_obj_t *all_args) {
-    enum { ARG_key, ARG_mode, ARG_IV, ARG_counter, ARG_segment_size };
+    enum { ARG_key, ARG_mode, ARG_IV, ARG_segment_size };
     static const mp_arg_t allowed_args[] = {
         {MP_QSTR_key, MP_ARG_OBJ | MP_ARG_REQUIRED, {.u_obj = MP_OBJ_NULL} },
         {MP_QSTR_mode, MP_ARG_INT, {.u_int = AES_MODE_ECB} },
         {MP_QSTR_IV, MP_ARG_OBJ, {.u_obj = MP_OBJ_NULL} },
-        {MP_QSTR_counter, MP_ARG_OBJ, {.u_obj = MP_OBJ_NULL} },
         {MP_QSTR_segment_size, MP_ARG_INT, {.u_int = 8}},
     };
     mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
@@ -98,13 +96,8 @@ static mp_obj_t aesio_aes_make_new(const mp_obj_type_t *type, size_t n_args,
         iv = bufinfo.buf;
     }
 
-    int counter = 0;
-    if (args[ARG_counter].u_obj != MP_OBJ_NULL) {
-        counter = mp_obj_get_int_truncated(args[ARG_counter].u_obj);
-    }
-
     aesio_aes_obj_t *self = mp_obj_malloc(aesio_aes_obj_t, &aesio_aes_type);
-    common_hal_aesio_aes_construct(self, key, key_length, iv, mode, counter);
+    common_hal_aesio_aes_construct(self, key, key_length, iv, mode);
 
     return MP_OBJ_FROM_PTR(self);
 }
