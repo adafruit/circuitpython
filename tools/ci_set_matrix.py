@@ -36,12 +36,6 @@ top_dir = tools_dir.parent
 
 sys.path.insert(0, str(tools_dir / "adabot"))
 
-import build_board_info
-from shared_bindings_matrix import (
-    get_settings_from_makefile,
-    SUPPORTED_PORTS,
-)
-
 # Files that never influence board builds
 IGNORE_BOARD = {
     ".devcontainer",
@@ -140,32 +134,46 @@ def git_diff(pattern: str):
     )
 
 
-compute_diff = bool(os.environ.get("BASE_SHA") and os.environ.get("HEAD_SHA"))
+def is_first_parent_ancestor(ancestor: str, descendant: str) -> bool:
+    """Return True if ancestor is on descendant's first-parent history."""
+    result = subprocess.run(
+        ["git", "rev-list", "--first-parent", descendant],
+        capture_output=True,
+    )
+    return result.returncode == 0 and ancestor in result.stdout.decode("utf-8").splitlines()
 
-if len(sys.argv) > 1:
-    print("Using files list on commandline")
-    changed_files = set(sys.argv[1:])
-elif compute_diff:
-    print("Using files list by computing diff")
-    changed_files = git_diff("$BASE_SHA...$HEAD_SHA")
-    if os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
-        changed_files.intersection_update(git_diff("$GITHUB_SHA~...$GITHUB_SHA"))
-else:
+
+diff_pattern = "$BASE_SHA...$HEAD_SHA"
+
+
+def get_changed_files(args):
+    global diff_pattern
+    if args:
+        print("Using files list on commandline")
+        return set(args)
+    if os.environ.get("BASE_SHA") and os.environ.get("HEAD_SHA"):
+        print("Using files list by computing diff")
+        changed_files = git_diff("$BASE_SHA...$HEAD_SHA")
+        if os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
+            pr_diff_pattern = "$GITHUB_SHA~...$GITHUB_SHA"
+            # BASE_SHA is the last commit in the PR with a CI run. If it is not on
+            # HEAD_SHA's first-parent history, it came from a branch merged into the
+            # PR (as in "Merge 9.1.x to main" PRs), so diffing against it does not
+            # describe the changes introduced by the PR. Use the full PR diff.
+            if is_first_parent_ancestor(os.environ["BASE_SHA"], os.environ["HEAD_SHA"]):
+                changed_files.intersection_update(git_diff(pr_diff_pattern))
+            else:
+                diff_pattern = pr_diff_pattern
+                changed_files = git_diff(pr_diff_pattern)
+        return changed_files
     print("Using files list in CHANGED_FILES")
-    changed_files = set(json.loads(os.environ.get("CHANGED_FILES") or "[]"))
-
-print("Using jobs list in LAST_FAILED_JOBS")
-last_failed_jobs = json.loads(os.environ.get("LAST_FAILED_JOBS") or "{}")
+    return set(json.loads(os.environ.get("CHANGED_FILES") or "[]"))
 
 
 def print_enclosed(title, content):
     print("::group::" + title)
     print(content)
     print("::endgroup::")
-
-
-print_enclosed("Log: changed_files", changed_files)
-print_enclosed("Log: last_failed_jobs", last_failed_jobs)
 
 
 def set_output(name: str, value):
@@ -177,6 +185,9 @@ def set_output(name: str, value):
 
 
 def set_boards(build_all: bool):
+    import build_board_info
+    from shared_bindings_matrix import get_settings_from_makefile
+
     all_board_ids = set()
     boards_to_build = all_board_ids if build_all else set()
 
@@ -359,7 +370,7 @@ def set_docs(run: bool):
                 if pattern_doc.search(file) and (
                     (
                         subprocess.run(
-                            rf"git diff -U0 $BASE_SHA...$HEAD_SHA {github_workspace + file} | grep -o -m 1 '^[+-]\/\/|'",
+                            rf"git diff -U0 {diff_pattern} {github_workspace + file} | grep -o -m 1 '^[+-]\/\/|'",
                             capture_output=True,
                             shell=True,
                         ).stdout
@@ -412,6 +423,14 @@ def set_mpy_cross(run: bool):
 
 
 def main():
+    global compute_diff, changed_files, last_failed_jobs
+    compute_diff = bool(os.environ.get("BASE_SHA") and os.environ.get("HEAD_SHA"))
+    changed_files = get_changed_files(sys.argv[1:])
+    print_enclosed("Log: changed_files", changed_files)
+    print("Using jobs list in LAST_FAILED_JOBS")
+    last_failed_jobs = json.loads(os.environ.get("LAST_FAILED_JOBS") or "{}")
+    print_enclosed("Log: last_failed_jobs", last_failed_jobs)
+
     run_all = not changed_files and not compute_diff
     print("Running: " + ("all" if run_all else "conditionally"))
     # Set jobs
