@@ -44,7 +44,7 @@ static void parse_byteorder(mp_obj_t byteorder_obj, pixelbuf_byteorder_details_t
 //|         size: int,
 //|         *,
 //|         byteorder: str = "BGR",
-//|         brightness: float = 0,
+//|         brightness: float = 1.0,
 //|         auto_write: bool = False,
 //|         header: ReadableBuffer = b"",
 //|         trailer: ReadableBuffer = b"",

@@ -19,7 +19,7 @@
 //|         *,
 //|         chip_select: microcontroller.Pin,
 //|         irq: microcontroller.Pin,
-//|         baudrate: int = 26000000,
+//|         baudrate: int = 24000000,
 //|     ) -> None:
 //|         """Create a Max3421E object associated with the given pins.
 //|
