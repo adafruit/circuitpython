@@ -21,6 +21,8 @@ mp_obj_t common_hal_audiomixer_mixervoice_get_level(audiomixer_mixervoice_obj_t 
 void common_hal_audiomixer_mixervoice_set_level(audiomixer_mixervoice_obj_t *self, mp_obj_t gain);
 mp_obj_t common_hal_audiomixer_mixervoice_get_panning(audiomixer_mixervoice_obj_t *self);
 void common_hal_audiomixer_mixervoice_set_panning(audiomixer_mixervoice_obj_t *self, mp_obj_t value);
+bool common_hal_audiomixer_mixervoice_get_swap_channels(audiomixer_mixervoice_obj_t *self);
+void common_hal_audiomixer_mixervoice_set_swap_channels(audiomixer_mixervoice_obj_t *self, bool swap_channels);
 
 bool common_hal_audiomixer_mixervoice_get_playing(audiomixer_mixervoice_obj_t *self);
 
