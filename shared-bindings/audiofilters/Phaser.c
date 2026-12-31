@@ -22,6 +22,7 @@
 //|
 //|     def __init__(
 //|         self,
+//|         *,
 //|         frequency: synthio.BlockInput = 1000.0,
 //|         feedback: synthio.BlockInput = 0.7,
 //|         mix: synthio.BlockInput = 1.0,

@@ -18,6 +18,7 @@
 //| class Circle:
 //|     def __init__(
 //|         self,
+//|         *,
 //|         pixel_shader: Union[displayio.ColorConverter, displayio.Palette],
 //|         radius: int,
 //|         x: int = 0,

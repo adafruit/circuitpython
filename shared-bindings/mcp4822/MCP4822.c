@@ -19,10 +19,10 @@
 //|
 //|     def __init__(
 //|         self,
+//|         *,
 //|         clock: microcontroller.Pin,
 //|         mosi: microcontroller.Pin,
 //|         cs: microcontroller.Pin,
-//|         *,
 //|         gain: int = 1,
 //|     ) -> None:
 //|         """Create an MCP4822 object associated with the given SPI pins.

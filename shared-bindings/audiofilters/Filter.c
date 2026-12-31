@@ -22,6 +22,7 @@
 //|
 //|     def __init__(
 //|         self,
+//|         *,
 //|         filter: Optional[synthio.Biquad | Tuple[synthio.Biquad]] = None,
 //|         mix: synthio.BlockInput = 1.0,
 //|         buffer_size: int = 512,

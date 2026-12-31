@@ -22,6 +22,7 @@
 //|
 //|     def __init__(
 //|         self,
+//|         *,
 //|         max_delay_ms: int = 10,
 //|         min_delay_ms: synthio.BlockInput = 1.0,
 //|         rate: synthio.BlockInput = 0.5,

@@ -44,6 +44,7 @@
 //|         txd1: microcontroller.Pin,
 //|         tx_en: microcontroller.Pin,
 //|         refclk: microcontroller.Pin,
+//|         *,
 //|         reset: Optional[microcontroller.Pin] = None,
 //|     ) -> None:
 //|         """Create the RMII bus on the given `mii.MDIO` management bus, with the PHY

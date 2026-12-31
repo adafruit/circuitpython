@@ -110,7 +110,7 @@ MP_PROPERTY_GETSET_FN(mdns_server_instance_name_obj,
 
 
 //|     def find(
-//|         self, service_type: str, protocol: str, *, timeout: float = 1
+//|         self, *, service_type: str, protocol: str, timeout: float = 1
 //|     ) -> Tuple[RemoteService]:
 //|         """Find all locally available remote services with the given service type and protocol.
 //|

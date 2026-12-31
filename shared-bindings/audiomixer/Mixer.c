@@ -21,6 +21,7 @@
 //|
 //|     def __init__(
 //|         self,
+//|         *,
 //|         voice_count: int = 2,
 //|         buffer_size: int = 1024,
 //|         channel_count: int = 2,

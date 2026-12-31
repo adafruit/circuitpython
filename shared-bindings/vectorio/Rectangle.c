@@ -17,6 +17,7 @@
 //| class Rectangle:
 //|     def __init__(
 //|         self,
+//|         *,
 //|         pixel_shader: Union[displayio.ColorConverter, displayio.Palette],
 //|         width: int,
 //|         height: int,

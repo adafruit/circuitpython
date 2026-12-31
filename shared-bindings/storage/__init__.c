@@ -142,7 +142,7 @@ static mp_obj_t storage_getmount(const mp_obj_t mnt_in) {
 }
 MP_DEFINE_CONST_FUN_OBJ_1(storage_getmount_obj, storage_getmount);
 
-//| def erase_filesystem(extended: Optional[bool] = None) -> None:
+//| def erase_filesystem(*, extended: Optional[bool] = None) -> None:
 //|     """Erase and re-create the **CIRCUITPY** filesystem.
 //|
 //|     On boards that present USB-visible **CIRCUITPY** drive (e.g., SAMD21 and SAMD51),

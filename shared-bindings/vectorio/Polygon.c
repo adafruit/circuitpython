@@ -24,6 +24,7 @@
 //| class Polygon:
 //|     def __init__(
 //|         self,
+//|         *,
 //|         pixel_shader: Union[displayio.ColorConverter, displayio.Palette],
 //|         points: List[Tuple[int, int]],
 //|         x: int = 0,

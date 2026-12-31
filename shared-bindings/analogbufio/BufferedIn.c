@@ -96,7 +96,7 @@ static void check_for_deinit(analogbufio_bufferedin_obj_t *self) {
 //|
 //  Provided by context manager helper.
 
-//|     def readinto(self, buffer: WriteableBuffer, loop: bool = False) -> int:
+//|     def readinto(self, buffer: WriteableBuffer, *, loop: bool = False) -> int:
 //|         """Fills the provided buffer with ADC voltage values.
 //|
 //|         ADC values will be read into the given buffer at the supplied sample_rate.

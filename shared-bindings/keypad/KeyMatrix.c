@@ -36,6 +36,7 @@
 //|         self,
 //|         row_pins: Sequence[microcontroller.Pin],
 //|         column_pins: Sequence[microcontroller.Pin],
+//|         *,
 //|         columns_to_anodes: bool = True,
 //|         interval: float = 0.020,
 //|         max_events: int = 64,

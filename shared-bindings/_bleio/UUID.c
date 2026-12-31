@@ -140,7 +140,7 @@ static mp_obj_t bleio_uuid_get_size(mp_obj_t self_in) {
 MP_PROPERTY_GETTER_FN(bleio_uuid_size_obj, bleio_uuid_get_size);
 
 
-//|     def pack_into(self, buffer: WriteableBuffer, offset: int = 0) -> None:
+//|     def pack_into(self, buffer: WriteableBuffer, *, offset: int = 0) -> None:
 //|         """Packs the UUID into the given buffer at the given offset."""
 //|         ...
 //|

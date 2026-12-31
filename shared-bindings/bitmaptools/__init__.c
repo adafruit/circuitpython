@@ -308,6 +308,7 @@ MAKE_ENUM_TYPE(bitmaptools, BlendMode, bitmaptools_blendmode);
 //|     colorspace: displayio.Colorspace,
 //|     factor_1: float = 0.5,
 //|     factor_2: Optional[float] = None,
+//|     *,
 //|     blendmode: Optional[BlendMode] = BlendMode.Normal,
 //|     skip_source1_index: Union[int, None] = None,
 //|     skip_source2_index: Union[int, None] = None,

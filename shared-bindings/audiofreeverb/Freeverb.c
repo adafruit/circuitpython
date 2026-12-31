@@ -22,6 +22,7 @@
 //|
 //|     def __init__(
 //|         self,
+//|         *,
 //|         roomsize: synthio.BlockInput = 0.5,
 //|         damp: synthio.BlockInput = 0.5,
 //|         pre_filter: Optional[synthio.Biquad | Tuple[synthio.Biquad]] = None,

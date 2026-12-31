@@ -36,6 +36,7 @@
 //|         self,
 //|         row_addr_pins: Sequence[microcontroller.Pin],
 //|         column_pins: Sequence[microcontroller.Pin],
+//|         *,
 //|         columns_to_anodes: bool = True,
 //|         transpose: bool = False,
 //|         interval: float = 0.020,
