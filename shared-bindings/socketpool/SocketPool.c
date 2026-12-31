@@ -120,12 +120,13 @@ MP_DEFINE_CONST_FUN_OBJ_KW(socketpool_socketpool_socket_obj, 1, socketpool_socke
 //|         type: int = 0,
 //|         proto: int = 0,
 //|         flags: int = 0,
-//|     ) -> Tuple[int, int, int, str, Tuple[str, int]]:
+//|     ) -> List[Tuple[int, int, int, str, Tuple[str, int]]]:
 //|         """Gets the address information for a hostname and port
 //|
-//|         Returns the appropriate family, socket type, socket protocol and
-//|         address information to call socket.socket() and socket.connect() with,
-//|         as a tuple."""
+//|         Returns a list of tuples, one for each address found. Each tuple has the
+//|         appropriate family, socket type, socket protocol and address information to
+//|         call socket.socket() and socket.connect() with. Some boards return only one
+//|         address, even if the host has more."""
 //|         ...
 //|
 //|
