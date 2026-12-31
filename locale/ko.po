@@ -2563,6 +2563,10 @@ msgid "SocketPool can only be used with %q.%q, %q.%q, or %q.%q"
 msgstr ""
 
 #: ports/zephyr-cp/common-hal/usb_hid/Device.c shared-module/usb_hid/Device.c
+msgid "USB busy"
+msgstr ""
+
+#: ports/zephyr-cp/common-hal/usb_hid/Device.c shared-module/usb_hid/Device.c
 msgid "USB error"
 msgstr ""
 
@@ -4965,10 +4969,6 @@ msgstr "파이프 오류"
 #, fuzzy
 msgid "No configuration set"
 msgstr "구성이 설정되어 있지 않습니다"
-
-#: shared-module/usb_hid/Device.c
-msgid "USB busy"
-msgstr ""
 
 #: shared-module/vectorio/Circle.c shared-module/vectorio/Polygon.c
 #: shared-module/vectorio/Rectangle.c
