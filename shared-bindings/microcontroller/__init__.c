@@ -37,7 +37,7 @@
 
 //| cpus: Processor
 //| """CPU information and control, such as ``cpus[0].temperature`` and ``cpus[1].frequency``
-//| (clock frequency) on chips with more than 1 CPU. The index selects which CPU.
+//| (clock frequency) on chips with more than one CPU. The index selects which CPU.
 //| This object is an instance of `microcontroller.Processor`."""
 //|
 //|
