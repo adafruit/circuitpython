@@ -120,12 +120,13 @@ MP_DEFINE_CONST_FUN_OBJ_KW(socketpool_socketpool_socket_obj, 1, socketpool_socke
 //|         type: int = 0,
 //|         proto: int = 0,
 //|         flags: int = 0,
-//|     ) -> Tuple[int, int, int, str, Tuple[str, int]]:
+//|     ) -> List[Tuple[int, int, int, str, Tuple[str, int]]]:
 //|         """Gets the address information for a hostname and port
 //|
-//|         Returns the appropriate family, socket type, socket protocol and
-//|         address information to call socket.socket() and socket.connect() with,
-//|         as a tuple."""
+//|         Returns a list of tuples, one for each address found. Each tuple has the
+//|         appropriate family, socket type, socket protocol and address information to
+//|         call socket.socket() and socket.connect() with. Some boards return only one
+//|         address, even if the host has more."""
 //|         ...
 //|
 //|
@@ -136,7 +137,7 @@ static mp_obj_t socketpool_socketpool_getaddrinfo(size_t n_args, const mp_obj_t 
         { MP_QSTR_port, MP_ARG_INT | MP_ARG_REQUIRED },
         { MP_QSTR_family, MP_ARG_INT, {.u_int = 0} },
         { MP_QSTR_type, MP_ARG_INT, {.u_int = 0} },
-        { MP_QSTR_port, MP_ARG_INT, {.u_int = 0} },
+        { MP_QSTR_proto, MP_ARG_INT, {.u_int = 0} },
         { MP_QSTR_flags, MP_ARG_INT, {.u_int = 0} },
     };
     socketpool_socketpool_obj_t *self = MP_OBJ_TO_PTR(pos_args[0]);

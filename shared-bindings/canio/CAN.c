@@ -48,10 +48,10 @@ static mp_obj_t canio_can_make_new(const mp_obj_type_t *type, size_t n_args, siz
     static const mp_arg_t allowed_args[] = {
         { MP_QSTR_tx, MP_ARG_OBJ | MP_ARG_REQUIRED },
         { MP_QSTR_rx, MP_ARG_OBJ | MP_ARG_REQUIRED },
-        { MP_QSTR_baudrate, MP_ARG_INT, {.u_int = 250000} },
-        { MP_QSTR_loopback, MP_ARG_BOOL, {.u_bool = false} },
-        { MP_QSTR_silent, MP_ARG_BOOL, {.u_bool = false} },
-        { MP_QSTR_auto_restart, MP_ARG_BOOL, {.u_bool = false} },
+        { MP_QSTR_baudrate, MP_ARG_INT | MP_ARG_KW_ONLY, {.u_int = 250000} },
+        { MP_QSTR_loopback, MP_ARG_BOOL | MP_ARG_KW_ONLY, {.u_bool = false} },
+        { MP_QSTR_silent, MP_ARG_BOOL | MP_ARG_KW_ONLY, {.u_bool = false} },
+        { MP_QSTR_auto_restart, MP_ARG_BOOL | MP_ARG_KW_ONLY, {.u_bool = false} },
     };
     mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
     MP_STATIC_ASSERT(MP_ARRAY_SIZE(allowed_args) == NUM_ARGS);
@@ -193,7 +193,7 @@ static mp_obj_t canio_can_listen(size_t n_args, const mp_obj_t *pos_args, mp_map
     enum { ARG_matches, ARG_timeout, NUM_ARGS };
     static const mp_arg_t allowed_args[] = {
         { MP_QSTR_matches, MP_ARG_OBJ, {.u_obj = MP_OBJ_NULL} },
-        { MP_QSTR_timeout, MP_ARG_OBJ, {.u_obj = MP_OBJ_NULL} },
+        { MP_QSTR_timeout, MP_ARG_OBJ | MP_ARG_KW_ONLY, {.u_obj = MP_OBJ_NULL} },
     };
     mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
     MP_STATIC_ASSERT(MP_ARRAY_SIZE(allowed_args) == NUM_ARGS);

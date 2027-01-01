@@ -180,7 +180,8 @@ static mp_obj_t rgbmatrix_rgbmatrix_make_new(const mp_obj_type_t *type, size_t n
     mp_int_t width = mp_arg_validate_int_min(args[ARG_width].u_int, 1, MP_QSTR_width);
 
     // Allocate only after validating constructor arguments.
-    self = displayio_native_init(NULL, &rgbmatrix_RGBMatrix_type, sizeof(*self), MP_OBJ_NULL, false);
+    self = displayio_native_malloc(&rgbmatrix_RGBMatrix_type,
+        sizeof(*self), MP_OBJ_NULL, true);
 
     common_hal_rgbmatrix_rgbmatrix_construct(self,
         width,

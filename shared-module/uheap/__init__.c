@@ -19,10 +19,7 @@
 
 #include "shared-bindings/uheap/__init__.h"
 
-#define VERIFY_PTR(ptr) ( \
-    (void *)ptr >= (void *)MP_STATE_MEM(gc_pool_start)         /* must be above start of pool */ \
-    && (void *)ptr < (void *)MP_STATE_MEM(gc_pool_end)            /* must be below end of pool */ \
-    )
+#define VERIFY_PTR(ptr) gc_ptr_on_heap((const void *)(ptr))
 
 static void indent(uint8_t levels) {
     for (int i = 0; i < levels; i++) {
@@ -65,16 +62,15 @@ static uint32_t string_size(uint8_t indent_level, mp_obj_t obj) {
 
 static uint32_t map_size(uint8_t indent_level, const mp_map_t *map) {
     uint32_t total_size = gc_nbytes(map->table);
-    for (int i = 0; i < map->used; i++) {
+    for (size_t i = 0; i < map->alloc; i++) {
+        if (!mp_map_slot_is_filled(map, i)) {
+            continue;
+        }
         uint32_t this_size = 0;
         indent(indent_level);
-        if (map->table[i].key != NULL) {
-            mp_print_str(&mp_plat_print, "key: ");
-            mp_obj_print_helper(&mp_plat_print, map->table[i].key, PRINT_STR);
-            mp_print_str(&mp_plat_print, "\n");
-        } else {
-            mp_print_str(&mp_plat_print, "null key\n");
-        }
+        mp_print_str(&mp_plat_print, "key: ");
+        mp_obj_print_helper(&mp_plat_print, map->table[i].key, PRINT_STR);
+        mp_print_str(&mp_plat_print, "\n");
         this_size += object_size(indent_level + 1, map->table[i].key);
         this_size += object_size(indent_level + 1, map->table[i].value);
 
@@ -112,11 +108,19 @@ static uint32_t function_size(uint8_t indent_level, mp_obj_t obj) {
         return 0;
     } else if (mp_obj_is_type(obj, &mp_type_fun_bc)) {
         mp_obj_fun_bc_t *fn = MP_OBJ_TO_PTR(obj);
-        uint32_t total_size = gc_nbytes(fn) + gc_nbytes(fn->bytecode) + gc_nbytes(fn->const_table);
+        uint32_t total_size = gc_nbytes(fn) + gc_nbytes(fn->bytecode);
         #if MICROPY_DEBUG_PRINTERS
-        mp_printf(&mp_plat_print, "BYTECODE START\n");
-        mp_bytecode_print(fn, fn->bytecode, gc_nbytes(fn->bytecode), fn->const_table);
-        mp_printf(&mp_plat_print, "BYTECODE END\n");
+        const byte *bytecode = fn->bytecode;
+        MP_BC_PRELUDE_SIG_DECODE(bytecode);
+        MP_BC_PRELUDE_SIZE_DECODE(bytecode);
+        size_t prelude_size = bytecode - fn->bytecode + n_info + n_cell;
+        size_t fun_data_len = gc_nbytes(fn->bytecode);
+        if (fun_data_len > prelude_size) {
+            mp_printf(&mp_plat_print, "BYTECODE START\n");
+            mp_bytecode_print2(&mp_plat_print, fn->bytecode + prelude_size,
+                fun_data_len - prelude_size, fn->child_table, &fn->context->constants);
+            mp_printf(&mp_plat_print, "BYTECODE END\n");
+        }
         #endif
         return total_size;
     #if MICROPY_EMIT_NATIVE
@@ -124,7 +128,7 @@ static uint32_t function_size(uint8_t indent_level, mp_obj_t obj) {
         return 0;
     #endif
     #if MICROPY_EMIT_NATIVE
-    } else if (mp_obj_is_type(obj, &mp_obj_fun_viper_t)) {
+    } else if (mp_obj_is_type(obj, &mp_type_fun_viper)) {
         return 0;
     #endif
     #if MICROPY_EMIT_THUMB
@@ -195,8 +199,9 @@ static uint32_t type_size(uint8_t indent_level, mp_obj_type_t *type) {
     // // these are for dynamically created types (classes)
     // struct _mp_obj_tuple_t *bases_tuple;
     // struct _mp_obj_dict_t *locals_dict;
-    if (type->locals_dict != NULL) {
-        total_size += dict_size(indent_level, type->locals_dict);
+    mp_obj_dict_t *locals_dict = MP_OBJ_TYPE_GET_SLOT_OR_NULL(type, locals_dict);
+    if (locals_dict != NULL) {
+        total_size += dict_size(indent_level, locals_dict);
     }
 
     indent(indent_level);

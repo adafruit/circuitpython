@@ -13,9 +13,8 @@
 
 void common_hal_aesio_aes_construct(aesio_aes_obj_t *self, const uint8_t *key,
     uint32_t key_length, const uint8_t *iv,
-    int mode, int counter) {
+    int mode) {
     self->mode = mode;
-    self->counter = counter;
     common_hal_aesio_aes_rekey(self, key, key_length, iv);
 }
 

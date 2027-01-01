@@ -15,6 +15,7 @@
 
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
+#include <zephyr/drivers/usb/usb_buf.h>
 #include <zephyr/kernel.h>
 #include <zephyr/usb/usbd.h>
 #include <zephyr/usb/class/usbd_hid.h>
@@ -33,6 +34,12 @@ static mp_obj_tuple_t *hid_devices_tuple;
 
 // Whether the HID interface is ready (USB configured).
 static bool hid_interface_ready;
+
+// Zephyr sends an input report straight from the buffer it is given, so the report being sent
+// has to stay in static storage until hid_input_report_done(). One byte extra for the report ID.
+UDC_STATIC_BUF_DEFINE(hid_in_report, 1 + UINT8_MAX);
+// Whether hid_in_report is still waiting for the host to read it.
+static atomic_t hid_in_report_busy;
 
 static mp_obj_tuple_t default_hid_devices_tuple = {
     .base = {
@@ -310,8 +317,20 @@ static int hid_set_report(const struct device *dev,
     return -EINVAL;
 }
 
+// Called for reports that arrive on the interrupt OUT endpoint. Without this callback, Zephyr
+// drops the first report and never queues another read.
+static void hid_output_report(const struct device *dev, const uint16_t len, const uint8_t *const buf) {
+    // Any report ID is in the first byte of buf. Passing 0 makes hid_set_report() look for it there.
+    hid_set_report(dev, HID_REPORT_TYPE_OUTPUT, 0, len, buf);
+}
+
 static void hid_set_protocol(const struct device *dev, const uint8_t proto) {
     hid_boot_device_requested = (proto == HID_PROTOCOL_BOOT);
+}
+
+// Without this callback, hid_device_submit_report() waits forever for the host to read the report.
+static void hid_input_report_done(const struct device *dev, const uint8_t *const report) {
+    atomic_clear(&hid_in_report_busy);
 }
 
 static struct hid_device_ops hid_ops = {
@@ -319,6 +338,8 @@ static struct hid_device_ops hid_ops = {
     .get_report = hid_get_report,
     .set_report = hid_set_report,
     .set_protocol = hid_set_protocol,
+    .input_report_done = hid_input_report_done,
+    .output_report = hid_output_report,
 };
 
 // ===== HID Device Registration =====
@@ -355,23 +376,28 @@ void usb_hid_init_devices(void) {
 }
 
 bool usb_hid_ready(void) {
-    return hid_zephyr_dev != NULL && hid_interface_ready;
+    return hid_zephyr_dev != NULL && hid_interface_ready && !atomic_get(&hid_in_report_busy);
 }
 
 // Submit an input report through Zephyr's HID device.
 // Called from common_hal_usb_hid_device_send_report().
 bool usb_hid_submit_report(uint8_t report_id, const uint8_t *report, uint8_t len) {
-    if (hid_zephyr_dev == NULL || !hid_interface_ready) {
+    if (!usb_hid_ready()) {
         return false;
     }
 
     // Send report_id zero without a prefix
-    if (report_id == 0) {
-        return hid_device_submit_report(hid_zephyr_dev, len, report) == 0;
+    size_t prefix_len = 0;
+    if (report_id != 0) {
+        hid_in_report[0] = report_id;
+        prefix_len = 1;
     }
+    memcpy(&hid_in_report[prefix_len], report, len);
 
-    uint8_t __attribute__((aligned(sizeof(void *)))) report_buffer[1 + len];
-    report_buffer[0] = report_id;
-    memcpy(&report_buffer[1], report, len);
-    return hid_device_submit_report(hid_zephyr_dev, len + 1, report_buffer) == 0;
+    atomic_set(&hid_in_report_busy, 1);
+    if (hid_device_submit_report(hid_zephyr_dev, prefix_len + len, hid_in_report) != 0) {
+        atomic_clear(&hid_in_report_busy);
+        return false;
+    }
+    return true;
 }

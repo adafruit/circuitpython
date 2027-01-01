@@ -21,6 +21,7 @@ typedef struct {
     bool more_data;
     // Start at the current level instead of waiting for a zero crossing.
     bool snap_to_level;
+    bool swap_channels;
     uint32_t *remaining_buffer;
     uint32_t buffer_length;
     #if CIRCUITPY_SYNTHIO

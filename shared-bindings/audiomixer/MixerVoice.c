@@ -66,20 +66,14 @@ MP_DEFINE_CONST_FUN_OBJ_KW(audiomixer_mixervoice_play_obj, 1, audiomixer_mixervo
 //|         """Stops playback of the sample on this voice."""
 //|         ...
 //|
-static mp_obj_t audiomixer_mixervoice_obj_stop(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
-    enum { ARG_voice };
-    static const mp_arg_t allowed_args[] = {
-        { MP_QSTR_voice, MP_ARG_INT, {.u_int = 0} },
-    };
-    audiomixer_mixervoice_obj_t *self = MP_OBJ_TO_PTR(pos_args[0]);
-    mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
-    mp_arg_parse_all(n_args - 1, pos_args + 1, kw_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
+static mp_obj_t audiomixer_mixervoice_obj_stop(mp_obj_t self_in) {
+    audiomixer_mixervoice_obj_t *self = MP_OBJ_TO_PTR(self_in);
 
     common_hal_audiomixer_mixervoice_stop(self);
 
     return mp_const_none;
 }
-MP_DEFINE_CONST_FUN_OBJ_KW(audiomixer_mixervoice_stop_obj, 1, audiomixer_mixervoice_obj_stop);
+MP_DEFINE_CONST_FUN_OBJ_1(audiomixer_mixervoice_stop_obj, audiomixer_mixervoice_obj_stop);
 
 //|     def end(self) -> None:
 //|         """ Sets looping to False if sample is playing. This allows the looped
@@ -135,6 +129,23 @@ MP_PROPERTY_GETSET_FN(audiomixer_mixervoice_panning_obj,
     audiomixer_mixervoice_obj_get_panning,
     audiomixer_mixervoice_obj_set_panning);
 
+//|     swap_channels: bool
+//|     """When True, the left and right channels of a stereo sample are swapped before ``level`` and
+//|     ``panning`` are applied. This has no effect on mono samples. Defaults to False."""
+static mp_obj_t audiomixer_mixervoice_obj_get_swap_channels(mp_obj_t self_in) {
+    return mp_obj_new_bool(common_hal_audiomixer_mixervoice_get_swap_channels(self_in));
+}
+
+static mp_obj_t audiomixer_mixervoice_obj_set_swap_channels(mp_obj_t self_in, mp_obj_t swap_channels_in) {
+    audiomixer_mixervoice_obj_t *self = MP_OBJ_TO_PTR(self_in);
+    common_hal_audiomixer_mixervoice_set_swap_channels(self, mp_obj_is_true(swap_channels_in));
+    return mp_const_none;
+}
+
+MP_PROPERTY_GETSET_FN(audiomixer_mixervoice_swap_channels_obj,
+    audiomixer_mixervoice_obj_get_swap_channels,
+    audiomixer_mixervoice_obj_set_swap_channels);
+
 //|     loop: bool
 //|     """Get or set the loop status of the currently playing sample."""
 static mp_obj_t audiomixer_mixervoice_obj_get_loop(mp_obj_t self_in) {
@@ -176,6 +187,7 @@ static const mp_rom_map_elem_t audiomixer_mixervoice_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_playing), MP_ROM_PTR(&audiomixer_mixervoice_playing_obj) },
     { MP_ROM_QSTR(MP_QSTR_level), MP_ROM_PTR(&audiomixer_mixervoice_level_obj) },
     { MP_ROM_QSTR(MP_QSTR_panning), MP_ROM_PTR(&audiomixer_mixervoice_panning_obj) },
+    { MP_ROM_QSTR(MP_QSTR_swap_channels), MP_ROM_PTR(&audiomixer_mixervoice_swap_channels_obj) },
     { MP_ROM_QSTR(MP_QSTR_loop), MP_ROM_PTR(&audiomixer_mixervoice_loop_obj) },
 };
 static MP_DEFINE_CONST_DICT(audiomixer_mixervoice_locals_dict, audiomixer_mixervoice_locals_dict_table);
