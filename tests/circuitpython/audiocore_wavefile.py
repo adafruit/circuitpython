@@ -1,7 +1,7 @@
 # Test audiocore.WaveFile: the formats it accepts, the samples it returns,
 # looping, deinit, and the files it rejects.
 try:
-    import audiocore, io
+    import array, audiocore, io
 
     audiocore.get_buffer
 except (ImportError, AttributeError):
@@ -98,6 +98,27 @@ data = bytes(i & 0xFF for i in range(600))
 result, out, lengths = read_all(audiocore.WaveFile(wav(fmt_chunk(1, 16), data)))
 print(result, lengths, out == data)
 
+# u-law samples are decoded to signed 16 bit, so each buffer holds half as many
+# bytes of the file. These are all 256 codes.
+print("u-law")
+sample = audiocore.WaveFile(wav(fmt_chunk(1, 8, rate=8000, audio_format=7), bytes(range(256))))
+print(sample.sample_rate, sample.channel_count, sample.bits_per_sample)
+print(audiocore.get_structure(sample))
+result, out, lengths = read_all(sample)
+print(result, lengths)
+print(list(array.array("h", out)))
+
+# The last buffer is padded with silence, also with the smallest buffer.
+for name, fmt, size in (
+    ("mono", fmt_chunk(1, 8, audio_format=7) + le(0, 2), 64),
+    ("small buffer", fmt_chunk(1, 8, audio_format=7), 8),
+    ("stereo", fmt_chunk(2, 8, audio_format=7), 16),
+    ("extensible", extensible_fmt(1, 8, subformat=7), 16),
+):
+    sample = audiocore.WaveFile(wav(fmt, b"\x00\x80\x0f\x8f\x7f\xff\x10"), bytearray(size))
+    result, out, lengths = read_all(sample)
+    print(name, result, lengths, list(array.array("h", out)))
+
 # Chunks between "fmt " and "data" are skipped, including the pad byte after a
 # chunk of odd length.
 extra = chunk(b"LIST", b"INFOabc") + chunk(b"fact", le(5, 4))
@@ -146,6 +167,9 @@ for name, f in (
     ("14-byte fmt", wav(fmt_chunk(1, 8)[:14], bytes(8))),
     ("42-byte fmt", wav(extensible_fmt(1, 16) + le(0, 2), bytes(8))),
     ("not PCM", wav(fmt_chunk(1, 8, audio_format=3), bytes(8))),
+    ("16-bit u-law", wav(fmt_chunk(1, 16, audio_format=7), bytes(8))),
+    ("extensible 16-bit u-law", wav(extensible_fmt(1, 16, subformat=7), bytes(8))),
+    ("A-law", wav(fmt_chunk(1, 8, audio_format=6), bytes(8))),
     ("0 channels", wav(fmt_chunk(0, 8), bytes(8))),
     ("3 channels", wav(fmt_chunk(3, 8), bytes(8))),
     ("0 Hz", wav(fmt_chunk(1, 8, rate=0), bytes(8))),

@@ -18,8 +18,9 @@
 //|     """Load a wave file for audio playback
 //|
 //|     A .wav file prepped for audio playback. Only mono and stereo files are supported. Samples must
-//|     be 8 bit unsigned or 16 bit signed. If a buffer is provided, it will be used instead of allocating
-//|     an internal buffer, which can prevent memory fragmentation."""
+//|     be 8 bit unsigned, 16 bit signed or 8 bit u-law. U-law samples are decoded to 16 bit signed, so
+//|     ``bits_per_sample`` is 16 for these files. If a buffer is provided, it will be used instead of
+//|     allocating an internal buffer, which can prevent memory fragmentation."""
 //|
 //|     def __init__(self, file: Union[str, typing.BinaryIO], buffer: WriteableBuffer) -> None:
 //|         """Load a .wav file for playback with `audioio.AudioOut` or `audiobusio.I2SOut`.

@@ -16,6 +16,10 @@
 #include "shared-module/audiocore/WaveFile.h"
 #include "shared-bindings/audiocore/__init__.h"
 
+#define WAVE_FORMAT_PCM (1)
+#define WAVE_FORMAT_MULAW (7)
+#define WAVE_FORMAT_EXTENSIBLE (0xfffe)
+
 struct wave_format_chunk {
     uint16_t audio_format;
     uint16_t num_channels;
@@ -52,6 +56,14 @@ static mp_off_t wavefile_seek(mp_obj_t stream, mp_off_t offset, int whence) {
     return position;
 }
 
+// Decode one G.711 u-law byte to a signed 16-bit sample. The byte is stored inverted and holds a
+// sign bit, a 3-bit exponent and a 4-bit mantissa. The encoder adds a bias of 0x84 to the magnitude.
+static int16_t ulaw_decode(uint8_t ulaw) {
+    ulaw = ~ulaw;
+    int32_t magnitude = ((((ulaw & 0x0f) << 3) + 0x84) << ((ulaw >> 4) & 0x07)) - 0x84;
+    return (ulaw & 0x80) ? -magnitude : magnitude;
+}
+
 void common_hal_audioio_wavefile_construct(audioio_wavefile_obj_t *self,
     mp_obj_t file,
     uint8_t *buffer,
@@ -78,22 +90,27 @@ void common_hal_audioio_wavefile_construct(audioio_wavefile_obj_t *self,
     struct wave_format_chunk format;
     wavefile_read_exactly(file, &format, format_size);
 
-    if ((format_size != 40 && format.audio_format != 1) ||
+    uint16_t audio_format = format.audio_format;
+    if (format_size == 40 && audio_format == WAVE_FORMAT_EXTENSIBLE) {
+        audio_format = format.extended_audio_format;
+    }
+    self->ulaw = audio_format == WAVE_FORMAT_MULAW;
+
+    if ((audio_format != WAVE_FORMAT_PCM && !self->ulaw) ||
         format.num_channels < 1 || format.num_channels > 2 ||
         format.sample_rate == 0 ||
-        (format.bits_per_sample != 8 && format.bits_per_sample != 16) ||
+        (format.bits_per_sample != 8 && (format.bits_per_sample != 16 || self->ulaw)) ||
         (format_size == 18 && format.extra_params != 0) ||
         (format_size == 40 &&
-         (format.audio_format != 0xfffe ||
-          format.extended_audio_format != 1 ||
+         (format.audio_format != WAVE_FORMAT_EXTENSIBLE ||
           format.valid_bits_per_sample != format.bits_per_sample))) {
         mp_raise_ValueError(MP_ERROR_TEXT("Format not supported"));
     }
     // Get the sample_rate
     self->base.sample_rate = format.sample_rate;
     self->base.channel_count = format.num_channels;
-    self->base.bits_per_sample = format.bits_per_sample;
-    self->base.samples_signed = format.bits_per_sample > 8;
+    self->base.bits_per_sample = self->ulaw ? 16 : format.bits_per_sample;
+    self->base.samples_signed = self->base.bits_per_sample > 8;
     self->base.max_buffer_length = 512;
     self->base.single_buffer = false;
 
@@ -187,7 +204,8 @@ audioio_get_buffer_result_t audioio_wavefile_get_buffer(audioio_wavefile_obj_t *
     }
 
     if (need_more_data) {
-        uint32_t num_bytes_to_load = self->len;
+        // Each u-law byte becomes a 16-bit sample, so load half a buffer.
+        uint32_t num_bytes_to_load = self->ulaw ? self->len / 2 : self->len;
         if (num_bytes_to_load > self->bytes_remaining) {
             num_bytes_to_load = self->bytes_remaining;
         }
@@ -198,11 +216,21 @@ audioio_get_buffer_result_t audioio_wavefile_get_buffer(audioio_wavefile_obj_t *
             *buffer = self->buffer;
         }
         int errcode = 0;
-        length_read = mp_stream_rw(self->file, *buffer, num_bytes_to_load, &errcode, MP_STREAM_RW_ONCE);
+        // Load u-law data into the second half of the buffer, so that it can be decoded in place.
+        uint8_t *load_buffer = self->ulaw ? *buffer + self->len / 2 : *buffer;
+        length_read = mp_stream_rw(self->file, load_buffer, num_bytes_to_load, &errcode, MP_STREAM_RW_ONCE);
         if (errcode != 0 || length_read != num_bytes_to_load) {
             return GET_BUFFER_ERROR;
         }
         self->bytes_remaining -= length_read;
+        if (self->ulaw) {
+            // The output never overtakes the input, because the input starts half a buffer ahead.
+            int16_t *samples = (int16_t *)(void *)*buffer;
+            for (uint32_t i = 0; i < length_read; i++) {
+                samples[i] = ulaw_decode(load_buffer[i]);
+            }
+            length_read *= sizeof(int16_t);
+        }
         // Pad the last buffer to word align it.
         if (self->bytes_remaining == 0 && length_read % sizeof(uint32_t) != 0) {
             uint32_t pad = sizeof(uint32_t) - length_read % sizeof(uint32_t);

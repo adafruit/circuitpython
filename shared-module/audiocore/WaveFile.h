@@ -19,6 +19,7 @@ typedef struct {
     uint32_t file_length; // In bytes
     uint32_t data_start; // Where the data values start
     uint16_t buffer_index;
+    bool ulaw; // The file has 8-bit u-law samples, which are decoded to 16 bits
     uint32_t bytes_remaining;
 
     uint32_t len;
