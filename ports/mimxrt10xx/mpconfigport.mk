@@ -12,6 +12,9 @@ CIRCUITPY_TUSB_MEM_ALIGN = 32
 
 INTERNAL_FLASH_FILESYSTEM = 1
 
+# By default, load native .mpy files. Boards without the flash space turn it off.
+CIRCUITPY_LOAD_NATIVE ?= 1
+
 CIRCUITPY_AUDIOBUSIO ?= 1
 CIRCUITPY_AUDIOBUSIO_PDMIN = 0
 CIRCUITPY_AUDIOCORE ?= 1
