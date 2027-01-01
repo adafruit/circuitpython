@@ -22,6 +22,7 @@
 #include "supervisor/filesystem.h"
 #include "supervisor/port.h"
 #include "supervisor/shared/reload.h"
+#include "supervisor/shared/tick.h"
 #include "supervisor/shared/web_workflow/web_workflow.h"
 #include "supervisor/shared/web_workflow/websocket.h"
 #include "supervisor/shared/web_workflow/display_stream.h"
@@ -29,6 +30,10 @@
 
 #include "shared-bindings/hashlib/__init__.h"
 #include "shared-bindings/hashlib/Hash.h"
+
+#if CIRCUITPY_OS
+#include "shared-bindings/os/__init__.h"
+#endif
 
 #if CIRCUITPY_FOURWIRE
 #include "shared-module/displayio/__init__.h"
@@ -63,10 +68,6 @@
 #include "shared-module/_airlift/transport.h"
 #endif
 
-#if CIRCUITPY_WIFI || CIRCUITPY_AIRLIFT
-#include "supervisor/shared/tick.h"
-#endif
-
 #if CIRCUITPY_SETTINGS_TOML
 #include "supervisor/shared/settings.h"
 #endif
@@ -79,6 +80,14 @@ enum request_state {
     STATE_HEADER_VALUE,
     STATE_BODY
 };
+
+#if CIRCUITPY_OS
+#define SERIAL_TICKET_BYTES 16
+#define SERIAL_TICKET_HEX_LENGTH (2 * SERIAL_TICKET_BYTES)
+#define SERIAL_TICKET_TTL_MS 15000
+static const char serial_protocol[] = "circuitpython-serial-v1";
+static const char serial_ticket_prefix[] = "ticket.";
+#endif
 
 typedef struct {
     enum request_state state;
@@ -103,6 +112,14 @@ typedef struct {
     bool held;              // a file the running program uses: replied to once the VM stops
     // RFC6455 for websockets says this header should be 24 base64 characters long.
     char websocket_key[24 + 1];
+    #if CIRCUITPY_OS
+    const char *editor_origin;
+    char serial_ticket_value[SERIAL_TICKET_HEX_LENGTH + 1];
+    bool origin_seen;
+    bool protocol_seen;
+    bool websocket_version_13;
+    bool transfer_encoding_seen;
+    #endif
 } _request;
 
 #if CIRCUITPY_WIFI
@@ -141,6 +158,14 @@ static socketpool_socket_obj_t listening;
 static socketpool_socket_obj_t active;
 
 static _request active_request;
+
+#if CIRCUITPY_OS
+static struct {
+    const char *origin;
+    uint64_t expires_at;
+    char value[SERIAL_TICKET_HEX_LENGTH + 1];
+} serial_ticket;
+#endif
 
 // The longest password. ":" and the password are stored here encoded as base64.
 #define API_PASSWORD_MAX_LEN 62
@@ -371,6 +396,9 @@ void supervisor_web_workflow_status(void) {
 // Reads CIRCUITPY_WEB_API_PASSWORD into _api_password, encoded for HTTP basic
 // auth. Returns false if it isn't set.
 static bool _get_api_password(void) {
+    #if CIRCUITPY_OS
+    serial_ticket.origin = NULL;
+    #endif
     settings_err_t result = settings_get_str("CIRCUITPY_WEB_API_PASSWORD", _api_password + 1, API_PASSWORD_MAX_LEN + 1);
     if (result != SETTINGS_OK) {
         return false;
@@ -813,14 +841,13 @@ static void _reply_no_content(socketpool_socket_obj_t *socket, _request *request
     _send_final_str(socket, "\r\n");
 }
 
-static void _reply_access_control(socketpool_socket_obj_t *socket, _request *request) {
+static void _reply_access_control(socketpool_socket_obj_t *socket, _request *request, const char *methods) {
     _send_strs(socket,
         "HTTP/1.1 204 No Content\r\n",
         "Content-Length: 0\r\n",
         "Access-Control-Expose-Headers: Access-Control-Allow-Methods\r\n",
         "Access-Control-Allow-Headers: X-Timestamp, X-Destination, Content-Type, Authorization\r\n",
-        "Access-Control-Allow-Methods:GET, OPTIONS, PUT, DELETE, MOVE", NULL);
-    _send_str(socket, "\r\n");
+        "Access-Control-Allow-Methods: ", methods, "\r\n", NULL);
     _cors_header(socket, request);
     _send_final_str(socket, "\r\n");
 }
@@ -1366,7 +1393,110 @@ static void _reply_static(socketpool_socket_obj_t *socket, _request *request, co
 
 #define _REPLY_STATIC(socket, request, filename) _reply_static(socket, request, filename, filename##_length, filename##_content_type)
 
-static void _reply_websocket_upgrade(socketpool_socket_obj_t *socket, _request *request) {
+#if CIRCUITPY_OS
+static const char *_hosted_editor_origin(const char *origin) {
+    static const char *const origins[] = {
+        "https://code.circuitpython.org",
+        "https://code-beta.circuitpython.org",
+    };
+    for (size_t i = 0; i < MP_ARRAY_SIZE(origins); i++) {
+        if (strcmp(origin, origins[i]) == 0) {
+            return origins[i];
+        }
+    }
+    return NULL;
+}
+
+static void _reply_serial_ticket(socketpool_socket_obj_t *socket, _request *request, const char *origin) {
+    if (origin == NULL) {
+        request->origin[0] = '\0';
+        _reply_forbidden(socket, request);
+        return;
+    }
+    if (strcasecmp(request->method, "OPTIONS") == 0) {
+        _reply_access_control(socket, request, "OPTIONS, POST");
+        return;
+    }
+    if (strcasecmp(request->method, "POST") != 0) {
+        _reply_method_not_allowed(socket, request);
+        return;
+    }
+    if (_api_password[0] == '\0' || request->content_length != 0 || request->transfer_encoding_seen) {
+        _reply_forbidden(socket, request);
+        return;
+    }
+    if (!request->authenticated) {
+        _reply_unauthorized(socket, request);
+        return;
+    }
+
+    uint8_t random_bytes[SERIAL_TICKET_BYTES];
+    if (!common_hal_os_urandom(random_bytes, sizeof(random_bytes))) {
+        _reply_server_error(socket, request);
+        return;
+    }
+    static const char hex[] = "0123456789abcdef";
+    for (size_t i = 0; i < sizeof(random_bytes); i++) {
+        serial_ticket.value[2 * i] = hex[random_bytes[i] >> 4];
+        serial_ticket.value[2 * i + 1] = hex[random_bytes[i] & 0xf];
+    }
+    serial_ticket.value[SERIAL_TICKET_HEX_LENGTH] = '\0';
+    serial_ticket.origin = origin;
+    serial_ticket.expires_at = supervisor_ticks_ms64() + SERIAL_TICKET_TTL_MS;
+
+    mp_print_t _socket_print = {socket, _print_raw};
+    mp_printf(&_socket_print,
+        "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nCache-Control: no-store\r\nContent-Length: %d\r\n",
+        SERIAL_TICKET_HEX_LENGTH);
+    _cors_header(socket, request);
+    _send_strs(socket, "\r\n", serial_ticket.value, NULL);
+}
+
+static const char *_consume_serial_ticket(_request *request, const char *origin) {
+    if (origin == NULL || origin != serial_ticket.origin || supervisor_ticks_ms64() >= serial_ticket.expires_at ||
+        _api_password[0] == '\0' || !request->websocket || request->websocket_key[0] == '\0' ||
+        !request->websocket_version_13 || request->serial_ticket_value[0] == '\0') {
+        return NULL;
+    }
+
+    // Compare the whole ticket before deciding whether it matches.
+    unsigned int difference = 0;
+    for (size_t i = 0; i < SERIAL_TICKET_HEX_LENGTH; i++) {
+        difference |= (unsigned char)request->serial_ticket_value[i] ^ (unsigned char)serial_ticket.value[i];
+    }
+    if (difference != 0) {
+        return NULL;
+    }
+    serial_ticket.origin = NULL;
+    return serial_protocol;
+}
+
+static void _parse_serial_protocol(_request *request, const char *value) {
+    request->serial_ticket_value[0] = '\0';
+    if (request->protocol_seen) {
+        return;
+    }
+    request->protocol_seen = true;
+    if (strncmp(value, serial_protocol, sizeof(serial_protocol) - 1) != 0) {
+        return;
+    }
+    value += sizeof(serial_protocol) - 1;
+    value += strspn(value, " \t");
+    if (*value++ != ',') {
+        return;
+    }
+    value += strspn(value, " \t");
+    if (strncmp(value, serial_ticket_prefix, sizeof(serial_ticket_prefix) - 1) != 0) {
+        return;
+    }
+    value += sizeof(serial_ticket_prefix) - 1;
+    if (strlen(value) == SERIAL_TICKET_HEX_LENGTH) {
+        memcpy(request->serial_ticket_value, value, sizeof(request->serial_ticket_value));
+    }
+}
+#endif
+
+static void _reply_websocket_upgrade(socketpool_socket_obj_t *socket, _request *request, const char *protocol) {
     // Compute accept key
     hashlib_hash_obj_t hash;
     common_hal_hashlib_new(&hash, "sha1");
@@ -1384,8 +1514,11 @@ static void _reply_websocket_upgrade(socketpool_socket_obj_t *socket, _request *
     _send_strs(socket, "HTTP/1.1 101 Switching Protocols\r\n",
         "Upgrade: websocket\r\n",
         "Connection: Upgrade\r\n",
-        "Sec-WebSocket-Accept: ", encoded_accept, "\r\n",
-        "\r\n", NULL);
+        "Sec-WebSocket-Accept: ", encoded_accept, "\r\n", NULL);
+    if (protocol != NULL) {
+        _send_strs(socket, "Sec-WebSocket-Protocol: ", protocol, "\r\n", NULL);
+    }
+    _send_final_str(socket, "\r\n");
     #if CIRCUITPY_DISPLAYIO
     if (strcmp(request->path, "/cp/display/") == 0) {
         display_stream_handoff(socket, true);
@@ -1451,12 +1584,16 @@ static bool _reply(socketpool_socket_obj_t *socket, _request *request) {
         #else
         _reply_missing(socket, request);
         #endif
+    #if CIRCUITPY_OS
+    } else if (strcmp(request->path, "/cp/serial/ticket") == 0) {
+        _reply_serial_ticket(socket, request, request->editor_origin);
+    #endif
     } else if (!_origin_ok(request)) {
         _reply_forbidden(socket, request);
     } else if (strncmp(request->path, "/fs/", 4) == 0) {
         if (strcasecmp(request->method, "OPTIONS") == 0) {
             // OPTIONS is sent for CORS preflight, unauthenticated
-            _reply_access_control(socket, request);
+            _reply_access_control(socket, request, "GET, OPTIONS, PUT, DELETE, MOVE");
         } else if (!request->authenticated) {
             if (_api_password[0] != '\0') {
                 _reply_unauthorized(socket, request);
@@ -1610,7 +1747,7 @@ static bool _reply(socketpool_socket_obj_t *socket, _request *request) {
         const char *path = request->path + 3;
         if (strcasecmp(request->method, "OPTIONS") == 0) {
             // handle preflight requests to /cp/
-            _reply_access_control(socket, request);
+            _reply_access_control(socket, request, "GET, OPTIONS, PUT, DELETE, MOVE");
         } else if (strcasecmp(request->method, "GET") != 0) {
             _reply_method_not_allowed(socket, request);
         } else if (strcmp(path, "/devices.json") == 0) {
@@ -1620,14 +1757,18 @@ static bool _reply(socketpool_socket_obj_t *socket, _request *request) {
         } else if (strcmp(path, "/diskinfo.json") == 0) {
             _reply_with_diskinfo_json(socket, request);
         } else if (strcmp(path, "/serial/") == 0) {
-            if (!request->authenticated) {
+            const char *protocol = NULL;
+            #if CIRCUITPY_OS
+            protocol = _consume_serial_ticket(request, request->editor_origin);
+            #endif
+            if (!request->authenticated && protocol == NULL) {
                 if (_api_password[0] != '\0') {
                     _reply_unauthorized(socket, request);
                 } else {
                     _reply_forbidden(socket, request);
                 }
             } else if (request->websocket) {
-                _reply_websocket_upgrade(socket, request);
+                _reply_websocket_upgrade(socket, request, protocol);
             } else {
                 _REPLY_STATIC(socket, request, serial_html);
             }
@@ -1640,7 +1781,7 @@ static bool _reply(socketpool_socket_obj_t *socket, _request *request) {
                     _reply_forbidden(socket, request);
                 }
             } else if (request->websocket) {
-                _reply_websocket_upgrade(socket, request);
+                _reply_websocket_upgrade(socket, request, NULL);
             } else {
                 _REPLY_STATIC(socket, request, display_html);
             }
@@ -1695,6 +1836,15 @@ static void _reset_request(_request *request) {
     request->expect = false;
     request->json = false;
     request->websocket = false;
+    request->websocket_key[0] = '\0';
+    #if CIRCUITPY_OS
+    request->editor_origin = NULL;
+    request->serial_ticket_value[0] = '\0';
+    request->origin_seen = false;
+    request->protocol_seen = false;
+    request->websocket_version_13 = false;
+    request->transfer_encoding_seen = false;
+    #endif
     request->held = false;
 }
 
@@ -1802,6 +1952,10 @@ static void _process_request(socketpool_socket_obj_t *socket, _request *request)
                     } else if (strcasecmp(request->header_key, "Accept") == 0) {
                         request->json = strcasecmp(request->header_value, "application/json") == 0;
                     } else if (strcasecmp(request->header_key, "Origin") == 0) {
+                        #if CIRCUITPY_OS
+                        request->editor_origin = request->origin_seen ? NULL : _hosted_editor_origin(request->header_value);
+                        request->origin_seen = true;
+                        #endif
                         strncpy(request->origin, request->header_value, sizeof(request->origin) - 1);
                         request->origin[sizeof(request->origin) - 1] = '\0';
                     } else if (strcasecmp(request->header_key, "X-Timestamp") == 0) {
@@ -1811,6 +1965,14 @@ static void _process_request(socketpool_socket_obj_t *socket, _request *request)
                     } else if (strcasecmp(request->header_key, "Sec-WebSocket-Key") == 0 &&
                                strlen(request->header_value) == 24) {
                         strcpy(request->websocket_key, request->header_value);
+                    #if CIRCUITPY_OS
+                    } else if (strcasecmp(request->header_key, "Sec-WebSocket-Protocol") == 0) {
+                        _parse_serial_protocol(request, request->header_value);
+                    } else if (strcasecmp(request->header_key, "Sec-WebSocket-Version") == 0) {
+                        request->websocket_version_13 = strcmp(request->header_value, "13") == 0;
+                    } else if (strcasecmp(request->header_key, "Transfer-Encoding") == 0) {
+                        request->transfer_encoding_seen = true;
+                    #endif
                     } else if (strcasecmp(request->header_key, "X-Destination") == 0) {
                         strcpy(request->destination, request->header_value);
                     }
