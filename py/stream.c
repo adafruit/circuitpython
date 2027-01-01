@@ -489,6 +489,23 @@ static mp_obj_t stream_tell(mp_obj_t self) {
 }
 MP_DEFINE_CONST_FUN_OBJ_1(mp_stream_tell_obj, stream_tell);
 
+// CIRCUITPY-CHANGE: add truncate(), adapted from micropython/micropython#11500
+#if MICROPY_CPYTHON_COMPAT
+static mp_obj_t stream_truncate(size_t n_args, const mp_obj_t *args) {
+    const mp_stream_p_t *stream_p = mp_get_stream(args[0]);
+    mp_int_t size = mp_obj_get_int(n_args > 1 && args[1] != mp_const_none ? args[1] : stream_tell(args[0]));
+    if (size < 0) {
+        mp_raise_OSError(MP_EINVAL);
+    }
+    int error;
+    if (stream_p->ioctl(args[0], MP_STREAM_TRUNCATE, size, &error) == MP_STREAM_ERROR) {
+        mp_raise_OSError(error);
+    }
+    return mp_obj_new_int(size);
+}
+MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(mp_stream_truncate_obj, 1, 2, stream_truncate);
+#endif
+
 // CIRCUITPY-CHANGE: make public
 mp_obj_t mp_stream_flush(mp_obj_t self) {
     const mp_stream_p_t *stream_p = mp_get_stream(self);
