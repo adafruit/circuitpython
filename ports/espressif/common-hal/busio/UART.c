@@ -18,6 +18,7 @@
 #include "py/mperrno.h"
 #include "py/runtime.h"
 #include "py/stream.h"
+#include "supervisor/light_sleep.h"
 #include "supervisor/port.h"
 #include "supervisor/shared/tick.h"
 
@@ -247,6 +248,11 @@ void common_hal_busio_uart_construct(busio_uart_obj_t *self,
         claim_pin(rx);
         self->rx_pin = rx;
         rx_num = rx->number;
+        // Incoming data is lost in light sleep. The console may lose some, so that it
+        // doesn't always keep us awake.
+        if (!self->is_console) {
+            light_sleep_block();
+        }
     }
 
     if (have_rts) {
@@ -293,6 +299,9 @@ void common_hal_busio_uart_deinit(busio_uart_obj_t *self) {
     }
     vTaskDelete(self->event_task);
     uart_driver_delete(self->uart_num);
+    if (self->rx_pin != NULL && !self->is_console) {
+        light_sleep_unblock();
+    }
 
     common_hal_reset_pin(self->rx_pin);
     common_hal_reset_pin(self->tx_pin);

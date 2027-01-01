@@ -47,6 +47,7 @@
 #include "common-hal/socketpool/Socket.h"
 #include "common-hal/wifi/__init__.h"
 #include "supervisor/background_callback.h"
+#include "supervisor/light_sleep.h"
 #include "supervisor/shared/tick.h"
 #include "shared-bindings/microcontroller/__init__.h"
 #include "shared-bindings/microcontroller/RunMode.h"
@@ -94,6 +95,7 @@
 #include "esp_debug_helpers.h"
 #include "esp_efuse.h"
 #include "esp_ipc.h"
+#include "esp_pm.h"
 #include "esp_rom_efuse.h"
 #include "esp_timer.h"
 
@@ -115,6 +117,7 @@
 
 static esp_timer_handle_t _tick_timer;
 static esp_timer_handle_t _sleep_timer;
+static esp_pm_lock_handle_t _no_light_sleep_lock;
 
 TaskHandle_t circuitpython_task = NULL;
 
@@ -251,6 +254,8 @@ safe_mode_t port_init(void) {
         .name = "CircuitPython Sleep",
     };
     esp_timer_create(&sleep_timer_args, &_sleep_timer);
+
+    esp_pm_lock_create(ESP_PM_NO_LIGHT_SLEEP, 0, "CircuitPython", &_no_light_sleep_lock);
 
     circuitpython_task = xTaskGetCurrentTaskHandle();
 
@@ -628,6 +633,14 @@ void port_task_yield(void) {
 
 void port_task_sleep_ms(uint32_t msecs) {
     vTaskDelay(pdMS_TO_TICKS(msecs));
+}
+
+void light_sleep_block(void) {
+    esp_pm_lock_acquire(_no_light_sleep_lock);
+}
+
+void light_sleep_unblock(void) {
+    esp_pm_lock_release(_no_light_sleep_lock);
 }
 
 void sleep_timer_cb(void *arg) {
