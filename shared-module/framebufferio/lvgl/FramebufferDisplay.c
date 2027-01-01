@@ -395,12 +395,10 @@ mp_float_t common_hal_framebufferio_framebufferdisplay_get_brightness(framebuffe
 }
 
 bool common_hal_framebufferio_framebufferdisplay_set_brightness(framebufferio_framebufferdisplay_obj_t *self, mp_float_t brightness) {
-    bool ok = false;
     if (self->framebuffer_protocol->set_brightness) {
-        self->framebuffer_protocol->set_brightness(self->framebuffer, brightness);
-        ok = true;
+        return self->framebuffer_protocol->set_brightness(self->framebuffer, brightness);
     }
-    return ok;
+    return false;
 }
 
 mp_obj_t common_hal_framebufferio_framebufferdisplay_get_framebuffer(framebufferio_framebufferdisplay_obj_t *self) {

@@ -259,8 +259,7 @@ static float mipidsi_display_get_brightness_proto(mp_obj_t self_in) {
 }
 
 static bool mipidsi_display_set_brightness_proto(mp_obj_t self_in, mp_float_t value) {
-    common_hal_mipidsi_display_set_brightness(MP_OBJ_TO_PTR(self_in), value);
-    return true;
+    return common_hal_mipidsi_display_set_brightness(MP_OBJ_TO_PTR(self_in), value);
 }
 
 // These versions exist so that the prototype matches the protocol,
