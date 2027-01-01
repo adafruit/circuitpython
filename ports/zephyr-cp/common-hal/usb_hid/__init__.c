@@ -317,6 +317,13 @@ static int hid_set_report(const struct device *dev,
     return -EINVAL;
 }
 
+// Called for reports that arrive on the interrupt OUT endpoint. Without this callback, Zephyr
+// drops the first report and never queues another read.
+static void hid_output_report(const struct device *dev, const uint16_t len, const uint8_t *const buf) {
+    // Any report ID is in the first byte of buf. Passing 0 makes hid_set_report() look for it there.
+    hid_set_report(dev, HID_REPORT_TYPE_OUTPUT, 0, len, buf);
+}
+
 static void hid_set_protocol(const struct device *dev, const uint8_t proto) {
     hid_boot_device_requested = (proto == HID_PROTOCOL_BOOT);
 }
@@ -332,6 +339,7 @@ static struct hid_device_ops hid_ops = {
     .set_report = hid_set_report,
     .set_protocol = hid_set_protocol,
     .input_report_done = hid_input_report_done,
+    .output_report = hid_output_report,
 };
 
 // ===== HID Device Registration =====

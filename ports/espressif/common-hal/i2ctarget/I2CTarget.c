@@ -11,6 +11,7 @@
 
 #include "common-hal/i2ctarget/I2CTarget.h"
 #include "shared-bindings/microcontroller/Pin.h"
+#include "supervisor/light_sleep.h"
 
 static bool i2c_slave_on_receive(i2c_slave_dev_handle_t i2c_slave, const i2c_slave_rx_done_event_data_t *evt_data, void *arg) {
     i2ctarget_i2c_target_obj_t *self = (i2ctarget_i2c_target_obj_t *)arg;
@@ -80,6 +81,9 @@ void common_hal_i2ctarget_i2c_target_construct(i2ctarget_i2c_target_obj_t *self,
 
     claim_pin(sda);
     claim_pin(scl);
+
+    // We can't answer a controller in light sleep.
+    light_sleep_block();
 }
 
 bool common_hal_i2ctarget_i2c_target_deinited(i2ctarget_i2c_target_obj_t *self) {
@@ -93,6 +97,7 @@ void common_hal_i2ctarget_i2c_target_deinit(i2ctarget_i2c_target_obj_t *self) {
 
     i2c_del_slave_device(self->handle);
     self->handle = NULL;
+    light_sleep_unblock();
 
     common_hal_reset_pin(self->sda_pin);
     common_hal_reset_pin(self->scl_pin);

@@ -8,6 +8,7 @@
 #include "common-hal/pwmio/PWMOut.h"
 #include "shared-bindings/pwmio/PWMOut.h"
 #include "py/runtime.h"
+#include "supervisor/light_sleep.h"
 #include "driver/ledc.h"
 #include "soc/soc.h"
 
@@ -129,6 +130,9 @@ pwmout_result_t common_hal_pwmio_pwmout_construct(pwmio_pwmout_obj_t *self,
     // Set initial duty
     common_hal_pwmio_pwmout_set_duty_cycle(self, duty);
 
+    // The PWM clock stops in light sleep.
+    light_sleep_block();
+
     return PWMOUT_OK;
 }
 
@@ -175,6 +179,7 @@ void common_hal_pwmio_pwmout_deinit(pwmio_pwmout_obj_t *self) {
         varfreq_timers[self->tim_handle.timer_num] = false;
     }
     common_hal_reset_pin(self->pin);
+    light_sleep_unblock();
     mark_deinit(self);
 }
 

@@ -7,6 +7,7 @@
 #include "common-hal/ps2io/Ps2.h"
 #include "shared-bindings/ps2io/Ps2.h"
 
+#include "supervisor/light_sleep.h"
 #include "supervisor/port.h"
 #include "shared-bindings/microcontroller/__init__.h"
 
@@ -218,6 +219,9 @@ void common_hal_ps2io_ps2_construct(ps2io_ps2_obj_t *self,
 
     claim_pin(clk_pin);
     claim_pin(data_pin);
+
+    // Clock edges are missed in light sleep.
+    light_sleep_block();
 }
 
 bool common_hal_ps2io_ps2_deinited(ps2io_ps2_obj_t *self) {
@@ -236,6 +240,7 @@ void common_hal_ps2io_ps2_deinit(ps2io_ps2_obj_t *self) {
     reset_pin_number(self->data_pin);
     self->clk_pin = GPIO_NUM_MAX;
     self->data_pin = GPIO_NUM_MAX;
+    light_sleep_unblock();
 }
 
 uint16_t common_hal_ps2io_ps2_get_len(ps2io_ps2_obj_t *self) {
