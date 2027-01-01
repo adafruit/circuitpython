@@ -90,13 +90,24 @@ static void validate_objs_are_alarms(size_t n_args, const mp_obj_t *objs) {
 //|     Thus, to use light sleep and save significant power,
 //|     it may be necessary to disconnect from the host.
 //|
-//|     .. note::
-//|       On Espressif chips, only time and pin alarms allow light sleep. A `pwmio.PWMOut`, which
-//|       may control a display's backlight, a `busio.UART` with an ``rx`` pin, and other
-//|       peripherals that are running prevent it. So does Bluetooth on some chips.
-//|       On a board without native USB, the BLE workflow may be on by default. To save the most
-//|       power, set ``supervisor.runtime.ble_workflow`` and ``_bleio.adapter.enabled`` to ``False``.
-//|       Pins that are in use stay as they are, so turn off anything you don't need.
+//|     **Limitations:** On Espressif, the chip stays awake, and still wakes on time, while any of
+//|     these are in use. To save the most power, turn them off first:
+//|
+//|     * USB, while connected to a host computer, or in USB host mode.
+//|     * Bluetooth. The BLE workflow may be on by default on boards without native USB. Set
+//|       ``supervisor.runtime.ble_workflow`` and ``_bleio.adapter.enabled`` to ``False``.
+//|     * Displays that refresh automatically or have a backlight. Call
+//|       `displayio.release_displays()`.
+//|     * `pwmio.PWMOut`, and audio that is playing or recording.
+//|     * `busio.UART` with an ``rx`` pin, `i2ctarget.I2CTarget`, `canio.CAN` and `ps2io.Ps2`.
+//|     * `countio.Counter`, `rotaryio.IncrementalEncoder`, `frequencyio.FrequencyIn`,
+//|       `pulseio.PulseIn`, `pulseio.PulseOut` and `keypad` scanners.
+//|     * Ethernet, which can't be released.
+//|     * Any alarm other than a time or pin alarm.
+//|
+//|     `busio.I2C` and `busio.SPI` don't need to be released. WiFi can stay connected, but uses
+//|     more power. The CPU frequency is lowered automatically and restored afterwards. Pins in
+//|     use keep their state, so turn off any LEDs or power pins you don't need.
 //|     """
 //|     ...
 //|
