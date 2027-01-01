@@ -255,9 +255,9 @@ __attribute__((used, naked, no_instrument_function, optimize("no-tree-loop-distr
 
     // This is OCRAM. We mark it as shareable so that it isn't cached. This makes USB work at the
     // cost of 1/4 speed OCRAM accesses. It will leave more room for caching data from the flash
-    // too which might be a net win.
+    // too which might be a net win. It is executable because native .mpy code runs from the heap.
     MPU->RBAR = ARM_MPU_RBAR(14, ((uint32_t)&_ld_ocram_start));
-    MPU->RASR = ARM_MPU_RASR(NO_EXECUTION, ARM_MPU_AP_FULL, NORMAL, NOT_SHAREABLE, CACHEABLE, BUFFERABLE, NO_SUBREGIONS, ARM_MPU_REGION_SIZE_512KB);
+    MPU->RASR = ARM_MPU_RASR(EXECUTION, ARM_MPU_AP_FULL, NORMAL, NOT_SHAREABLE, CACHEABLE, BUFFERABLE, NO_SUBREGIONS, ARM_MPU_REGION_SIZE_512KB);
 
     #if IMXRT10XX
     // We steal 64k from FlexRAM for ITCM and DTCM so disable those memory regions here.

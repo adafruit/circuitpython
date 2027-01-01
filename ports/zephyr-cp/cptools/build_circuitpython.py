@@ -519,6 +519,12 @@ async def build_circuitpython():  # noqa: C901
     # The neopixel module owns its platform support list in its Kconfig.
     zephyr_config = (zephyrbuilddir / ".config").read_text().splitlines()
     board_info["neopixel_write"] = "CONFIG_NEOPIXEL=y" in zephyr_config
+    # Load native .mpy files. The code runs from the heap, so RAM must be executable. The nRF54L
+    # boards turn off the MPU in board.conf because Zephyr's MPU regions make RAM no-execute.
+    load_native = any(
+        f"CONFIG_SOC_SERIES_{series}=y" in zephyr_config for series in ("CH32V4X7", "NRF54L")
+    )
+    circuitpython_flags.append(f"-DCIRCUITPY_LOAD_NATIVE={1 if load_native else 0}")
     if mpconfigboard_fn is None:
         mpconfigboard_fn = (
             portdir / "boards" / board_info["vendor_id"] / board / "circuitpython.toml"
