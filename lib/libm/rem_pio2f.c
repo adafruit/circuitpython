@@ -5,8 +5,8 @@
 // SPDX-License-Identifier: MIT
 
 // Argument reduction for sinf(), cosf() and tanf(), by the method of Payne and Hanek, in integer
-// arithmetic. It replaces ef_rem_pio2.c and kf_rem_pio2.c, which are several times larger, and
-// much slower on chips without floating point hardware.
+// arithmetic. It replaces newlib's ef_rem_pio2.c and kf_rem_pio2.c, which are several times
+// larger, and much slower on chips without floating point hardware.
 //
 // The method: M. H. Payne and R. N. Hanek, "Radian Reduction for Trigonometric Functions", ACM
 // SIGNUM Newsletter 18(1), 1983, https://doi.org/10.1145/1057600.1057602
