@@ -48,9 +48,10 @@
 // the hash (and potentially some linear probing) in the case of a regular
 // map. Note the same cache is shared across all maps.
 
-// Gets the index into the cache for this index. Shift down by two to remove
-// mp_obj_t tag bits.
-#define MAP_CACHE_OFFSET(index) ((((uintptr_t)(index)) >> 2) % MICROPY_OPT_MAP_LOOKUP_CACHE_SIZE)
+// Gets the index into the cache for this index.
+// CIRCUITPY-CHANGE: Mix two shifts of the key. A qstr has up to four tag bits and a small int has
+// one, so with a single shift, either qstrs miss part of the cache or neighboring ints share entries.
+#define MAP_CACHE_OFFSET(index) ((((uintptr_t)(index) >> 1) + ((uintptr_t)(index) >> 4)) % MICROPY_OPT_MAP_LOOKUP_CACHE_SIZE)
 // Gets the map cache entry for the corresponding index.
 #define MAP_CACHE_ENTRY(index) (MP_STATE_VM(map_lookup_cache)[MAP_CACHE_OFFSET(index)])
 // Retrieve the mp_obj_t at the location suggested by the cache.
