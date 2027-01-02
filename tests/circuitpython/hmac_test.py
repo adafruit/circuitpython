@@ -28,6 +28,10 @@ print(hmac.new(long_key, long_data, digestmod="sha256").hexdigest())
 print(hmac.new(b"k" * 64, b"msg", digestmod="sha256").hexdigest())
 print(hmac.new(b"key", b"", digestmod="sha256").hexdigest())
 
+# empty key
+print(hmac.new(b"", b"msg", digestmod="sha256").hexdigest())
+print(hmac.new(b"", b"msg", digestmod="sha1").hexdigest())
+
 # incremental update matches one-shot
 m = hmac.new(b"key", digestmod="sha256")
 m.update(b"ab")

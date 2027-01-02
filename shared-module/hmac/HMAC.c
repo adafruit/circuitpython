@@ -43,6 +43,12 @@ void common_hal_hmac_new(hmac_hmac_obj_t *self, const uint8_t *key, size_t key_l
         self->key_id = borrowed_key_id;
         self->owns_key = false;
     } else {
+        if (key_len == 0) {
+            // PSA rejects a zero-length key. HMAC pads short keys with zero
+            // bytes, so a single zero byte is the same key.
+            key = (const uint8_t *)"\0";
+            key_len = 1;
+        }
         psa_key_attributes_t attr = PSA_KEY_ATTRIBUTES_INIT;
         psa_set_key_type(&attr, PSA_KEY_TYPE_HMAC);
         psa_set_key_bits(&attr, key_len * 8);
