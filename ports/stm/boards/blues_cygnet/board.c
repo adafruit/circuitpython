@@ -25,8 +25,12 @@ void initialize_discharge_pin(void) {
     __HAL_RCC_GPIOH_CLK_ENABLE();
     __HAL_RCC_GPIOB_CLK_ENABLE();
 
-    common_hal_digitalio_digitalinout_construct(&power_pin, &pin_PH00);
-    common_hal_digitalio_digitalinout_construct(&discharge_pin, &pin_PH01);
+    // Don't use common_hal_digitalio_digitalinout_construct() here, because it makes the pin an input.
+    // The board pulls PH0 low, so the 3V3 supply could switch off for a moment after every program.
+    common_hal_mcu_pin_claim(&pin_PH00);
+    power_pin.pin = &pin_PH00;
+    common_hal_mcu_pin_claim(&pin_PH01);
+    discharge_pin.pin = &pin_PH01;
 
     GPIO_InitTypeDef GPIO_InitStruct;
 
