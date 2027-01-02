@@ -654,38 +654,43 @@ void mp_obj_exception_add_traceback(mp_obj_t self_in, qstr file, size_t line, qs
     // append this traceback info to traceback data
     // if memory allocation fails (eg because gc is locked), just return
 
+    // Read self->traceback only once: a CTRL-C from another task (UART or USB console on
+    // espressif) can set it back to the constant empty traceback at any time.
+    mp_obj_traceback_t *traceback = self->traceback;
+
     #if MICROPY_PY_SYS_TRACEBACKLIMIT
     mp_int_t max_traceback = MP_OBJ_SMALL_INT_VALUE(MP_STATE_VM(sys_mutable[MP_SYS_MUTABLE_TRACEBACKLIMIT]));
     if (max_traceback <= 0) {
         return;
-    } else if (self->traceback != NULL && self->traceback->len >= max_traceback * TRACEBACK_ENTRY_LEN) {
-        self->traceback->len -= TRACEBACK_ENTRY_LEN;
-        memmove(self->traceback->data, self->traceback->data + TRACEBACK_ENTRY_LEN, self->traceback->len * sizeof(self->traceback->data[0]));
+    } else if (traceback != NULL && traceback->len >= max_traceback * TRACEBACK_ENTRY_LEN) {
+        traceback->len -= TRACEBACK_ENTRY_LEN;
+        memmove(traceback->data, traceback->data + TRACEBACK_ENTRY_LEN, traceback->len * sizeof(traceback->data[0]));
     }
     #endif
 
     // Try to allocate memory for the traceback, with fallback to emergency traceback object
-    if (self->traceback == NULL || self->traceback == (mp_obj_traceback_t *)&mp_const_empty_traceback_obj) {
-        self->traceback = m_new_obj_maybe(mp_obj_traceback_t);
-        if (self->traceback == NULL) {
-            self->traceback = &MP_STATE_VM(mp_emergency_traceback_obj);
+    if (traceback == NULL || traceback == (mp_obj_traceback_t *)&mp_const_empty_traceback_obj) {
+        traceback = m_new_obj_maybe(mp_obj_traceback_t);
+        if (traceback == NULL) {
+            traceback = &MP_STATE_VM(mp_emergency_traceback_obj);
         }
         // populate traceback object
-        *self->traceback = mp_const_empty_traceback_obj;
+        *traceback = mp_const_empty_traceback_obj;
+        self->traceback = traceback;
     }
 
     // append the provided traceback info to traceback data
     // if memory allocation fails (eg because gc is locked), just return
-    if (self->traceback->data == NULL) {
-        self->traceback->data = m_new_maybe(size_t, TRACEBACK_ENTRY_LEN);
-        if (self->traceback->data == NULL) {
+    if (traceback->data == NULL) {
+        traceback->data = m_new_maybe(size_t, TRACEBACK_ENTRY_LEN);
+        if (traceback->data == NULL) {
             #if MICROPY_ENABLE_EMERGENCY_EXCEPTION_BUF
             if (mp_emergency_exception_buf_size >= (mp_int_t)(EMG_BUF_TRACEBACK_OFFSET + EMG_BUF_TRACEBACK_SIZE)) {
                 // There is room in the emergency buffer for traceback data
                 size_t *tb = (size_t *)((uint8_t *)MP_STATE_VM(mp_emergency_exception_buf)
                     + EMG_BUF_TRACEBACK_OFFSET);
-                self->traceback->data = tb;
-                self->traceback->alloc = EMG_BUF_TRACEBACK_SIZE / sizeof(size_t);
+                traceback->data = tb;
+                traceback->alloc = EMG_BUF_TRACEBACK_SIZE / sizeof(size_t);
             } else {
                 // Can't allocate and no room in emergency buffer
                 return;
@@ -696,28 +701,28 @@ void mp_obj_exception_add_traceback(mp_obj_t self_in, qstr file, size_t line, qs
             #endif
         } else {
             // Allocated the traceback data on the heap
-            self->traceback->alloc = TRACEBACK_ENTRY_LEN;
+            traceback->alloc = TRACEBACK_ENTRY_LEN;
         }
-        self->traceback->len = 0;
-    } else if (self->traceback->len + TRACEBACK_ENTRY_LEN > self->traceback->alloc) {
+        traceback->len = 0;
+    } else if (traceback->len + TRACEBACK_ENTRY_LEN > traceback->alloc) {
         #if MICROPY_ENABLE_EMERGENCY_EXCEPTION_BUF
-        if (self->traceback->data == (size_t *)MP_STATE_VM(mp_emergency_exception_buf)) {
+        if (traceback->data == (size_t *)MP_STATE_VM(mp_emergency_exception_buf)) {
             // Can't resize the emergency buffer
             return;
         }
         #endif
         // be conservative with growing traceback data
-        size_t *tb_data = m_renew_maybe(size_t, self->traceback->data, self->traceback->alloc,
-            self->traceback->alloc + TRACEBACK_ENTRY_LEN, true);
+        size_t *tb_data = m_renew_maybe(size_t, traceback->data, traceback->alloc,
+            traceback->alloc + TRACEBACK_ENTRY_LEN, true);
         if (tb_data == NULL) {
             return;
         }
-        self->traceback->data = tb_data;
-        self->traceback->alloc += TRACEBACK_ENTRY_LEN;
+        traceback->data = tb_data;
+        traceback->alloc += TRACEBACK_ENTRY_LEN;
     }
 
-    size_t *tb_data = &self->traceback->data[self->traceback->len];
-    self->traceback->len += TRACEBACK_ENTRY_LEN;
+    size_t *tb_data = &traceback->data[traceback->len];
+    traceback->len += TRACEBACK_ENTRY_LEN;
     tb_data[0] = file;
     tb_data[1] = line;
     tb_data[2] = block;
@@ -726,11 +731,13 @@ void mp_obj_exception_add_traceback(mp_obj_t self_in, qstr file, size_t line, qs
 void mp_obj_exception_get_traceback(mp_obj_t self_in, size_t *n, size_t **values) {
     mp_obj_exception_t *self = mp_obj_exception_get_native(self_in);
 
-    if (self->traceback == NULL) {
+    // Read self->traceback only once, see mp_obj_exception_add_traceback().
+    mp_obj_traceback_t *traceback = self->traceback;
+    if (traceback == NULL) {
         *n = 0;
         *values = NULL;
     } else {
-        *n = self->traceback->len;
-        *values = self->traceback->data;
+        *n = traceback->len;
+        *values = traceback->data;
     }
 }
