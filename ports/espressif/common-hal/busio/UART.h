@@ -15,6 +15,10 @@
 #include "freertos/task.h"
 #include "freertos/queue.h"
 
+#if CIRCUITPY_BUSIO_UART_BREAK_FRAMES
+typedef struct busio_uart_frames busio_uart_frames_t;
+#endif
+
 typedef struct {
     mp_obj_base_t base;
     const mcu_pin_obj_t *rx_pin;
@@ -28,4 +32,8 @@ typedef struct {
     bool is_console;
     QueueHandle_t event_queue;
     TaskHandle_t event_task;
+    #if CIRCUITPY_BUSIO_UART_BREAK_FRAMES
+    uint16_t receiver_buffer_size;
+    busio_uart_frames_t *frames;
+    #endif
 } busio_uart_obj_t;

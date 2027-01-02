@@ -46,3 +46,15 @@ extern void common_hal_busio_uart_set_timeout(busio_uart_obj_t *self, mp_float_t
 extern uint32_t common_hal_busio_uart_rx_characters_available(busio_uart_obj_t *self);
 extern void common_hal_busio_uart_clear_rx_buffer(busio_uart_obj_t *self);
 extern bool common_hal_busio_uart_ready_to_tx(busio_uart_obj_t *self);
+
+// Ports which support read_break_frame() set this in their .mk.
+#ifndef CIRCUITPY_BUSIO_UART_BREAK_FRAMES
+#define CIRCUITPY_BUSIO_UART_BREAK_FRAMES (0)
+#endif
+
+#if CIRCUITPY_BUSIO_UART_BREAK_FRAMES
+// Copy the newest complete frame between two breaks into data, at most len bytes.
+// Returns the number of bytes copied, or -1 if there is no new frame.
+extern mp_int_t common_hal_busio_uart_read_break_frame(busio_uart_obj_t *self,
+    uint8_t *data, size_t len);
+#endif
