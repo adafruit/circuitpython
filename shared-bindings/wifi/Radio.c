@@ -490,6 +490,11 @@ MP_PROPERTY_GETTER_FN(wifi_radio_ap_active_obj, wifi_radio_get_ap_active);
 //|         If ``bssid`` is given and not None, the scan will start at the first channel or the one given and
 //|         connect to the AP with the given ``bssid`` and ``ssid``.
 //|
+//|         If ``timeout`` is given and greater than 0, it is the longest time, in seconds, to wait for
+//|         the connection. A `ConnectionError` is raised when the time is over. The radio may still
+//|         finish joining in the background after the error, so check ``connected`` before you try
+//|         again.
+//|
 //|         If ``network`` is given, it must be a `Network` returned by
 //|         `start_scanning_networks`. Its ``ssid``, ``bssid`` and ``channel`` are used, so no
 //|         scan happens. Give either ``ssid`` or ``network``, not both."""
