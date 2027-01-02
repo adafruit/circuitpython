@@ -127,6 +127,7 @@ INC += \
 	-isystem esp-idf/components/esp_hal_ana_conv/include \
 	-isystem esp-idf/components/esp_hal_touch_sens/include \
 	-isystem esp-idf/components/esp_hal_uart/include \
+	-isystem esp-idf/components/esp_hal_uart/$(IDF_TARGET)/include \
 	-isystem esp-idf/components/esp_hal_gpspi/include \
 	-isystem esp-idf/components/esp_hal_i2c/include \
 	-isystem esp-idf/components/esp_hal_i2s/include \

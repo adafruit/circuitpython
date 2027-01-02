@@ -11,6 +11,15 @@
 
 #include "driver/uart.h"
 
+#if CIRCUITPY_BUSIO_UART_BREAK_FRAMES
+#include <string.h>
+#include "esp_attr.h"
+#include "esp_heap_caps.h"
+#include "esp_intr_alloc.h"
+#include "hal/uart_ll.h"
+#include "hal/uart_periph.h"
+#endif
+
 #include "mpconfigport.h"
 #include "shared/readline/readline.h"
 #include "shared/runtime/interrupt_char.h"
@@ -51,6 +60,155 @@ static void uart_event_task(void *param) {
         }
     }
 }
+
+#if CIRCUITPY_BUSIO_UART_BREAK_FRAMES
+// Frame reception: a second handler on the UART interrupt, which runs before the
+// one of the IDF driver. It takes all received bytes out of the FIFO and ends a
+// frame at every break, so the driver never sees them. The IDF event queue can't
+// be used for this, because it does not say where in the data the break was.
+
+#define FRAME_INTERRUPTS (UART_INTR_RXFIFO_FULL | UART_INTR_RXFIFO_TOUT | \
+    UART_INTR_BRK_DET | UART_INTR_RXFIFO_OVF)
+
+struct busio_uart_frames {
+    portMUX_TYPE lock;
+    uart_dev_t *hw;
+    intr_handle_t intr_handle;
+    uint8_t *filling;
+    uint8_t *complete;
+    uint32_t capacity;
+    uint32_t filling_len;
+    uint32_t complete_len;
+    bool complete_unread;
+    // False until the first break: what came before is only part of a frame.
+    bool synced;
+    // Bytes were lost, so don't deliver the current frame.
+    bool discard;
+    // The current frame did not fit into the buffer.
+    bool truncated;
+};
+
+static void uart_frame_isr(void *arg) {
+    busio_uart_frames_t *frames = arg;
+    uart_dev_t *hw = frames->hw;
+    uint32_t status = uart_ll_get_intsts_mask(hw) & FRAME_INTERRUPTS;
+    if (status == 0) {
+        return;
+    }
+
+    portENTER_CRITICAL_ISR(&frames->lock);
+    uint32_t available;
+    while ((available = uart_ll_get_rxfifo_len(hw)) > 0) {
+        uint8_t chunk[32];
+        uint32_t count = MIN(available, sizeof(chunk));
+        uart_ll_read_rxfifo(hw, chunk, count);
+        uint32_t room = frames->capacity - frames->filling_len;
+        if (count > room) {
+            frames->truncated = true;
+        }
+        memcpy(frames->filling + frames->filling_len, chunk, MIN(count, room));
+        frames->filling_len += MIN(count, room);
+    }
+
+    if (status & UART_INTR_RXFIFO_OVF) {
+        uart_ll_rxfifo_rst(hw);
+        frames->discard = true;
+    }
+
+    if (status & UART_INTR_BRK_DET) {
+        if (frames->synced && !frames->discard) {
+            uint8_t *swap = frames->complete;
+            frames->complete = frames->filling;
+            frames->filling = swap;
+            uint32_t length = frames->filling_len;
+            // The break itself is received as a 0x00 byte, which is not part of
+            // the frame. A truncated frame has already lost it.
+            if (!frames->truncated && length > 0 && frames->complete[length - 1] == 0) {
+                length--;
+            }
+            // The buffer has one byte more than asked for, to hold the break.
+            frames->complete_len = MIN(length, frames->capacity - 1);
+            frames->complete_unread = true;
+        }
+        frames->synced = true;
+        frames->discard = false;
+        frames->truncated = false;
+        frames->filling_len = 0;
+    }
+
+    uart_ll_clr_intsts_mask(hw, status);
+    portEXIT_CRITICAL_ISR(&frames->lock);
+}
+
+static void frames_free(busio_uart_frames_t *frames) {
+    heap_caps_free(frames->filling);
+    heap_caps_free(frames->complete);
+    heap_caps_free(frames);
+}
+
+static void frames_start(busio_uart_obj_t *self) {
+    // The interrupt handler can't use PSRAM safely, so allocate internal RAM.
+    const uint32_t caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+    busio_uart_frames_t *frames = heap_caps_calloc(1, sizeof(*frames), caps);
+    if (frames != NULL) {
+        frames->capacity = self->receiver_buffer_size + 1;
+        frames->filling = heap_caps_malloc(frames->capacity, caps);
+        frames->complete = heap_caps_malloc(frames->capacity, caps);
+    }
+    if (frames == NULL || frames->filling == NULL || frames->complete == NULL) {
+        if (frames != NULL) {
+            frames_free(frames);
+        }
+        mp_raise_espidf_MemoryError();
+    }
+    portMUX_INITIALIZE(&frames->lock);
+    frames->hw = UART_LL_GET_HW(self->uart_num);
+
+    // Same source and same core as the driver, so this shares its interrupt and
+    // is called first.
+    esp_err_t result = esp_intr_alloc_intrstatus(uart_periph_signal[self->uart_num].irq,
+        ESP_INTR_FLAG_SHARED, (uint32_t)uart_ll_get_intr_status_reg(frames->hw),
+        FRAME_INTERRUPTS, uart_frame_isr, frames, &frames->intr_handle);
+    if (result != ESP_OK) {
+        frames_free(frames);
+        CHECK_ESP_RESULT(result);
+    }
+    self->frames = frames;
+    uart_enable_intr_mask(self->uart_num, FRAME_INTERRUPTS);
+}
+
+static void frames_reset(busio_uart_frames_t *frames) {
+    portENTER_CRITICAL(&frames->lock);
+    frames->filling_len = 0;
+    frames->complete_unread = false;
+    frames->synced = false;
+    frames->discard = false;
+    frames->truncated = false;
+    portEXIT_CRITICAL(&frames->lock);
+}
+
+mp_int_t common_hal_busio_uart_read_break_frame(busio_uart_obj_t *self, uint8_t *data, size_t len) {
+    if (self->rx_pin == NULL) {
+        mp_raise_ValueError_varg(MP_ERROR_TEXT("No %q pin"), MP_QSTR_rx);
+    }
+    if (self->is_console) {
+        mp_raise_NotImplementedError(NULL);
+    }
+    if (self->frames == NULL) {
+        frames_start(self);
+    }
+    busio_uart_frames_t *frames = self->frames;
+    mp_int_t result = -1;
+    portENTER_CRITICAL(&frames->lock);
+    if (frames->complete_unread) {
+        result = MIN(len, frames->complete_len);
+        memcpy(data, frames->complete, result);
+        frames->complete_unread = false;
+    }
+    portEXIT_CRITICAL(&frames->lock);
+    return result;
+}
+#endif // CIRCUITPY_BUSIO_UART_BREAK_FRAMES
 
 void common_hal_busio_uart_construct(busio_uart_obj_t *self,
     const mcu_pin_obj_t *tx, const mcu_pin_obj_t *rx,
@@ -138,8 +296,16 @@ void common_hal_busio_uart_construct(busio_uart_obj_t *self,
     }
 
     uart_config.rx_flow_ctrl_thresh = UART_HW_FIFO_LEN(self->uart_num) - 8;
+    int intr_flags = 0;
+    #if CIRCUITPY_BUSIO_UART_BREAK_FRAMES
+    // Lets read_break_frame() add its handler later.
+    intr_flags = ESP_INTR_FLAG_SHARED;
+    self->receiver_buffer_size = receiver_buffer_size;
+    self->frames = NULL;
+    #endif
+
     // Install the driver before we change the settings.
-    if (uart_driver_install(self->uart_num, receiver_buffer_size, 0, 20, &self->event_queue, 0) != ESP_OK) {
+    if (uart_driver_install(self->uart_num, receiver_buffer_size, 0, 20, &self->event_queue, intr_flags) != ESP_OK) {
         mp_raise_RuntimeError(MP_ERROR_TEXT("UART init"));
     }
     if (uart_set_mode(self->uart_num, mode) != ESP_OK) {
@@ -298,6 +464,13 @@ void common_hal_busio_uart_deinit(busio_uart_obj_t *self) {
         return;
     }
     vTaskDelete(self->event_task);
+    #if CIRCUITPY_BUSIO_UART_BREAK_FRAMES
+    if (self->frames != NULL) {
+        esp_intr_free(self->frames->intr_handle);
+        frames_free(self->frames);
+        self->frames = NULL;
+    }
+    #endif
     uart_driver_delete(self->uart_num);
     if (self->rx_pin != NULL && !self->is_console) {
         light_sleep_unblock();
@@ -423,6 +596,11 @@ uint32_t common_hal_busio_uart_rx_characters_available(busio_uart_obj_t *self) {
 
 void common_hal_busio_uart_clear_rx_buffer(busio_uart_obj_t *self) {
     uart_flush(self->uart_num);
+    #if CIRCUITPY_BUSIO_UART_BREAK_FRAMES
+    if (self->frames != NULL) {
+        frames_reset(self->frames);
+    }
+    #endif
 }
 
 // True if there are no characters still to be written.

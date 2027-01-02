@@ -362,6 +362,38 @@ static mp_obj_t busio_uart_obj_reset_input_buffer(mp_obj_t self_in) {
     return mp_const_none;
 }
 static MP_DEFINE_CONST_FUN_OBJ_1(busio_uart_reset_input_buffer_obj, busio_uart_obj_reset_input_buffer);
+
+//|     def read_break_frame(self, buf: WriteableBuffer) -> Optional[int]:
+//|         """Copy the newest complete frame into ``buf``. A frame is everything received
+//|         between two break conditions, as used by DMX512 or LIN. The break is not part of
+//|         the frame. Does not block.
+//|
+//|         Only the newest frame is kept: older frames which were not read are dropped.
+//|         A frame longer than ``buf`` or than ``receiver_buffer_size`` is truncated,
+//|         so set ``receiver_buffer_size`` to at least the longest frame (513 for DMX512).
+//|
+//|         The first call switches the UART to frame reception. From then on `read`,
+//|         `readline`, `readinto` and `in_waiting` receive nothing until the UART is
+//|         deinitialised.
+//|
+//|         :return: length of the frame, or ``None`` if no new frame has arrived
+//|         :rtype: int or None
+//|
+//|         **Limitations:** Only available on Espressif."""
+//|         ...
+//|
+#if CIRCUITPY_BUSIO_UART_BREAK_FRAMES
+static mp_obj_t busio_uart_obj_read_break_frame(mp_obj_t self_in, mp_obj_t buf_in) {
+    busio_uart_obj_t *self = native_uart(self_in);
+    check_for_deinit(self);
+    mp_buffer_info_t bufinfo;
+    mp_get_buffer_raise(buf_in, &bufinfo, MP_BUFFER_WRITE);
+    mp_int_t length = common_hal_busio_uart_read_break_frame(self, bufinfo.buf, bufinfo.len);
+    return length < 0 ? mp_const_none : MP_OBJ_NEW_SMALL_INT(length);
+}
+static MP_DEFINE_CONST_FUN_OBJ_2(busio_uart_read_break_frame_obj, busio_uart_obj_read_break_frame);
+#endif
+
 //|     class Parity:
 //|         """Enum-like class to define the parity used to verify correct data transfer."""
 //|
@@ -420,6 +452,9 @@ static const mp_rom_map_elem_t busio_uart_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_write),    MP_ROM_PTR(&mp_stream_write_obj) },
 
     { MP_ROM_QSTR(MP_QSTR_reset_input_buffer), MP_ROM_PTR(&busio_uart_reset_input_buffer_obj) },
+    #if CIRCUITPY_BUSIO_UART_BREAK_FRAMES
+    { MP_ROM_QSTR(MP_QSTR_read_break_frame), MP_ROM_PTR(&busio_uart_read_break_frame_obj) },
+    #endif
 
     // Properties
     { MP_ROM_QSTR(MP_QSTR_baudrate),     MP_ROM_PTR(&busio_uart_baudrate_obj) },
