@@ -1,0 +1,61 @@
+# SPDX-FileCopyrightText: 2026 Mikey Sklar for Adafruit Industries
+#
+# SPDX-License-Identifier: MIT
+
+name: PCB DRC
+
+on:
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+    inputs:
+      since:
+        description: "Look back this many hours (blank for the daily window)"
+        default: ""
+      repo:
+        description: "Check only this repo (optional)"
+        default: ""
+      dry_run:
+        description: "Print issues instead of opening them"
+        type: boolean
+        default: true
+
+# Issues are opened with the adabot token; GITHUB_TOKEN only needs to check out.
+permissions:
+  contents: read
+
+# Two runs at once could both open the same issue.
+concurrency:
+  group: pcb-drc
+
+jobs:
+  pcb-drc:
+    # Forks have no token, and scheduled runs would otherwise run on every fork.
+    if: startswith(github.repository, 'adafruit/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    container:
+      image: kicad/kicad:10.0.7
+      options: --user root
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        repository: 'adafruit/adabot'
+    - name: Install Python packages
+      run: |
+        apt-get update -qq
+        apt-get install -y -qq python3-requests python3-requests-cache
+    - name: Versions
+      run: |
+        kicad-cli version
+        python3 --version
+    - name: Check new and changed boards
+      env:
+        ADABOT_GITHUB_USER: ${{ secrets.ADABOT_GITHUB_USER }}
+        ADABOT_GITHUB_ACCESS_TOKEN: ${{ secrets.ADABOT_GITHUB_ACCESS_TOKEN }}
+        SINCE: ${{ inputs.since }}
+        REPO: ${{ inputs.repo }}
+        DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        PCB_DRC_REVIEWERS: ${{ vars.PCB_DRC_REVIEWERS }}
+      run: |
+        python3 -u -m adabot.pcb_drc ${SINCE:+--since "$SINCE"} ${REPO:+--repo "$REPO"} $DRY_RUN
