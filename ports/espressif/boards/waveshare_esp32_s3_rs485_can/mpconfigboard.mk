@@ -1,6 +1,5 @@
-# TODO before upstreaming: request an own PID, 0x303A:0x1001 is only a placeholder
 USB_VID = 0x303A
-USB_PID = 0x1001
+USB_PID = 0x847A
 USB_PRODUCT = "ESP32-S3-RS485-CAN"
 USB_MANUFACTURER = "Waveshare"
 
