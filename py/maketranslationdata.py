@@ -924,7 +924,7 @@ def qstr_escape(qst):
 def parse_qstrs(infile):
     r = {}
     rx = re.compile(
-        # QDEFn(ident, hash, len, blob_offset, "str")
+        # QDEFn(ident, hash, len, offset_delta, "str")
         r'QDEF(?P<pool>[01])\([A-Za-z0-9_]+,\s*\d+,\s*\d+,\s*\d+,\s*(?P<cstr>"(?:[^"\\\\]|\\.)*")\)'
     )
     content = infile.read()

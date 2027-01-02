@@ -38,7 +38,7 @@
 // first entry in enum will be MP_QSTRnull=0, which indicates invalid/no qstr
 enum {
     #ifndef NO_QSTR
-// CIRCUITPY-CHANGE: QDEF carries the string's offset within its pool's blob
+// CIRCUITPY-CHANGE: QDEF carries the delta of the string's offset in its pool's blob
 #define QDEF0(id, hash, len, offset, str) id,
 #define QDEF1(id, hash, len, offset, str)
 // CIRCUITPY-CHANGE
@@ -51,7 +51,7 @@ enum {
     MP_QSTRstart_of_main = MP_QSTRnumber_of_static - 1, // unused but shifts the enum counter back one
 
     #ifndef NO_QSTR
-// CIRCUITPY-CHANGE: QDEF carries the string's offset within its pool's blob
+// CIRCUITPY-CHANGE: QDEF carries the delta of the string's offset in its pool's blob
 #define QDEF0(id, hash, len, offset, str)
 #define QDEF1(id, hash, len, offset, str) id,
 #define TRANSLATION(english_id, number)
@@ -84,8 +84,10 @@ typedef uint16_t qstr_len_t;
 #error unimplemented qstr length decoding
 #endif
 
-// CIRCUITPY-CHANGE: offset of a string within a ROM pool's blob
+// CIRCUITPY-CHANGE: offset of a string within a ROM pool's blob, stored as a base per
+// group of qstrs plus a delta per qstr
 typedef uint16_t qstr_offset_t;
+typedef uint8_t qstr_delta_t;
 
 typedef struct _qstr_pool_t {
     const struct _qstr_pool_t *prev;
@@ -98,11 +100,14 @@ typedef struct _qstr_pool_t {
     #endif
     qstr_len_t *lengths;
     // CIRCUITPY-CHANGE: ROM pools store their strings in one NUL-separated blob.
-    // When blob is non-NULL, string i is at blob + offsets[i], its length is
-    // offsets[i + 1] - offsets[i] - 1 (offsets has len + 1 entries), and lengths
-    // and qstrs[] are unused. Runtime pools have blob == NULL and use lengths and qstrs[].
+    // When blob is non-NULL, string i is at blob + offset(i), where offset(i) is
+    // bases[i >> group_shift] + deltas[i], its length is offset(i + 1) - offset(i) - 1
+    // (deltas has len + 1 entries), and lengths and qstrs[] are unused. Runtime pools
+    // have blob == NULL and use lengths and qstrs[].
     const char *blob;
-    const qstr_offset_t *offsets;
+    const qstr_offset_t *bases;
+    const qstr_delta_t *deltas;
+    uint8_t group_shift;
     const char *qstrs[];
 } qstr_pool_t;
 

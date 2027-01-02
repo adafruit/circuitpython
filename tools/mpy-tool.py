@@ -1678,27 +1678,31 @@ def freeze_mpy(firmware_qstr_idents, compiled_modules):
             print("    %d," % qhash)
             qstr_content += config.MICROPY_QSTR_BYTES_IN_HASH
         print("};")
-    # CIRCUITPY-CHANGE: ROM pools store their strings in one NUL-separated blob
-    # addressed by 16-bit offsets, with a trailing end-of-blob offset. See py/qstr.h.
+    # CIRCUITPY-CHANGE: ROM pools store their strings in one NUL-separated blob,
+    # addressed by grouped offsets (16-bit bases, 8-bit deltas) with a trailing
+    # end-of-blob offset. See py/qstr.h.
     print()
     print("const char mp_qstr_frozen_const_blob[] =")
-    offsets = []
-    offset = 0
+    offsets = [0]
     for _, _, qstr, qbytes in new:
         print('    "%s" "\\0"' % qstrutil.escape_bytes(qstr, qbytes))
-        offsets.append(offset)
-        offset += len(qbytes) + 1  # include NUL
+        offsets.append(offsets[-1] + len(qbytes) + 1)  # include NUL
         qstr_content += len(qbytes) + 1
     print("    ;")
-    if offset >= qstrutil.QSTR_BLOB_MAX:
-        raise SystemExit("frozen qstr blob is too large: %d bytes" % offset)
+    if offsets[-1] >= qstrutil.QSTR_BLOB_MAX:
+        raise SystemExit("frozen qstr blob is too large: %d bytes" % offsets[-1])
+    group_shift, bases, deltas = qstrutil.group_offsets(offsets)
     print()
-    print("const qstr_offset_t mp_qstr_frozen_const_offsets[] = {")
-    for offset in offsets:
-        print("    %d," % offset)
+    print("const qstr_offset_t mp_qstr_frozen_const_bases[] = {")
+    for base in bases:
+        print("    %d," % base)
         qstr_content += 2
-    print("    sizeof(mp_qstr_frozen_const_blob) - 1,")
-    qstr_content += 2
+    print("};")
+    print()
+    print("const qstr_delta_t mp_qstr_frozen_const_deltas[] = {")
+    for delta in deltas:
+        print("    %d," % delta)
+        qstr_content += 1
     print("};")
     print()
     print("extern const qstr_pool_t mp_qstr_const_pool;")
@@ -1712,7 +1716,9 @@ def freeze_mpy(firmware_qstr_idents, compiled_modules):
         print("    (qstr_hash_t *)mp_qstr_frozen_const_hashes,")
     print("    NULL, // lengths; strings live in the blob")
     print("    mp_qstr_frozen_const_blob,")
-    print("    mp_qstr_frozen_const_offsets,")
+    print("    mp_qstr_frozen_const_bases,")
+    print("    mp_qstr_frozen_const_deltas,")
+    print("    %d, // group_shift" % group_shift)
     print("};")
 
     # Freeze all modules.
