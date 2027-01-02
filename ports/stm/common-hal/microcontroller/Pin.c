@@ -22,7 +22,7 @@ GPIO_TypeDef *ports[] = {GPIOA, GPIOB, GPIOC, GPIOD};
 #elif defined(UFQFPN48)
 GPIO_TypeDef *ports[] = {GPIOA, GPIOB, GPIOC};
 #elif defined(LQFP48)
-GPIO_TypeDef *ports[] = {GPIOA, GPIOB, GPIOC};
+GPIO_TypeDef *ports[] = {GPIOA, GPIOB, GPIOC, GPIOH};
 #else
     #error Unknown package type
 #endif

@@ -45,6 +45,7 @@ const mcu_pin_obj_t pin_PB15 = PIN(1, 15, NO_ADC);
 const mcu_pin_obj_t pin_PC13 = PIN(2, 13, NO_ADC);
 const mcu_pin_obj_t pin_PC14 = PIN(2, 14, NO_ADC);
 const mcu_pin_obj_t pin_PC15 = PIN(2, 15, NO_ADC);
-const mcu_pin_obj_t pin_PH00 = PIN(5, 0, NO_ADC);
-const mcu_pin_obj_t pin_PH01 = PIN(5, 1, NO_ADC);
-const mcu_pin_obj_t pin_PH03 = PIN(5, 3, NO_ADC);
+// In the LQFP48 package, GPIOH comes right after GPIOC. See ports[] in common-hal/microcontroller/Pin.c.
+const mcu_pin_obj_t pin_PH00 = PIN(3, 0, NO_ADC);
+const mcu_pin_obj_t pin_PH01 = PIN(3, 1, NO_ADC);
+const mcu_pin_obj_t pin_PH03 = PIN(3, 3, NO_ADC);
