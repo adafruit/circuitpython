@@ -200,6 +200,10 @@ platform_tests_to_skip = {
         "thread/stress_heap.py",
         "thread/thread_lock3.py",
     ),
+    # CIRCUITPY-CHANGE: CircuitPython's raspberrypi port, on an RP2040.
+    "RP2040": (
+        "float/math_trig_reduction.py",  # the Pico SDK's sin() is less exact above 128
+    ),
     # CIRCUITPY-CHANGE: CircuitPython's Zephyr port (ports/zephyr-cp) is "Zephyr".
     "Zephyr": (
         "basics/array_micropython.py",  # no 'O' array typecode
