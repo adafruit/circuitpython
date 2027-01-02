@@ -33,6 +33,29 @@ __int32_t __ieee754_rem_pio2f(float x, float *y) {
     uint32_t bits;
     GET_FLOAT_WORD(bits, x);
 
+    #ifdef __FP_FAST_FMAF
+    // With a fused multiply-add in hardware, as on Cortex-M4F, this is faster with floats, unless x
+    // is very large.
+    if ((bits & 0x7fffffff) < 0x46000000) { // |x| < 8192
+        // Adding 1.5 * 2**23 to x * 2/pi rounds it to an integer, and leaves that in the low bits.
+        // Very close to halfway between two integers, this may pick the other one, which does no
+        // harm: the remainder is then at most 0.0004 above pi/4.
+        float shifted = __builtin_fmaf(x, 0x1.45f306p-1f, 0x1.8p23f);
+        float n = shifted - 0x1.8p23f;
+        // Subtract n * pi/2 in three parts. The first step is exact, because it is fused and the
+        // difference fits in a float. In the second, n * part is exact, because n has at most 13
+        // bits and part has 10.
+        float part = -0x1.778p-25f;
+        float r = __builtin_fmaf(n, -0x1.921fb6p+0f, x);
+        float sum = r - n * part;
+        float rest = __builtin_fmaf(n, -0x1.68c234p-39f, (r - sum) - n * part);
+        y[0] = sum + rest;
+        y[1] = rest - (y[0] - sum);
+        GET_FLOAT_WORD(bits, shifted);
+        return bits;
+    }
+    #endif
+
     // |x| is mantissa * 2**(exponent - 29), with 1 <= mantissa / 2**29 < 2.
     uint32_t mantissa = ((bits << 8) | 0x80000000) >> 2;
     // Only 96 bits of 2/pi matter. Those before them add multiples of 4 to n, and those after

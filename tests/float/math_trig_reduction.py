@@ -23,6 +23,7 @@ angles = (
     (411775, 131072),
     (643398, 1024),
     # Next to larger multiples of pi/2, where a small error in the reduction shows.
+    (727241, 128),
     (721561, 16),
     (102573, 2),
 )
