@@ -1244,11 +1244,10 @@ $(addprefix lib/,\
 	libm/nearbyintf.c \
 	libm/ef_sqrt.c \
 	libm/thumb_vfp_sqrtf.c \
-	libm/kf_rem_pio2.c \
 	libm/kf_sin.c \
 	libm/kf_cos.c \
 	libm/kf_tan.c \
-	libm/ef_rem_pio2.c \
+	libm/rem_pio2f.c \
 	libm/sf_sin.c \
 	libm/sf_cos.c \
 	libm/sf_tan.c \
@@ -1313,9 +1312,6 @@ endif
 
 check-release-needs-clean-build:
 	@echo "RELEASE_NEEDS_CLEAN_BUILD = $(RELEASE_NEEDS_CLEAN_BUILD)"
-
-# Ignore these errors
-$(BUILD)/lib/libm/kf_rem_pio2.o: CFLAGS += -Wno-maybe-uninitialized
 
 # Fetch only submodules needed for this particular port.
 .PHONY: fetch-port-submodules

@@ -144,6 +144,8 @@ rm_paths(
         "asf4",
         "btstack",
         "libhydrogen",
+        "libm/ef_rem_pio2.c",
+        "libm/kf_rem_pio2.c",
         "lwip",
         "mynewt-nimble",
         "nrfx",
