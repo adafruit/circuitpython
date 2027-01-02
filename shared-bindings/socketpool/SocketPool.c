@@ -85,7 +85,7 @@ MP_DEFINE_EXCEPTION(gaierror, OSError)
 //|
 //|         :param ~int family: AF_INET or AF_INET6
 //|         :param ~int type: SOCK_STREAM, SOCK_DGRAM or SOCK_RAW
-//|         :param ~int proto: IPPROTO_IP, IPPROTO_ICMP, IPPROTO_TCP, IPPROTO_UDP, IPPROTO_IPV6or IPPROTO_RAW. Only works with SOCK_RAW
+//|         :param ~int proto: IPPROTO_IP, IPPROTO_ICMP, IPPROTO_TCP, IPPROTO_UDP, IPPROTO_IPV6 or IPPROTO_RAW. Only works with SOCK_RAW
 //|
 //|         The ``fileno`` argument available in ``socket.socket()``
 //|         in CPython is not supported.

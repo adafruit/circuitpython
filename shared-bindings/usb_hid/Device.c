@@ -47,7 +47,9 @@
 //|         Report ID 4 sends an IN report of length 2, and does not receive an OUT report::
 //|
 //|             device = usb_hid.Device(
-//|                 descriptor=b"...",         # Omitted for brevity.
+//|                 report_descriptor=b"...",  # Omitted for brevity.
+//|                 usage_page=0x01,           # Must match the descriptor.
+//|                 usage=0x06,                # Must match the descriptor.
 //|                 report_ids=(3, 4),
 //|                 in_report_lengths=(5, 2),
 //|                 out_report_lengths=(6, 0),
@@ -59,7 +61,7 @@
 //|         ...
 //|
 //|     KEYBOARD: Device
-//|     """Standard keyboard device supporting keycodes 0x00-0xDD, modifiers 0xE-0xE7, and five LED indicators.
+//|     """Standard keyboard device supporting keycodes 0x00-0xDD, modifiers 0xE0-0xE7, and five LED indicators.
 //|     Uses Report ID 1 for its IN and OUT reports.
 //|     """
 //|

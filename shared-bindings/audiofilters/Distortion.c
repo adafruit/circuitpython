@@ -61,6 +61,7 @@ static audiofilters_distortion_mode validate_distortion_mode(mp_obj_t obj, qstr 
 //|
 //|     def __init__(
 //|         self,
+//|         *,
 //|         drive: synthio.BlockInput = 0.0,
 //|         pre_gain: synthio.BlockInput = 0.0,
 //|         post_gain: synthio.BlockInput = 0.0,

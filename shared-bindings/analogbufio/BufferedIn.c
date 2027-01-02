@@ -40,7 +40,7 @@
 //|         """Create a `BufferedIn` on the given pin and given sample rate.
 //|
 //|         :param ~microcontroller.Pin pin: the pin to read from
-//|         :param ~int sample_rate: rate: sampling frequency, in samples per second
+//|         :param ~int sample_rate: sampling frequency, in samples per second
 //|
 //|         **Limitations**: On many boards with a CYW43 radio module, such as Pico W,
 //|         GPIO29 (often ``board.A3``) is also used to control the CYW43,
@@ -96,7 +96,7 @@ static void check_for_deinit(analogbufio_bufferedin_obj_t *self) {
 //|
 //  Provided by context manager helper.
 
-//|     def readinto(self, buffer: WriteableBuffer, loop: bool = False) -> int:
+//|     def readinto(self, buffer: WriteableBuffer, *, loop: bool = False) -> int:
 //|         """Fills the provided buffer with ADC voltage values.
 //|
 //|         ADC values will be read into the given buffer at the supplied sample_rate.
@@ -107,8 +107,8 @@ static void check_for_deinit(analogbufio_bufferedin_obj_t *self) {
 //|         For 16-bit samples, if loop=False, the 12-bit ADC values are scaled up to fill the 16 bit range.
 //|         If loop=True, ADC values are stored without scaling.
 //|
-//|         :param ~circuitpython_typing.WriteableBuffer buffer: buffer: A buffer for samples
-//|         :param ~bool loop: loop: Set to true for continuous conversions, False to fill buffer once then stop
+//|         :param ~circuitpython_typing.WriteableBuffer buffer: A buffer for samples
+//|         :param ~bool loop: Set to True for continuous conversions, False to fill buffer once then stop
 //|         """
 //|         ...
 //|

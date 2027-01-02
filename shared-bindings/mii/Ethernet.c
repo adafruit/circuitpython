@@ -213,7 +213,7 @@ MP_PROPERTY_GETSET_FN(mii_ethernet_dns_obj, mii_ethernet_get_dns, mii_ethernet_s
 //|         ipv4: ipaddress.IPv4Address,
 //|         netmask: ipaddress.IPv4Address,
 //|         gateway: ipaddress.IPv4Address,
-//|         ipv4_dns: Optional[ipaddress.IPv4Address],
+//|         ipv4_dns: ipaddress.IPv4Address = ...,
 //|     ) -> None:
 //|         """Sets the IP v4 address of the interface. Must include the netmask and gateway.
 //|         DNS address is optional. Setting the address manually will stop the DHCP client."""

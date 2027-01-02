@@ -41,7 +41,7 @@
 //|
 //|     import dualbank
 //|
-//|     dualbank.flash(buffer, offset)
+//|     dualbank.flash(buffer, offset=offset)
 //|     dualbank.switch()
 //| """
 //|
@@ -57,7 +57,7 @@ static void raise_error_if_storage_extended(void) {
 }
 #endif
 
-//| def flash(buffer: ReadableBuffer, offset: int = 0) -> None:
+//| def flash(buffer: ReadableBuffer, *, offset: int = 0) -> None:
 //|     """Writes one of the two app partitions at the given offset.
 //|
 //|     This can be called multiple times when flashing the firmware in smaller chunks.

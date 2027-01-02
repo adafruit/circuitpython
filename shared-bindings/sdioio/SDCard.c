@@ -30,6 +30,7 @@
 //|
 //|     def __init__(
 //|         self,
+//|         *,
 //|         clock: microcontroller.Pin,
 //|         command: microcontroller.Pin,
 //|         data: Sequence[microcontroller.Pin],
@@ -96,7 +97,7 @@ static void check_for_deinit(sdioio_sdcard_obj_t *self) {
     }
 }
 
-//|     def configure(self, frequency: int = 0, width: int = 0) -> None:
+//|     def configure(self, *, frequency: int = 0, width: int = 0) -> None:
 //|         """Configures the SDIO bus.
 //|
 //|         :param int frequency: the desired clock rate in Hertz. The actual clock rate may be higher or lower due to the granularity of available clock settings.  Check the `frequency` attribute for the actual clock rate.

@@ -17,11 +17,13 @@
 //| class Rectangle:
 //|     def __init__(
 //|         self,
+//|         *,
 //|         pixel_shader: Union[displayio.ColorConverter, displayio.Palette],
 //|         width: int,
 //|         height: int,
-//|         x: int,
-//|         y: int,
+//|         x: int = 0,
+//|         y: int = 0,
+//|         color_index: int = 0,
 //|         radius: int = 0,
 //|         outline_width: int = 0,
 //|         outline_color_index: Optional[int] = None,
@@ -246,7 +248,7 @@ MP_PROPERTY_GETSET_FN(vectorio_rectangle_outline_color_index_obj,
     vectorio_rectangle_obj_set_outline_color_index);
 
 //|     color_index: int
-//|     """The color_index of the rectangle in 1 based index of the palette."""
+//|     """The color_index of the rectangle as 0 based index of the palette."""
 static mp_obj_t vectorio_rectangle_obj_get_color_index(mp_obj_t self_in) {
     vectorio_rectangle_t *self = native_rectangle(self_in);
     return mp_obj_new_int(common_hal_vectorio_rectangle_get_color_index(self));

@@ -33,8 +33,8 @@ static const mp_arg_t note_properties[] = {
 //| class Note:
 //|     def __init__(
 //|         self,
-//|         *,
 //|         frequency: float,
+//|         *,
 //|         panning: BlockInput = 0.0,
 //|         waveform: Optional[ReadableBuffer] = None,
 //|         waveform_loop_start: BlockInput = 0,

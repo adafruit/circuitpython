@@ -208,9 +208,9 @@ static void check_for_deinit(busio_uart_obj_t *self) {
 
 // These are standard stream methods. Code is in py/stream.c.
 //
-//|     def read(self, nbytes: Optional[int] = None) -> Optional[bytes]:
+//|     def read(self, nbytes: int = -1) -> Optional[bytes]:
 //|         """Read bytes.  If ``nbytes`` is specified then read at most that many
-//|         bytes. Otherwise, read everything that arrives until the connection
+//|         bytes. If omitted, or if ``nbytes`` is -1, read everything that arrives until the connection
 //|         times out. Providing the number of bytes expected is highly recommended
 //|         because it will be faster. If no bytes are read, return ``None``.
 //|

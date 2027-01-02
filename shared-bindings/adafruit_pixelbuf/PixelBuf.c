@@ -44,7 +44,7 @@ static void parse_byteorder(mp_obj_t byteorder_obj, pixelbuf_byteorder_details_t
 //|         size: int,
 //|         *,
 //|         byteorder: str = "BGR",
-//|         brightness: float = 0,
+//|         brightness: float = 1.0,
 //|         auto_write: bool = False,
 //|         header: ReadableBuffer = b"",
 //|         trailer: ReadableBuffer = b"",
@@ -56,7 +56,7 @@ static void parse_byteorder(mp_obj_t byteorder_obj, pixelbuf_byteorder_details_t
 //|
 //|         When ``P`` (PWM duration) is present as the 4th character of the byteorder
 //|         string, the 4th value in the tuple/list for a pixel is the individual pixel
-//|         brightness (0.0-1.0) and will enable a Dotstar compatible 1st byte for each
+//|         brightness (0.0-1.0) and will enable a DotStar compatible 1st byte for each
 //|         pixel.
 //|
 //|         :param int size: Number of pixels
@@ -264,7 +264,7 @@ static MP_DEFINE_CONST_FUN_OBJ_2(pixelbuf_pixelbuf_fill_obj, pixelbuf_pixelbuf_f
 //|     @overload
 //|     def __setitem__(self, index: int, value: PixelType) -> None:
 //|         """Sets the pixel value at the given index.  Value can either be a tuple or integer.  Tuples are
-//|         The individual (Red, Green, Blue[, White]) values between 0 and 255.  If given an integer, the
+//|         the individual (Red, Green, Blue[, White]) values between 0 and 255.  If given an integer, the
 //|         red, green and blue values are packed into the lower three bytes (0xRRGGBB).
 //|         For RGBW byteorders, if given only RGB values either as an int or as a tuple, the white value
 //|         is used instead when the red, green, and blue values are the same."""

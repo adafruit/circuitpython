@@ -36,6 +36,7 @@
 //|         hsync_back_porch: int,
 //|         hsync_front_porch: int,
 //|         hsync_idle_low: bool,
+//|         vsync_pulse_width: int,
 //|         vsync_back_porch: int,
 //|         vsync_front_porch: int,
 //|         vsync_idle_low: bool,
@@ -73,6 +74,7 @@
 //|         :param int hsync_pulse_width: Horizontal sync width in pixels
 //|         :param int hsync_back_porch: Horizontal back porch, number of pixels between hsync and start of line active data
 //|         :param int hsync_front_porch: Horizontal front porch, number of pixels between the end of active data and the next hsync
+//|         :param int vsync_pulse_width: Vertical sync width in lines
 //|         :param int vsync_back_porch: Vertical back porch, number of lines between vsync and start of frame
 //|         :param int vsync_front_porch: Vertical front porch, number of lines between the end of frame and the next vsync
 //|         :param bool hsync_idle_low: True if the hsync signal is low in IDLE state
@@ -231,7 +233,7 @@ MP_PROPERTY_GETTER_FN(dotclockframebuffer_framebuffer_height_obj,
 //|     Due to overscan or alignment requirements, the memory address for row N+1 may not be exactly ``2*width`` bytes after the memory address for row N.
 //|     This property gives the stride in **bytes**.
 //|
-//|     On Espressif this value is **guaranteed** to be a multiple of the 2 (i.e., it is a whole number of pixels)"""
+//|     On Espressif this value is **guaranteed** to be a multiple of 2 (i.e., it is a whole number of pixels)"""
 //|
 static mp_obj_t dotclockframebuffer_framebuffer_get_row_stride(mp_obj_t self_in) {
     dotclockframebuffer_framebuffer_obj_t *self = native_framebuffer(self_in);
@@ -248,7 +250,7 @@ MP_PROPERTY_GETTER_FN(dotclockframebuffer_framebuffer_row_stride_obj,
 //|     Due to overscan or alignment requirements, the memory address for row N+1 may not be exactly ``2*width`` bytes after the memory address for row N.
 //|     This property gives the stride in **bytes**.
 //|
-//|     On Espressif this value is **guaranteed** to be a multiple of the 2 (i.e., it is a whole number of pixels)"""
+//|     On Espressif this value is **guaranteed** to be a multiple of 2 (i.e., it is a whole number of pixels)"""
 //|
 //|
 static mp_obj_t dotclockframebuffer_framebuffer_get_first_pixel_offset(mp_obj_t self_in) {

@@ -22,6 +22,7 @@
 //|
 //|     def __init__(
 //|         self,
+//|         *,
 //|         max_delay_ms: int = 500,
 //|         delay_ms: synthio.BlockInput = 250.0,
 //|         decay: synthio.BlockInput = 0.7,
@@ -32,6 +33,7 @@
 //|         bits_per_sample: int = 16,
 //|         samples_signed: bool = True,
 //|         channel_count: int = 1,
+//|         freq_shift: bool = True,
 //|     ) -> None:
 //|         """Create an Echo effect where you hear the original sample play back, at a lesser volume after
 //|            a set number of millisecond delay. The delay timing of the echo can be changed at runtime
@@ -44,7 +46,7 @@
 //|            the output to how much of the effect audio you hear as the output.
 //|
 //|         :param int max_delay_ms: The maximum time the echo can be in milliseconds. Must be 4000 or less. At sample rates above 131 kHz the limit is lower, for example 2730 at 192 kHz.
-//|         :param synthio.BlockInput delay_ms: The current time of the echo delay in milliseconds. Must be less the max_delay_ms
+//|         :param synthio.BlockInput delay_ms: The current time of the echo delay in milliseconds. Must be less than max_delay_ms
 //|         :param synthio.BlockInput decay: The rate the echo fades. 0.0 = instant; 1.0 = never.
 //|         :param Optional[synthio.Biquad|Tuple[synthio.Biquad]] filter: A normalized biquad filter object or tuple of normalized biquad filter objects. A copy of the samples are processed sequentially by each filter before writing into the echo buffer. The original samples are not affected by this argument.
 //|         :param synthio.BlockInput mix: The mix as a ratio of the sample (0.0) to the effect (1.0).
@@ -146,7 +148,7 @@ static void check_for_deinit(audiodelays_echo_obj_t *self) {
 
 
 //|     delay_ms: synthio.BlockInput
-//|     """Delay of the echo in milliseconds. (read-only)"""
+//|     """Delay of the echo in milliseconds."""
 //|
 static mp_obj_t audiodelays_echo_obj_get_delay_ms(mp_obj_t self_in) {
     audiodelays_echo_obj_t *self = MP_OBJ_TO_PTR(self_in);

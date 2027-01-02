@@ -132,17 +132,17 @@ static void validate_clip_region(displayio_bitmap_t *bitmap, mp_obj_t clip0_tupl
 //|     dest_bitmap: displayio.Bitmap,
 //|     source_bitmap: displayio.Bitmap,
 //|     *,
-//|     ox: int,
-//|     oy: int,
-//|     dest_clip0: Tuple[int, int],
-//|     dest_clip1: Tuple[int, int],
-//|     px: int,
-//|     py: int,
-//|     source_clip0: Tuple[int, int],
-//|     source_clip1: Tuple[int, int],
-//|     angle: float,
-//|     scale: float,
-//|     skip_index: int,
+//|     ox: Optional[int] = None,
+//|     oy: Optional[int] = None,
+//|     dest_clip0: Optional[Tuple[int, int]] = None,
+//|     dest_clip1: Optional[Tuple[int, int]] = None,
+//|     px: Optional[int] = None,
+//|     py: Optional[int] = None,
+//|     source_clip0: Optional[Tuple[int, int]] = None,
+//|     source_clip1: Optional[Tuple[int, int]] = None,
+//|     angle: Optional[float] = None,
+//|     scale: Optional[float] = None,
+//|     skip_index: Optional[int] = None,
 //| ) -> None:
 //|     """Inserts the source bitmap region into the destination bitmap with rotation
 //|     (angle), scale and clipping (both on source and destination bitmaps).
@@ -278,7 +278,7 @@ static mp_obj_t bitmaptools_obj_rotozoom(size_t n_args, const mp_obj_t *pos_args
 MP_DEFINE_CONST_FUN_OBJ_KW(bitmaptools_rotozoom_obj, 0, bitmaptools_obj_rotozoom);
 
 //| class BlendMode:
-//|     """The blend mode for `alphablend` to operate use"""
+//|     """The blend mode for `alphablend` to use"""
 //|
 //|     Normal: BlendMode
 //|     """Blend with equal parts of the two source bitmaps"""
@@ -306,8 +306,9 @@ MAKE_ENUM_TYPE(bitmaptools, BlendMode, bitmaptools_blendmode);
 //|     source_bitmap_1: displayio.Bitmap,
 //|     source_bitmap_2: displayio.Bitmap,
 //|     colorspace: displayio.Colorspace,
-//|     factor1: float = 0.5,
-//|     factor2: Optional[float] = None,
+//|     factor_1: float = 0.5,
+//|     factor_2: Optional[float] = None,
+//|     *,
 //|     blendmode: Optional[BlendMode] = BlendMode.Normal,
 //|     skip_source1_index: Union[int, None] = None,
 //|     skip_source2_index: Union[int, None] = None,
@@ -321,8 +322,8 @@ MAKE_ENUM_TYPE(bitmaptools, BlendMode, bitmaptools_blendmode);
 //|     :param bitmap dest_bitmap: Destination bitmap that will be written into
 //|     :param bitmap source_bitmap_1: The first source bitmap
 //|     :param bitmap source_bitmap_2: The second source bitmap
-//|     :param float factor1: The proportion of bitmap 1 to mix in
-//|     :param float factor2: The proportion of bitmap 2 to mix in.  If specified as `None`, ``1-factor1`` is used.  Usually the proportions should sum to 1.
+//|     :param float factor_1: The proportion of bitmap 1 to mix in
+//|     :param float factor_2: The proportion of bitmap 2 to mix in.  If specified as `None`, ``1-factor_1`` is used.  Usually the proportions should sum to 1.
 //|     :param displayio.Colorspace colorspace: The colorspace of the bitmaps. They must all have the same colorspace.  Only the following colorspaces are permitted:  ``L8``, ``RGB565``, ``RGB565_SWAPPED``, ``BGR565`` and ``BGR565_SWAPPED``.
 //|     :param bitmaptools.BlendMode blendmode: The blend mode to use. Default is Normal.
 //|     :param int skip_source1_index: Bitmap palette or luminance index in source_bitmap_1 that will not be blended, set to None to blend all pixels
@@ -330,7 +331,7 @@ MAKE_ENUM_TYPE(bitmaptools, BlendMode, bitmaptools_blendmode);
 //|     :param displayio.Bitmap mask: Optional 8-bits-per-value grayscale mask bitmap controlling per-pixel opacity of ``source_bitmap_2``.
 //|         The mask must have the same width and height as the other bitmaps and a ``bits_per_value`` of 8. A mask value of 0
 //|         means ``source_bitmap_2`` is fully transparent at that pixel (only ``source_bitmap_1`` contributes); a value of 255 means
-//|         ``source_bitmap_2`` is fully opaque at that pixel (subject to ``factor2``). Intermediate values scale ``factor2`` linearly.
+//|         ``source_bitmap_2`` is fully opaque at that pixel (subject to ``factor_2``). Intermediate values scale ``factor_2`` linearly.
 //|         Pass ``None`` to disable per-pixel masking.
 //|
 //|     For the L8 colorspace, the bitmaps must have a bits-per-value of 8.
@@ -437,12 +438,12 @@ static mp_obj_t bitmaptools_alphablend(size_t n_args, const mp_obj_t *pos_args, 
 MP_DEFINE_CONST_FUN_OBJ_KW(bitmaptools_alphablend_obj, 0, bitmaptools_alphablend);
 
 //| def replace_color(
-//|     dest_bitmap: displayio.Bitmap, old_color: int, new_color: int
+//|     bitmap: displayio.Bitmap, old_color: int, new_color: int
 //| ) -> None:
 //|     """Replace any pixels of ``old_color`` with ``new_color`` in the ``bitmap``
 //|
 //|     :param displayio.Bitmap bitmap: Bitmap that will be changed
-//|     :param int old_color: Bitmap palette index that will overwritten
+//|     :param int old_color: Bitmap palette index that will be overwritten
 //|     :param int new_color: Bitmap palette index that will get put in the bitmap"""
 //|     ...
 //|
@@ -525,10 +526,10 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitmaptools_fill_region_obj, 0, bitmaptools_obj_fill_
 //|     x: int,
 //|     y: int,
 //|     fill_color_value: int,
-//|     replaced_color_value: int,
+//|     replaced_color_value: int = ...,
 //| ) -> None:
 //|     """Draws the color value into the destination bitmap enclosed
-//|     area of pixels of the background_value color. Like "Paint Bucket"
+//|     area of pixels of the ``replaced_color_value`` color. Like "Paint Bucket"
 //|     fill tool.
 //|
 //|     :param bitmap dest_bitmap: Destination bitmap that will be written into
@@ -536,8 +537,9 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitmaptools_fill_region_obj, 0, bitmaptools_obj_fill_
 //|     :param int y: y-pixel position of the first pixel to check and fill if needed
 //|     :param int fill_color_value: Bitmap palette index that will be written into the
 //|            enclosed area in the destination bitmap
-//|     :param int replaced_color_value: Bitmap palette index that will filled with the
-//|            value color in the enclosed area in the destination bitmap"""
+//|     :param int replaced_color_value: Bitmap palette index that will be filled with the
+//|            value color in the enclosed area in the destination bitmap. If unspecified,
+//|            the color at ``(x, y)`` is used."""
 //|     ...
 //|
 //|
@@ -590,7 +592,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitmaptools_boundary_fill_obj, 0, bitmaptools_obj_bou
 //| def draw_line(
 //|     dest_bitmap: displayio.Bitmap, x1: int, y1: int, x2: int, y2: int, value: int
 //| ) -> None:
-//|     """Draws a line into a bitmap specified two endpoints (x1,y1) and (x2,y2).
+//|     """Draws a line into a bitmap specified by two endpoints (x1,y1) and (x2,y2).
 //|
 //|     :param bitmap dest_bitmap: Destination bitmap that will be written into
 //|     :param int x1: x-pixel position of the line's first endpoint
@@ -743,7 +745,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitmaptools_draw_polygon_obj, 0, bitmaptools_obj_draw
 //|     y2: Optional[int] = None,
 //|     skip_index: Optional[int] = None,
 //| ) -> None:
-//|     """Inserts pixels from ``data`` into the rectangle of width×height pixels with the upper left corner at ``(x,y)``
+//|     """Inserts pixels from ``data`` into the rectangle of width×height pixels with the upper left corner at ``(x1,y1)``
 //|
 //|     The values from ``data`` are taken modulo the number of color values
 //|     available in the destination bitmap.
@@ -821,7 +823,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitmaptools_arrayblit_obj, 0, bitmaptools_arrayblit);
 //|     The file must be positioned so that it consists of ``bitmap.height`` rows of pixel data, where each row is the smallest multiple of ``element_size`` bytes that can hold ``bitmap.width`` pixels.
 //|
 //|     The bytes in an element can be optionally swapped, and the pixels in an element can be reversed.  Also, the
-//|     row loading direction can be reversed, which may be requires for loading certain bitmap files.
+//|     row loading direction can be reversed, which may be required for loading certain bitmap files.
 //|
 //|     This function doesn't parse image headers, but is useful to speed up loading of uncompressed image formats such as PCF glyph data.
 //|
@@ -893,10 +895,10 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitmaptools_readinto_obj, 0, bitmaptools_readinto);
 //|     """Identifies the algorithm for dither to use"""
 //|
 //|     Atkinson: "DitherAlgorithm"
-//|     """The classic Atkinson dither, often associated with the Hypercard esthetic"""
+//|     """The classic Atkinson dither, often associated with the HyperCard esthetic"""
 //|
 //|     FloydStenberg: "DitherAlgorithm"
-//|     """The Floyd-Stenberg dither"""
+//|     """The Floyd-Steinberg dither"""
 //|
 //|
 MAKE_ENUM_VALUE(bitmaptools_dither_algorithm_type, dither_algorithm, Atkinson, DITHER_ALGORITHM_ATKINSON);
@@ -914,7 +916,7 @@ MAKE_ENUM_TYPE(bitmaptools, DitherAlgorithm, bitmaptools_dither_algorithm);
 
 //| def dither(
 //|     dest_bitmap: displayio.Bitmap,
-//|     source_bitmapp: displayio.Bitmap,
+//|     source_bitmap: displayio.Bitmap,
 //|     source_colorspace: displayio.Colorspace,
 //|     algorithm: DitherAlgorithm = DitherAlgorithm.Atkinson,
 //| ) -> None:
@@ -922,7 +924,7 @@ MAKE_ENUM_TYPE(bitmaptools, DitherAlgorithm, bitmaptools_dither_algorithm);
 //|
 //|     :param bitmap dest_bitmap: Destination bitmap.  It must have a value_count of 2 or 65536.  The stored values are 0 and the maximum pixel value.
 //|     :param bitmap source_bitmap: Source bitmap that contains the graphical region to be dithered.  It must have a value_count of 65536.
-//|     :param colorspace: The colorspace of the image.  The supported colorspaces are ``RGB565``, ``BGR565``, ``RGB565_SWAPPED``, and ``BGR565_SWAPPED``
+//|     :param source_colorspace: The colorspace of the image.  The supported colorspaces are ``RGB565``, ``BGR565``, ``RGB565_SWAPPED``, and ``BGR565_SWAPPED``
 //|     :param algorithm: The dither algorithm to use, one of the `DitherAlgorithm` values.
 //|     """
 //|     ...
@@ -983,7 +985,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitmaptools_dither_obj, 0, bitmaptools_dither);
 //| def draw_circle(
 //|     dest_bitmap: displayio.Bitmap, x: int, y: int, radius: int, value: int
 //| ) -> None:
-//|     """Draws a circle into a bitmap specified using a center (x0,y0) and radius r.
+//|     """Draws a circle into a bitmap specified using a center (x,y) and ``radius``.
 //|
 //|     :param bitmap dest_bitmap: Destination bitmap that will be written into
 //|     :param int x: x-pixel position of the circle's center
@@ -1009,7 +1011,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitmaptools_dither_obj, 0, bitmaptools_dither);
 //|        bmp = displayio.Bitmap(128,128, 2)
 //|        bmp.fill(0)
 //|
-//|        bitmaptools.circle(64,64, 32, 1)
+//|        bitmaptools.draw_circle(bmp, 64, 64, 32, 1)
 //|
 //|        tilegrid = displayio.TileGrid(bitmap=bmp, pixel_shader=palette)
 //|        main_group.append(tilegrid)
@@ -1065,11 +1067,11 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitmaptools_draw_circle_obj, 0, bitmaptools_obj_draw_
 //|     source_bitmap: displayio.Bitmap,
 //|     x: int,
 //|     y: int,
-//|     *,
 //|     x1: int = 0,
 //|     y1: int = 0,
 //|     x2: int | None = None,
 //|     y2: int | None = None,
+//|     *,
 //|     skip_source_index: int | None = None,
 //|     skip_dest_index: int | None = None,
 //| ) -> None:

@@ -179,12 +179,12 @@ static mp_obj_t usb_core_device_set_configuration(size_t n_args, const mp_obj_t 
 }
 MP_DEFINE_CONST_FUN_OBJ_KW(usb_core_device_set_configuration_obj, 1, usb_core_device_set_configuration);
 
-//|     def write(self, endpoint: int, data: ReadableBuffer, timeout: Optional[int] = None) -> int:
+//|     def write(self, endpoint: int, data: ReadableBuffer, timeout: int = 0) -> int:
 //|         """Write data to a specific endpoint on the device.
 //|
 //|         :param int endpoint: the bEndpointAddress you want to communicate with.
 //|         :param ReadableBuffer data: the data to send
-//|         :param int timeout: Time to wait specified in milliseconds. (Different from most CircuitPython!)
+//|         :param int timeout: Time to wait specified in milliseconds. (Different from most CircuitPython!) 0, the default, waits with no time limit.
 //|         :returns: the number of bytes written
 //|         """
 //|         ...
@@ -213,7 +213,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(usb_core_device_write_obj, 2, usb_core_device_write);
 //|         self,
 //|         endpoint: int,
 //|         size_or_buffer: array.array,
-//|         timeout: Optional[int] = None,
+//|         timeout: int = 0,
 //|         *,
 //|         raise_on_timeout: bool = True,
 //|     ) -> int:
@@ -221,7 +221,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(usb_core_device_write_obj, 2, usb_core_device_write);
 //|
 //|         :param int endpoint: the bEndpointAddress you want to communicate with.
 //|         :param array.array size_or_buffer: the array to read data into. PyUSB also allows size but CircuitPython only support array to force deliberate memory use.
-//|         :param int timeout: Time to wait specified in milliseconds. (Different from most CircuitPython!)
+//|         :param int timeout: Time to wait specified in milliseconds. (Different from most CircuitPython!) 0, the default, waits with no time limit.
 //|         :param bool raise_on_timeout: when False, an elapsed timeout returns ``0``
 //|             instead of raising `usb.core.USBTimeoutError`. Polling an interrupt
 //|             endpoint every frame (e.g. a HID gamepad in a game loop) treats "no
@@ -259,7 +259,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(usb_core_device_read_obj, 2, usb_core_device_read);
 //|         wValue: int = 0,
 //|         wIndex: int = 0,
 //|         data_or_wLength: Optional[array.array] = None,
-//|         timeout: Optional[int] = None,
+//|         timeout: int = 0,
 //|     ) -> int:
 //|         """Do a control transfer on the endpoint 0. The parameters bmRequestType,
 //|         bRequest, wValue and wIndex are the same of the USB Standard Control

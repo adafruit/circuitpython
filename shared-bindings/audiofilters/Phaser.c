@@ -22,6 +22,7 @@
 //|
 //|     def __init__(
 //|         self,
+//|         *,
 //|         frequency: synthio.BlockInput = 1000.0,
 //|         feedback: synthio.BlockInput = 0.7,
 //|         mix: synthio.BlockInput = 1.0,
@@ -38,7 +39,7 @@
 //|            back into the original signal with the mix parameter, it creates a distinctive
 //|            phasing sound.
 //|
-//|         :param synthio.BlockInput frequency: The target frequency which is affected by the effect in hz.
+//|         :param synthio.BlockInput frequency: The target frequency which is affected by the effect in Hz.
 //|         :param int stages: The number of all-pass filters which will be applied to the signal.
 //|         :param synthio.BlockInput feedback: The amount that the previous output of the filters is mixed back into their input along with the unprocessed signal.
 //|         :param synthio.BlockInput mix: The mix as a ratio of the sample (0.0) to the effect (1.0).

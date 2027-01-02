@@ -16,12 +16,12 @@
 //| """Robot Operating System (ROS2) connectivity through micro-ROS
 //|
 //| The `rclcpy` module contains basic classes and connectivity options for
-//| communicating with a ROS network running on a linux machine, using the
+//| communicating with a ROS network running on a Linux machine, using the
 //| eProsima's `micro-ROS client API <https://micro.ros.org/>`_.
 //|
 //| The underlying micro-ROS system uses a resource-constrained middleware layer
 //| (XRCE-DDS) that must be connected to an agent running within ROS2 on a host
-//| Linux computer. The API exposed by Circuitpython aims to be close to the
+//| Linux computer. The API exposed by CircuitPython aims to be close to the
 //| standard Python API for ROS2, ``rclpy`` with minor additions to support
 //| connecting to this agent.
 //|
@@ -49,7 +49,7 @@
 //|     """Initialize micro-ROS and connect to a micro-ROS agent.
 //|
 //|     This function starts ROS communications and connects to the micro-ROS agent
-//|     on a linux computer. It must be called before creating ROS objects.
+//|     on a Linux computer. It must be called before creating ROS objects.
 //|
 //|     :param str agent_ip: The IP address of the micro-ROS agent
 //|     :param str agent_port: The port number of the micro-ROS agent as a string

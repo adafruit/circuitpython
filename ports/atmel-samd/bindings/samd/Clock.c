@@ -54,7 +54,7 @@ static mp_obj_t samd_clock_get_parent(mp_obj_t self_in) {
 MP_PROPERTY_GETTER_FN(samd_clock_parent_obj, samd_clock_get_parent);
 
 //|     frequency: int
-//|     """Clock frequency in Herz. (read-only)"""
+//|     """Clock frequency in Hertz. (read-only)"""
 static mp_obj_t samd_clock_get_frequency(mp_obj_t self_in) {
     samd_clock_obj_t *self = MP_OBJ_TO_PTR(self_in);
     return mp_obj_new_int_from_uint(clock_get_frequency(self->type, self->index));

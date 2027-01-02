@@ -26,7 +26,7 @@
 //|
 //|     def __init__(
 //|         self,
-//|         bus: busio.SPI,
+//|         spi: busio.SPI,
 //|         cs: Union[microcontroller.Pin, digitalio.DigitalInOutProtocol],
 //|         baudrate: int = 8000000
 //|     ) -> None:
@@ -37,7 +37,7 @@
 //|         :param int baudrate: The SPI data rate to use after card setup
 //|
 //|         Note that during detection and configuration, a hard-coded low baudrate is used.
-//|         Data transfers use the specified baurate (rounded down to one that is supported by
+//|         Data transfers use the specified baudrate (rounded down to one that is supported by
 //|         the microcontroller)
 //|
 //|         .. important::

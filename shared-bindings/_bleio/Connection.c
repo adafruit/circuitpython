@@ -30,10 +30,11 @@
 //|        import _bleio
 //|
 //|        my_entry = None
-//|        for entry in _bleio.adapter.scan(2.5):
-//|            if entry.name is not None and entry.name == 'InterestingPeripheral':
+//|        for entry in _bleio.adapter.start_scan(timeout=2.5):
+//|            if b"InterestingPeripheral" in entry.advertisement_bytes:
 //|                my_entry = entry
 //|                break
+//|        _bleio.adapter.stop_scan()
 //|
 //|        if not my_entry:
 //|            raise Exception("'InterestingPeripheral' not found")

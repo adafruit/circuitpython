@@ -65,7 +65,7 @@ void cyw43_set_power_management_value(uint32_t value) {
 //| def set_power_management(value: int) -> None:
 //|     """Set the power management register
 //|
-//|     For transmitter power, see ``wifi.Radio.txpower``.
+//|     For transmitter power, see ``wifi.Radio.tx_power``.
 //|     This controls software power saving features inside the cyw43 chip.
 //|     it does not control transmitter power.
 //|

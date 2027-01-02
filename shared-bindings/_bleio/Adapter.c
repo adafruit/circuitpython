@@ -299,8 +299,8 @@ static MP_DEFINE_CONST_FUN_OBJ_1(bleio_adapter_stop_advertising_obj, bleio_adapt
 
 //|     def start_scan(
 //|         self,
-//|         prefixes: ReadableBuffer = b"",
 //|         *,
+//|         prefixes: ReadableBuffer = b"",
 //|         buffer_size: int = 512,
 //|         extended: bool = False,
 //|         timeout: Optional[float] = None,

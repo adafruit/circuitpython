@@ -119,11 +119,11 @@ MAKE_ENUM_TYPE(synthio, MathOperation, synthio_math_operation,
 //|
 //|     The properties can all be changed at run-time.
 //|
-//|     An Math only updates if it is actually associated with a playing `Synthesizer`,
+//|     A Math only updates if it is actually associated with a playing `Synthesizer`,
 //|     including indirectly via a `Note` or another intermediate Math.
 //|
 //|     Using the same Math as an input to multiple other Maths or Notes is OK, but
-//|     the result if an Math is tied to multiple `Synthesizer` objects is undefined.
+//|     the result if a Math is tied to multiple `Synthesizer` objects is undefined.
 //|
 //|     In the current implementation, Maths are updated every 256 samples. This
 //|     should be considered an implementation detail.

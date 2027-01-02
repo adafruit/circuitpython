@@ -355,7 +355,7 @@ MP_DEFINE_CONST_FUN_OBJ_1(wifi_radio_stop_station_obj, wifi_radio_stop_station);
 //|         *,
 //|         channel: int = 1,
 //|         authmode: Iterable[AuthMode] = (),
-//|         max_connections: Optional[int] = 4,
+//|         max_connections: int = 4,
 //|     ) -> None:
 //|         """Starts running an access point with the specified ssid and password.
 //|
@@ -620,7 +620,7 @@ MP_PROPERTY_GETTER_FN(wifi_radio_ipv4_subnet_ap_obj, wifi_radio_get_ipv4_subnet_
 //|         ipv4: ipaddress.IPv4Address,
 //|         netmask: ipaddress.IPv4Address,
 //|         gateway: ipaddress.IPv4Address,
-//|         ipv4_dns: Optional[ipaddress.IPv4Address],
+//|         ipv4_dns: ipaddress.IPv4Address = ...,
 //|     ) -> None:
 //|         """Sets the IP v4 address of the station. Must include the netmask and gateway. DNS address is optional.
 //|         Setting the address manually will stop the DHCP client.

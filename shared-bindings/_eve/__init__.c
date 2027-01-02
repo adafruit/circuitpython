@@ -65,9 +65,7 @@ static MP_DEFINE_CONST_FUN_OBJ_2(setmodel_obj, _setmodel);
 
 //|
 //|     def flush(self) -> None:
-//|         """Send any queued drawing commands directly to the hardware.
-//|
-//|         :param int width: The width of the grid in tiles, or 1 for sprites."""
+//|         """Send any queued drawing commands directly to the hardware."""
 //|         ...
 //|
 static mp_obj_t _flush(mp_obj_t self) {
@@ -831,7 +829,7 @@ static bool is_vector(mp_obj_t a) {
 
 // Hand-written functions {
 
-//|     def Vertex2f(self, b: float) -> None:
+//|     def Vertex2f(self, x: float, y: float) -> None:
 //|         """Draw a point.
 //|
 //|         :param float x: pixel x-coordinate

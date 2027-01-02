@@ -16,7 +16,7 @@
 //|     """For monitoring WiFi packets."""
 //|
 
-//|     def __init__(self, channel: Optional[int] = 1, queue: Optional[int] = 128) -> None:
+//|     def __init__(self, *, channel: int = 1, queue: int = 128) -> None:
 //|         """Initialize `wifi.Monitor` singleton.
 //|
 //|         :param int channel: The WiFi channel to scan. On dual-band radios,

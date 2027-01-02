@@ -36,6 +36,7 @@
 //|         self,
 //|         row_addr_pins: Sequence[microcontroller.Pin],
 //|         column_pins: Sequence[microcontroller.Pin],
+//|         *,
 //|         columns_to_anodes: bool = True,
 //|         transpose: bool = False,
 //|         interval: float = 0.020,
@@ -43,14 +44,14 @@
 //|         debounce_threshold: int = 1,
 //|     ) -> None:
 //|         """
-//|         Create a `keypad.Keys` object that will scan the key matrix attached to the given row and column pins.
+//|         Create a `DemuxKeyMatrix` object that will scan the key matrix attached to the given row and column pins.
 //|         There should not be any external pull-ups or pull-downs on the matrix:
 //|         ``DemuxKeyMatrix`` enables internal pull-ups or pull-downs on the pins as necessary.
 //|
 //|         The keys are numbered sequentially from zero. A key number can be computed
 //|         by ``row * len(column_pins) + column``.
 //|
-//|         An `keypad.EventQueue` is created when this object is created and is available in the `events` attribute.
+//|         A `keypad.EventQueue` is created when this object is created and is available in the `events` attribute.
 //|
 //|         :param Sequence[microcontroller.Pin] row_addr_pins: The pins attached to the rows demultiplexer.
 //|           If your columns are multiplexed, set ``transpose`` to ``True``.
@@ -228,7 +229,7 @@ static mp_obj_t keypad_demux_demuxkeymatrix_row_column_to_key_number(mp_obj_t se
 MP_DEFINE_CONST_FUN_OBJ_3(keypad_demux_demuxkeymatrix_row_column_to_key_number_obj, keypad_demux_demuxkeymatrix_row_column_to_key_number);
 
 //|     events: keypad.EventQueue
-//|     """The `keypad.EventQueue` associated with this `keypad.Keys` object. (read-only)
+//|     """The `keypad.EventQueue` associated with this `DemuxKeyMatrix` object. (read-only)
 //|     """
 //|
 //|

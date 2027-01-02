@@ -21,6 +21,7 @@
 //|
 //|     def __init__(
 //|         self,
+//|         *,
 //|         voice_count: int = 2,
 //|         buffer_size: int = 1024,
 //|         channel_count: int = 2,
@@ -40,6 +41,7 @@
 //|
 //|         Playing a wave file from flash::
 //|
+//|           import time
 //|           import board
 //|           import audioio
 //|           import audiocore
@@ -168,7 +170,7 @@ MP_PROPERTY_GETTER_FN(audiomixer_mixer_voice_obj, audiomixer_mixer_obj_get_voice
 //|
 //|         :return: The mixer object itself. Can be used for chaining, ie:
 //|           ``audio.play(mixer.play(sample))``.
-//|         :rtype: Chorus"""
+//|         :rtype: Mixer"""
 //|         ...
 //|
 static mp_obj_t audiomixer_mixer_obj_play(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {

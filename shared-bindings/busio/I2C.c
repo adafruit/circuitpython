@@ -32,7 +32,7 @@
 //|         lines respectively.
 //|
 //|         .. seealso:: Using this class directly requires careful lock management.
-//|             Instead, use :class:`~adafruit_bus_device.I2CDevice` to
+//|             Instead, use :class:`~adafruit_bus_device.i2c_device.I2CDevice` to
 //|             manage locks.
 //|
 //|         .. seealso:: Using this class to directly read registers requires manual
@@ -166,7 +166,7 @@ MP_DEFINE_CONST_FUN_OBJ_1(busio_i2c_scan_obj, busio_i2c_scan);
 //|         """Attempts to grab the I2C lock. Returns True on success.
 //|
 //|         .. warning:: Ideally, release the lock with `unlock()` as soon as you are done with the bus.
-//|           Use :class:`~adafruit_bus_device.I2CDevice`, which holds the lock only
+//|           Use :class:`~adafruit_bus_device.i2c_device.I2CDevice`, which holds the lock only
 //|           during each transaction.
 //|           On Espressif boards, holding the lock for a long time while using WiFi
 //|           can starve the WiFi and USB tasks, and the board may hang or restart in safe mode.
@@ -338,7 +338,7 @@ static MP_DEFINE_CONST_FUN_OBJ_KW(busio_i2c_writeto_obj, 1, busio_i2c_writeto);
 //|
 //|         If ``in_start`` or ``in_end`` is provided, then the input buffer will be sliced
 //|         as if ``in_buffer[in_start:in_end]`` were passed,
-//|         The number of bytes read will be the length of ``out_buffer[in_start:in_end]``.
+//|         The number of bytes read will be the length of ``in_buffer[in_start:in_end]``.
 //|
 //|         :param int address: 7-bit device address
 //|         :param ~circuitpython_typing.ReadableBuffer out_buffer: buffer containing the bytes to write
@@ -346,7 +346,7 @@ static MP_DEFINE_CONST_FUN_OBJ_KW(busio_i2c_writeto_obj, 1, busio_i2c_writeto);
 //|         :param int out_start: beginning of ``out_buffer`` slice
 //|         :param int out_end: end of ``out_buffer`` slice; if not specified, use ``len(out_buffer)``
 //|         :param int in_start: beginning of ``in_buffer`` slice
-//|         :param int in_end: end of ``in_buffer slice``; if not specified, use ``len(in_buffer)``
+//|         :param int in_end: end of ``in_buffer`` slice; if not specified, use ``len(in_buffer)``
 //|         """
 //|         ...
 //|

@@ -38,6 +38,7 @@ static mp_obj_t mp_obj_new_i2ctarget_i2c_target_request(i2ctarget_i2c_target_obj
 //|         scl: microcontroller.Pin,
 //|         sda: microcontroller.Pin,
 //|         addresses: Sequence[int],
+//|         *,
 //|         smbus: bool = False,
 //|     ) -> None:
 //|         """I2C is a two-wire protocol for communicating between devices.
@@ -294,7 +295,7 @@ static mp_obj_t i2ctarget_i2c_target_request_get_is_restart(mp_obj_t self_in) {
 }
 MP_DEFINE_CONST_PROP_GET(i2ctarget_i2c_target_request_is_restart_obj, i2ctarget_i2c_target_request_get_is_restart);
 
-//|     def read(self, n: int = -1, ack: bool = True) -> bytearray:
+//|     def read(self, n: int = -1, *, ack: bool = True) -> bytearray:
 //|         """Read data.
 //|         If ack=False, the caller is responsible for calling :py:meth:`I2CTargetRequest.ack`.
 //|

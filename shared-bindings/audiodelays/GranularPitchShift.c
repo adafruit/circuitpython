@@ -22,6 +22,7 @@
 //|
 //|     def __init__(
 //|         self,
+//|         *,
 //|         semitones: synthio.BlockInput = 0.0,
 //|         mix: synthio.BlockInput = 1.0,
 //|         grain_size: int = 1024,

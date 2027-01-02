@@ -62,6 +62,9 @@
 //|
 //|     .. code-block:: Python
 //|
+//|       import gc
+//|       import struct
+//|
 //|       # Initial set-up the same as above
 //|
 //|       # Take over display to drive directly
@@ -88,12 +91,16 @@
 //|
 //|     """
 //|
-//|     def __init__(self, file: str) -> None:
+//|     def __init__(
+//|         self, filename: Union[str, typing.BinaryIO], *, use_palette: bool = False
+//|     ) -> None:
 //|         """Create an `OnDiskGif` object with the given file.
-//|         The GIF frames are decoded into RGB565 big-endian format.
+//|         By default, the GIF frames are decoded into RGB565 big-endian format.
 //|         `displayio` expects little-endian, so the example above uses `Colorspace.RGB565_SWAPPED`.
 //|
-//|         :param file file: The name of the GIF file.
+//|         :param Union[str, typing.BinaryIO] filename: The name of the GIF file, or a file opened in binary mode.
+//|         :param bool use_palette: If True, `bitmap` holds 8-bit palette indices, and `palette` holds the colors.
+//|           If False, `bitmap` holds RGB565 colors, and `palette` is ``None``.
 //|
 //|         If the image is too large it will be cropped at the bottom and right when displayed.
 //|
@@ -147,7 +154,7 @@ static void check_for_deinit(gifio_ondiskgif_t *self) {
 //  Provided by context manager helper.
 
 //|     width: int
-//|     """Width of the gif. (read only)"""
+//|     """Width of the GIF. (read only)"""
 static mp_obj_t gifio_ondiskgif_obj_get_width(mp_obj_t self_in) {
     gifio_ondiskgif_t *self = MP_OBJ_TO_PTR(self_in);
 
@@ -158,7 +165,7 @@ static mp_obj_t gifio_ondiskgif_obj_get_width(mp_obj_t self_in) {
 MP_PROPERTY_GETTER_FN(gifio_ondiskgif_width_obj, gifio_ondiskgif_obj_get_width);
 
 //|     height: int
-//|     """Height of the gif. (read only)"""
+//|     """Height of the GIF. (read only)"""
 static mp_obj_t gifio_ondiskgif_obj_get_height(mp_obj_t self_in) {
     gifio_ondiskgif_t *self = MP_OBJ_TO_PTR(self_in);
 

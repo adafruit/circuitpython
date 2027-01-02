@@ -21,11 +21,11 @@
 //|     on an incoming pin. Accuracy has shown to be within 10%, if not better. It
 //|     is recommended to utilize an average of multiple samples to smooth out readings.
 //|
-//|     Frequencies below 1KHz are not currently detectable.
+//|     Frequencies below 1 kHz are not currently detectable.
 //|
 //|     FrequencyIn will not determine pulse width (use ``PulseIn``)."""
 //|
-//|     def __init__(self, pin: microcontroller.Pin, capture_period: int = 10) -> None:
+//|     def __init__(self, pin: microcontroller.Pin, *, capture_period: int = 10) -> None:
 //|         """Create a FrequencyIn object associated with the given pin.
 //|
 //|         :param ~microcontroller.Pin pin: Pin to read frequency from.
@@ -168,10 +168,8 @@ MP_PROPERTY_GETSET_FN(frequencyio_frequencyin_capture_period_obj,
     frequencyio_frequencyin_obj_get_capture_period,
     frequencyio_frequencyin_obj_set_capture_period);
 
-//|     def __get__(self, index: int) -> int:
-//|         """Returns the value of the last frequency captured."""
-//|         ...
-//|
+//|     value: int
+//|     """The last frequency captured, in hertz. (read-only)"""
 //|
 static mp_obj_t frequencyio_frequencyin_obj_get_value(mp_obj_t self_in) {
     frequencyio_frequencyin_obj_t *self = MP_OBJ_TO_PTR(self_in);

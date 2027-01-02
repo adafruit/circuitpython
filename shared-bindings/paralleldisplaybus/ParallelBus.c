@@ -32,7 +32,7 @@
 //|         write: microcontroller.Pin,
 //|         data0: Optional[microcontroller.Pin] = None,
 //|         data_pins: Optional[Sequence[microcontroller.Pin]] = None,
-//|         read: Optional[microcontroller.Pin],
+//|         read: Optional[microcontroller.Pin] = None,
 //|         reset: Optional[microcontroller.Pin] = None,
 //|         frequency: int = 30_000_000,
 //|     ) -> None:

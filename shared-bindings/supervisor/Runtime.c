@@ -80,7 +80,7 @@ MP_PROPERTY_GETTER_FN(supervisor_runtime_serial_connected_obj,
 //|     is available, and so if only the UART console is in use, only ``1`` or ``0`` will be returned.
 //|
 //|     Changed in version 9.1.0: Previously returned only ``True`` or ``False``.
-//|     Since ``0`` acts as ``False``, ``if supervisor.runtime.serial_byes_available:``
+//|     Since ``0`` acts as ``False``, ``if supervisor.runtime.serial_bytes_available:``
 //|     will still work.
 //|     """
 static mp_obj_t supervisor_runtime_get_serial_bytes_available(mp_obj_t self) {

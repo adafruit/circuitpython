@@ -36,7 +36,7 @@
 //|     :param data: Pin on which the flux data appears
 //|     :param index: Pin on which the index pulse appears
 //|     :param index_wait: Time to wait, in seconds, for the index pulse
-//|     :return: The actual number of bytes of read
+//|     :return: The actual number of bytes read
 //|     """
 //|     ...
 //|
@@ -90,10 +90,10 @@ MP_DEFINE_CONST_FUN_OBJ_KW(floppyio_flux_readinto_obj, 0, floppyio_flux_readinto
 //|     A 1440KiB disk in standard MFM format has "T2" pulses of 2000ns, "T3" pulses of 3000ns,
 //|     and "T4" pulses of 4000ns.
 //|
-//|     Parameters ``t2_max`` and ``t3_max`` are used to distinguish these pulses.
-//|     A pulse with ``p <= t2_max`` is a "T2" pulse,
-//|     a pulse with ``t2_max < p <= t3_max`` is a "T3" pulse,
-//|     and a pulse with ``t3_max < p`` is a "T4" pulse.
+//|     Parameters ``flux_t2_max`` and ``flux_t3_max`` are used to distinguish these pulses.
+//|     A pulse with ``p <= flux_t2_max`` is a "T2" pulse,
+//|     a pulse with ``flux_t2_max < p <= flux_t3_max`` is a "T3" pulse,
+//|     and a pulse with ``flux_t3_max < p`` is a "T4" pulse.
 //|
 //|     The following code can convert a number in nanoseconds to a number of samples
 //|     for a given sample rate:
@@ -107,13 +107,13 @@ MP_DEFINE_CONST_FUN_OBJ_KW(floppyio_flux_readinto_obj, 0, floppyio_flux_readinto
 //|
 //|     .. code-block:: py
 //|
-//|         t2_max = ns_to_count(2500, samplerate) # Mid way between T2 and T3 length
-//|         t3_max = ns_to_count(3500, samplerate) # Mid way between T2 and T3 length
+//|         flux_t2_max = ns_to_count(2500, samplerate) # Mid way between T2 and T3 length
+//|         flux_t3_max = ns_to_count(3500, samplerate) # Mid way between T3 and T4 length
 //|
 //|     :param buffer: Read data into this buffer.  Byte length must be a multiple of 512.
 //|     :param flux: Flux data from a previous `flux_readinto` call
-//|     :param t2_max: Maximum time of a flux cell in counts.
-//|     :param t3_max: Nominal time of a flux cell in counts.
+//|     :param flux_t2_max: Maximum time of a flux cell in counts.
+//|     :param flux_t3_max: Nominal time of a flux cell in counts.
 //|     :param validity: Optional bytearray. For each sector successfully read, the corresponding validity entry is set to ``1`` and previously valid sectors are not decoded.
 //|     :param clear_validity: If `True`, clear the validity information before decoding and attempt to decode all sectors.
 //|     :return: The actual number of sectors read

@@ -208,14 +208,14 @@ MP_DEFINE_CONST_FUN_OBJ_KW(adafruit_bus_device_i2cdevice_write_obj, 1, adafruit_
 //|
 //|         If ``in_start`` or ``in_end`` is provided, then the input buffer will be sliced
 //|         as if ``in_buffer[in_start:in_end]`` were passed,
-//|         The number of bytes read will be the length of ``out_buffer[in_start:in_end]``.
+//|         The number of bytes read will be the length of ``in_buffer[in_start:in_end]``.
 //|
 //|         :param ReadableBuffer out_buffer: write out bytes from this buffer
 //|         :param WriteableBuffer in_buffer: read bytes into this buffer
 //|         :param int out_start: beginning of ``out_buffer`` slice
 //|         :param int out_end: end of ``out_buffer`` slice; if not specified, use ``len(out_buffer)``
 //|         :param int in_start: beginning of ``in_buffer`` slice
-//|         :param int in_end: end of ``in_buffer slice``; if not specified, use ``len(in_buffer)``
+//|         :param int in_end: end of ``in_buffer`` slice; if not specified, use ``len(in_buffer)``
 //|         """
 //|         ...
 //|

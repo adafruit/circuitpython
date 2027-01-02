@@ -24,10 +24,12 @@
 //| class Polygon:
 //|     def __init__(
 //|         self,
+//|         *,
 //|         pixel_shader: Union[displayio.ColorConverter, displayio.Palette],
 //|         points: List[Tuple[int, int]],
-//|         x: int,
-//|         y: int,
+//|         x: int = 0,
+//|         y: int = 0,
+//|         color_index: int = 0,
 //|     ) -> None:
 //|         """Represents a closed shape by ordered vertices. The path will be treated as
 //|         'closed', the last point will connect to the first point.

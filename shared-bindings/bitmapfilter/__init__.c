@@ -338,7 +338,7 @@ static const mp_obj_namedtuple_type_t bitmapfilter_channel_mixer_offset_type = {
 //|     """Perform a channel mixing operation on the bitmap
 //|
 //|     This is similar to the "channel mixer" tool in popular photo editing software.
-//|     Imagemagick calls this "-color-matrix". In PIL, this is accomplished with the
+//|     ImageMagick calls this "-color-matrix". In PIL, this is accomplished with the
 //|     ``convert`` method's ``matrix`` argument.
 //|
 //|     The ``bitmap``, which must be in RGB565_SWAPPED format, is modified
@@ -428,7 +428,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitmapfilter_mix_obj, 0, bitmapfilter_mix);
 //|     `produced during the printmaking process
 //|     <https://en.wikipedia.org/wiki/Sabattier_effect>`_
 //|
-//|     PIL and ImageMagic both call this "solarize".
+//|     PIL and ImageMagick both call this "solarize".
 //|     """
 //|
 //|
@@ -464,13 +464,13 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitmapfilter_solarize_obj, 0, bitmapfilter_solarize);
 //| """Any function which takes a number and returns a number. The input
 //| and output values should be in the range from 0 to 1 inclusive."""
 //| ThreeLookupFunctions = Tuple[LookupFunction, LookupFunction, LookupFunction]
-//| """Any sequenceof three `LookupFunction` objects"""
+//| """Any sequence of three `LookupFunction` objects"""
 //|
 //|
 //| def lookup(
 //|     bitmap: displayio.Bitmap,
 //|     lookup: LookupFunction | ThreeLookupFunctions,
-//|     mask: displayio.Bitmap | None,
+//|     mask: displayio.Bitmap | None = None,
 //| ) -> displayio.Bitmap:
 //|     """Modify the channels of a bitmap according to a look-up table
 //|
@@ -478,7 +478,7 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitmapfilter_solarize_obj, 0, bitmapfilter_solarize);
 //|     such as gamma curves.
 //|
 //|     This is similar to, but more limiting than, PIL's "LUT3D" facility. It is not
-//|     directly available in OpenMV or ImageMagic.
+//|     directly available in OpenMV or ImageMagick.
 //|
 //|     The ``bitmap``, which must be in RGB565_SWAPPED format, is modified
 //|     according to the values of the ``lookup`` function or functions.
@@ -554,12 +554,12 @@ MP_DEFINE_CONST_FUN_OBJ_KW(bitmapfilter_lookup_obj, 0, bitmapfilter_lookup);
 //| def false_color(
 //|     bitmap: displayio.Bitmap,
 //|     palette: displayio.Palette,
-//|     mask: displayio.Bitmap | None,
+//|     mask: displayio.Bitmap | None = None,
 //| ) -> displayio.Bitmap:
 //|     """Convert the image to false color using the given palette
 //|
 //|     In OpenMV this is accomplished via the ``ironbow`` function, which uses a default
-//|     palette known as "ironbow". Imagemagic produces a similar effect with ``-clut``.
+//|     palette known as "ironbow". ImageMagick produces a similar effect with ``-clut``.
 //|     PIL can accomplish this by converting an image to "L" format, then applying a
 //|     palette to convert it into "P" mode.
 //|

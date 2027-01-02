@@ -22,7 +22,7 @@
 //| On Linux, the ports are typically ``/dev/ttyACM0`` and ``/dev/ttyACM1``.
 //| The `console` port will usually be first.
 //|
-//| On MacOS, the ports are typically ``/dev/cu.usbmodem<something>``. The something
+//| On macOS, the ports are typically ``/dev/cu.usbmodem<something>``. The something
 //| varies based on the USB bus and port used. The `console` port will usually be first.
 //| """
 //|
@@ -60,9 +60,9 @@ MP_DEFINE_CONST_FUN_OBJ_0(usb_cdc_disable_obj, usb_cdc_disable);
 //| def enable(*, console: bool = True, data: bool = False) -> None:
 //|     """Enable or disable each CDC device. Can be called in ``boot.py``, before USB is connected.
 //|
-//|     :param console bool: Enable or disable the `console` USB serial device.
+//|     :param bool console: Enable or disable the `console` USB serial device.
 //|       True to enable; False to disable. Enabled by default.
-//|     :param data bool: Enable or disable the `data` USB serial device.
+//|     :param bool data: Enable or disable the `data` USB serial device.
 //|       True to enable; False to disable. *Disabled* by default.
 //|
 //|     If you enable too many devices at once, you will run out of USB endpoints.

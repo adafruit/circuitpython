@@ -162,7 +162,7 @@ static mp_obj_t aurora_epaper_frambuffer_set_temperature(mp_obj_t self_in, mp_ob
 static MP_DEFINE_CONST_FUN_OBJ_2(aurora_epaper_frambuffer_set_temperature_obj, aurora_epaper_frambuffer_set_temperature);
 
 //|     free_bus: bool
-//|     """When True the spi bus passed into the device will be freed on deinit.
+//|     """When True the SPI bus passed into the device will be freed on deinit.
 //|     If you have multiple displays this could be used to keep the other active on soft reset."""
 //|     ...
 //|

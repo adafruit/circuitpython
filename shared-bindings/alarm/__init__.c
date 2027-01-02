@@ -194,7 +194,7 @@ MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(alarm_light_sleep_until_alarms_obj, 1, MP_OB
 //|
 //|         # Create an alarm for 60 seconds from now, and also a pin alarm.
 //|         time_alarm = alarm.time.TimeAlarm(monotonic_time=time.monotonic() + 60)
-//|         pin_alarm = alarm.pin.PinAlarm(board.D7, False)
+//|         pin_alarm = alarm.pin.PinAlarm(board.D7, value=False)
 //|
 //|         # Deep sleep until one of the alarm goes off. Then restart the program.
 //|         alarm.exit_and_deep_sleep_until_alarms(time_alarm, pin_alarm)

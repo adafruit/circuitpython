@@ -16,7 +16,7 @@
 //| """A fast pixel mapping library
 //|
 //| The `_pixelmap` module provides the :py:class:`PixelMap` class to accelerate
-//| RGB(W) strip/matrix manipulation, such as DotStar and Neopixel."""
+//| RGB(W) strip/matrix manipulation, such as DotStar and NeoPixel."""
 //|
 //| # The types accepted when getting a pixel value
 //| PixelReturnType = Union[

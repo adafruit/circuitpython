@@ -17,7 +17,7 @@
 //|     """A 16-bit or 128-bit UUID. Can be used for services, characteristics, descriptors and more."""
 //|
 //|     def __init__(self, value: Union[int, ReadableBuffer, str]) -> None:
-//|         """Create a new UUID or UUID object encapsulating the uuid value.
+//|         """Create a new UUID object encapsulating the uuid value.
 //|         The value can be one of:
 //|
 //|         - an `int` value in range 0 to 0xFFFF (Bluetooth SIG 16-bit UUID)
@@ -140,7 +140,7 @@ static mp_obj_t bleio_uuid_get_size(mp_obj_t self_in) {
 MP_PROPERTY_GETTER_FN(bleio_uuid_size_obj, bleio_uuid_get_size);
 
 
-//|     def pack_into(self, buffer: WriteableBuffer, offset: int = 0) -> None:
+//|     def pack_into(self, buffer: WriteableBuffer, *, offset: int = 0) -> None:
 //|         """Packs the UUID into the given buffer at the given offset."""
 //|         ...
 //|
