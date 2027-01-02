@@ -31,6 +31,10 @@
 
 // Runs on the nimble_host task.
 void bleio_packet_buffer_extend(bleio_packet_buffer_obj_t *self, uint16_t conn_handle, const uint8_t *data, size_t len) {
+    if (!self->client && self->conn_handle == BLEIO_HANDLE_INVALID) {
+        // The first client to write to our characteristic gets this buffer.
+        self->conn_handle = conn_handle;
+    }
     if (self->conn_handle != conn_handle) {
         return;
     }
@@ -241,6 +245,12 @@ static int packet_buffer_on_ble_client_evt(struct ble_gap_event *event, void *pa
         return false;
     }
     if (event->type == BLE_GAP_EVENT_SUBSCRIBE) {
+        // NimBLE reports subscriptions to every local characteristic. Only act on
+        // our own. A client's characteristic is remote, so its handle could match
+        // one of ours by chance.
+        if (self->client || self->characteristic->handle != event->subscribe.attr_handle) {
+            return false;
+        }
         if (self->conn_handle == BLEIO_HANDLE_INVALID && (event->subscribe.cur_notify == 1 || event->subscribe.cur_indicate == 1)) {
             self->conn_handle = event->subscribe.conn_handle;
         } else if (self->conn_handle == event->subscribe.conn_handle && event->subscribe.cur_notify == 0 && event->subscribe.cur_indicate == 0) {
