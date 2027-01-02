@@ -27,6 +27,7 @@
 #define MICROPY_INCLUDED_PY_OBJTYPE_H
 
 #include "py/obj.h"
+#include "py/proto.h"
 
 // instance object
 // creating an instance of a class makes one of these objects
@@ -57,5 +58,11 @@ void mp_obj_assert_native_inited(mp_obj_t native_object);
 
 // upstream v1.28: exposed so py/objexcept.c can reference it directly
 MP_DECLARE_CONST_FUN_OBJ_KW(mp_native_base_init_wrapper_obj);
+
+// CIRCUITPY-CHANGE: protocol for native types that call methods of their Python subclass.
+typedef struct {
+    MP_PROTOCOL_HEAD // MP_QSTR_protocol_subclass
+    void (*set_instance)(mp_obj_t self_in, mp_obj_t instance);
+} mp_subclass_p_t;
 
 #endif // MICROPY_INCLUDED_PY_OBJTYPE_H

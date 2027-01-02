@@ -10,6 +10,7 @@
 typedef struct {
     mp_obj_base_t base;
     mp_obj_t test;
+    mp_obj_t instance;
 } native_base_class_obj_t;
 
 const mp_obj_type_t native_base_class_type;
@@ -25,6 +26,7 @@ static mp_obj_t native_base_class_make_new(const mp_obj_type_t *type, size_t n_a
 
     native_base_class_obj_t *self = mp_obj_malloc(native_base_class_obj_t, &native_base_class_type);
     self->test = args[ARG_test].u_obj;
+    self->instance = MP_OBJ_FROM_PTR(self);
     return MP_OBJ_FROM_PTR(self);
 }
 
@@ -60,7 +62,7 @@ static mp_obj_t native_base_class_obj_print_subclass_attr(mp_obj_t self_in, mp_o
         mp_raise_TypeError(NULL);
     }
     qstr attr_name = mp_obj_str_get_qstr(attr_name_obj);
-    mp_obj_t value = mp_load_attr(self_in, attr_name);
+    mp_obj_t value = mp_load_attr(native_base(self_in)->instance, attr_name);
     mp_printf(&mp_plat_print, "native base class .%q set to: ", attr_name);
     mp_obj_print_helper(&mp_plat_print, value, PRINT_REPR);
     mp_printf(&mp_plat_print, "\n");
@@ -77,12 +79,22 @@ static const mp_rom_map_elem_t native_base_class_locals_dict_table[] = {
 static MP_DEFINE_CONST_DICT(native_base_class_locals_dict, native_base_class_locals_dict_table);
 
 static mp_obj_t native_base_class_subscr(mp_obj_t self_in, mp_obj_t index_in, mp_obj_t value) {
-    mp_obj_t attribute_value = mp_load_attr(self_in, MP_QSTR_new_attribute);
+    mp_obj_t attribute_value = mp_load_attr(native_base(self_in)->instance, MP_QSTR_new_attribute);
     mp_printf(&mp_plat_print, "native base class subscr .new_attribute set to: ");
     mp_obj_print_helper(&mp_plat_print, attribute_value, PRINT_REPR);
     mp_printf(&mp_plat_print, "\n");
     return attribute_value;
 }
+
+static void native_base_class_set_instance(mp_obj_t self_in, mp_obj_t instance) {
+    native_base_class_obj_t *self = MP_OBJ_TO_PTR(self_in);
+    self->instance = instance;
+}
+
+static const mp_subclass_p_t native_base_class_subclass_p = {
+    MP_PROTO_IMPLEMENT(MP_QSTR_protocol_subclass)
+    .set_instance = native_base_class_set_instance,
+};
 
 MP_DEFINE_CONST_OBJ_TYPE(
     native_base_class_type,
@@ -90,7 +102,8 @@ MP_DEFINE_CONST_OBJ_TYPE(
     MP_TYPE_FLAG_HAS_SPECIAL_ACCESSORS,
     make_new, &native_base_class_make_new,
     locals_dict, &native_base_class_locals_dict,
-    subscr, &native_base_class_subscr
+    subscr, &native_base_class_subscr,
+    protocol, &native_base_class_subclass_p
     );
 
 #endif
