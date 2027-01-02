@@ -60,6 +60,8 @@ int bleio_connection_event_cb(struct ble_gap_event *event, void *connection_in) 
                 obj->disconnect_reason = event->disconnect.reason;
             }
 
+            // Let packet buffers release this connection.
+            ble_event_run_handlers(event);
             break;
         }
 
